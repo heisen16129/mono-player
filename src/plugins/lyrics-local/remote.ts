@@ -1,0 +1,15 @@
+import type { Context, Plugin } from '@deepseek-ai/cordis';
+import type { RemoteContext } from '../remote-client/service';
+import * as contract from '../../../packages/plugin-contracts/src/local-lyrics-remote.json';
+import { createLocalLyricsPlugin } from './index';
+
+export function createRemoteLocalLyricsPlugin(): Plugin<void> {
+  return {
+    name: 'mono.lyrics-local',
+    inject: ['mono.remote-client'],
+    async apply(ctx: Context) {
+      const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods: Object.keys(contract.methods) });
+      await ctx.plugin(createLocalLyricsPlugin(track => remote.resolve({ track: { path: track.path, title: track.title, artist: track.artist } })));
+    },
+  };
+}

@@ -1,0 +1,354 @@
+{
+  "serviceId": "mono.audio-effects-service",
+  "version": "1.0.0",
+  "methods": {
+    "read": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "gains": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "number",
+              "minimum": -12,
+              "maximum": 12
+            }
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effects": {
+            "type": "object",
+            "properties": {
+              "highpass": {
+                "type": "number",
+                "minimum": 20,
+                "maximum": 2000
+              },
+              "lowpass": {
+                "type": "number",
+                "minimum": 500,
+                "maximum": 20000
+              },
+              "drive": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "crush": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "wow": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "noise": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "space": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "punch": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "enabled",
+          "gains",
+          "effects"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "update": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "gains": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "number",
+              "minimum": -12,
+              "maximum": 12
+            }
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effects": {
+            "type": "object",
+            "properties": {
+              "highpass": {
+                "type": "number",
+                "minimum": 20,
+                "maximum": 2000
+              },
+              "lowpass": {
+                "type": "number",
+                "minimum": 500,
+                "maximum": 20000
+              },
+              "drive": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "crush": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "wow": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "noise": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "space": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "punch": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "enabled",
+          "gains",
+          "effects"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "gains": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "number",
+              "minimum": -12,
+              "maximum": 12
+            }
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effects": {
+            "type": "object",
+            "properties": {
+              "highpass": {
+                "type": "number",
+                "minimum": 20,
+                "maximum": 2000
+              },
+              "lowpass": {
+                "type": "number",
+                "minimum": 500,
+                "maximum": 20000
+              },
+              "drive": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "crush": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "wow": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "noise": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "space": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "punch": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "enabled",
+          "gains",
+          "effects"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "activate": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "gains": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "number",
+              "minimum": -12,
+              "maximum": 12
+            }
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effects": {
+            "type": "object",
+            "properties": {
+              "highpass": {
+                "type": "number",
+                "minimum": 20,
+                "maximum": 2000
+              },
+              "lowpass": {
+                "type": "number",
+                "minimum": 500,
+                "maximum": 20000
+              },
+              "drive": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "crush": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "wow": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "noise": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "space": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "punch": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "enabled",
+          "gains",
+          "effects"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "suspend": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    }
+  },
+  "events": {}
+}

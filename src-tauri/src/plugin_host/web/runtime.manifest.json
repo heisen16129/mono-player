@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.web-runtime",
+  "name": "Web 应用运行支持",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [
+    {
+      "id": "host",
+      "runtime": "rust",
+      "entry": "web/runtime.rs",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.webserver",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.web-connection",
+          "version": "^1.0.0"
+        }
+      ],
+      "provides": [
+        {
+          "serviceId": "mono.web-runtime",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}

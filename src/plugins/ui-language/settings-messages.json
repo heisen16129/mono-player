@@ -1,0 +1,1050 @@
+{
+  "permission.subprocess.spawn": {"zh-CN":"启动和领取此插件的本地子进程","en-US":"Start and claim this plugin's local processes"},
+  "permission.subprocess.control": {"zh-CN":"写入、终止和释放此插件的子进程","en-US":"Write to, terminate and release this plugin's processes"},
+  "permission.subprocess.read": {"zh-CN":"读取此插件的子进程状态和输出","en-US":"Read this plugin's process state and output"},
+  "permission.subprocess.resolve": {"zh-CN":"查找本地可执行程序","en-US":"Locate local executable programs"},
+  "choose.download.directory": {
+    "en-US": "Choose download directory",
+    "zh-CN": "选择下载目录"
+  },
+  "download.location": {
+    "en-US": "Download location",
+    "zh-CN": "下载位置"
+  },
+  "choose.music.download.directory": {
+    "en-US": "Choose music download directory",
+    "zh-CN": "请选择音乐下载目录"
+  },
+  "choose": {
+    "en-US": "Choose",
+    "zh-CN": "选择"
+  },
+  "track.list": {
+    "en-US": "Track list",
+    "zh-CN": "歌曲列表"
+  },
+  "show.numbers": {
+    "en-US": "Show numbers",
+    "zh-CN": "显示序号"
+  },
+  "show.artwork": {
+    "en-US": "Show artwork",
+    "zh-CN": "显示歌曲封面"
+  },
+  "track.context.menu": {
+    "en-US": "Track context menu",
+    "zh-CN": "歌曲列表右键设置"
+  },
+  "edit.metadata": {
+    "en-US": "Edit metadata",
+    "zh-CN": "更改元数据"
+  },
+  "change.artwork": {
+    "en-US": "Change artwork",
+    "zh-CN": "更换封面"
+  },
+  "refresh.duration": {
+    "en-US": "Refresh duration",
+    "zh-CN": "重新读取歌曲时长"
+  },
+  "crop.background.media": {
+    "en-US": "Crop background media",
+    "zh-CN": "裁切背景媒体"
+  },
+  "no.preview.available": {
+    "en-US": "No preview available",
+    "zh-CN": "暂无可预览的背景"
+  },
+  "scale": {
+    "en-US": "Scale",
+    "zh-CN": "缩放"
+  },
+  "drag.the.preview.to.reposition": {
+    "en-US": "Drag the preview to reposition",
+    "zh-CN": "拖动预览调整位置"
+  },
+  "cancel": {
+    "en-US": "Cancel",
+    "zh-CN": "取消"
+  },
+  "reset": {
+    "en-US": "Reset",
+    "zh-CN": "复位"
+  },
+  "use.crop": {
+    "en-US": "Use crop",
+    "zh-CN": "使用裁切"
+  },
+  "album.artwork": {
+    "en-US": "Album artwork",
+    "zh-CN": "专辑封面"
+  },
+  "solid.color": {
+    "en-US": "Solid color",
+    "zh-CN": "纯色背景"
+  },
+  "custom.media": {
+    "en-US": "Custom media",
+    "zh-CN": "自定义媒体"
+  },
+  "choose.from.your.local.library": {
+    "en-US": "Choose from your local library",
+    "zh-CN": "从本机壁纸库中选择"
+  },
+  "native.scenes.are.rendered.by.wallpaper.engine": {
+    "en-US": "Native scenes are rendered by Wallpaper Engine",
+    "zh-CN": "原生场景由 Wallpaper Engine 渲染"
+  },
+  "use": {
+    "en-US": "Use",
+    "zh-CN": "使用"
+  },
+  "active": {
+    "en-US": "Active",
+    "zh-CN": "使用中"
+  },
+  "loading": {
+    "en-US": "Loading",
+    "zh-CN": "加载中"
+  },
+  "retry": {
+    "en-US": "Retry",
+    "zh-CN": "重试"
+  },
+  "selected": {
+    "en-US": "Selected",
+    "zh-CN": "已选择"
+  },
+  "window.opacity": {
+    "en-US": "Window opacity",
+    "zh-CN": "窗口透明度"
+  },
+  "background.opacity": {
+    "en-US": "Background opacity",
+    "zh-CN": "背景透明度"
+  },
+  "background.blur": {
+    "en-US": "Background blur",
+    "zh-CN": "背景模糊"
+  },
+  "crop.left.right": {
+    "en-US": "Crop left / right",
+    "zh-CN": "裁切左右"
+  },
+  "crop.top.bottom": {
+    "en-US": "Crop top / bottom",
+    "zh-CN": "裁切上下"
+  },
+  "crop.scale": {
+    "en-US": "Crop scale",
+    "zh-CN": "裁切缩放"
+  },
+  "choose.lyrics.background": {
+    "en-US": "Choose lyrics background",
+    "zh-CN": "选择歌词背景"
+  },
+  "images.and.videos": {
+    "en-US": "Images and videos",
+    "zh-CN": "图片和视频"
+  },
+  "background.media": {
+    "en-US": "Background media",
+    "zh-CN": "背景媒体"
+  },
+  "color.artwork.images.and.videos": {
+    "en-US": "Color, artwork, images and videos",
+    "zh-CN": "颜色、封面、图片与视频"
+  },
+  "background.color": {
+    "en-US": "Background color",
+    "zh-CN": "背景颜色"
+  },
+  "custom": {
+    "en-US": "Custom",
+    "zh-CN": "自选色"
+  },
+  "no.artwork.available": {
+    "en-US": "No artwork available",
+    "zh-CN": "当前歌曲没有封面"
+  },
+  "artwork.color": {
+    "en-US": "Artwork color",
+    "zh-CN": "封面色"
+  },
+  "artwork": {
+    "en-US": "Artwork",
+    "zh-CN": "封面"
+  },
+  "crop": {
+    "en-US": "Crop",
+    "zh-CN": "裁切"
+  },
+  "clear": {
+    "en-US": "Clear",
+    "zh-CN": "清除"
+  },
+  "library": {
+    "en-US": "Library",
+    "zh-CN": "壁纸库"
+  },
+  "lyrics.color": {
+    "en-US": "Lyrics color",
+    "zh-CN": "歌词颜色"
+  },
+  "cover": {
+    "en-US": "Cover",
+    "zh-CN": "封面取色"
+  },
+  "highlight": {
+    "en-US": "Highlight",
+    "zh-CN": "高亮颜色"
+  },
+  "follow.lyrics": {
+    "en-US": "Follow lyrics",
+    "zh-CN": "跟随歌词"
+  },
+  "glow": {
+    "en-US": "Glow",
+    "zh-CN": "溢光颜色"
+  },
+  "follow.highlight": {
+    "en-US": "Follow highlight",
+    "zh-CN": "跟随高亮"
+  },
+  "color.and.glow": {
+    "en-US": "Color and glow",
+    "zh-CN": "颜色与光效"
+  },
+  "lyrics.highlight.and.glow": {
+    "en-US": "Lyrics, highlight and glow",
+    "zh-CN": "文字、高亮与溢光"
+  },
+  "follow": {
+    "en-US": "Follow",
+    "zh-CN": "跟随"
+  },
+  "artwork.could.not.be.sampled": {
+    "en-US": "Artwork could not be sampled",
+    "zh-CN": "无法读取此封面的颜色"
+  },
+  "this.artwork.cannot.be.sampled": {
+    "en-US": "This artwork cannot be sampled",
+    "zh-CN": "此封面暂时无法取色"
+  },
+  "pick.a.color.from.artwork": {
+    "en-US": "Pick a color from artwork",
+    "zh-CN": "从封面取色"
+  },
+  "choose.any.color.directly.from.the.artwork": {
+    "en-US": "Choose any color directly from the artwork",
+    "zh-CN": "点击封面任意位置选择颜色"
+  },
+  "close": {
+    "en-US": "Close",
+    "zh-CN": "关闭"
+  },
+  "artwork.color.sampling.area": {
+    "en-US": "Artwork color sampling area",
+    "zh-CN": "封面取色区域"
+  },
+  "loading.artwork": {
+    "en-US": "Loading artwork...",
+    "zh-CN": "正在读取封面..."
+  },
+  "selected.color": {
+    "en-US": "Selected color",
+    "zh-CN": "当前选择"
+  },
+  "suggested.from.artwork": {
+    "en-US": "Suggested from artwork",
+    "zh-CN": "封面推荐色"
+  },
+  "click.anywhere.on.the.artwork.to.sample.that.pixel": {
+    "en-US": "Click anywhere on the artwork to sample that pixel.",
+    "zh-CN": "点击封面即可读取该位置的颜色。"
+  },
+  "automatic": {
+    "en-US": "Automatic",
+    "zh-CN": "自动主色"
+  },
+  "use.color": {
+    "en-US": "Use color",
+    "zh-CN": "使用此颜色"
+  },
+  "lyrics.page": {
+    "en-US": "Lyrics page",
+    "zh-CN": "歌词页面"
+  },
+  "renderer": {
+    "en-US": "Renderer",
+    "zh-CN": "页面样式"
+  },
+  "audio.cache.directory": {
+    "en-US": "Audio cache directory",
+    "zh-CN": "音频缓存目录"
+  },
+  "app.cache.directory": {
+    "en-US": "App cache directory",
+    "zh-CN": "应用缓存目录"
+  },
+  "system.temp": {
+    "en-US": "System temp",
+    "zh-CN": "系统临时目录"
+  },
+  "default": {
+    "en-US": "Default",
+    "zh-CN": "默认目录"
+  },
+  "cache.management": {
+    "en-US": "Cache management",
+    "zh-CN": "缓存管理"
+  },
+  "max.mb": {
+    "en-US": "Max MB",
+    "zh-CN": "最大 MB"
+  },
+  "clear.cache": {
+    "en-US": "Clear cache",
+    "zh-CN": "清理缓存"
+  },
+  "used": {
+    "en-US": "Used",
+    "zh-CN": "已用"
+  },
+  "storage.cache": {
+    "en-US": "Storage & cache",
+    "zh-CN": "存储与缓存"
+  },
+  "download.location.and.cache.usage": {
+    "en-US": "Download location and cache usage",
+    "zh-CN": "下载位置与缓存占用"
+  },
+  "cache.directory": {
+    "en-US": "Cache directory",
+    "zh-CN": "缓存目录"
+  },
+  "cached.files": {
+    "en-US": "cached files",
+    "zh-CN": "个缓存文件"
+  },
+  "system.default": {
+    "en-US": "System default",
+    "zh-CN": "系统默认"
+  },
+  "output.devices": {
+    "en-US": "Output devices",
+    "zh-CN": "输出设备"
+  },
+  "device.unavailable": {
+    "en-US": "Device unavailable",
+    "zh-CN": "设备不可用"
+  },
+  "playback.output": {
+    "en-US": "Playback output",
+    "zh-CN": "播放输出"
+  },
+  "audio.output.device": {
+    "en-US": "Audio output device",
+    "zh-CN": "音频输出设备"
+  },
+  "playback.device": {
+    "en-US": "Playback device",
+    "zh-CN": "播放输出设备"
+  },
+  "refresh": {
+    "en-US": "Refresh",
+    "zh-CN": "刷新"
+  },
+  "output": {
+    "en-US": "Output: ",
+    "zh-CN": "当前输出："
+  },
+  "click.to.change.output.device": {
+    "en-US": "Click to change output device",
+    "zh-CN": "点击切换输出设备"
+  },
+  "playback.behavior": {
+    "en-US": "Playback behavior",
+    "zh-CN": "播放行为"
+  },
+  "transitions": {
+    "en-US": "Transitions",
+    "zh-CN": "播放过渡"
+  },
+  "seamless.playback": {
+    "en-US": "Seamless playback",
+    "zh-CN": "无缝播放"
+  },
+  "fade.in.out": {
+    "en-US": "Fade in/out",
+    "zh-CN": "淡入淡出"
+  },
+  "crossfade.between.tracks": {
+    "en-US": "Crossfade between tracks",
+    "zh-CN": "交叉淡化"
+  },
+  "close.settings": {
+    "en-US": "Close settings",
+    "zh-CN": "关闭设置"
+  },
+  "in.app.shortcut": {
+    "en-US": "In-app shortcut",
+    "zh-CN": "软件内快捷键"
+  },
+  "duplicate.shortcuts.will.use.the.first.matched.action": {
+    "en-US": "Duplicate shortcuts will use the first matched action.",
+    "zh-CN": "重复快捷键会优先触发先匹配的功能。"
+  },
+  "reset.shortcut": {
+    "en-US": "Reset shortcut",
+    "zh-CN": "恢复默认快捷键"
+  },
+  "shortcuts": {
+    "en-US": "Shortcuts",
+    "zh-CN": "快捷键"
+  },
+  "enable.in.app.shortcuts": {
+    "en-US": "Enable in-app shortcuts",
+    "zh-CN": "启用软件内快捷键"
+  },
+  "empty": {
+    "en-US": "Empty",
+    "zh-CN": "空"
+  },
+  "click.and.press.keys": {
+    "en-US": "Click and press keys",
+    "zh-CN": "点击后按下组合键"
+  },
+  "play.next": {
+    "en-US": "Play next",
+    "zh-CN": "播放下一首"
+  },
+  "play.previous": {
+    "en-US": "Play previous",
+    "zh-CN": "播放上一首"
+  },
+  "open.close.desktop.lyrics": {
+    "en-US": "Open / close desktop lyrics",
+    "zh-CN": "打开 / 关闭桌面歌词"
+  },
+  "like.current.song": {
+    "en-US": "Like current song",
+    "zh-CN": "喜欢当前歌曲"
+  },
+  "play.pause": {
+    "en-US": "Play / pause",
+    "zh-CN": "播放 / 暂停"
+  },
+  "switch.playback.mode": {
+    "en-US": "Switch playback mode",
+    "zh-CN": "切换播放模式"
+  },
+  "volume.down": {
+    "en-US": "Volume down",
+    "zh-CN": "降低音量"
+  },
+  "volume.up": {
+    "en-US": "Volume up",
+    "zh-CN": "增加音量"
+  },
+  "video": {
+    "en-US": "Video",
+    "zh-CN": "视频"
+  },
+  "image": {
+    "en-US": "Image",
+    "zh-CN": "图片"
+  },
+  "web.preview": {
+    "en-US": "Web preview",
+    "zh-CN": "Web 预览"
+  },
+  "app.preview": {
+    "en-US": "App preview",
+    "zh-CN": "应用预览"
+  },
+  "preview": {
+    "en-US": "Preview",
+    "zh-CN": "仅预览"
+  },
+  "choose.wallpaper.engine.project.directory": {
+    "en-US": "Choose Wallpaper Engine project directory",
+    "zh-CN": "选择 Wallpaper Engine 项目目录"
+  },
+  "wallpaper.engine.library": {
+    "en-US": "Wallpaper Engine library",
+    "zh-CN": "Wallpaper Engine 壁纸库"
+  },
+  "projects": {
+    "en-US": "projects",
+    "zh-CN": "个项目"
+  },
+  "engine.ready": {
+    "en-US": "Engine ready",
+    "zh-CN": "引擎已就绪"
+  },
+  "engine.not.found": {
+    "en-US": "Engine not found",
+    "zh-CN": "未找到 Wallpaper Engine"
+  },
+  "scanning.steam.libraries": {
+    "en-US": "Scanning Steam libraries",
+    "zh-CN": "正在扫描 Steam 库"
+  },
+  "import.directory": {
+    "en-US": "Import directory",
+    "zh-CN": "导入目录"
+  },
+  "rescan": {
+    "en-US": "Rescan",
+    "zh-CN": "重新扫描"
+  },
+  "scanning": {
+    "en-US": "Scanning…",
+    "zh-CN": "正在扫描…"
+  },
+  "no.wallpaper.engine.projects.were.found": {
+    "en-US": "No Wallpaper Engine projects were found.",
+    "zh-CN": "没有找到 Wallpaper Engine 项目。"
+  },
+  "general": {
+    "en-US": "General",
+    "zh-CN": "常用"
+  },
+  "interface": {
+    "en-US": "Interface",
+    "zh-CN": "界面"
+  },
+  "source": {
+    "en-US": "Source",
+    "zh-CN": "来源"
+  },
+  "built.in": {
+    "en-US": "Built-in",
+    "zh-CN": "内置插件"
+  },
+  "installed.plugin": {
+    "en-US": "Installed plugin",
+    "zh-CN": "已安装插件"
+  },
+  "configuration": {
+    "en-US": "Configuration",
+    "zh-CN": "配置状态"
+  },
+  "enabled": {
+    "en-US": "Enabled",
+    "zh-CN": "已启用"
+  },
+  "disabled": {
+    "en-US": "Disabled",
+    "zh-CN": "未启用"
+  },
+  "runtime": {
+    "en-US": "Runtime",
+    "zh-CN": "运行状态"
+  },
+  "reason": {
+    "en-US": "Reason",
+    "zh-CN": "失败原因"
+  },
+  "plugin.failed.to.start": {
+    "en-US": "Plugin failed to start",
+    "zh-CN": "插件未能启动"
+  },
+  "entry": {
+    "en-US": "Entry",
+    "zh-CN": "条目"
+  },
+  "config.file": {
+    "en-US": "Config file",
+    "zh-CN": "配置文件"
+  },
+  "modules": {
+    "en-US": "Modules",
+    "zh-CN": "模块"
+  },
+  "configure": {
+    "en-US": "Configure",
+    "zh-CN": "设置"
+  },
+  "plugins": {
+    "en-US": "Plugins",
+    "zh-CN": "插件"
+  },
+  "built.in.plugins": {
+    "en-US": "Built-in Plugins",
+    "zh-CN": "内置插件"
+  },
+  "loading.plugins": {
+    "en-US": "Loading plugins…",
+    "zh-CN": "正在读取插件…"
+  },
+  "unable.to.load.plugin.settings": {
+    "en-US": "Unable to load plugin settings.",
+    "zh-CN": "无法读取插件设置。"
+  },
+  "no.built.in.plugins.available": {
+    "en-US": "No built-in plugins available.",
+    "zh-CN": "暂无内置插件记录。"
+  },
+  "background.plugins": {
+    "en-US": "Background Plugins",
+    "zh-CN": "后台插件"
+  },
+  "installed.plugin.configuration": {
+    "en-US": "Installed Plugin Configuration",
+    "zh-CN": "已安装插件配置"
+  },
+  "that.profile.already.exists": {
+    "en-US": "That profile already exists.",
+    "zh-CN": "该配置名称已经存在。"
+  },
+  "check.the.name.or.configuration.use.a.lowercase.name.up.to.32.letters.digits.or": {
+    "en-US": "Check the name or configuration. Use a lowercase name, up to 32 letters, digits, _ or -.",
+    "zh-CN": "请检查名称或配置。名称须以小写字母开头，最多 32 位，可包含数字、_ 和 -。"
+  },
+  "unable.to.update.profiles.the.running.profile.is.unchanged": {
+    "en-US": "Unable to update profiles. The running profile is unchanged.",
+    "zh-CN": "无法更新配置，当前运行的配置未改变。"
+  },
+  "plugin.profiles": {
+    "en-US": "Plugin Profiles",
+    "zh-CN": "插件配置方案"
+  },
+  "running": {
+    "en-US": "Running",
+    "zh-CN": "当前运行"
+  },
+  "next.launch": {
+    "en-US": "Next launch",
+    "zh-CN": "下次启动"
+  },
+  "plugin.profile": {
+    "en-US": "Plugin profile",
+    "zh-CN": "插件配置方案"
+  },
+  "use.next.launch": {
+    "en-US": "Use next launch",
+    "zh-CN": "设为下次启动配置"
+  },
+  "restart.the.app.to.use": {
+    "en-US": "Restart the app to use",
+    "zh-CN": "重启应用后使用"
+  },
+  "new.profile": {
+    "en-US": "New profile",
+    "zh-CN": "新建配置"
+  },
+  "e.g.minimal": {
+    "en-US": "e.g. minimal",
+    "zh-CN": "例如 minimal"
+  },
+  "new.profile.name": {
+    "en-US": "New profile name",
+    "zh-CN": "新配置名称"
+  },
+  "create": {
+    "en-US": "Create",
+    "zh-CN": "创建"
+  },
+  "new.profiles.start.with.the.default.plugin.setup.and.share.your.music.library": {
+    "en-US": "New profiles start with the default plugin setup and share your music library.",
+    "zh-CN": "新配置从默认插件组合开始，曲库与歌单继续共用。"
+  },
+  "loading.profiles": {
+    "en-US": "Loading profiles…",
+    "zh-CN": "正在读取配置…"
+  },
+  "system": {
+    "en-US": "System",
+    "zh-CN": "系统"
+  },
+  "desktop.lyrics": {
+    "en-US": "Desktop lyrics",
+    "zh-CN": "桌面歌词"
+  },
+  "lock.desktop.lyrics": {
+    "en-US": "Lock desktop lyrics",
+    "zh-CN": "桌面歌词锁定"
+  },
+  "style": {
+    "en-US": "Style",
+    "zh-CN": "桌面歌词样式"
+  },
+  "dragging.is.locked.use.the.unlock.button.on.desktop.lyrics.to.enable.dragging": {
+    "en-US": "Dragging is locked. Use the unlock button on desktop lyrics to enable dragging.",
+    "zh-CN": "已锁定拖动；可点击桌面歌词顶部的解锁按钮恢复拖动。"
+  },
+  "size": {
+    "en-US": "Size",
+    "zh-CN": "桌面歌词大小"
+  },
+  "opacity": {
+    "en-US": "Opacity",
+    "zh-CN": "桌面歌词透明度"
+  },
+  "plugin.config.title": {
+    "en-US": "Settings",
+    "zh-CN": "设置"
+  },
+  "plugin.config.loading": {
+    "en-US": "Loading plugin settings…",
+    "zh-CN": "正在读取插件设置…"
+  },
+  "plugin.config.invalid.saved": {
+    "en-US": "Saved settings do not match this plugin. Check the defaults and save.",
+    "zh-CN": "已有设置不符合当前插件要求，请检查默认值并保存。"
+  },
+  "plugin.config.save": {
+    "en-US": "Save settings",
+    "zh-CN": "保存设置"
+  },
+  "plugin.config.defaults": {
+    "en-US": "Restore defaults",
+    "zh-CN": "恢复默认值"
+  },
+  "plugin.config.close": {
+    "en-US": "Close settings",
+    "zh-CN": "关闭设置"
+  },
+  "plugin.config.load.error": {
+    "en-US": "Cannot load plugin settings. Close and retry.",
+    "zh-CN": "无法读取插件设置，请关闭后重试。"
+  },
+  "plugin.config.conflict": {
+    "en-US": "The settings or plugin revision changed. Reopen settings and retry.",
+    "zh-CN": "设置或插件版本已变化，请重新打开设置后重试。"
+  },
+  "plugin.config.invalid": {
+    "en-US": "Check the settings and retry.",
+    "zh-CN": "设置内容不符合插件要求，请检查后重试。"
+  },
+  "plugin.config.save.error": {
+    "en-US": "Cannot save plugin settings. Try again later.",
+    "zh-CN": "无法保存插件设置，请稍后重试。"
+  },
+  "ui.try.lower.quality": {
+    "zh-CN": "自动降级",
+    "en-US": "Try lower quality"
+  },
+  "ui.try.higher.quality": {
+    "zh-CN": "自动升级",
+    "en-US": "Try higher quality"
+  },
+  "ui.do.not.retry": {
+    "zh-CN": "不重试",
+    "en-US": "Do not retry"
+  },
+  "ui.pause.playback": {
+    "zh-CN": "暂停播放",
+    "en-US": "Pause playback"
+  },
+  "ui.play.next.track": {
+    "zh-CN": "自动播放下一首",
+    "en-US": "Play next track"
+  },
+  "ui.when.playback.fails": {
+    "zh-CN": "播放失败后",
+    "en-US": "When playback fails"
+  },
+  "ui.plugins": {
+    "zh-CN": "插件",
+    "en-US": "Plugins"
+  },
+  "ui.install.package": {
+    "zh-CN": "安装插件包",
+    "en-US": "Install package"
+  },
+  "ui.refresh": {
+    "zh-CN": "刷新",
+    "en-US": "Refresh"
+  },
+  "ui.close.plugin.page": {
+    "zh-CN": "关闭插件页面",
+    "en-US": "Close plugin page"
+  },
+  "ui.enabled": {
+    "zh-CN": "已启用",
+    "en-US": "Enabled"
+  },
+  "ui.disabled": {
+    "zh-CN": "未启用",
+    "en-US": "Disabled"
+  },
+  "ui.permissions.enable": {
+    "zh-CN": "权限与启用",
+    "en-US": "Permissions & enable"
+  },
+  "ui.settings": {
+    "zh-CN": "设置",
+    "en-US": "Settings"
+  },
+  "ui.open.page": {
+    "zh-CN": "打开页面",
+    "en-US": "Open page"
+  },
+  "ui.start.background": {
+    "zh-CN": "启动后台",
+    "en-US": "Start background"
+  },
+  "ui.stop.background": {
+    "zh-CN": "停止后台",
+    "en-US": "Stop background"
+  },
+  "ui.running": {
+    "zh-CN": "运行中",
+    "en-US": "Running"
+  },
+  "ui.releasing.resources": {
+    "zh-CN": "正在释放资源",
+    "en-US": "Releasing resources"
+  },
+  "ui.disable": {
+    "zh-CN": "禁用",
+    "en-US": "Disable"
+  },
+  "ui.uninstall": {
+    "zh-CN": "卸载",
+    "en-US": "Uninstall"
+  },
+  "ui.built.in": {
+    "zh-CN": "内置",
+    "en-US": "Built-in"
+  },
+  "ui.cancel": {
+    "zh-CN": "取消",
+    "en-US": "Cancel"
+  },
+  "ui.confirm.uninstall": {
+    "zh-CN": "确认卸载",
+    "en-US": "Confirm uninstall"
+  },
+  "ui.enable": {
+    "zh-CN": "启用",
+    "en-US": "Enable"
+  },
+  "ui.required.plugin.services": {
+    "zh-CN": "依赖的插件服务",
+    "en-US": "Required plugin services"
+  },
+  "ui.optional": {
+    "zh-CN": "可选",
+    "en-US": "Optional"
+  },
+  "ui.required": {
+    "zh-CN": "必需",
+    "en-US": "Required"
+  },
+  "ui.select.all": {
+    "zh-CN": "全选",
+    "en-US": "Select all"
+  },
+  "ui.clear.all": {
+    "zh-CN": "全部取消",
+    "en-US": "Clear all"
+  },
+  "ui.save.permissions.enable": {
+    "zh-CN": "保存权限并启用",
+    "en-US": "Save permissions & enable"
+  },
+  "ui.this.plugin.declares.no.additional.permissions": {
+    "zh-CN": "此插件未声明额外权限。",
+    "en-US": "This plugin declares no additional permissions."
+  },
+  "ui.only.selected.permissions.are.granted.then.you.can.open.the.page.or.start.the.background.service": {
+    "zh-CN": "仅授予所选权限。保存后可以打开页面或启动后台。",
+    "en-US": "Only selected permissions are granted. Then you can open the page or start the background service."
+  },
+  "ui.remove.plugin.code.and.permissions.keeping.user.data.reinstallation.requires.permission.review": {
+    "zh-CN": "移除插件程序和授权，保留用户数据。重新安装后需要重新审核权限。",
+    "en-US": "Remove plugin code and permissions, keeping user data. Reinstallation requires permission review."
+  },
+  "ui.recent.background.activity": {
+    "zh-CN": "最近后台活动",
+    "en-US": "Recent background activity"
+  },
+  "ui.only.the.latest.256.records.from.this.session.are.retained": {
+    "zh-CN": "仅保留本次运行最近 256 条状态记录。",
+    "en-US": "Only the latest 256 records from this session are retained."
+  },
+  "ui.background.started": {
+    "zh-CN": "后台已启动",
+    "en-US": "Background started"
+  },
+  "ui.background.stopped": {
+    "zh-CN": "后台已停止",
+    "en-US": "Background stopped"
+  },
+  "ui.background.exited.unexpectedly": {
+    "zh-CN": "后台异常退出",
+    "en-US": "Background exited unexpectedly"
+  },
+  "ui.call.failed": {
+    "zh-CN": "调用未完成",
+    "en-US": "Call failed"
+  },
+  "ui.removed.plugin": {
+    "zh-CN": "已移除的插件",
+    "en-US": "Removed plugin"
+  },
+  "ui.mcp.service": {
+    "zh-CN": "MCP 服务",
+    "en-US": "MCP service"
+  },
+  "ui.http.mcp.service": {
+    "zh-CN": "HTTP MCP 服务",
+    "en-US": "HTTP MCP service"
+  },
+  "ui.stopped": {
+    "zh-CN": "未运行",
+    "en-US": "Stopped"
+  },
+  "ui.start": {
+    "zh-CN": "启动",
+    "en-US": "Start"
+  },
+  "ui.stop": {
+    "zh-CN": "停止",
+    "en-US": "Stop"
+  },
+  "ui.restart": {
+    "zh-CN": "重启",
+    "en-US": "Restart"
+  },
+  "ui.process": {
+    "zh-CN": "进程",
+    "en-US": "Process"
+  },
+  "ui.node.plugin": {
+    "zh-CN": "Node 插件",
+    "en-US": "Node plugin"
+  },
+  "ui.last.error": {
+    "zh-CN": "最近错误",
+    "en-US": "Last error"
+  },
+  "ui.connection": {
+    "zh-CN": "连接",
+    "en-US": "Connection"
+  },
+  "ui.mcp.endpoint": {
+    "zh-CN": "MCP 地址",
+    "en-US": "MCP endpoint"
+  },
+  "ui.loading": {
+    "zh-CN": "正在读取…",
+    "en-US": "Loading…"
+  },
+  "ui.client.configuration.json": {
+    "zh-CN": "客户端配置 JSON",
+    "en-US": "Client configuration JSON"
+  },
+  "ui.copy": {
+    "zh-CN": "复制",
+    "en-US": "Copy"
+  },
+  "ui.connection.configuration.copied": {
+    "zh-CN": "已复制连接配置",
+    "en-US": "Connection configuration copied"
+  },
+  "ui.copy.failed.select.the.json.below.manually": {
+    "zh-CN": "复制失败，请手动选择下方 JSON。",
+    "en-US": "Copy failed. Select the JSON below manually."
+  },
+  "ui.use.this.endpoint.with.an.mcp.client.supporting.streamable.http": {
+    "zh-CN": "支持 Streamable HTTP 的 MCP 客户端可以使用这个地址。",
+    "en-US": "Use this endpoint with an MCP client supporting Streamable HTTP."
+  },
+  "ui.the.preview.hides.the.token.copied.configuration.includes.the.saved.token": {
+    "zh-CN": "预览隐藏令牌，复制配置包含已保存令牌。",
+    "en-US": "The preview hides the token. Copied configuration includes the saved token."
+  },
+  "ui.no.token.is.set.so.no.authentication.header.is.needed.start.the.service.merge.the.json.into.your.client.configuration.and.reconnect": {
+    "zh-CN": "未设置令牌，无需认证请求头。启动服务后，将 JSON 合并到客户端配置并重新连接。",
+    "en-US": "No token is set, so no authentication header is needed. Start the service, merge the JSON into your client configuration and reconnect."
+  },
+  "ui.library.tools": {
+    "zh-CN": "曲库工具",
+    "en-US": "Library tools"
+  },
+  "ui.playback.tools": {
+    "zh-CN": "播放工具",
+    "en-US": "Playback tools"
+  },
+  "ui.source.tools": {
+    "zh-CN": "音源工具",
+    "en-US": "Source tools"
+  },
+  "ui.sleep.timer": {
+    "zh-CN": "定时关闭",
+    "en-US": "Sleep timer"
+  },
+  "ui.download.tools": {
+    "zh-CN": "下载工具",
+    "en-US": "Download tools"
+  },
+  "ui.lyrics.tools": {
+    "zh-CN": "歌词工具",
+    "en-US": "Lyrics tools"
+  },
+  "ui.track.information": {
+    "zh-CN": "歌曲信息",
+    "en-US": "Track information"
+  },
+  "ui.resources": {
+    "zh-CN": "资源",
+    "en-US": "Resources"
+  },
+  "ui.available.capabilities": {
+    "zh-CN": "可用能力",
+    "en-US": "Available capabilities"
+  },
+  "ui.client.capabilities.depend.on.granted.permissions.and.running.services": {
+    "zh-CN": "以下为业务声明，客户端实际可见能力取决于授权和服务运行状态。",
+    "en-US": "Client capabilities depend on granted permissions and running services."
+  },
+  "ui.no.external.plugins.installed.install.a.mono.plugin.package.built.in.plugins.are.listed.under.preferences.plugins": {
+    "zh-CN": "尚无外部插件，可以安装 .mono-plugin 插件包。内置插件请在偏好设置的“插件”页查看。",
+    "en-US": "No external plugins installed. Install a .mono-plugin package. Built-in plugins are listed under Preferences > Plugins."
+  },
+  "ui.tools": {
+    "en-US": "tools",
+    "zh-CN": "个工具"
+  },
+  "ui.resource.count": {
+    "en-US": "resources",
+    "zh-CN": "个资源"
+  },
+  "cache.online.audio": {
+    "zh-CN": "在线音频缓存",
+    "en-US": "Online audio"
+  },
+  "cache.lyrics": {
+    "zh-CN": "歌词缓存",
+    "en-US": "Lyrics cache"
+  },
+  "cache.online.artwork": {
+    "zh-CN": "在线封面缓存",
+    "en-US": "Online artwork"
+  },
+  "cache.thumbnails": {
+    "zh-CN": "封面缩略图",
+    "en-US": "Artwork thumbnails"
+  },
+  "cache.originals": {
+    "zh-CN": "封面原图",
+    "en-US": "Original artwork"
+  },
+  "cache.plugin.binaries": {
+    "zh-CN": "插件程序缓存",
+    "en-US": "Plugin binaries"
+  },
+  "cache.other": {
+    "zh-CN": "其他缓存文件",
+    "en-US": "Other cache files"
+  },
+  "audio.output.error": {
+    "zh-CN": "音频输出操作失败：",
+    "en-US": "Audio output operation failed:"
+  }
+}

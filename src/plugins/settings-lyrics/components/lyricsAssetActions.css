@@ -1,0 +1,2 @@
+.lyrics-asset-actions button { padding: 5px 9px; border: 1px solid var(--smw-border); border-radius: 6px; background: var(--smw-bg-input); color: inherit; font: inherit; cursor: pointer; }
+.lyrics-asset-actions button:disabled { opacity: .5; cursor: default; }

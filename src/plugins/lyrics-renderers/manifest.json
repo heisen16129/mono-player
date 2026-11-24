@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.lyrics-renderers",
+  "name": "内置歌词渲染器",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call",
+    "services.subscribe"
+  ],
+  "modules": [
+    {
+      "id": "renderers",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.lyrics.renderers",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.default-cover",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.empty-state",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.plugin-manager-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.gateway",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

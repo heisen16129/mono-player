@@ -161,7 +161,7 @@ fn current_wallpaper_path() -> Result<PathBuf, String> {
 
     if !wallpaper.is_empty() {
         let path = PathBuf::from(wallpaper);
-        if path.is_file() {
+        if crate::plugin_host::storage_files::local::is_file(&path) {
             return Ok(path);
         }
     }
@@ -172,7 +172,7 @@ fn current_wallpaper_path() -> Result<PathBuf, String> {
             .join("Windows")
             .join("Themes")
             .join("TranscodedWallpaper");
-        if transcoded.is_file() {
+        if crate::plugin_host::storage_files::local::is_file(&transcoded) {
             return Ok(transcoded);
         }
     }
@@ -186,7 +186,8 @@ fn current_wallpaper_path() -> Result<PathBuf, String> {
 }
 
 fn dominant_image_color(path: &Path) -> Result<(u8, u8, u8), String> {
-    let image = image::open(path).map_err(|err| err.to_string())?;
+    let data = crate::plugin_host::storage_files::local::read(path).map_err(|err| err.to_string())?;
+    let image = image::load_from_memory(&data).map_err(|err| err.to_string())?;
     let image = image
         .resize(128, 128, image::imageops::FilterType::Triangle)
         .to_rgba8();
@@ -294,3 +295,5 @@ fn soften_theme_color(color: (f64, f64, f64)) -> (u8, u8, u8) {
         softened.2.clamp(88.0, 188.0).round() as u8,
     )
 }
+
+

@@ -1,47 +1,44 @@
+import type {CoreDownloads} from '../../packages/plugin-contracts/src/downloads';
 import type { Ref } from 'vue';
 import { useAppEventListeners } from './useAppEventListeners';
 import { useExternalPlaybackActions } from './useExternalPlaybackActions';
-import type { DownloadQueueEvent } from '../services/downloads';
+import type { DownloadQueueEvent } from '../../packages/plugin-contracts/src/downloads';
 import type { RustQueueSnapshot } from '../services/playerBackend';
 
 interface UseExternalPlaybackEventBridgeOptions {
-  togglePlaybackRequestId: Ref<number>;
+  downloads:Readonly<Ref<CoreDownloads | undefined>>;
+  downloadsService:()=>Promise<CoreDownloads>;
+  loadDownloadItems:()=>Promise<void>;
   broadcastCurrentDesktopLyricsState: () => Promise<void> | void;
   handleDownloadQueueEvent: (event: DownloadQueueEvent) => void;
-  handleRustQueueSnapshot: (snapshot: RustQueueSnapshot) => void;
+  handleRustQueueSnapshot: (snapshot: RustQueueSnapshot,restoreCurrent?:boolean) => void;
   openSettingsView: () => void;
-  playNextTrack: () => Promise<void>;
-  playPreviousTrack: () => Promise<void>;
-  seekToLyric: (time: number) => Promise<void>;
 }
 
 export function useExternalPlaybackEventBridge({
-  togglePlaybackRequestId,
+  downloads,
+  downloadsService,
+  loadDownloadItems,
   broadcastCurrentDesktopLyricsState,
   handleDownloadQueueEvent,
   handleRustQueueSnapshot,
   openSettingsView,
-  playNextTrack,
-  playPreviousTrack,
-  seekToLyric,
 }: UseExternalPlaybackEventBridgeOptions) {
   const {
     handleDesktopLyricsAction,
     handleTrayMenuAction,
   } = useExternalPlaybackActions({
-    togglePlaybackRequestId,
+    onQueue:handleRustQueueSnapshot,
     openSettingsView,
-    playNextTrack,
-    playPreviousTrack,
-    seekToLyric,
   });
 
   const appEventListeners = useAppEventListeners({
+    downloads,
+    downloadsService,
     onDesktopLyricsAction: handleDesktopLyricsAction,
-    onDesktopLyricsReady: () => {
-      void broadcastCurrentDesktopLyricsState();
-    },
+    onDesktopLyricsReady: () => broadcastCurrentDesktopLyricsState(),
     onDownloadEvent: handleDownloadQueueEvent,
+    onDownloadsReady:loadDownloadItems,
     onRustQueueSnapshot: handleRustQueueSnapshot,
   });
 

@@ -1,24 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import AppDialogs from './components/AppDialogs.vue';
-import AppMainContent from './components/AppMainContent.vue';
-import AppMenuSurface from './components/AppMenuSurface.vue';
-import AppOnlineToast from './components/AppOnlineToast.vue';
-import AppPlayerSurface from './components/AppPlayerSurface.vue';
-import AppShellLayout from './components/AppShellLayout.vue';
-import AppStartupLoading from './components/AppStartupLoading.vue';
-import SettingsDrawer from './components/settings/SettingsDrawer.vue';
-import PlaylistContextMenu from './components/PlaylistContextMenu.vue';
-import LyricsDockHotZone from './components/LyricsDockHotZone.vue';
-import LyricsView from './components/LyricsView.vue';
-import TrackContextMenu from './components/TrackContextMenu.vue';
-import WindowControls from './components/WindowControls.vue';
+import { computed, ref, watch } from 'vue';
+import { SlotOutlet } from './plugins/ui-renderer/renderer';
+import PluginStartupOutlet from './plugin-host/startup/components/PluginStartupOutlet.vue';
+import { usePlaybackQueueBridge } from './composables/usePlaybackQueueBridge';
+import { useBuiltinUI } from './composables/useBuiltinUI';
+import PluginUIRecovery from './plugin-host/ui/components/PluginUIRecovery.vue';
+import PluginSurfaceBoundary from './plugin-host/ui/components/PluginSurfaceBoundary.vue';
+import WindowControls from './plugins/window-controls/recovery';
+import { hostClient } from './platform/host';
 import { useActivePlaybackSeekActions } from './composables/useActivePlaybackSeekActions';
 import { useActiveTrackState } from './composables/useActiveTrackState';
 import { useActiveTrackUiState } from './composables/useActiveTrackUiState';
 import { useAppBootstrap } from './composables/useAppBootstrap';
 import { usePluginHostSync } from './composables/usePluginHostSync';
-import { useAppContextMenuBindings } from './composables/useAppContextMenuBindings';
 import { useAppDialogsBindings } from './composables/useAppDialogsBindings';
 import { useAppMainContentSurfaceBindings } from './composables/useAppMainContentSurfaceBindings';
 import { useAppPlayerSurfaceBindings } from './composables/useAppPlayerSurfaceBindings';
@@ -30,18 +24,12 @@ import { useDownloadedTrackActions } from './composables/useDownloadedTrackActio
 import { useExternalPlaybackEventBridge } from './composables/useExternalPlaybackEventBridge';
 import { useFavoriteTrackActions } from './composables/useFavoriteTrackActions';
 import { useLibraryCatalog } from './composables/useLibraryCatalog';
-import { providePluginNavigation } from './composables/usePluginNavigation';
-import PluginPageDialog from './components/plugins/PluginPageDialog.vue';
 import { useLibraryNavigation } from './composables/useLibraryNavigation';
-import { useLibraryPanelResize } from './composables/useLibraryPanelResize';
 import { useLocalPlaybackActions } from './composables/useLocalPlaybackActions';
 import { useLyricsDockAutoHide } from './composables/useLyricsDockAutoHide';
 import { useLyricsRendererSettings } from './composables/useLyricsRendererSettings';
-import { useLyricsEntry } from './composables/useLyricsEntry';
 import { useLyricsRendererPreload } from './composables/useLyricsRendererPreload';
 import { useLyricsViewVisibility } from './composables/useLyricsViewVisibility';
-import { useLyricsWindowTransparency } from './composables/useLyricsWindowTransparency';
-import { wallpaperEngineRuntime } from './composables/useWallpaperEngineBackground';
 import { useMusicSourcePluginAvailability } from './composables/useMusicSourcePluginAvailability';
 import { useNavigationAvailabilityGuards } from './composables/useNavigationAvailabilityGuards';
 import { useOnlinePlaybackController } from './composables/useOnlinePlaybackController';
@@ -60,27 +48,30 @@ import { useSidebarCollapse } from './composables/useSidebarCollapse';
 import { useTrackInteractionActions } from './composables/useTrackInteractionActions';
 import { useTrackMetadataDialog } from './composables/useTrackMetadataDialog';
 import { useTrayIntegration } from './composables/useTrayIntegration';
-import { useWindowDrag } from './composables/useWindowDrag';
-import { changeRustBackendQueueTrackQuality } from './services/playerBackend';
 import { usePlayerStore } from './stores/player';
-import type { PlaylistContextMenuListeners, TrackContextMenuListeners } from './types/appContextMenus';
-import type { AppDialogsListeners } from './types/appDialogs';
+import type { AppContextMenuBindings, PlaylistContextMenuListeners, TrackContextMenuListeners } from './types/appContextMenus';
+import type { AppDialogsHostListeners } from './types/appDialogs';
 import type { AppSidebarOutletListeners, AppSidebarOutletProps } from './types/sidebar';
 import type { PlayerDockController } from './types/playerDockController';
 import {
   isRemoteTrack,
 } from './utils/playback';
 
+const builtinUI = useBuiltinUI();
 const player = usePlayerStore();
+watch(builtinUI.applicationContext,service=>player.setApplicationContext(service),{immediate:true,flush:'sync'});
+watch(builtinUI.playback,service => player.setPlaybackService(service),{immediate:true,flush:'sync'});
+watch(builtinUI.library,service=>player.setLibraryService(service),{immediate:true,flush:'sync'});
 usePluginHostSync();
 const isAppReady = ref(false);
 const appPlayerSurfaceRef = ref<{ getController: () => PlayerDockController | null } | null>(null);
+function bindPlayerSurface(instance: unknown) {
+  appPlayerSurfaceRef.value = instance as typeof appPlayerSurfaceRef.value;
+}
 const {
-  selectLyricsRenderer,
   activeRenderer: activeLyricsRenderer,
-  activeRendererConfig: activeLyricsRendererConfig,
   hydrateLyricsRendererSettings,
-} = useLyricsRendererSettings();
+} = useLyricsRendererSettings(() => { const ctx = builtinUI.applicationContext.value; if (!ctx) throw new Error('Application context unavailable'); return ctx; });
 const lyricsRendererOwnsSurface = computed(() => Boolean(activeLyricsRenderer.value?.ownsSurface));
 type AppRustPlaybackRuntime = ReturnType<typeof useAppRustPlaybackRuntime>;
 let appRustPlaybackRuntime: AppRustPlaybackRuntime;
@@ -92,38 +83,17 @@ const playPreviousTrack = () => appRustPlaybackRuntime.playPreviousTrack();
 const handlePlaybackFailure = (...args: Parameters<AppRustPlaybackRuntime['handlePlaybackFailure']>) => appRustPlaybackRuntime.handlePlaybackFailure(...args);
 const removeTrackFromRustQueue = (...args: Parameters<AppRustPlaybackRuntime['removeTrackFromRustQueue']>) => appRustPlaybackRuntime.removeTrackFromRustQueue(...args);
 const togglePlaybackMode = () => appRustPlaybackRuntime.togglePlaybackMode();
-const { isSidebarCollapsed } = useSidebarCollapse();
-const { startWindowDrag } = useWindowDrag();
+const { isSidebarCollapsed } = useSidebarCollapse(builtinUI.layout);
 const {
   closeLyricsView,
-  finishLyricsEnter,
   hasOpenedLyrics,
   isLibraryVisible,
+  isLyricsDesktopTransparent,
   isLyricsOpen,
   isLyricsTransitioning,
   preloadLyricsView,
-  showLibraryAfterLyricsLeave,
   toggleLyricsView,
-} = useLyricsViewVisibility();
-const isLyricsDesktopTransparent = computed(() => {
-  const background = player.settings.lyricsBackground;
-  return isLyricsOpen.value && (
-    background.windowOpacity < 1
-    || (background.source === 'color' && background.opacity < 1)
-  );
-});
-useLyricsWindowTransparency(() => isLyricsDesktopTransparent.value);
-const isNativeWallpaperSceneSelected = computed(() => {
-  const background = player.settings.lyricsBackground;
-  return background.source === 'wallpaper'
-    && background.wallpaperProjectType === 'scene'
-    && Boolean(background.wallpaperProjectId);
-});
-const isLyricsSurfaceReady = computed(() => (
-  !isNativeWallpaperSceneSelected.value
-  || wallpaperEngineRuntime.value.phase === 'active'
-  || wallpaperEngineRuntime.value.phase === 'error'
-));
+} = useLyricsViewVisibility(builtinUI.lyricsPresentation, builtinUI.applicationContext);
 const {
   isAudioPlaying,
   playbackTime,
@@ -137,11 +107,8 @@ const requestPlaybackToggle = () => {
   togglePlaybackRequestId.value += 1;
 };
 const {
-  closeOnlineToast,
-  onlineToastMessage,
-  onlineToastVariant,
   showOnlineToast,
-} = useOnlineToast();
+} = useOnlineToast(builtinUI.notifications);
 usePlayerErrorToast({
   player,
   showToast: showOnlineToast,
@@ -151,18 +118,10 @@ const RUST_CROSSFADE_DURATION_MS = 3000;
 const {
   clearOnlineSearchError,
   isOnlineSearchOpen,
-  onlineSearchError,
   onlineSearchResults,
   resetOnlineSearchSnapshot,
-  setOnlineSearchError,
-  updateOnlineSearchSnapshot,
-} = useOnlineSearchSnapshotBridge();
-const {
-  appGridStyle,
-  isResizingLibraryPanel,
-  loadLibraryPanelWidth,
-  startLibraryPanelResize,
-} = useLibraryPanelResize();
+  captureOnlineSearchError,
+} = useOnlineSearchSnapshotBridge(builtinUI.discoverSearch);
 
 let getDefaultArtistName = () => null as string | null;
 const {
@@ -189,11 +148,7 @@ const {
   openSettingsView,
   openThemeView,
   selectArtist,
-  isSettingsOpen,
-} = useLibraryNavigation(() => getDefaultArtistName());
-providePluginNavigation(activeView, () => player.settings.enablePlugins, showOnlineToast, id => {
-  if (selectLyricsRenderer(id) && !isLyricsOpen.value) toggleLyricsView();
-}, () => { if (!isLyricsOpen.value) toggleLyricsView(); });
+} = useLibraryNavigation(() => getDefaultArtistName(), builtinUI.navigation);
 
 const {
   hasThemeBackground,
@@ -223,38 +178,27 @@ const {
 getDefaultArtistName = () => artistGroups.value[0]?.name ?? null;
 
 const {
-  addToPlaylistTrack,
   addTrackToPlaylist,
   chooseExistingPlaylistCover,
-  closeAddToPlaylistDialog,
   closeContextMenus,
-  closeCreatePlaylistDialog,
   confirmCreatePlaylist,
   deletePlaylist,
-  editingPlaylistId,
-  isPlaylistDialogOpen,
   choosePlaylistCover,
-  clearPlaylistCover,
-  newPlaylistCover,
-  closePlaylistCoverCropDialog,
-  isSavingPlaylistCoverCrop,
-  newPlaylistName,
   openAddToPlaylistDialog,
   openCreatePlaylistDialog,
-  openCreatePlaylistFromAddDialog,
   openPlaylistContextMenu,
   openTrackContextMenu,
   openTrackFolder,
-  playlistContextMenu,
-  playlistCoverCropImagePath,
   queueTrackLast,
   queueTrackNext,
   removeTrackFromActivePlaylist,
   savePlaylistCoverCrop,
   startRenamePlaylist,
-  trackContextMenu,
   tracksForPlaylist,
 } = usePlaylistActions({
+  trackInfo: builtinUI.trackInfo,
+  playlistDialogs: builtinUI.playlistDialogs,
+  contextMenus: builtinUI.contextMenus,
   activePlaylistId,
   onQueueSnapshot: (snapshot) => {
     handleRustQueueSnapshot(snapshot);
@@ -279,11 +223,14 @@ const {
   resumeDownloadItem,
   retryDownloadItem,
 } = useDownloadController({
+  downloads:builtinUI.downloads,
+  downloadsService:builtinUI.downloadsService,
   closeContextMenus,
   showToast: showOnlineToast,
 });
-const shouldShowDownloadsMenu = computed(() => player.settings.enablePlugins || downloadItems.value.length > 0);
-const { hasMusicSourcePlugin } = useMusicSourcePluginAvailability(computed(() => player.settings.enablePlugins));
+const { hasMusicSourcePlugin,hasNativeSources } = useMusicSourcePluginAvailability(builtinUI.sources, builtinUI.applicationContext);
+const sourcesEnabled=computed(()=>hasNativeSources.value);
+const shouldShowDownloadsMenu = computed(() => sourcesEnabled.value || downloadItems.value.length > 0);
 
 const {
   activeTrack,
@@ -302,15 +249,16 @@ const {
   shouldShowOnlineQuality,
 } = useActiveTrackState({
   currentSource: computed(() => player.currentSource),
-  isRemoteTrack,
 });
 
 useCurrentPlaybackCoverEvents({
   currentPlaybackTrack,
   player,
+  playbackService:builtinUI.playbackService,
 });
 
 useLyricsRendererPreload({
+  presentation: builtinUI.lyricsPresentation,
   activeTrack,
   hasMountedLyrics: hasOpenedLyrics,
   hydrateRendererSettings: hydrateLyricsRendererSettings,
@@ -327,7 +275,7 @@ const {
   returnToLocalLibrary,
 } = useContentNavigationActions({
   hasMusicSourcePlugin,
-  pluginsEnabled: computed(() => player.settings.enablePlugins),
+  sourcesEnabled: sourcesEnabled,
   onlineResolvingTrackKey,
   openDiscoverView,
   openFolder,
@@ -340,7 +288,7 @@ const {
 useNavigationAvailabilityGuards({
   activeView,
   hasMusicSourcePlugin,
-  pluginsEnabled: computed(() => player.settings.enablePlugins),
+  sourcesEnabled: sourcesEnabled,
   returnToLocalLibrary,
   shouldShowDownloadsMenu,
 });
@@ -404,8 +352,7 @@ const {
   onlinePlaybackQuality,
   onlinePlaybackQualityOptions,
 } = useOnlineQualityRefresh({
-  activePlaybackTrack: onlineActiveTrack,
-  activePluginTrack: onlineActivePluginTrack,
+  activePlaybackTrack: currentPlaybackTrack,
 });
 
 const {
@@ -415,19 +362,16 @@ const {
   player,
   playbackTime,
   rustPlaybackQueue,
-  onlineActiveTrack,
-  onlineActivePluginTrack,
-  onlinePlaybackSource,
+  currentPlaybackTrack,
   onlineResolvingTrackKey,
   onlinePlaybackQuality,
   onlinePlaybackQualityOptions,
   buildOnlinePlaybackQueue,
-  changeRustQueueTrackQuality: changeRustBackendQueueTrackQuality,
   clearOnlineSearchError,
   getOnlineTrackKey,
   handleRustQueueSnapshot,
   handlePlaybackFailure,
-  setOnlineSearchError,
+  captureOnlineSearchError,
   startRustPlaybackQueue,
 });
 
@@ -444,18 +388,15 @@ const {
 
 const {
   hideLyricsDock,
-  hoverLyricsDock,
-  isLyricsDockHidden,
   isLyricsDockManuallyHidden,
-  leaveLyricsDock,
   showLyricsDock,
-  shouldAutoHideLyricsDock,
 } = useLyricsDockAutoHide({
   activeTrack,
   autoHideEnabled: computed(() => player.settings.autoHideLyricsDock),
   isAudioPlaying,
   isLyricsOpen,
-});
+  rendererOwnsSurface: lyricsRendererOwnsSurface,
+}, builtinUI.playbackBar);
 
 const {
   activeLyricsViewStatus,
@@ -473,6 +414,8 @@ const {
   toggleDesktopLyrics,
   updateActiveTrackLyrics,
 } = usePlaybackLyricsRuntime({
+  sources:builtinUI.sources,
+  localLyricsSource: builtinUI.localLyricsSource,
   activeTrack,
   currentPlaybackTrack,
   getOnlineTrackKey,
@@ -502,7 +445,7 @@ const {
   onlineActivePluginTrack,
   onlineActiveTrack,
   playbackLyricFormats,
-  pluginsEnabled: computed(() => player.settings.enablePlugins),
+  sourcesEnabled: sourcesEnabled,
   trackMetadataEditingEnabled: computed(() => player.settings.enableTrackMetadataEdit),
   trackCoverEditingEnabled: computed(() => player.settings.enableTrackCoverEdit),
   trackDurationRefreshEnabled: computed(() => player.settings.enableTrackDurationRefresh),
@@ -515,19 +458,13 @@ const {
 const {
   changeTrackCover,
   chooseTrackCoverImage,
-  closeCoverCropDialog,
-  closeTrackMetadataDialog,
-  coverCropImagePath,
-  coverCropTrack,
-  isSavingCoverCrop,
-  isSavingTrackMetadata,
-  metadataEditingTrack,
   openTrackMetadataDialog,
   refreshLocalTrackDuration,
   saveCoverCrop,
   saveTrackMetadata,
-  trackMetadataError,
 } = useTrackMetadataDialog({
+  trackInfo: builtinUI.trackInfo,
+  dialogs: builtinUI.trackDialogs,
   canChangeTrackCover,
   canEditTrackMetadata,
   canRefreshTrackDuration,
@@ -592,32 +529,35 @@ const {
 const {
   handleTrayMenuAction,
   startDesktopLyricsActionListener,
-  startDesktopLyricsReadyListener,
   startDownloadEventListener,
   startRustQueueEventListener,
 } = useExternalPlaybackEventBridge({
-  togglePlaybackRequestId,
+  loadDownloadItems,
+  downloads:builtinUI.downloads,
+  downloadsService:builtinUI.downloadsService,
   broadcastCurrentDesktopLyricsState,
   handleDownloadQueueEvent,
   handleRustQueueSnapshot,
   openSettingsView,
-  playNextTrack,
-  playPreviousTrack,
-  seekToLyric,
 });
 
 
 
 useAppBootstrap({
+  applicationContext:builtinUI.applicationContextService,
+  libraryService:builtinUI.libraryService,
+  playbackService:builtinUI.playbackService,
   isAppReady,
+  builtinUIReady:builtinUI.ready,
+  applicationGeneration:builtinUI.sessionGeneration,
+  connectionStatus:builtinUI.connectionStatus,
   loadDownloadItems,
-  loadLibraryPanelWidth,
+  loadLibraryPanelWidth: builtinUI.loadLibraryPanelWidth,
   player,
   restoreRustPlaybackQueue,
   restoreSavedPlaybackSession,
   rustPlaybackQueue,
   startDesktopLyricsActionListener,
-  startDesktopLyricsReadyListener,
   startDownloadEventListener,
   startRustQueueEventListener,
 });
@@ -626,17 +566,14 @@ const {
   addScanFolder,
   cancelScanFolders,
   chooseFolder,
-  closeScanDialog,
   confirmScanFolders,
-  isCancelingScan,
-  isConfirmingScan,
-  isScanDialogOpen,
   openScanDialog,
   removeScanFolder,
-  scanFolders,
-  scanProgressText,
-  updateScanFolderChecked,
 } = useScanFolders({
+  onPlaybackSnapshot: handleRustQueueSnapshot,
+  dialogs: builtinUI.scanDialog,
+  library:builtinUI.library,
+  libraryService:builtinUI.libraryService,
   activeFolderPath,
   player,
 });
@@ -644,6 +581,9 @@ const {
 
 
 const { handleAppCloseRequest } = useTrayIntegration({
+  context: builtinUI.applicationContext,
+  startupFailed: () => builtinUI.failed.value,
+  layout: builtinUI.layout,
   handleTrayMenuAction,
   player,
 });
@@ -654,7 +594,6 @@ const appMenuSurfaceProps = computed<AppSidebarOutletProps>(() => ({
   activePlaylistId: activePlaylistId.value,
   activeView: activeView.value,
   collapsed: isSidebarCollapsed.value,
-  enablePlugins: player.settings.enablePlugins,
   hasMusicSourcePlugin: hasMusicSourcePlugin.value,
   isLibraryPanelMode: isLibraryPanelMode.value,
   playlists: player.playlists ?? [],
@@ -683,6 +622,7 @@ const appMenuSurfaceListeners: AppSidebarOutletListeners = {
 const { appMainContentListeners, appMainContentProps } = useAppMainContentSurfaceBindings({
   player,
   state: {
+    sourcesEnabled,
     activeArtistName,
     activeCollection,
     activeFolderPath,
@@ -690,7 +630,6 @@ const { appMainContentListeners, appMainContentProps } = useAppMainContentSurfac
     activePlaylistId,
     activeTrack,
     activeView,
-    appGridStyle,
     artistGroups,
     downloadedTrackKeys,
     isAudioPlaying,
@@ -698,7 +637,6 @@ const { appMainContentListeners, appMainContentProps } = useAppMainContentSurfac
     isLibraryVisible,
     isOnlineSearchOpen,
     isPreparingActiveTrack,
-    isResizingLibraryPanel,
     isSidebarCollapsed,
     libraryMeta,
     libraryTitle,
@@ -706,7 +644,6 @@ const { appMainContentListeners, appMainContentProps } = useAppMainContentSurfac
     localFolders,
     onlineActiveTrackKey,
     onlinePreparingTrackKey,
-    onlineSearchError,
     pendingDownloadTrackKeys,
     recentAddedTrackCount,
     shouldShowDownloadsMenu,
@@ -753,18 +690,11 @@ const { appMainContentListeners, appMainContentProps } = useAppMainContentSurfac
     selectArtist,
     selectTrack,
     showOnlineToast,
-    startLibraryPanelResize,
     toggleFavoriteForTrack,
-    updateOnlineSearchSnapshot,
   },
 });
 
-const { openSelectedLyrics } = useLyricsEntry({
-  renderer: activeLyricsRenderer,
-  config: activeLyricsRendererConfig,
-  toggleLyricsView,
-  notify: showOnlineToast,
-});
+const openSelectedLyrics = toggleLyricsView;
 
 const {
   lyricsViewListeners,
@@ -793,7 +723,6 @@ const {
     playbackTime,
     restorePlaybackRequestId,
     restorePlaybackTime,
-    rustPlaybackQueue,
     seekRequestId,
     seekTime,
     shouldShowActiveTrackDownload,
@@ -809,15 +738,12 @@ const {
     downloadActiveOnlineTrack,
     handlePlaybackFailure,
     hideLyricsDock,
-    hoverLyricsDock,
-    leaveLyricsDock,
     openDesktopLyrics,
     openSettingsView,
     toggleDesktopLyrics,
     playActiveTrack,
     playNextTrack,
     playPreviousTrack,
-    playQueueTrack,
     seekToLyric,
     showLyricsDock,
     showOnlineToast,
@@ -832,6 +758,12 @@ const {
   handleSeamlessAdvance: rustQueueSnapshotController.handleSeamlessAdvance,
 });
 
+usePlaybackQueueBridge(builtinUI.playbackQueue, () => ({
+  activeTrack: activeTrack.value, queueTracks: rustPlaybackQueue.value, isPlaying: isAudioPlaying.value,
+  isPreparingActiveTrack: isPreparingActiveTrack.value, locale: player.settings.locale,
+  showTrackCovers: player.settings.showTrackCovers, showTrackNumbers: player.settings.showTrackNumbers,
+}), playQueueTrack);
+
 const lyricsViewPropsWithPlayerDock = computed(() => ({
   ...lyricsViewProps.value,
   playerDockController: appPlayerSurfaceRef.value?.getController() ?? null,
@@ -839,64 +771,28 @@ const lyricsViewPropsWithPlayerDock = computed(() => ({
 
 const { appDialogsListeners, appDialogsProps } = useAppDialogsBindings({
   props: {
-    addToPlaylistTrack: () => addToPlaylistTrack.value,
-    coverCropImagePath: () => coverCropImagePath.value,
-    coverCropTrack: () => coverCropTrack.value,
-    editingPlaylistId: () => editingPlaylistId.value,
-    isCancelingScan: () => isCancelingScan.value,
-    isConfirmingScan: () => isConfirmingScan.value,
-    isPlaylistDialogOpen: () => isPlaylistDialogOpen.value,
-    isSavingCoverCrop: () => isSavingCoverCrop.value,
-    isSavingPlaylistCoverCrop: () => isSavingPlaylistCoverCrop.value,
-    isSavingTrackMetadata: () => isSavingTrackMetadata.value,
-    isScanDialogOpen: () => isScanDialogOpen.value,
     locale: () => player.settings.locale,
-    metadataEditingTrack: () => metadataEditingTrack.value,
-    newPlaylistCover: () => newPlaylistCover.value,
-    newPlaylistName: () => newPlaylistName.value,
-    playlistCoverCropImagePath: () => playlistCoverCropImagePath.value,
     playlists: () => player.playlists,
-    scanFolders: () => scanFolders.value,
-    scanProgressText: () => scanProgressText.value,
-    trackMetadataError: () => trackMetadataError.value,
     tracksForPlaylist: () => tracksForPlaylist,
   },
   listeners: {
     onAddScanFolder: addScanFolder,
     onAddTrackToPlaylist: addTrackToPlaylist,
     onCancelScanFolders: cancelScanFolders,
-    onChangePlaylistName: (value) => {
-      newPlaylistName.value = value;
-    },
     onChooseTrackCoverImage: chooseTrackCoverImage,
     onChoosePlaylistCover: choosePlaylistCover,
-    onClearPlaylistCover: clearPlaylistCover,
-    onCloseAddToPlaylistDialog: closeAddToPlaylistDialog,
-    onCloseCoverCropDialog: closeCoverCropDialog,
-    onCloseCreatePlaylistDialog: closeCreatePlaylistDialog,
-    onClosePlaylistCoverCropDialog: closePlaylistCoverCropDialog,
-    onCloseScanDialog: closeScanDialog,
-    onCloseTrackMetadataDialog: closeTrackMetadataDialog,
     onConfirmCreatePlaylist: confirmCreatePlaylist,
     onConfirmScanFolders: confirmScanFolders,
-    onOpenCreatePlaylistFromAddDialog: openCreatePlaylistFromAddDialog,
     onRemoveScanFolder: removeScanFolder,
     onSaveTrackMetadata: saveTrackMetadata,
     onSaveCoverCrop: saveCoverCrop,
     onSavePlaylistCoverCrop: savePlaylistCoverCrop,
-    onUpdateScanFolderChecked: updateScanFolderChecked,
-  } satisfies AppDialogsListeners,
+  } satisfies AppDialogsHostListeners,
 });
 
-const {
-  playlistContextMenuListeners,
-  playlistContextMenuProps,
-  trackContextMenuListeners,
-  trackContextMenuProps,
-} = useAppContextMenuBindings({
+const contextMenuBindings: AppContextMenuBindings = {
   playlist: {
     locale: () => player.settings.locale,
-    menu: () => playlistContextMenu.value,
     listeners: {
       onRename: startRenamePlaylist,
       onDelete: deletePlaylist,
@@ -910,7 +806,6 @@ const {
     isDownloaded: (menu) => isTrackDownloaded(menu.track),
     isFavorite: (menu) => player.isFavorite(menu.track),
     locale: () => player.settings.locale,
-    menu: () => trackContextMenu.value,
     listeners: {
       onQueueNext: queueTrackNextFromContext,
       onQueueLast: queueTrackLast,
@@ -924,82 +819,132 @@ const {
       onOpenFolder: openTrackFolder,
     } satisfies TrackContextMenuListeners,
   },
-});
+};
 
+const isBuiltinUIReady = builtinUI.ready;
+const hasBuiltinUIFailed = builtinUI.failed;
+const AppShellLayout = builtinUI.shell;
+const AppShellIdentity = builtinUI.shellIdentity;
+const AppMainContent = builtinUI.contentSurface;
+const monoConnection = builtinUI.connectionStatus;
+const connectionRecovering = computed(() => {
+  const current = monoConnection.value;
+  if (!current || hasBuiltinUIFailed.value) return false;
+  return current.state === 'reconnecting'
+    || current.state === 'connected' && current.generation !== undefined && current.generation > 1 && (builtinUI.sessionGeneration.value !== current.generation || !isAppReady.value);
+});
+const connectionRecoveryMessage = computed(() => monoConnection.value?.state === 'connected' ? '正在恢复 Mono 页面和业务状态…' : monoConnection.value?.message ?? '正在连接 Mono 服务…');
+function retryMonoConnection() { hostClient.reconnect?.(); }
 </script>
 
 <template>
-  <AppShellLayout
+  <div v-if="connectionRecovering" class="mono-connection-shield">
+    <div class="mono-connection-banner" role="status" aria-live="polite">
+      <span>{{ connectionRecoveryMessage }}</span>
+      <button v-if="monoConnection?.state === 'reconnecting'" type="button" @click="retryMonoConnection">立即重试</button>
+    </div>
+  </div>
+  <WindowControls
+    v-if="!isAppReady || !isBuiltinUIReady || hasBuiltinUIFailed"
+    class="startup-window-controls"
+    @request-close="handleAppCloseRequest"
+  />
+  <PluginUIRecovery v-if="hasBuiltinUIFailed" />
+  <PluginStartupOutlet v-else-if="!isAppReady || !isBuiltinUIReady" />
+  <PluginSurfaceBoundary :reset-key="AppShellIdentity">
+    <template #fallback>
+      <PluginUIRecovery />
+      <WindowControls class="startup-window-controls" @request-close="handleAppCloseRequest" />
+    </template>
+  <component
+    :is="AppShellLayout"
+    :key="AppShellIdentity[1]"
+    v-if="isBuiltinUIReady"
+    :ready="isAppReady"
     :has-theme-background="hasThemeBackground"
     :lyrics-desktop-transparent="isLyricsDesktopTransparent"
     :lyrics-open="isLyricsOpen"
     :lyrics-transitioning="isLyricsTransitioning"
-    :sidebar-collapsed="isSidebarCollapsed"
     @close-context-menus="closeContextMenus"
-    @start-window-drag="startWindowDrag"
+    @request-close="handleAppCloseRequest"
   >
     <template #overlays>
-      <WindowControls class="floating-window-controls" @request-close="handleAppCloseRequest" />
 
-      <AppStartupLoading v-if="!isAppReady" />
+      <template v-if="isAppReady">
+        <SlotOutlet name="settings.page" />
+        <SlotOutlet name="shell.overlay" :slot-props="{
+          dialogs: { props: appDialogsProps, listeners: appDialogsListeners },
+          menus: contextMenuBindings,
+        }" />
 
-      <template v-else>
-        <PluginPageDialog />
-
-        <SettingsDrawer :open="isSettingsOpen" @close="isSettingsOpen = false" />
-
-        <PlaylistContextMenu
-          v-if="playlistContextMenuProps"
-          v-bind="{ ...playlistContextMenuProps, ...playlistContextMenuListeners }"
+        <SlotOutlet name="lyrics.page"
+          :slot-props="{ ...lyricsViewPropsWithPlayerDock, ...lyricsViewListeners }"
         />
 
-        <TrackContextMenu
-          v-if="trackContextMenuProps"
-          v-bind="{ ...trackContextMenuProps, ...trackContextMenuListeners }"
-        />
 
-        <AppDialogs
-          v-bind="{ ...appDialogsProps, ...appDialogsListeners }"
-        />
-
-        <Transition name="lyrics-slide" @after-enter="finishLyricsEnter" @after-leave="showLibraryAfterLyricsLeave">
-          <LyricsView
-            v-if="activeTrack && hasOpenedLyrics"
-            v-show="isLyricsOpen && isLyricsSurfaceReady"
-            :class="{ 'lyrics-view-preloaded': !isLyricsOpen && !isLyricsTransitioning }"
-            v-bind="{ ...lyricsViewPropsWithPlayerDock, ...lyricsViewListeners }"
-          />
-        </Transition>
-
-        <LyricsDockHotZone
-          v-if="shouldAutoHideLyricsDock && !lyricsRendererOwnsSurface"
-          @hover="hoverLyricsDock"
-        />
-
-        <AppOnlineToast :message="onlineToastMessage" :variant="onlineToastVariant" @close="closeOnlineToast" />
       </template>
     </template>
 
     <template v-if="isAppReady" #menu>
-      <AppMenuSurface
-        :listeners="appMenuSurfaceListeners"
-        :props="appMenuSurfaceProps"
+      <SlotOutlet name="shell.navigation"
+        :slot-props="{ listeners: appMenuSurfaceListeners, props: appMenuSurfaceProps }"
       />
     </template>
 
     <template v-if="isAppReady" #content>
-      <AppMainContent
-        v-bind="{ ...appMainContentProps, ...appMainContentListeners }"
+      <PluginSurfaceBoundary :reset-key="AppMainContent" :available="!!AppMainContent">
+      <SlotOutlet name="shell.content"
+        :slot-props="{ ...appMainContentProps, ...appMainContentListeners }"
       />
+      </PluginSurfaceBoundary>
     </template>
 
     <template v-if="isAppReady" #dock>
-      <AppPlayerSurface
-        ref="appPlayerSurfaceRef"
-        :hidden="isLyricsDockHidden || (isLyricsOpen && lyricsRendererOwnsSurface)"
-        :listeners="playerDockListeners"
-        :props="playerDockProps"
+      <SlotOutlet name="player.bar"
+        :view-ref="bindPlayerSurface"
+        :slot-props="{ listeners: playerDockListeners, props: playerDockProps }"
       />
     </template>
-  </AppShellLayout>
+  </component>
+  </PluginSurfaceBoundary>
 </template>
+
+<style scoped>
+.startup-window-controls {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 10001;
+}
+.mono-connection-banner {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 10002;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  color: var(--smw-text-primary, #1d1d1f);
+  background: var(--smw-bg-panel, #fff);
+  border: 1px solid var(--smw-border, #d8e2ed);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  font-size: 13px;
+}
+.mono-connection-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  background: transparent;
+}
+.mono-connection-banner button {
+  padding: 4px 8px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--smw-border, #d8e2ed);
+  border-radius: 6px;
+  cursor: pointer;
+}
+</style>

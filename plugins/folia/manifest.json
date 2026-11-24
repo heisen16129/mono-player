@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.folia",
+  "name": "Folia 页面预览",
+  "version": "0.2.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": ["services.call", "playback.read", "playback.control"],
+  "modules": [{"id":"page","runtime":"isolated-web","entry":"index.html","required":true}]
+}

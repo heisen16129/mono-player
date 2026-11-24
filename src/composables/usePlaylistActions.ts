@@ -1,9 +1,12 @@
-import { ref, type Ref } from 'vue';
-import { open } from '@tauri-apps/plugin-dialog';
+import { useTrackCoverService } from './useTrackCoverService';
+import { onScopeDispose, type Ref, type ShallowRef } from 'vue';
+import type { AppContextMenusService } from '../types/appContextMenus';
+import type { AppPlaylistDialogsService } from '../types/appDialogs';
+import type { TrackInfoService } from '../../packages/plugin-contracts/src/track-info';
+
 import { useContextMenus } from './useContextMenus';
 import { usePlaylistDialogs } from './usePlaylistDialogs';
-import { appendRustBackendQueue, insertRustBackendQueueNext, type RustQueueSnapshot } from '../services/playerBackend';
-import { cropCoverImage, isTauriRuntime, openTrackInFolder } from '../services/music';
+import type {RustQueueSnapshot} from '../services/playerBackend';
 import type { usePlayerStore } from '../stores/player';
 import type { Track, UserPlaylist } from '../types/music';
 import { getErrorMessage } from '../utils/error';
@@ -12,26 +15,33 @@ import { filePathToArtworkUrl } from '../utils/artwork';
 type PlayerStore = ReturnType<typeof usePlayerStore>;
 
 interface PlaylistActionsOptions {
+  trackInfo: ShallowRef<TrackInfoService | undefined>;
+  playlistDialogs: ShallowRef<AppPlaylistDialogsService | undefined>;
+  contextMenus: ShallowRef<AppContextMenusService | undefined>;
   activePlaylistId: Ref<string | null>;
   onQueueSnapshot?: (snapshot: RustQueueSnapshot) => void;
   openLibraryView: () => void;
   player: PlayerStore;
 }
 
-export function usePlaylistActions({ activePlaylistId, onQueueSnapshot, openLibraryView, player }: PlaylistActionsOptions) {
+export function usePlaylistActions({ trackInfo, playlistDialogs, contextMenus, activePlaylistId, onQueueSnapshot, openLibraryView, player }: PlaylistActionsOptions) {
+  const { cropCoverImage, openTrackInFolder } = useTrackCoverService(trackInfo);
   const {
     addToPlaylistTrack,
     closeAddToPlaylistDialog,
-    closeCreatePlaylistDialog: closeCreatePlaylistDialogState,
+    closeCreatePlaylistDialog,
+    closePlaylistCoverCropDialog,
     editingPlaylistId,
     isPlaylistDialogOpen,
     newPlaylistCover,
     newPlaylistName,
+    playlistCoverCropImagePath,
+    isSavingPlaylistCoverCrop,
     openAddToPlaylistDialog: openAddToPlaylistDialogState,
     openCreatePlaylistDialog: openCreatePlaylistDialogState,
     openCreatePlaylistFromAddDialog,
     openRenamePlaylistDialog,
-  } = usePlaylistDialogs();
+  } = usePlaylistDialogs(playlistDialogs);
   const {
     closeContextMenus,
     closePlaylistContextMenu,
@@ -40,10 +50,20 @@ export function usePlaylistActions({ activePlaylistId, onQueueSnapshot, openLibr
     openTrackContextMenu,
     playlistContextMenu,
     trackContextMenu,
-  } = useContextMenus();
-  const playlistCoverCropImagePath = ref('');
-  const playlistCoverCropTargetId = ref<string | null>(null);
-  const isSavingPlaylistCoverCrop = ref(false);
+  } = useContextMenus(contextMenus);
+  let active = true;
+  onScopeDispose(() => { active = false; });
+  function captureDialog() {
+    const provider = playlistDialogs.value, snapshot = provider?.getSnapshot();
+    return { provider, snapshot, current: () => {
+      if(!active || !provider || playlistDialogs.value!==provider || !snapshot)return false;
+      const next=provider.getSnapshot();
+      return next.session===snapshot.session && next.isPlaylistDialogOpen===snapshot.isPlaylistDialogOpen
+        && next.editingPlaylistId===snapshot.editingPlaylistId && next.newPlaylistName===snapshot.newPlaylistName
+        && next.newPlaylistCover===snapshot.newPlaylistCover && next.addToPlaylistTrack===snapshot.addToPlaylistTrack
+        && next.isSavingPlaylistCoverCrop===snapshot.isSavingPlaylistCoverCrop;
+    } };
+  }
 
   function tracksForPlaylist(playlist: UserPlaylist) {
     return playlist.tracks ?? [];
@@ -54,27 +74,22 @@ export function usePlaylistActions({ activePlaylistId, onQueueSnapshot, openLibr
     openCreatePlaylistDialogState();
   }
 
-  function closeCreatePlaylistDialog() {
-    if (isSavingPlaylistCoverCrop.value) return;
-    playlistCoverCropImagePath.value = '';
-    playlistCoverCropTargetId.value = null;
-    closeCreatePlaylistDialogState();
-  }
-
   async function confirmCreatePlaylist() {
-    const name = newPlaylistName.value.trim();
+    const { snapshot, current } = captureDialog();
+    if (!current() || !snapshot?.isPlaylistDialogOpen || snapshot.isSavingPlaylistCoverCrop) return;
+    const name = snapshot.newPlaylistName.trim();
     if (!name) return;
 
-    if (editingPlaylistId.value) {
-      if (!await player.renamePlaylist(editingPlaylistId.value, name)) {
+    if (snapshot.editingPlaylistId) {
+      if (!await player.renamePlaylist(snapshot.editingPlaylistId, name) || !current()) {
         return;
       }
       closeCreatePlaylistDialog();
       return;
     }
 
-    const playlistTracks = addToPlaylistTrack.value ? [addToPlaylistTrack.value] : [];
-    if (!await player.createPlaylist(name, playlistTracks, newPlaylistCover.value)) {
+    const playlistTracks = snapshot.addToPlaylistTrack ? [snapshot.addToPlaylistTrack] : [];
+    if (!await player.createPlaylist(name, playlistTracks, snapshot.newPlaylistCover) || !current()) {
       return;
     }
     closeCreatePlaylistDialog();
@@ -86,62 +101,35 @@ export function usePlaylistActions({ activePlaylistId, onQueueSnapshot, openLibr
     closeTrackContextMenu();
   }
 
-  async function choosePlaylistCover() {
-    try {
-      const selected = await open({
-        multiple: false,
-        directory: false,
-        filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'bmp', 'webp'] }],
-      });
-      if (typeof selected !== 'string') return;
-
-      playlistCoverCropImagePath.value = selected;
-      playlistCoverCropTargetId.value = null;
-    } catch (error) {
-      player.error = getErrorMessage(error);
-    }
+  function chooseCover(targetId: string | null) {
+    const provider = playlistDialogs.value;
+    if (!active || !provider) return;
+    const cover = targetId === null ? provider.getSnapshot().newPlaylistCover : player.playlists.find(item => item.id === targetId)?.cover;
+    provider.openCrop?.(cover ?? '', targetId);
   }
 
-  async function chooseExistingPlaylistCover(playlistId: string) {
-    try {
-      const selected = await open({
-        multiple: false,
-        directory: false,
-        filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'bmp', 'webp'] }],
-      });
-      if (typeof selected !== 'string') return;
-
-      playlistCoverCropImagePath.value = selected;
-      playlistCoverCropTargetId.value = playlistId;
-    } catch (error) {
-      player.error = getErrorMessage(error);
-    }
-  }
-
-  function closePlaylistCoverCropDialog() {
-    if (isSavingPlaylistCoverCrop.value) return;
-    playlistCoverCropImagePath.value = '';
-    playlistCoverCropTargetId.value = null;
-  }
+  const choosePlaylistCover = () => chooseCover(null);
+  const chooseExistingPlaylistCover = (playlistId: string) => chooseCover(playlistId);
 
   async function savePlaylistCoverCrop(payload: { x: number; y: number; size: number; imageDataUrl?: string }) {
-    if (!playlistCoverCropImagePath.value) return;
-
-    isSavingPlaylistCoverCrop.value = true;
+    const provider = playlistDialogs.value;
+    if (!active || !provider) return;
+    const operation = provider.beginCropSave();
+    if (!operation) return;
+    const current = () => active && playlistDialogs.value === provider && provider.isCropSaveCurrent(operation);
     try {
-      const cropped = await cropCoverImage({ imagePath: playlistCoverCropImagePath.value, ...payload });
+      if (!current()) return;
+      const cropped = await cropCoverImage({ imagePath: operation.imagePath, ...payload });
+      if (!current()) return;
       const cover = filePathToArtworkUrl(cropped.path);
-      if (playlistCoverCropTargetId.value) {
-        if (!await player.updatePlaylistCover(playlistCoverCropTargetId.value, cover)) return;
-      } else {
-        newPlaylistCover.value = cover;
+      if (operation.targetId !== null) {
+        if (!await player.updatePlaylistCover(operation.targetId, cover) || !current()) return;
       }
-      playlistCoverCropImagePath.value = '';
-      playlistCoverCropTargetId.value = null;
+      provider.completeCropSave(operation, cover);
     } catch (error) {
-      player.error = getErrorMessage(error);
+      if (current()) player.error = getErrorMessage(error);
     } finally {
-      isSavingPlaylistCoverCrop.value = false;
+      provider.endCropSave(operation);
     }
   }
 
@@ -165,7 +153,7 @@ export function usePlaylistActions({ activePlaylistId, onQueueSnapshot, openLibr
   async function queueTrackNext(track: Track) {
     if (track.path) {
       try {
-        onQueueSnapshot?.(await insertRustBackendQueueNext(track));
+        onQueueSnapshot?.(await player.requirePlayback().insertNext(track));
       } catch (err) {
         player.error = getErrorMessage(err);
       }
@@ -176,7 +164,7 @@ export function usePlaylistActions({ activePlaylistId, onQueueSnapshot, openLibr
   async function queueTrackLast(track: Track) {
     if (track.path) {
       try {
-        onQueueSnapshot?.(await appendRustBackendQueue(track));
+        onQueueSnapshot?.(await player.requirePlayback().append(track));
       } catch (err) {
         player.error = getErrorMessage(err);
       }
@@ -185,7 +173,10 @@ export function usePlaylistActions({ activePlaylistId, onQueueSnapshot, openLibr
   }
 
   async function addTrackToPlaylist(track: Track, playlist: UserPlaylist) {
+    const { current } = captureDialog();
+    if (!current()) return;
     if (!await player.addTrackToPlaylist(track, playlist.id)) return;
+    if (!current()) return;
     closeTrackContextMenu();
     closeAddToPlaylistDialog();
   }
@@ -201,7 +192,7 @@ export function usePlaylistActions({ activePlaylistId, onQueueSnapshot, openLibr
   }
 
   async function openTrackFolder(track: Track) {
-    if (!track.path || !isTauriRuntime()) {
+    if (!track.path || !trackInfo.value) {
       closeTrackContextMenu();
       return;
     }

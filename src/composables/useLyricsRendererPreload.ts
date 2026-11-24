@@ -1,71 +1,34 @@
-import { onBeforeUnmount, watch, type Ref } from 'vue';
+import { onScopeDispose, watch, type Ref } from 'vue';
 import type { Track } from '../types/music';
+import type { LyricsPresentation } from '../../packages/plugin-contracts/src/lyrics-presentation';
 
 interface UseLyricsRendererPreloadOptions {
   activeTrack: Readonly<Ref<Track | null | undefined>>;
   hasMountedLyrics: Readonly<Ref<boolean>>;
   hydrateRendererSettings: () => Promise<void>;
   isAppReady: Readonly<Ref<boolean>>;
+  presentation: Readonly<Ref<LyricsPresentation | undefined>>;
   mountLyrics: () => void;
 }
 
 const PRELOAD_DELAY_MS = 400;
 
-export function useLyricsRendererPreload({
-  activeTrack,
-  hasMountedLyrics,
-  hydrateRendererSettings,
-  isAppReady,
-  mountLyrics,
-}: UseLyricsRendererPreloadOptions) {
-  let preloadTimer: ReturnType<typeof setTimeout> | null = null;
-  let isPreparingPreload = false;
-
-  function clearPreloadTimer() {
-    if (preloadTimer === null) return;
-    clearTimeout(preloadTimer);
-    preloadTimer = null;
-  }
-
-  async function preparePreload() {
-    if (
-      isPreparingPreload
-      || preloadTimer !== null
-      || !isAppReady.value
-      || !activeTrack.value
-      || hasMountedLyrics.value
-    ) return;
-
-    isPreparingPreload = true;
-    try {
-      try {
-        await hydrateRendererSettings();
-      } catch (error) {
-        console.warn('[LyricsRenderer] preload settings hydration failed', error);
-      }
-      if (!isAppReady.value || !activeTrack.value || hasMountedLyrics.value) return;
-      preloadTimer = setTimeout(() => {
-        preloadTimer = null;
-        if (isAppReady.value && activeTrack.value && !hasMountedLyrics.value) {
-          mountLyrics();
-        }
-      }, PRELOAD_DELAY_MS);
-    } finally {
-      isPreparingPreload = false;
-    }
-  }
-
-  watch(
-    [isAppReady, activeTrack, hasMountedLyrics],
-    () => {
-      if (hasMountedLyrics.value || !activeTrack.value) {
-        clearPreloadTimer();
-        return;
-      }
-      void preparePreload();
-    },
-    { immediate: true },
-  );
-
-  onBeforeUnmount(clearPreloadTimer);
+export function useLyricsRendererPreload(options: UseLyricsRendererPreloadOptions) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let active = true, generation = 0;
+  function clearTimer() { if (timer !== undefined) clearTimeout(timer); timer = undefined; }
+  const stop = watch([options.isAppReady, options.activeTrack, options.hasMountedLyrics, options.presentation], () => {
+    const epoch = ++generation, provider = options.presentation.value;
+    clearTimer();
+    const current = () => active && epoch === generation && !!provider && options.presentation.value === provider
+      && options.isAppReady.value && !!options.activeTrack.value && !options.hasMountedLyrics.value;
+    if (!current()) return;
+    void (async () => {
+      try { await options.hydrateRendererSettings(); }
+      catch (error) { if (current()) console.warn('[LyricsRenderer] preload settings hydration failed', error); }
+      if (!current()) return;
+      timer = setTimeout(() => { timer = undefined; if (current()) options.mountLyrics(); }, PRELOAD_DELAY_MS);
+    })();
+  }, { immediate: true });
+  onScopeDispose(() => { active = false; generation++; clearTimer(); stop(); });
 }

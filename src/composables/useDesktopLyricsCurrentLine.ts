@@ -24,15 +24,15 @@ export function useDesktopLyricsCurrentLine({ activeTrack, currentTime, isLoadin
 
   const currentLyric = computed(() => {
     if (activeLyricIndex.value < 0) {
-      if (isLoading.value) return 'Loading lyrics';
+      if (isLoading.value) return '';
       if (activeTrack.value) return activeTrack.value.title;
-      return 'Mono Player';
+      return '';
     }
 
-    return lyricLines.value[activeLyricIndex.value]?.text ?? activeTrack.value?.title ?? 'Mono Player';
+    return lyricLines.value[activeLyricIndex.value]?.text ?? activeTrack.value?.title ?? '';
   });
 
-  const currentTitle = computed(() => activeTrack.value?.title?.trim() || 'Mono Player');
+  const currentTitle = computed(() => activeTrack.value?.title?.trim() || '');
 
   return {
     currentLyric,

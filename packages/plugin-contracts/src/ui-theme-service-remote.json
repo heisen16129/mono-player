@@ -1,0 +1,296 @@
+{
+  "serviceId": "mono.ui-theme-service",
+  "version": "1.0.0",
+  "methods": {
+    "listThemes": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "saveCustomTheme": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "type": "object"
+          },
+          "activate": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "theme",
+          "activate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "deleteCustomTheme": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "selectTheme": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "writeStartupBackground": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "readAppearance": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "properties": {
+              "--smw-bg-panel": {
+                "type": "string"
+              },
+              "--smw-bg-input": {
+                "type": "string"
+              },
+              "--smw-bg-workspace": {
+                "type": "string"
+              },
+              "--smw-border": {
+                "type": "string"
+              },
+              "--smw-border-soft": {
+                "type": "string"
+              },
+              "--smw-text-primary": {
+                "type": "string"
+              },
+              "--smw-text-body": {
+                "type": "string"
+              },
+              "--smw-text-secondary": {
+                "type": "string"
+              },
+              "--smw-button-primary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "--smw-bg-panel",
+              "--smw-bg-input",
+              "--smw-bg-workspace",
+              "--smw-border",
+              "--smw-border-soft",
+              "--smw-text-primary",
+              "--smw-text-body",
+              "--smw-text-secondary",
+              "--smw-button-primary"
+            ],
+            "additionalProperties": false
+          },
+          "colorScheme": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "properties",
+          "colorScheme",
+          "revision"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "publishAppearance": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "appearance": {
+            "type": "object",
+            "properties": {
+              "properties": {
+                "type": "object",
+                "properties": {
+                  "--smw-bg-panel": {
+                    "type": "string"
+                  },
+                  "--smw-bg-input": {
+                    "type": "string"
+                  },
+                  "--smw-bg-workspace": {
+                    "type": "string"
+                  },
+                  "--smw-border": {
+                    "type": "string"
+                  },
+                  "--smw-border-soft": {
+                    "type": "string"
+                  },
+                  "--smw-text-primary": {
+                    "type": "string"
+                  },
+                  "--smw-text-body": {
+                    "type": "string"
+                  },
+                  "--smw-text-secondary": {
+                    "type": "string"
+                  },
+                  "--smw-button-primary": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "--smw-bg-panel",
+                  "--smw-bg-input",
+                  "--smw-bg-workspace",
+                  "--smw-border",
+                  "--smw-border-soft",
+                  "--smw-text-primary",
+                  "--smw-text-body",
+                  "--smw-text-secondary",
+                  "--smw-button-primary"
+                ],
+                "additionalProperties": false
+              },
+              "colorScheme": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "properties",
+              "colorScheme"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "appearance"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    }
+  },
+  "events": {
+    "changed": {
+      "type": "null"
+    },
+    "appearanceChanged": {
+      "type": "object",
+      "properties": {
+        "properties": {
+          "type": "object",
+          "properties": {
+            "--smw-bg-panel": {
+              "type": "string"
+            },
+            "--smw-bg-input": {
+              "type": "string"
+            },
+            "--smw-bg-workspace": {
+              "type": "string"
+            },
+            "--smw-border": {
+              "type": "string"
+            },
+            "--smw-border-soft": {
+              "type": "string"
+            },
+            "--smw-text-primary": {
+              "type": "string"
+            },
+            "--smw-text-body": {
+              "type": "string"
+            },
+            "--smw-text-secondary": {
+              "type": "string"
+            },
+            "--smw-button-primary": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "--smw-bg-panel",
+            "--smw-bg-input",
+            "--smw-bg-workspace",
+            "--smw-border",
+            "--smw-border-soft",
+            "--smw-text-primary",
+            "--smw-text-body",
+            "--smw-text-secondary",
+            "--smw-button-primary"
+          ],
+          "additionalProperties": false
+        },
+        "colorScheme": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "properties",
+        "colorScheme",
+        "revision"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

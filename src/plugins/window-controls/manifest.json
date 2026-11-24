@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.window-controls",
+  "name": "窗口控制",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [
+    {
+      "id": "ui",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

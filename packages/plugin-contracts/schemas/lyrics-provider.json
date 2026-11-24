@@ -1,0 +1,173 @@
+{
+  "search": {
+    "input": {
+      "type": "object",
+      "required": [
+        "keyword",
+        "limit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "keyword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 512
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": [
+        "tracks",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "artists",
+              "album",
+              "duration"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 1024
+              },
+              "artists": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              },
+              "album": {
+                "type": "string",
+                "maxLength": 1024
+              },
+              "duration": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 9007199254740.99
+              },
+              "artwork": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4096
+              },
+              "detail": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 512
+        }
+      }
+    }
+  },
+  "resolve": {
+    "output": {
+      "type": ["object", "null"],
+      "required": [
+        "lyrics",
+        "defaultFormat"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "defaultFormat": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16
+        },
+        "lyrics": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": [
+              "format",
+              "content"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              },
+              "content": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12288
+              }
+            }
+          }
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": [
+        "trackId"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "trackId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "detail": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        }
+      }
+    }
+  }
+}

@@ -1,36 +1,35 @@
 import { computed, ref, type ComputedRef } from 'vue';
-import { usableArtworkDisplaySrc } from '../utils/artwork';
-
-const failedArtworkUrls = new Set<string>();
+import { useArtworkResource } from './useArtworkResource';
 
 export function useLyricsCover(options: {
   activeArtwork: ComputedRef<string | null | undefined>;
   coverVersion: ComputedRef<number | null | undefined>;
+  trackId?: ComputedRef<number | undefined>;
 }) {
-  const coverUrl = ref('');
+  const artwork = ref<string | null | undefined>(options.activeArtwork.value);
+  const resource = useArtworkResource(() => artwork.value, () => options.coverVersion.value, () => options.trackId?.value);
+  const coverUrl = resource.url;
   const displayCoverUrl = computed(() => coverUrl.value);
   const backgroundCoverUrl = computed(() => coverUrl.value);
 
   function clearCoverState() {
-    coverUrl.value = '';
+    artwork.value = null;
   }
 
   function setArtworkCover(artwork: string) {
-    coverUrl.value = usableArtworkDisplaySrc(artwork, failedArtworkUrls, options.coverVersion.value);
+    prepareTrackCover(artwork);
   }
 
-  function prepareTrackCover(artwork: string | null | undefined = options.activeArtwork.value) {
-    coverUrl.value = usableArtworkDisplaySrc(artwork, failedArtworkUrls, options.coverVersion.value);
+  function prepareTrackCover(value: string | null | undefined = options.activeArtwork.value) {
+    artwork.value = value;
   }
 
   function clearLyricsCoverCache() {
-    coverUrl.value = '';
-    failedArtworkUrls.clear();
+    artwork.value = null;
   }
 
   function handleCoverError() {
-    if (coverUrl.value) failedArtworkUrls.add(coverUrl.value);
-    coverUrl.value = '';
+    resource.fail();
   }
 
   return {

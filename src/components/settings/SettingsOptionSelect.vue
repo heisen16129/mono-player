@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { settingsText } from '../../plugins/ui-language/settingsText';
 import { onBeforeUnmount, ref, useId } from 'vue';
 import { Check } from '@lucide/vue';
 
 const props = defineProps<{
   options: { id: string; name: string; isDefault?: boolean }[];
   label: string;
-  locale: string;
+  locale: import('../../types/music').Locale;
   value: string;
 }>();
 const emit = defineEmits<{ change: [value: string] }>();
@@ -74,7 +75,7 @@ onBeforeUnmount(close);
   </button>
   <div :id="menuId" ref="menu" class="device-menu" popover="auto" role="menu" :aria-label="label" @toggle="onToggle" @keydown="keydown" @pointerdown.stop>
     <button v-for="option in options" :key="option.id" class="device-option" :class="{ selected: value === option.id }" type="button" role="menuitemradio" :aria-checked="value === option.id" @click="select(option.id)">
-      <span>{{ option.name }}<small v-if="option.isDefault">{{ locale === 'en-US' ? 'Default' : '默认设备' }}</small></span>
+      <span>{{ option.name }}<small v-if="option.isDefault">{{ settingsText('system.default') }}</small></span>
       <Check v-if="value === option.id" :size="14" aria-hidden="true" />
     </button>
   </div>

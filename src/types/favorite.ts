@@ -1,12 +1,1 @@
-import type { Track, TrackStatistics } from './music';
-
-export interface Favorite {
-  id: number;
-  identityKey: string;
-  track: Track;
-}
-
-export interface FavoriteList {
-  items: Favorite[];
-  statistics: TrackStatistics;
-}
+export type {LibraryFavorite as Favorite,FavoriteList} from '../../packages/plugin-contracts/src/library';

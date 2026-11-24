@@ -1,0 +1,26 @@
+{
+  "name": "应用通知",
+  "id": "mono.notifications",
+  "minHostVersion": "0.1.0",
+  "modules": [
+    {
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "requires": [
+        { "serviceId": "mono.timer", "version": "^1.0.0" },
+        {
+          "version": "^1.0.0",
+          "serviceId": "mono.slots"
+        }
+      ],
+      "id": "overlay",
+      "provides": [{ "serviceId": "mono.notifications", "version": "1.0.0" }]
+    }
+  ],
+  "version": "1.0.0",
+  "permissions": [],
+  "dataVersion": 1,
+  "schemaVersion": 1,
+  "apiVersion": 2
+}

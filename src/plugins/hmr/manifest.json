@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.hmr",
+  "name": "插件热重载",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call",
+    "services.subscribe"
+  ],
+  "modules": [
+    {
+      "id": "host",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.gateway",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.plugin-manager-service",
+          "version": "^1.0.0"
+        }
+      ],
+      "provides": [
+        {
+          "serviceId": "mono.hmr",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}

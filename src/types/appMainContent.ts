@@ -1,8 +1,6 @@
-import type { StyleValue } from 'vue';
 import type { AppView, LibraryCollection, LibraryFilter } from '../composables/useLibraryNavigation';
 import type { ArtistGroup, LocalFolderItem } from './library';
 import type { DownloadItem, Track, UserPlaylist } from './music';
-import type { OnlineSearchSnapshot } from './onlineSearch';
 import type { PluginSearchTrack } from './plugin';
 
 export interface AppMainContentProps {
@@ -13,17 +11,14 @@ export interface AppMainContentProps {
   activePlaylistId: string | null;
   activeTrack: Track | null;
   activeView: AppView;
-  appGridStyle: StyleValue;
   artistGroups: ArtistGroup[];
   downloadedTrackKeys: string[];
-  enablePlugins: boolean;
   favoriteTrackIds: number[];
   isAudioPlaying: boolean;
   isLibraryPanelMode: boolean;
   isLibraryVisible: boolean;
   isOnlineSearchOpen: boolean;
   isPreparingActiveTrack: boolean;
-  isResizingLibraryPanel: boolean;
   isSidebarCollapsed: boolean;
   libraryMeta: { count: number; minutes: number; totalSeconds: number };
   libraryTitle: string;
@@ -31,7 +26,6 @@ export interface AppMainContentProps {
   localFolders: LocalFolderItem[];
   onlineActiveTrackKey: string | null;
   onlinePreparingTrackKey: string | null;
-  onlineSearchError: string | null;
   pendingDownloadTrackKeys: string[];
   playerError: string | null;
   playerQuery: string;
@@ -52,7 +46,6 @@ export interface AppMainContentEmits {
   downloadTrack: [track: Track];
   notify: [message: string, variant?: 'success' | 'error'];
   onlineSearchStarted: [];
-  onlineSearchUpdated: [snapshot: OnlineSearchSnapshot];
   openArtistFromTrack: [artistName: string];
   openArtistsView: [];
   openDiscoverMusicView: [];
@@ -84,7 +77,6 @@ export interface AppMainContentEmits {
   returnToLocalLibrary: [];
   selectArtist: [artistName: string];
   selectTrack: [track: Track];
-  startLibraryPanelResize: [event: PointerEvent];
   toggleFavoriteForTrack: [track: Track];
   toggleSidebarCollapsed: [];
   updatePlayerQuery: [value: string];
@@ -129,10 +121,8 @@ export interface AppMainContentListeners {
   onResumeDownloadItem: (...args: AppMainContentEmits['resumeDownloadItem']) => void;
   onReturnToLocalLibrary: () => void;
   onOnlineSearchStarted: () => void;
-  onOnlineSearchUpdated: (...args: AppMainContentEmits['onlineSearchUpdated']) => void;
   onSelectArtist: (...args: AppMainContentEmits['selectArtist']) => void;
   onSelectTrack: (...args: AppMainContentEmits['selectTrack']) => void;
-  onStartLibraryPanelResize: (...args: AppMainContentEmits['startLibraryPanelResize']) => void;
   onToggleFavoriteForTrack: (...args: AppMainContentEmits['toggleFavoriteForTrack']) => void;
   onToggleSidebarCollapsed: () => void;
   onUpdatePlayerQuery: (...args: AppMainContentEmits['updatePlayerQuery']) => void;

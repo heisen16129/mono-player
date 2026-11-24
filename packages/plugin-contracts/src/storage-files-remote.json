@@ -1,0 +1,411 @@
+{
+  "serviceId": "mono.file-storage-access",
+  "version": "1.0.0",
+  "methods": {
+    "openResource": {
+      "input": { "type": "object", "properties": { "id": { "type": "string", "minLength": 36, "maxLength": 36 } }, "required": ["id"], "additionalProperties": false },
+      "output": { "type": "object", "properties": { "id": { "type": "string", "minLength": 36, "maxLength": 36 }, "url": { "type": "string", "minLength": 1, "maxLength": 256 } }, "required": ["id", "url"], "additionalProperties": false }
+    },
+    "closeResource": {
+      "input": { "type": "object", "properties": { "id": { "type": "string", "minLength": 36, "maxLength": 36 } }, "required": ["id"], "additionalProperties": false },
+      "output": { "type": "boolean" }
+    },
+    "begin": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string",
+            "enum": [
+              "music",
+              "covers",
+              "cache",
+              "logs"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1073741824
+          }
+        },
+        "required": [
+          "area",
+          "name",
+          "size"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "uploadId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "writeChunk": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1073741824
+          },
+          "dataBase64": {
+            "type": "string",
+            "maxLength": 43692
+          }
+        },
+        "required": [
+          "uploadId",
+          "offset",
+          "dataBase64"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "written": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1073741824
+          }
+        },
+        "required": [
+          "written"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "commit": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "uploadId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "area": {
+            "type": "string",
+            "enum": [
+              "music",
+              "covers",
+              "cache",
+              "logs"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1073741824
+          }
+        },
+        "required": [
+          "id",
+          "area",
+          "name",
+          "size"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "abort": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "uploadId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "stat": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string",
+            "enum": [
+              "music",
+              "covers",
+              "cache",
+              "logs"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "area",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "area": {
+            "type": "string",
+            "enum": [
+              "music",
+              "covers",
+              "cache",
+              "logs"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1073741824
+          }
+        },
+        "required": [
+          "id",
+          "area",
+          "name",
+          "size"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "readChunk": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string",
+            "enum": [
+              "music",
+              "covers",
+              "cache",
+              "logs"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1073741824
+          },
+          "maxBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32768
+          }
+        },
+        "required": [
+          "area",
+          "id",
+          "offset",
+          "maxBytes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "dataBase64": {
+            "type": "string",
+            "maxLength": 43692
+          },
+          "nextOffset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1073741824
+          },
+          "eof": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dataBase64",
+          "nextOffset",
+          "eof"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "list": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string",
+            "enum": [
+              "music",
+              "covers",
+              "cache",
+              "logs"
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "area",
+          "offset",
+          "limit"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 36,
+                  "maxLength": 36
+                },
+                "area": {
+                  "type": "string",
+                  "enum": [
+                    "music",
+                    "covers",
+                    "cache",
+                    "logs"
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1073741824
+                }
+              },
+              "required": [
+                "id",
+                "area",
+                "name",
+                "size"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "files",
+          "total"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "delete": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string",
+            "enum": [
+              "music",
+              "covers",
+              "cache",
+              "logs"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "area",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+export type ConfigValue = boolean | string | number;
+export type ConfigValues = Record<string,ConfigValue>;
+export type ConfigField =
+  | {type:'boolean';title:string;default:boolean}
+  | {type:'string';title:string;default:string;maxLength?:number;enum?:string[];secret?:boolean}
+  | {type:'number';title:string;default:number;minimum?:number;maximum?:number};
+export interface PluginConfigSchema { fields:Record<string,ConfigField> }
+export interface ConfigSnapshot<T extends ConfigValues = ConfigValues> {
+  packageRevision:string;
+  revision:number;
+  value:T;
+  valid:boolean;
+}

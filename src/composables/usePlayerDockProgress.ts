@@ -1,5 +1,5 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue';
-import { seekRustBackend } from '../services/playerBackend';
+import { usePlayerStore } from '../stores/player';
 import type { Track } from '../types/music';
 import { formatDuration } from '../utils/format';
 
@@ -27,6 +27,7 @@ export function usePlayerDockProgress({
   onRequestInitialPlayback,
   onTimeChange,
 }: PlayerDockProgressOptions) {
+  const player = usePlayerStore();
   const currentTime = ref(0);
   const isScrubbingProgress = ref(false);
   let smoothProgressFrame = 0;
@@ -171,7 +172,7 @@ export function usePlayerDockProgress({
     if (!rustBackendActive.value) return;
 
     try {
-      await seekRustBackend(seekTime);
+      await player.requirePlayback().seek(seekTime);
       setPlaybackTime(seekTime, false);
       if (isPlaying.value) {
         startSmoothProgress();
@@ -192,7 +193,7 @@ export function usePlayerDockProgress({
 
     try {
       beginPendingSeek(seconds);
-      await seekRustBackend(seconds);
+      await player.requirePlayback().seek(seconds);
       setPlaybackTime(seconds);
     } catch (error) {
       clearPendingSeek();

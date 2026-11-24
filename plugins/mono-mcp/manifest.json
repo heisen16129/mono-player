@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.mcp",
+  "name": "MCP 服务",
+  "version": "1.0.3",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "runtime.node.execute",
+    "config.read",
+    "services.call",
+    "library.read",
+    "playback.read",
+    "playback.control",
+    "playback.queue.write",
+    "playlists.read",
+    "library.scan.read",
+    "library.scan.write",
+    "library.scan.control",
+    "sleep-timer.read",
+    "sleep-timer.control",
+    "sources.read",
+    "sources.search",
+    "sources.lyrics",
+    "sources.covers.read",
+    "favorites.read",
+    "sources.qualities",
+    "downloads.read",
+    "downloads.enqueue",
+    "downloads.control",
+    "downloads.records.write",
+    "downloads.lyrics.write",
+    "downloads.covers.write",
+    "lyrics.local.read",
+    "tracks.metadata.read",
+    "library.directories.read",
+    "themes.read",
+    "services.subscribe"
+  ],
+  "configSchema": {
+    "fields": {
+      "port": {
+        "type": "number",
+        "title": "本地监听端口",
+        "default": 17331,
+        "minimum": 1,
+        "maximum": 65535
+      },
+      "requestTimeoutMs": {
+        "type": "number",
+        "title": "请求超时（毫秒）",
+        "default": 30000,
+        "minimum": 1000,
+        "maximum": 30000
+      },
+      "accessToken": {
+        "type": "string",
+        "title": "连接令牌（可选，填写时至少 32 个字符）",
+        "default": "",
+        "maxLength": 256,
+        "secret": true
+      }
+    }
+  },
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "node",
+      "entry": "entry.mjs",
+      "required": true,
+      "serviceMode": "generic",
+      "provides": [
+        {
+          "serviceId": "org.mono.mcp.control",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.library-data",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.playback-control",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.sleep-timer-control",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.music-source-service",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.download-tasks",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.local-lyrics-access",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.track-info-access",
+          "version": "^1.0.0",
+          "optional": true
+        }
+      ],
+      "privateServices": {
+        "org.mono.mcp.control": [
+          "page"
+        ]
+      }
+    },
+    {
+      "id": "page",
+      "runtime": "isolated-web",
+      "entry": "ui/index.html",
+      "required": true,
+      "uiSlots": [
+        {
+          "id": "system-settings",
+          "slot": "settings.system.extensions",
+          "kind": "list",
+          "label": "MCP 服务",
+          "view": "page",
+          "order": 20
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "org.mono.mcp.control",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.plugin-manager-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.ui-theme-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

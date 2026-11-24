@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.ui-language-ja",
+  "name": "日本語",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [
+    {
+      "id": "host",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "provides": [],
+      "requires": [
+        {
+          "serviceId": "mono.i18n",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

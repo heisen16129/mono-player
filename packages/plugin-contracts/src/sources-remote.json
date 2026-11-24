@@ -1,0 +1,419 @@
+{
+  "serviceId": "mono.music-source-service",
+  "version": "1.0.0",
+  "methods": {
+    "qualities": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "sourceRaw": { "type": ["object", "null"], "additionalProperties": true },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "trackId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "sourceId",
+          "trackId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "resolveCover": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "sourceRaw": { "type": ["object", "null"], "additionalProperties": true },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "trackId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "sourceId",
+          "trackId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": ["object", "null"]
+      }
+    },
+    "listSources": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "enum": [
+              "music",
+              "lyrics",
+              "covers"
+            ]
+          }
+        },
+        "required": [
+          "capability"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    },
+    "resolveLyrics": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "playbackGuard": {
+            "type": "object",
+            "properties": {
+              "providerId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "providerId",
+              "sourceId"
+            ],
+            "additionalProperties": false
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "trackId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "detail": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "sourceRaw": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "sourceId",
+          "trackId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": ["object", "null"]
+      }
+    },
+    "search": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "capability": {
+            "type": "string",
+            "enum": [
+              "music",
+              "lyrics",
+              "covers"
+            ]
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 16384
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "capability",
+          "sourceId",
+          "keyword"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      }
+    },
+    "resolveMusic": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "sourceRaw": { "type": ["object", "null"], "additionalProperties": true },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "trackId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "qualityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "detail": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "sourceId",
+          "trackId",
+          "qualityId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "artists": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "album": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "artwork": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quality": {
+            "type": "object",
+            "required": [
+              "actualQuality",
+              "options"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "actualQuality": {
+                "type": "string",
+                "minLength": 1
+              },
+              "options": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "available"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 256
+                    },
+                    "available": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "url",
+          "quality"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "downloadMusic": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "trackId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "downloadDir": {
+            "type": "string"
+          },
+          "track": {
+            "type": "object"
+          },
+          "qualityId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lyricFormat": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trackLyrics": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "qualityFallback": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "downloadDir"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    }
+  },
+  "mcp": {
+    "tools": [
+      {
+        "name": "mono.music-source-service__listSources",
+        "title": "查看音乐与歌词来源",
+        "method": "listSources",
+        "description": "读取已启用的音源或歌词源。"
+      },
+      {
+        "name": "mono.music-source-service__search",
+        "title": "搜索在线歌曲",
+        "method": "search",
+        "description": "发起音源或歌词源搜索。"
+      },
+      {
+        "name": "mono.music-source-service__resolveLyrics",
+        "title": "获取在线歌词",
+        "method": "resolveLyrics",
+        "description": "读取来源歌词。"
+      },
+      {
+        "name": "mono.music-source-service__resolveCover",
+        "title": "获取在线封面",
+        "method": "resolveCover",
+        "description": "读取来源封面。"
+      },
+      {
+        "name": "mono.music-source-service__qualities",
+        "title": "查看可用音质",
+        "method": "qualities",
+        "description": "读取音源歌曲可用音质。"
+      },
+      {
+        "name": "mono.music-source-service__downloadMusic",
+        "title": "下载在线音乐",
+        "method": "downloadMusic",
+        "description": "按音源歌曲或 HTTP/HTTPS 地址创建下载任务。"
+      }
+    ],
+    "resources": []
+  },
+  "events": {
+    "sourcesChanged": {
+      "type": "null"
+    }
+  }
+}

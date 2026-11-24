@@ -9,3 +9,5 @@ pub(crate) struct DirectorySnapshot {
     pub(crate) latest_added_tracks: Vec<Track>,
     pub(crate) statistics: TrackStatistics,
 }
+
+pub(crate) struct PreparedDirectories {pub(crate) expected:Option<Vec<String>>,pub(crate) previous:Vec<String>,pub(crate) next:Vec<String>}

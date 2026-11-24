@@ -16,7 +16,7 @@ interface UseActiveTrackUiStateOptions {
   onlineActivePluginTrack: ReadonlyRefValue<PluginSearchTrack | null>;
   onlineActiveTrack: ReadonlyRefValue<Track | null>;
   playbackLyricFormats: ReadonlyRefValue<string[]>;
-  pluginsEnabled: ReadonlyRefValue<boolean>;
+  sourcesEnabled: ReadonlyRefValue<boolean>;
   trackMetadataEditingEnabled: ReadonlyRefValue<boolean>;
   trackCoverEditingEnabled: ReadonlyRefValue<boolean>;
   trackDurationRefreshEnabled: ReadonlyRefValue<boolean>;
@@ -35,7 +35,7 @@ export function useActiveTrackUiState({
   onlineActivePluginTrack,
   onlineActiveTrack,
   playbackLyricFormats,
-  pluginsEnabled,
+  sourcesEnabled,
   trackMetadataEditingEnabled,
   trackCoverEditingEnabled,
   trackDurationRefreshEnabled,
@@ -53,7 +53,7 @@ export function useActiveTrackUiState({
     );
   });
 
-  const shouldShowActiveTrackDownload = computed(() => Boolean(pluginsEnabled.value && onlineActiveTrack.value && onlineActivePluginTrack.value));
+  const shouldShowActiveTrackDownload = computed(() => Boolean(sourcesEnabled.value && onlineActiveTrack.value && onlineActivePluginTrack.value));
   const isActiveOnlineTrackDownloaded = computed(() => (
     onlineActiveTrack.value ? isTrackDownloaded(onlineActiveTrack.value) : false
   ));

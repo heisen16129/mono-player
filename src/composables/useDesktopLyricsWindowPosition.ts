@@ -1,18 +1,18 @@
-import { getCurrentWindow } from '@tauri-apps/api/window';
-import { DESKTOP_LYRICS_POSITION_KEY } from '../services/desktopLyrics';
-import { isTauriRuntime } from '../services/music';
-import { writePersistentValue } from '../services/persistentStore';
+import { hostClient } from '../platform/host';
+import { currentWindow } from '../platform/window';
+import { usePluginContext } from '../plugins/remote-client/vue';
 
 export function useDesktopLyricsWindowPosition() {
+  const ctx = usePluginContext();
   let savePositionTimer = 0;
 
   async function saveCurrentWindowPosition() {
-    if (!isTauriRuntime()) return;
-    const position = await getCurrentWindow().outerPosition();
-    await writePersistentValue(DESKTOP_LYRICS_POSITION_KEY, {
+    if (!hostClient.capabilities.nativeWindows) return;
+    const position = await currentWindow.outerPosition();
+    await ctx.remote['mono.settings'].update({ namespace:'mono.desktop-lyrics.position',patch: {
       x: position.x,
       y: position.y,
-    });
+    } });
   }
 
   function clearScheduledPositionSave() {

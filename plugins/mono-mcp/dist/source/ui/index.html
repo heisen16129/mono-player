@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="./styles.css"><title>MCP 服务</title></head>
+<body><main><details id="panel"><summary><span>MCP 服务</span><span id="status" role="status">正在连接宿主</span></summary><div class="panel-content">
+<p>通过 Streamable HTTP 连接 Mono 的已授权服务。</p>
+<nav aria-label="后台操作"><button id="start" disabled>启动</button><button id="stop" disabled>停止</button><button id="restart" disabled>重启</button><button id="refresh" disabled>刷新</button></nav>
+<p id="error" role="alert" hidden></p>
+<section><h3>连接地址</h3><code id="endpoint">—</code><p>修改端口或令牌后，重启后台服务以应用设置。</p></section>
+<section><div class="heading"><h3>客户端配置 JSON</h3><button id="copy" disabled>复制配置</button></div><pre id="config"></pre><textarea id="manual-copy" readonly hidden aria-label="完整连接配置（包含令牌）"></textarea><p id="feedback" role="status">预览隐藏令牌，复制时包含当前服务使用的令牌。</p></section>
+<section><h3 id="capability-title">可用能力</h3><p>能力列表由插件读取已授权且正在运行的服务生成。</p><div id="capabilities"></div></section>
+</div></details></main><script type="module" src="./main.mjs"></script></body></html>

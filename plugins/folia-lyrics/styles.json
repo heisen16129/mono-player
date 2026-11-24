@@ -1,0 +1,3300 @@
+[
+  {
+    "mode": "cadenza",
+    "name": "心象",
+    "fields": {
+      "renderScale": {
+        "type": "string",
+        "title": "歌词画布分辨率",
+        "enum": [
+          "global",
+          "0.5",
+          "0.75",
+          "1",
+          "1.5",
+          "2"
+        ],
+        "default": "global"
+      },
+      "antialias": {
+        "type": "string",
+        "title": "歌词画布抗锯齿",
+        "enum": [
+          "global",
+          "on",
+          "off"
+        ],
+        "default": "global"
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "cappella",
+    "name": "群唱",
+    "fields": {
+      "showEmoMessages": {
+        "type": "boolean",
+        "title": "显示表情包",
+        "default": true
+      },
+      "avatarSource": {
+        "type": "string",
+        "title": "头像来源",
+        "enum": [
+          "cover",
+          "builtin",
+          "color",
+          "custom"
+        ],
+        "default": "cover"
+      },
+      "canvasImages": {
+        "type": "string",
+        "title": "画布图片",
+        "default": "[]",
+        "maxLength": 4096,
+        "secret": true
+      },
+      "emojiPackSource": {
+        "type": "string",
+        "title": "表情来源",
+        "default": "builtin",
+        "enum": [
+          "builtin",
+          "custom"
+        ]
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "claddagh",
+    "name": "回环",
+    "fields": {
+      "focusScaleRatio": {
+        "type": "number",
+        "title": "主歌词放大倍率",
+        "minimum": 0,
+        "maximum": 1.5,
+        "default": 0.65
+      },
+      "radiusScale": {
+        "type": "number",
+        "title": "轨道半径",
+        "minimum": 0.5,
+        "maximum": 1.5,
+        "default": 1
+      },
+      "ellipseTiltDeg": {
+        "type": "number",
+        "title": "轨道倾斜度",
+        "minimum": 0,
+        "maximum": 60,
+        "default": 45
+      },
+      "showAxisLine": {
+        "type": "boolean",
+        "title": "中间轴线",
+        "default": true
+      },
+      "letterSpacingOffset": {
+        "type": "number",
+        "title": "字符间距",
+        "minimum": -5,
+        "maximum": 20,
+        "default": 0
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "classic",
+    "name": "流光",
+    "fields": {
+      "enableWordRotation": {
+        "type": "boolean",
+        "title": "文字旋转",
+        "default": true
+      },
+      "useLegacyLayout": {
+        "type": "boolean",
+        "title": "旧版排版",
+        "default": false
+      },
+      "breathingFloatMultiplier": {
+        "type": "number",
+        "title": "呼吸浮动范围",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "wordSpacing": {
+        "type": "number",
+        "title": "单词间距",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 0.7
+      },
+      "avoidOverlap": {
+        "type": "boolean",
+        "title": "避免文字重叠",
+        "default": false
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "diorama",
+    "name": "镜台",
+    "fields": {
+      "cameraSpeed": {
+        "type": "number",
+        "title": "镜头速度",
+        "minimum": 0.55,
+        "maximum": 1.85,
+        "default": 1
+      },
+      "motionAmount": {
+        "type": "number",
+        "title": "运动幅度",
+        "minimum": 0.4,
+        "maximum": 1.6,
+        "default": 1
+      },
+      "audioReactivity": {
+        "type": "number",
+        "title": "点云音频响应",
+        "minimum": 0,
+        "maximum": 1.5,
+        "default": 1
+      },
+      "particleDensity": {
+        "type": "number",
+        "title": "点云密度",
+        "minimum": 96,
+        "maximum": 1536,
+        "default": 576
+      },
+      "particleScale": {
+        "type": "number",
+        "title": "点云整体体积",
+        "minimum": 0.65,
+        "maximum": 1.6,
+        "default": 1
+      },
+      "particleGlowEnabled": {
+        "type": "boolean",
+        "title": "粒子辉光",
+        "default": true
+      },
+      "particleGlowIntensity": {
+        "type": "number",
+        "title": "辉光强度",
+        "minimum": 0.1,
+        "maximum": 1.5,
+        "default": 0.65
+      },
+      "showParticles": {
+        "type": "boolean",
+        "title": "背景粒子",
+        "default": true
+      },
+      "backgroundParticleCircumference": {
+        "type": "number",
+        "title": "背景粒子周向范围",
+        "minimum": 4,
+        "maximum": 48,
+        "default": 28
+      },
+      "backgroundParticleRadial": {
+        "type": "number",
+        "title": "背景粒子径向范围",
+        "minimum": 1,
+        "maximum": 4,
+        "default": 2
+      },
+      "glowEnabled": {
+        "type": "boolean",
+        "title": "辉光",
+        "default": true
+      },
+      "glowIntensity": {
+        "type": "number",
+        "title": "辉光强度",
+        "minimum": 0.1,
+        "maximum": 1.5,
+        "default": 1
+      },
+      "soulEnabled": {
+        "type": "boolean",
+        "title": "灵魂残影",
+        "default": true
+      },
+      "soulIntensity": {
+        "type": "number",
+        "title": "残影强度",
+        "minimum": 0.1,
+        "maximum": 1.5,
+        "default": 1
+      },
+      "soulActiveEnabled": {
+        "type": "boolean",
+        "title": "当前歌词残影",
+        "default": false
+      },
+      "gradientEnabled": {
+        "type": "boolean",
+        "title": "渐变",
+        "default": false
+      },
+      "gradientIntensity": {
+        "type": "number",
+        "title": "渐变强度",
+        "minimum": 0.1,
+        "maximum": 1.5,
+        "default": 1
+      },
+      "keywordColoringEnabled": {
+        "type": "boolean",
+        "title": "关键词着色",
+        "default": true
+      },
+      "renderScale": {
+        "type": "string",
+        "title": "歌词画布分辨率",
+        "enum": [
+          "global",
+          "0.5",
+          "0.75",
+          "1",
+          "1.5",
+          "2"
+        ],
+        "default": "global"
+      },
+      "antialias": {
+        "type": "string",
+        "title": "歌词画布抗锯齿",
+        "enum": [
+          "global",
+          "on",
+          "off"
+        ],
+        "default": "global"
+      },
+      "geometry_enabled": {
+        "type": "boolean",
+        "title": "点云几何",
+        "default": true
+      },
+      "geometry_mode": {
+        "type": "string",
+        "title": "几何形态",
+        "enum": [
+          "clouds",
+          "corridor"
+        ],
+        "default": "clouds"
+      },
+      "geometry_strands": {
+        "type": "boolean",
+        "title": "点云立方体",
+        "default": true
+      },
+      "geometry_blobs": {
+        "type": "boolean",
+        "title": "点云圆柱体",
+        "default": true
+      },
+      "geometry_ribbons": {
+        "type": "boolean",
+        "title": "三角晶体",
+        "default": true
+      },
+      "geometry_rings": {
+        "type": "boolean",
+        "title": "点云圆环",
+        "default": true
+      },
+      "beat_ripple_enabled": {
+        "type": "boolean",
+        "title": "水镜涟漪",
+        "default": true
+      },
+      "beat_ripple": {
+        "type": "number",
+        "title": "水镜涟漪强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "nebbia",
+    "name": "雾笺",
+    "fields": {
+      "behind": {
+        "type": "string",
+        "title": "窗外",
+        "enum": [
+          "night",
+          "aquarium",
+          "backdrop"
+        ],
+        "default": "night"
+      },
+      "glass": {
+        "type": "string",
+        "title": "前面的玻璃",
+        "enum": [
+          "rain",
+          "dew",
+          "snow"
+        ],
+        "default": "rain"
+      },
+      "rain": {
+        "type": "string",
+        "title": "窗外的雨",
+        "enum": [
+          "slant",
+          "straight",
+          "off"
+        ],
+        "default": "slant"
+      },
+      "credits": {
+        "type": "boolean",
+        "title": "片尾写曲名和歌手",
+        "default": true
+      },
+      "jitter": {
+        "type": "number",
+        "title": "手写歪斜",
+        "minimum": 0,
+        "maximum": 1.5,
+        "default": 0.6
+      },
+      "warp": {
+        "type": "number",
+        "title": "手写变形",
+        "minimum": 0,
+        "maximum": 1.5,
+        "default": 0.6
+      },
+      "mist": {
+        "type": "number",
+        "title": "雾气浓度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 0.75
+      },
+      "hold": {
+        "type": "number",
+        "title": "下一句开始后保持",
+        "minimum": 0,
+        "maximum": 6,
+        "default": 1.2
+      },
+      "refog": {
+        "type": "number",
+        "title": "重新起雾用时",
+        "minimum": 0.5,
+        "maximum": 12,
+        "default": 4
+      },
+      "strokeWidth": {
+        "type": "number",
+        "title": "笔画粗细",
+        "minimum": 0.04,
+        "maximum": 0.16,
+        "default": 0.09
+      },
+      "writeSpeed": {
+        "type": "number",
+        "title": "书写速度",
+        "minimum": 0.4,
+        "maximum": 2.5,
+        "default": 1
+      },
+      "doodle": {
+        "type": "number",
+        "title": "句尾画图标",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.3
+      },
+      "busSpeed": {
+        "type": "number",
+        "title": "车速",
+        "minimum": 0,
+        "maximum": 3,
+        "default": 1
+      },
+      "neon": {
+        "type": "number",
+        "title": "霓虹",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "spot": {
+        "type": "number",
+        "title": "聚光灯",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 0.5
+      },
+      "spotX": {
+        "type": "number",
+        "title": "聚光灯位置",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.8
+      },
+      "rainHit": {
+        "type": "number",
+        "title": "雨点打在玻璃上",
+        "minimum": 0,
+        "maximum": 3,
+        "default": 1
+      },
+      "rainBig": {
+        "type": "number",
+        "title": "吐字时的大雨点",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "bump": {
+        "type": "number",
+        "title": "颠簸",
+        "minimum": 0,
+        "maximum": 2.5,
+        "default": 1
+      },
+      "jellies": {
+        "type": "number",
+        "title": "水母数量",
+        "minimum": 0,
+        "maximum": 24,
+        "default": 16
+      },
+      "jellySize": {
+        "type": "number",
+        "title": "水母大小",
+        "minimum": 0.5,
+        "maximum": 1.8,
+        "default": 1
+      },
+      "bubbles": {
+        "type": "number",
+        "title": "气泡多少",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.6
+      },
+      "dew": {
+        "type": "number",
+        "title": "冷凝水珠多少",
+        "minimum": 0,
+        "maximum": 1.5,
+        "default": 1
+      },
+      "dewSize": {
+        "type": "number",
+        "title": "冷凝水珠大小",
+        "minimum": 0.5,
+        "maximum": 2,
+        "default": 1
+      },
+      "dewGlint": {
+        "type": "number",
+        "title": "冷凝水珠高光",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "snow": {
+        "type": "number",
+        "title": "雪多少",
+        "minimum": 0,
+        "maximum": 3,
+        "default": 1
+      },
+      "snowSize": {
+        "type": "number",
+        "title": "雪花大小",
+        "minimum": 0.5,
+        "maximum": 2,
+        "default": 1
+      },
+      "snowMelt": {
+        "type": "number",
+        "title": "雪化得多快",
+        "minimum": 0.25,
+        "maximum": 3,
+        "default": 1
+      },
+      "renderScale": {
+        "type": "string",
+        "title": "歌词画布分辨率",
+        "enum": [
+          "global",
+          "0.5",
+          "0.75",
+          "1",
+          "1.5",
+          "2"
+        ],
+        "default": "global"
+      },
+      "antialias": {
+        "type": "string",
+        "title": "歌词画布抗锯齿",
+        "enum": [
+          "global",
+          "on",
+          "off"
+        ],
+        "default": "global"
+      },
+      "appear": {
+        "type": "string",
+        "title": "歌词显现方式",
+        "default": "write,fade",
+        "enum": [
+          "write",
+          "fade",
+          "breath",
+          "write,fade",
+          "write,breath",
+          "fade,breath",
+          "write,fade,breath"
+        ]
+      },
+      "fade": {
+        "type": "string",
+        "title": "歌词消失方式",
+        "default": "fog",
+        "maxLength": 256,
+        "secret": true
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "fume",
+    "name": "浮名",
+    "fields": {
+      "hidePrintSymbols": {
+        "type": "boolean",
+        "title": "隐藏打印方块",
+        "default": false
+      },
+      "disableGeometricBackground": {
+        "type": "boolean",
+        "title": "关闭几何背景",
+        "default": true
+      },
+      "backgroundObjectOpacity": {
+        "type": "number",
+        "title": "世界背景物体透明度",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.5
+      },
+      "textHoldRatio": {
+        "type": "number",
+        "title": "文字停留比例",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 1
+      },
+      "cameraSpeed": {
+        "type": "number",
+        "title": "摄影机移动速度",
+        "minimum": 0.55,
+        "maximum": 1.85,
+        "default": 1
+      },
+      "cameraTrackingMode": {
+        "type": "string",
+        "title": "摄影机追焦方式",
+        "enum": [
+          "stepped",
+          "smooth"
+        ],
+        "default": "smooth"
+      },
+      "glowIntensity": {
+        "type": "number",
+        "title": "当前句辉光强度",
+        "minimum": 0,
+        "maximum": 1.8,
+        "default": 1
+      },
+      "heroScale": {
+        "type": "number",
+        "title": "大标题比例",
+        "minimum": 0.82,
+        "maximum": 1.32,
+        "default": 1
+      },
+      "renderScale": {
+        "type": "string",
+        "title": "歌词画布分辨率",
+        "enum": [
+          "global",
+          "0.5",
+          "0.75",
+          "1",
+          "1.5",
+          "2"
+        ],
+        "default": "global"
+      },
+      "antialias": {
+        "type": "string",
+        "title": "歌词画布抗锯齿",
+        "enum": [
+          "global",
+          "on",
+          "off"
+        ],
+        "default": "global"
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "hanabi",
+    "name": "花火",
+    "fields": {
+      "colorMode": {
+        "type": "string",
+        "title": "配色",
+        "enum": [
+          "theme",
+          "vivid",
+          "mixed"
+        ],
+        "default": "mixed"
+      },
+      "sparkAmount": {
+        "type": "number",
+        "title": "火花数量",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "ornamentAmount": {
+        "type": "number",
+        "title": "MG 装饰件",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "textMotion": {
+        "type": "number",
+        "title": "文字动作",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "blockOpacity": {
+        "type": "number",
+        "title": "字底色块",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 1
+      },
+      "riseSpeed": {
+        "type": "number",
+        "title": "上升",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "spin": {
+        "type": "number",
+        "title": "旋转",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "ambient": {
+        "type": "number",
+        "title": "环境火星",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "glow": {
+        "type": "number",
+        "title": "烟花辉光",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "bloom": {
+        "type": "number",
+        "title": "整体辉光",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 0.8
+      },
+      "chorusBloom": {
+        "type": "number",
+        "title": "副歌辉光",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1.3
+      },
+      "launches": {
+        "type": "boolean",
+        "title": "升空尾迹",
+        "default": true
+      },
+      "overlayFrame": {
+        "type": "boolean",
+        "title": "画框",
+        "default": true
+      },
+      "textOnly": {
+        "type": "boolean",
+        "title": "仅显示歌词文字",
+        "default": false
+      },
+      "sky": {
+        "type": "number",
+        "title": "夜空",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.85
+      },
+      "collage": {
+        "type": "number",
+        "title": "PV 拼贴",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "renderScale": {
+        "type": "string",
+        "title": "歌词画布分辨率",
+        "enum": [
+          "global",
+          "0.5",
+          "0.75",
+          "1",
+          "1.5",
+          "2"
+        ],
+        "default": "global"
+      },
+      "antialias": {
+        "type": "string",
+        "title": "歌词画布抗锯齿",
+        "enum": [
+          "global",
+          "on",
+          "off"
+        ],
+        "default": "global"
+      },
+      "renderQuality": {
+        "type": "string",
+        "title": "渲染质量",
+        "enum": [
+          "full",
+          "balanced",
+          "low"
+        ],
+        "default": "full"
+      },
+      "beat_beatBursts_enabled": {
+        "type": "boolean",
+        "title": "随拍开花",
+        "default": true
+      },
+      "beat_beatBursts": {
+        "type": "number",
+        "title": "随拍开花强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "beat_beatPulse_enabled": {
+        "type": "boolean",
+        "title": "随拍推镜",
+        "default": true
+      },
+      "beat_beatPulse": {
+        "type": "number",
+        "title": "随拍推镜强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "lumiere",
+    "name": "绘光",
+    "fields": {
+      "lightIntensity": {
+        "type": "number",
+        "title": "光强",
+        "minimum": 0.3,
+        "maximum": 2,
+        "default": 1
+      },
+      "audioResponse": {
+        "type": "number",
+        "title": "随音乐变亮",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "fogDensity": {
+        "type": "number",
+        "title": "烟雾浓度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "darkField": {
+        "type": "number",
+        "title": "暗场强度",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.75
+      },
+      "moteAmount": {
+        "type": "number",
+        "title": "浮尘数量",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "bloom": {
+        "type": "number",
+        "title": "图形辉光",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "textBloom": {
+        "type": "number",
+        "title": "文字辉光",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "unlitOpacity": {
+        "type": "number",
+        "title": "未唱字透明度",
+        "minimum": 0.05,
+        "maximum": 0.6,
+        "default": 0.22
+      },
+      "windowNeighbors": {
+        "type": "number",
+        "title": "邻行",
+        "minimum": 1,
+        "maximum": 2,
+        "default": 2
+      },
+      "decay": {
+        "type": "number",
+        "title": "崩解强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "echo": {
+        "type": "number",
+        "title": "背景歌词",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "lineArt": {
+        "type": "boolean",
+        "title": "线稿",
+        "default": true
+      },
+      "frontBokeh": {
+        "type": "boolean",
+        "title": "前景散景",
+        "default": true
+      },
+      "trails": {
+        "type": "boolean",
+        "title": "所有换位都走轨迹线",
+        "default": true
+      },
+      "hideTrails": {
+        "type": "boolean",
+        "title": "隐藏轨迹线",
+        "default": false
+      },
+      "seamlessTransitions": {
+        "type": "boolean",
+        "title": "轨迹过渡",
+        "default": true
+      },
+      "overlayFrame": {
+        "type": "boolean",
+        "title": "画框",
+        "default": true
+      },
+      "textOnly": {
+        "type": "boolean",
+        "title": "仅显示歌词文字",
+        "default": false
+      },
+      "keywordColors": {
+        "type": "boolean",
+        "title": "关键字着色",
+        "default": true
+      },
+      "themeIcons": {
+        "type": "boolean",
+        "title": "主题图标",
+        "default": true
+      },
+      "themeColorMix": {
+        "type": "number",
+        "title": "主题色占比",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.3
+      },
+      "renderScale": {
+        "type": "string",
+        "title": "歌词画布分辨率",
+        "enum": [
+          "global",
+          "0.5",
+          "0.75",
+          "1",
+          "1.5",
+          "2"
+        ],
+        "default": "global"
+      },
+      "antialias": {
+        "type": "string",
+        "title": "歌词画布抗锯齿",
+        "enum": [
+          "global",
+          "on",
+          "off"
+        ],
+        "default": "global"
+      },
+      "renderQuality": {
+        "type": "string",
+        "title": "渲染质量",
+        "enum": [
+          "full",
+          "balanced",
+          "low"
+        ],
+        "default": "full"
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "machi",
+    "name": "町景",
+    "fields": {
+      "scene": {
+        "type": "string",
+        "title": "场景",
+        "enum": [
+          "auto",
+          "konbini",
+          "station",
+          "kowloon"
+        ],
+        "default": "auto"
+      },
+      "timeOfDay": {
+        "type": "string",
+        "title": "时间",
+        "enum": [
+          "auto",
+          "day",
+          "dusk",
+          "night"
+        ],
+        "default": "auto"
+      },
+      "weather": {
+        "type": "string",
+        "title": "天气",
+        "enum": [
+          "auto",
+          "clear",
+          "rain",
+          "snow",
+          "fog"
+        ],
+        "default": "auto"
+      },
+      "camera": {
+        "type": "string",
+        "title": "镜头",
+        "enum": [
+          "default",
+          "custom"
+        ],
+        "default": "default"
+      },
+      "motion": {
+        "type": "boolean",
+        "title": "运动",
+        "default": false
+      },
+      "motionSpeed": {
+        "type": "number",
+        "title": "运动速度",
+        "minimum": 0.25,
+        "maximum": 3,
+        "default": 1
+      },
+      "aperture": {
+        "type": "number",
+        "title": "光圈",
+        "minimum": 1.4,
+        "maximum": 16,
+        "default": 8
+      },
+      "dof": {
+        "type": "number",
+        "title": "景深强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "dofRange": {
+        "type": "number",
+        "title": "清晰范围",
+        "minimum": 0.3,
+        "maximum": 3,
+        "default": 1
+      },
+      "tiltShift": {
+        "type": "number",
+        "title": "移轴",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.3
+      },
+      "focus": {
+        "type": "string",
+        "title": "对焦",
+        "enum": [
+          "center",
+          "lyrics",
+          "manual"
+        ],
+        "default": "center"
+      },
+      "focusOffset": {
+        "type": "number",
+        "title": "对焦前后",
+        "minimum": -10,
+        "maximum": 10,
+        "default": 0
+      },
+      "quality_renderScale": {
+        "type": "string",
+        "title": "画布分辨率",
+        "enum": [
+          "global",
+          "1",
+          "0.75",
+          "0.5"
+        ],
+        "default": "global"
+      },
+      "quality_antialias": {
+        "type": "string",
+        "title": "画布抗锯齿",
+        "enum": [
+          "global",
+          "off",
+          "fxaa",
+          "smaa",
+          "ssaa"
+        ],
+        "default": "global"
+      },
+      "quality_shadows": {
+        "type": "string",
+        "title": "阴影",
+        "enum": [
+          "off",
+          "low",
+          "high"
+        ],
+        "default": "high"
+      },
+      "quality_reflections": {
+        "type": "string",
+        "title": "倒影",
+        "enum": [
+          "off",
+          "low",
+          "high"
+        ],
+        "default": "high"
+      },
+      "quality_glow": {
+        "type": "boolean",
+        "title": "辉光",
+        "default": true
+      },
+      "quality_adaptive": {
+        "type": "boolean",
+        "title": "自动降低画质",
+        "default": true
+      },
+      "machiViews": {
+        "type": "string",
+        "title": "各场景自定义机位",
+        "default": "{}",
+        "maxLength": 2048,
+        "secret": true
+      },
+      "drum_drumRipple_enabled": {
+        "type": "boolean",
+        "title": "鼓点涟漪",
+        "default": true
+      },
+      "drum_drumRipple": {
+        "type": "number",
+        "title": "鼓点涟漪强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "drum_screenFlash_enabled": {
+        "type": "boolean",
+        "title": "大屏闪拍",
+        "default": true
+      },
+      "drum_screenFlash": {
+        "type": "number",
+        "title": "大屏闪拍强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "beat_neonPulse_enabled": {
+        "type": "boolean",
+        "title": "霓虹随拍",
+        "default": true
+      },
+      "beat_neonPulse": {
+        "type": "number",
+        "title": "霓虹随拍强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      }
+    },
+    "hasDefaultBackground": false
+  },
+  {
+    "mode": "monet",
+    "name": "莫奈",
+    "fields": {
+      "keywordColoringEnabled": {
+        "type": "boolean",
+        "title": "关键词着色",
+        "default": true
+      },
+      "showDescription": {
+        "type": "boolean",
+        "title": "显示歌曲描述",
+        "default": true
+      },
+      "showAudioVisualization": {
+        "type": "boolean",
+        "title": "音频图案",
+        "default": true
+      },
+      "audioStyle": {
+        "type": "string",
+        "title": "频谱样式",
+        "enum": [
+          "bar",
+          "line"
+        ],
+        "default": "bar"
+      },
+      "fontScale": {
+        "type": "number",
+        "title": "字体缩放",
+        "minimum": 0.7,
+        "maximum": 1.5,
+        "default": 1.2
+      },
+      "portraitStyle": {
+        "type": "string",
+        "title": "封面形状",
+        "enum": [
+          "square",
+          "rectangular"
+        ],
+        "default": "square"
+      },
+      "renderScale": {
+        "type": "string",
+        "title": "歌词画布分辨率",
+        "enum": [
+          "global",
+          "0.5",
+          "0.75",
+          "1",
+          "1.5",
+          "2"
+        ],
+        "default": "global"
+      },
+      "antialias": {
+        "type": "string",
+        "title": "歌词画布抗锯齿",
+        "enum": [
+          "global",
+          "on",
+          "off"
+        ],
+        "default": "global"
+      },
+      "canvasImages": {
+        "type": "string",
+        "title": "立绘图片",
+        "default": "[]",
+        "maxLength": 4096,
+        "secret": true
+      },
+      "portraitSource": {
+        "type": "string",
+        "title": "立绘来源",
+        "default": "cover",
+        "enum": [
+          "cover",
+          "custom"
+        ],
+        "secret": true
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "partita",
+    "name": "云阶",
+    "fields": {
+      "showGuideLines": {
+        "type": "boolean",
+        "title": "显示引导线",
+        "default": true
+      },
+      "useSemanticLayout": {
+        "type": "boolean",
+        "title": "语义排版",
+        "default": true
+      },
+      "staggerMin": {
+        "type": "number",
+        "title": "错位最小值",
+        "minimum": 0,
+        "maximum": 180,
+        "default": 20
+      },
+      "staggerMax": {
+        "type": "number",
+        "title": "错位最大值",
+        "minimum": 0,
+        "maximum": 180,
+        "default": 100
+      },
+      "avoidOverlap": {
+        "type": "boolean",
+        "title": "避免文字重叠",
+        "default": false
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "pendolo",
+    "name": "时计",
+    "fields": {
+      "wheelCenterX": {
+        "type": "number",
+        "title": "轮盘水平位置 (0 = 左边缘)",
+        "minimum": -0.2,
+        "maximum": 0.4,
+        "default": 0
+      },
+      "arcRadius": {
+        "type": "number",
+        "title": "轮盘半径",
+        "minimum": 0.25,
+        "maximum": 0.8,
+        "default": 0.42
+      },
+      "arcAngleDeg": {
+        "type": "number",
+        "title": "弧度角度",
+        "minimum": 40,
+        "maximum": 160,
+        "default": 100
+      },
+      "tickSnappiness": {
+        "type": "number",
+        "title": "擒纵咬合力度",
+        "minimum": 0.5,
+        "maximum": 2,
+        "default": 2
+      },
+      "activeScale": {
+        "type": "number",
+        "title": "聚焦句缩放",
+        "minimum": 1,
+        "maximum": 1.6,
+        "default": 1.25
+      },
+      "showGearDecor": {
+        "type": "string",
+        "title": "机械齿轮饰线",
+        "enum": [
+          "none",
+          "subtle",
+          "full"
+        ],
+        "default": "subtle"
+      },
+      "showCenterGradient": {
+        "type": "boolean",
+        "title": "齿轮中央深色渐变",
+        "default": true
+      },
+      "showCoverOnWatchFace": {
+        "type": "boolean",
+        "title": "表盘显示专辑封面",
+        "default": false
+      },
+      "enableLineGlow": {
+        "type": "boolean",
+        "title": "线条发光效果",
+        "default": false
+      },
+      "renderScale": {
+        "type": "string",
+        "title": "歌词画布分辨率",
+        "enum": [
+          "global",
+          "0.5",
+          "0.75",
+          "1",
+          "1.5",
+          "2"
+        ],
+        "default": "global"
+      },
+      "antialias": {
+        "type": "string",
+        "title": "歌词画布抗锯齿",
+        "enum": [
+          "global",
+          "on",
+          "off"
+        ],
+        "default": "global"
+      },
+      "drum_drumhead_enabled": {
+        "type": "boolean",
+        "title": "仿真鼓面",
+        "default": true
+      },
+      "drum_drumhead": {
+        "type": "number",
+        "title": "仿真鼓面强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "sonnet",
+    "name": "商籁",
+    "fields": {
+      "cameraIntensity": {
+        "type": "number",
+        "title": "镜头运动强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "typographyMotion": {
+        "type": "number",
+        "title": "文字动势",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "mgDensity": {
+        "type": "number",
+        "title": "背景短线密度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "showOnlyText": {
+        "type": "boolean",
+        "title": "仅显示文字",
+        "default": false
+      },
+      "showGuide": {
+        "type": "boolean",
+        "title": "轨迹线",
+        "default": true
+      },
+      "showBackgroundMg": {
+        "type": "boolean",
+        "title": "主场景",
+        "default": true
+      },
+      "showFixedGeo": {
+        "type": "boolean",
+        "title": "文字浮标",
+        "default": true
+      },
+      "showGiantDecorativeText": {
+        "type": "boolean",
+        "title": "巨型装饰镂空文字",
+        "default": true
+      },
+      "showBackgroundDecor": {
+        "type": "boolean",
+        "title": "背景装饰",
+        "default": true
+      },
+      "enableTransitions": {
+        "type": "boolean",
+        "title": "场景转场",
+        "default": true
+      },
+      "outerFrameMode": {
+        "type": "string",
+        "title": "外层边框",
+        "enum": [
+          "none",
+          "frame",
+          "full"
+        ],
+        "default": "full"
+      },
+      "postProcessEnabled": {
+        "type": "boolean",
+        "title": "整体后处理滤镜",
+        "default": false
+      },
+      "postProcessGrain": {
+        "type": "number",
+        "title": "胶片颗粒",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.2
+      },
+      "postProcessContrast": {
+        "type": "number",
+        "title": "对比度增强",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0
+      },
+      "postProcessRgbShift": {
+        "type": "number",
+        "title": "RGB 色差",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0
+      },
+      "postProcessHalftone": {
+        "type": "number",
+        "title": "半调网点",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0
+      },
+      "postProcessVignette": {
+        "type": "number",
+        "title": "暗角",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 0.85
+      },
+      "postProcessLensDistortion": {
+        "type": "number",
+        "title": "透镜扭曲",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 0.3
+      },
+      "postProcessLensDispersion": {
+        "type": "number",
+        "title": "透镜色散",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.6
+      },
+      "renderScale": {
+        "type": "string",
+        "title": "歌词画布分辨率",
+        "enum": [
+          "global",
+          "0.5",
+          "0.75",
+          "1",
+          "1.5",
+          "2"
+        ],
+        "default": "global"
+      },
+      "antialias": {
+        "type": "string",
+        "title": "歌词画布抗锯齿",
+        "enum": [
+          "global",
+          "on",
+          "off"
+        ],
+        "default": "global"
+      },
+      "textureResolution": {
+        "type": "number",
+        "title": "纹理分辨率",
+        "minimum": 0.5,
+        "maximum": 4,
+        "default": 1.5
+      },
+      "beat_lensTear_enabled": {
+        "type": "boolean",
+        "title": "推镜裂光",
+        "default": true
+      },
+      "beat_lensTear": {
+        "type": "number",
+        "title": "推镜裂光强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "still",
+    "name": "静止",
+    "fields": {
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      }
+    },
+    "hasDefaultBackground": false
+  },
+  {
+    "mode": "tempera",
+    "name": "凝彩",
+    "fields": {
+      "cameraIntensity": {
+        "type": "number",
+        "title": "运镜强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "glyphMotion": {
+        "type": "number",
+        "title": "文字动效",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "wholeLineLyrics": {
+        "type": "boolean",
+        "title": "整句显示",
+        "default": false
+      },
+      "glyphSettleStretch": {
+        "type": "number",
+        "title": "逐字入场时序",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.5
+      },
+      "depthOfField": {
+        "type": "number",
+        "title": "景深",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "depthPan": {
+        "type": "number",
+        "title": "镜头平移",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "glyphDepth": {
+        "type": "number",
+        "title": "歌词远近",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "colorMode": {
+        "type": "string",
+        "title": "色彩模式",
+        "enum": [
+          "duo",
+          "mono",
+          "gradient"
+        ],
+        "default": "duo"
+      },
+      "showBlocks": {
+        "type": "boolean",
+        "title": "显示色块",
+        "default": true
+      },
+      "showDecor": {
+        "type": "boolean",
+        "title": "显示装饰",
+        "default": true
+      },
+      "showCornerMarks": {
+        "type": "boolean",
+        "title": "显示角标",
+        "default": true
+      },
+      "textInversion": {
+        "type": "boolean",
+        "title": "文字动态反色",
+        "default": true
+      },
+      "layerImageDepth": {
+        "type": "string",
+        "title": "图层位置",
+        "enum": [
+          "back",
+          "front"
+        ],
+        "default": "back"
+      },
+      "layerImageFrequency": {
+        "type": "number",
+        "title": "出现频率",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.6
+      },
+      "enableTransitions": {
+        "type": "boolean",
+        "title": "转场动画",
+        "default": true
+      },
+      "postProcessEnabled": {
+        "type": "boolean",
+        "title": "后处理",
+        "default": true
+      },
+      "postProcessGrain": {
+        "type": "number",
+        "title": "纸面颗粒",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.2
+      },
+      "postProcessContrast": {
+        "type": "number",
+        "title": "对比度增强",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0
+      },
+      "postProcessRgbShift": {
+        "type": "number",
+        "title": "RGB 色差",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0
+      },
+      "postProcessVignette": {
+        "type": "number",
+        "title": "暗角",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 0.85
+      },
+      "postProcessLensDistortion": {
+        "type": "number",
+        "title": "透镜扭曲",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 0.3
+      },
+      "renderScale": {
+        "type": "string",
+        "title": "歌词画布分辨率",
+        "enum": [
+          "global",
+          "0.5",
+          "0.75",
+          "1",
+          "1.5",
+          "2"
+        ],
+        "default": "global"
+      },
+      "antialias": {
+        "type": "string",
+        "title": "歌词画布抗锯齿",
+        "enum": [
+          "global",
+          "on",
+          "off"
+        ],
+        "default": "global"
+      },
+      "postProcessTextureCompression": {
+        "type": "boolean",
+        "title": "纹理压缩",
+        "default": false
+      },
+      "textureResolution": {
+        "type": "number",
+        "title": "纹理分辨率",
+        "minimum": 0.5,
+        "maximum": 4,
+        "default": 1.5
+      },
+      "drum_inkFlash_enabled": {
+        "type": "boolean",
+        "title": "墨染奥行",
+        "default": true
+      },
+      "drum_inkFlash": {
+        "type": "number",
+        "title": "墨染奥行强度",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 1
+      },
+      "canvasImages": {
+        "type": "string",
+        "title": "画布图片",
+        "default": "[]",
+        "maxLength": 4096,
+        "secret": true
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  },
+  {
+    "mode": "tilt",
+    "name": "倾诉",
+    "fields": {
+      "splitProbability": {
+        "type": "number",
+        "title": "分行概率",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.75
+      },
+      "tiltStyleProbability": {
+        "type": "number",
+        "title": "倾斜样式概率",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.35
+      },
+      "colorScheme": {
+        "type": "string",
+        "title": "配色方案",
+        "enum": [
+          "default",
+          "swap",
+          "accentAll",
+          "primaryAll"
+        ],
+        "default": "default"
+      },
+      "overlaySubtitleEnabled": {
+        "type": "boolean",
+        "title": "显示底部字幕",
+        "default": false
+      },
+      "overlaySubtitleLayout": {
+        "type": "string",
+        "title": "字幕内容",
+        "default": "current+next",
+        "enum": [
+          "current",
+          "current+next",
+          "current+next+next",
+          "translation",
+          "romanization",
+          "current+translation",
+          "current+romanization",
+          "current+translation+romanization"
+        ]
+      },
+      "overlaySubtitleScale": {
+        "type": "number",
+        "title": "字幕缩放",
+        "minimum": 0.85,
+        "maximum": 1.4,
+        "default": 1
+      },
+      "overlaySubtitleOpacity": {
+        "type": "number",
+        "title": "字幕透明度",
+        "minimum": 0.2,
+        "maximum": 1,
+        "default": 1
+      },
+      "overlaySubtitleBackground": {
+        "type": "boolean",
+        "title": "字幕背景",
+        "default": true
+      },
+      "overlaySubtitleInheritFont": {
+        "type": "boolean",
+        "title": "继承歌词字体",
+        "default": false
+      },
+      "overlaySubtitleFont": {
+        "type": "string",
+        "title": "字幕字体",
+        "default": "system",
+        "enum": [
+          "system",
+          "sans",
+          "serif",
+          "rounded",
+          "handwriting",
+          "mono",
+          "custom"
+        ]
+      },
+      "overlaySubtitleCustomFont": {
+        "type": "string",
+        "title": "自定义字幕字体",
+        "default": ""
+      },
+      "overlaySubtitleAutoWeight": {
+        "type": "boolean",
+        "title": "字幕字重自动",
+        "default": true
+      },
+      "overlaySubtitleWeight": {
+        "type": "number",
+        "title": "字幕字重",
+        "minimum": 100,
+        "maximum": 900,
+        "default": 400
+      },
+      "overlaySubtitleBlur": {
+        "type": "boolean",
+        "title": "模糊下一句歌词",
+        "default": true
+      },
+      "useStyleDefaultBackground": {
+        "type": "boolean",
+        "title": "默认背景",
+        "default": false,
+        "hidden": true
+      }
+    },
+    "hasDefaultBackground": true
+  }
+]

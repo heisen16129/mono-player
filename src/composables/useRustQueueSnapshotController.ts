@@ -3,8 +3,7 @@ import type { RustQueueSnapshot } from '../services/playerBackend';
 import type { usePlayerStore } from '../stores/player';
 import type { Track } from '../types/music';
 import type { PluginSearchTrack } from '../types/plugin';
-import { isSameQueueSource } from '../utils/queueSource';
-import { mergeTrackRuntimeMetadata } from '../utils/trackRuntimeMetadata';
+import { isSameQueueSource, queueTrackForSource } from '../utils/queueSource';
 
 interface UseRustQueueSnapshotControllerOptions {
   currentPlaybackTrack: Ref<Track | null>;
@@ -41,14 +40,15 @@ export function useRustQueueSnapshotController({
   loadPlaybackTrackLyricsInBackground,
   syncLyricsViewStateForTrack,
 }: UseRustQueueSnapshotControllerOptions) {
-  function mergeQueueRuntimeMetadata(tracks: Track[]) {
-    const candidates = [
-      ...rustPlaybackQueue.value,
-      ...(onlineActiveTrack.value ? [onlineActiveTrack.value] : []),
-      ...(player.currentTrack ? [player.currentTrack] : []),
-      ...(selectedTrack.value ? [selectedTrack.value] : []),
-    ];
-    return tracks.map((track) => mergeTrackRuntimeMetadata(track, candidates));
+  function preserveCurrentLyrics(track: Track): Track {
+    const current = currentPlaybackTrack.value;
+    if (!current || !isSameQueueSource(current, track)) return track;
+    return {
+      ...track,
+      lyrics: track.lyrics ?? current.lyrics ?? null,
+      associatedLyrics: track.associatedLyrics ?? current.associatedLyrics ?? null,
+      associatedArtwork: track.associatedArtwork ?? current.associatedArtwork ?? null,
+    };
   }
 
   function handleSeamlessAdvance(track: Track) {
@@ -56,10 +56,11 @@ export function useRustQueueSnapshotController({
     const isSamePlaybackTrack = previousPlaybackTrack
       ? isSameQueueSource(previousPlaybackTrack, track)
       : false;
-    player.setCurrentTrack(track);
-    const nextTrack = track;
+    const nextTrack = preserveCurrentLyrics(track);
+    player.setCurrentTrack(nextTrack);
     currentPlaybackTrack.value = nextTrack;
-    const pluginTrack = findPluginTrackForQueueTrack(track);
+    console.info('[playback] currentPlaybackTrack', JSON.parse(JSON.stringify(currentPlaybackTrack.value)));
+    const pluginTrack = findPluginTrackForQueueTrack(nextTrack);
     if (!isSamePlaybackTrack) {
       playbackTime.value = 0;
     }
@@ -100,17 +101,20 @@ export function useRustQueueSnapshotController({
   }
 
   function syncRustQueueSnapshot(snapshot: RustQueueSnapshot) {
-    const mergedTracks = mergeQueueRuntimeMetadata(snapshot.tracks);
+    const mergedTracks = snapshot.tracks.map(preserveCurrentLyrics);
     rustPlaybackQueue.value = mergedTracks;
     player.queue = mergedTracks;
     return mergedTracks;
   }
 
-  function handleRustQueueSnapshot(snapshot: RustQueueSnapshot) {
-    syncRustQueueSnapshot(snapshot);
+  function handleRustQueueSnapshot(snapshot: RustQueueSnapshot,restoreCurrent=false) {
+    const tracks=syncRustQueueSnapshot(snapshot);
     player.playbackMode = snapshot.playbackMode as typeof player.playbackMode;
     if (!snapshot.currentSource) {
       clearActivePlaybackState();
+    }else if(restoreCurrent && !currentPlaybackTrack.value){
+      const track=queueTrackForSource(tracks,snapshot.currentSource);
+      if(track)handleSeamlessAdvance(track);
     }
   }
 

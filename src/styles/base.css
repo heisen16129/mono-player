@@ -179,6 +179,9 @@ button:disabled {
 }
 
 .mono-window.lyrics-open {
+  --lyrics-glass-bg: rgba(22, 22, 24, 0.28);
+  --lyrics-glass-filter: blur(30px) saturate(1.08);
+  --lyrics-glass-border: rgba(255, 255, 255, 0.2);
   --lyrics-surface:
     radial-gradient(circle at 18% 55%, var(--smw-lyrics-glow-left), transparent 26%),
     radial-gradient(circle at 82% 28%, var(--smw-lyrics-glow-right), transparent 24%),

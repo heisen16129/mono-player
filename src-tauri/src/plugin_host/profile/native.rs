@@ -1,0 +1,124 @@
+//! Compiled Rust providers are selected by profile entries, never by code paths.
+use super::{Entry, Profile};
+use crate::{models::plugin_host::{ErrorCode, HostError, Manifest, Result}, plugin_host::{self as host, commands::HostState, lifecycle::Lifecycle, remote::registry::Registry}};
+use sha2::{Digest, Sha256};
+use tauri::Manager;
+
+const SOURCES: &[&[u8]] = &[
+    include_bytes!("../web/startup.manifest.json"),
+    include_bytes!("../web/server.manifest.json"),
+    include_bytes!("../web/connection.manifest.json"),
+    include_bytes!("../web/runtime.manifest.json"),
+    #[cfg(any(windows,target_os="linux",target_os="macos"))]
+    include_bytes!("../subprocess/manifest.json"),
+    include_bytes!("../audio_output_service/manifest.json"),
+    include_bytes!("../audio_effects_service/manifest.json"),
+    include_bytes!("../audio_effects_host/manifest.json"),
+    include_bytes!("../playback_behavior_service/manifest.json"),
+    include_bytes!("../plugin_manager_service/manifest.json"),
+    include_bytes!("../ui_language_service/manifest.json"),
+
+    include_bytes!("../gateway_runtime/manifest.json"),
+    include_bytes!("../ui_theme_service/manifest.json"),
+    include_bytes!("../history_remote/manifest.json"),
+    include_bytes!("../wallpaper_remote/manifest.json"),
+    include_bytes!("../library_remote/manifest.json"),
+    include_bytes!("../playback_remote/manifest.json"),
+    include_bytes!("../desktop_remote/manifest.json"),
+    include_bytes!("../settings_remote/manifest.json"),
+    include_bytes!("../downloads_remote/manifest.json"),
+    include_bytes!("../sleep_timer_remote/manifest.json"),
+    include_bytes!("../sources_remote/manifest.json"),
+    include_bytes!("../local_lyrics_remote/manifest.json"),
+    include_bytes!("../track_info_remote/manifest.json"),
+    include_bytes!("../file_operations/manifest.json"),
+    include_bytes!("../storage_files/manifest.json"),
+    include_bytes!("../artwork/manifest.json"),
+    include_bytes!("../background_media/manifest.json"),
+ ];
+pub(crate) fn catalog() -> Result<Vec<(Manifest, String)>> {
+    SOURCES.iter().map(|source| Ok((host::manifest::parse(source, host::manifest::Trust::Builtin, env!("CARGO_PKG_VERSION"))?, format!("{:x}", Sha256::digest(source))))).collect()
+}
+pub(crate) fn entries() -> Result<Vec<Entry>> {
+    Ok(catalog()?.into_iter().map(|(manifest, _)| Entry { optional: manifest.id == "mono.track-info-backend" || host::web::is_component(&manifest.id), name: manifest.id.clone(), disabled: host::web::is_component(&manifest.id) && std::env::var("MONO_WEB_ENABLED").as_deref()!=Ok("1"), id: manifest.id, config: None }).collect())
+}
+fn optional(result: Result<host::gateway::Binding>) -> Result<()> {
+    match result { Err(error) if error.code == ErrorCode::PluginDisabled => Ok(()), result => result.map(|_| ()) }
+}
+pub(crate) fn retire_disabled(life: &mut Lifecycle, profile: &Profile) -> Result<()> {
+    for entry in profile.host_entries.iter().filter(|entry| entry.disabled) {
+        if let Some(instance) = life.snapshot().into_iter().find(|instance| instance.plugin_id == entry.id) {
+            life.request_stop(&entry.id, &instance.instance_id)?;
+            life.stopped(&entry.id, &instance.instance_id)?;
+        }
+    }
+    Ok(())
+}
+pub(crate) fn mount_for_carrier(app:&tauri::AppHandle,state:&HostState,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry,profile:&Profile,preserve:bool)->Result<()> {
+    retire_disabled(life, profile)?;
+    for entry in &profile.host_entries {
+        if entry.disabled { continue; }
+        if preserve && life.snapshot().iter().any(|instance|instance.plugin_id==entry.id && instance.host_owned && instance.state==crate::models::plugin_host::RuntimeState::Running) {continue;}
+        if host::web::is_component(&entry.id) {host::web::ensure_component(app,life,&entry.id)?;continue;}
+        match entry.id.as_str() {
+            #[cfg(any(windows,target_os="linux",target_os="macos"))]
+            "mono.subprocess" => {host::subprocess::remote::mount(db,life,registry,state.subprocess.clone(),std::sync::Arc::downgrade(&state.remote_services))?;},
+            "mono.playback-behavior-service" => {host::playback_behavior_service::mount(app,db,life,registry)?;},
+            "mono.audio-effects-host-service" => {host::audio_effects_host::mount(app,db,life,registry)?;},
+            "mono.audio-effects-service" => {host::audio_effects_service::mount(app,db,life,registry)?;},
+            "mono.audio-output-service" => {host::audio_output_service::mount(app,db,life,registry)?;},
+            "mono.plugin-manager-service" => {host::plugin_manager_service::mount(app,db,life,registry)?;},
+            "mono.ui-language-service" => {host::ui_language_service::mount(app,db,life,registry)?;},
+            "mono.ui-theme-service" => {host::ui_theme_service::mount(app,db,life,registry)?;},
+            "mono.search-history" => {host::history_remote::mount(app,db,life,registry)?;},
+            "mono.wallpaper-engine" => {host::wallpaper_remote::mount(app,db,life,registry)?;},
+
+            "mono.gateway" => { host::gateway_runtime::ensure(db, life)?; },
+            "mono.library-backend" => {
+                let backend = state.library_remote_backend.ok_or_else(|| HostError::new(ErrorCode::ServiceUnavailable, "Compiled backend is unavailable"))?;
+                host::library_remote::mount(db, life, registry, host::library_remote::implementations(app, backend))?;
+            },
+            "mono.settings" => {host::settings_remote::mount(app,db,life,registry)?;},
+            "mono.desktop-backend" => {
+                let backend=state.desktop_remote_backend.ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Desktop backend unavailable"))?;
+                host::desktop_remote::ensure(db,life,registry,host::desktop_remote::implementations(app,backend))?;
+            },
+            "mono.playback-backend" => {
+                let backend = state.playback_remote_backend.ok_or_else(|| HostError::new(ErrorCode::ServiceUnavailable, "Compiled backend is unavailable"))?;
+                host::playback_remote::mount(db, life, registry, host::playback_remote::implementations(app, backend))?;
+            },
+            "mono.download-backend" => {
+                let backend = state.downloads_remote_backend.ok_or_else(|| HostError::new(ErrorCode::ServiceUnavailable, "Compiled backend is unavailable"))?;
+                host::downloads_remote::mount(db, life, registry, host::downloads_remote::implementations(app, backend))?;
+            },
+            "mono.sleep-timer-backend" => {
+                let backend = state.sleep_timer_remote_backend.ok_or_else(|| HostError::new(ErrorCode::ServiceUnavailable, "Compiled backend is unavailable"))?;
+                host::sleep_timer_remote::mount(db, life, registry, host::sleep_timer_remote::implementations(app, backend))?;
+            },
+            "mono.music-source-service" => {
+                let backend = state.sources_remote_backend.ok_or_else(|| HostError::new(ErrorCode::ServiceUnavailable, "Compiled backend is unavailable"))?;
+                host::sources_remote::mount(db, life, registry, host::sources_remote::implementations(app, backend))?;
+            },
+            "mono.local-lyrics-backend" => {
+                let backend = state.local_lyrics_remote_backend.ok_or_else(|| HostError::new(ErrorCode::ServiceUnavailable, "Compiled backend is unavailable"))?;
+                host::local_lyrics_remote::mount(db, life, registry, host::local_lyrics_remote::implementations(app, backend))?;
+            },
+            "mono.track-info-backend" => {
+                let backend = state.track_info_remote_backend.ok_or_else(|| HostError::new(ErrorCode::ServiceUnavailable, "Compiled backend is unavailable"))?;
+                optional(host::track_info_remote::mount(db, life, registry, host::track_info_remote::implementations(app, backend)))?;
+            },
+            "mono.file-operations-backend" => { optional(host::file_operations::mount(db, life, registry, host::file_operations::implementations(app)))?; },
+            "mono.storage-files-backend" => {
+                let root = app.path().app_data_dir().map_err(|_| HostError::new(ErrorCode::Internal, "Application storage directory unavailable"))?.join("storage-files");
+                if let Ok(files) = host::file_operations::managed_directory(root, life, registry) {
+                    optional(host::storage_files::mount(db, life, registry, host::storage_files::implementations(app, files)))?;
+                }
+                host::reporting::bootstrap(app, db, life, registry);
+            },
+            "mono.artwork-service" => { optional(host::artwork::mount(db, life, registry, host::artwork::implementations(app)))?; },
+            "mono.background-media-backend" => { optional(host::background_media::mount(db, life, registry, host::background_media::implementations(app)))?; },
+            _ => return Err(HostError::invalid("Unknown compiled host entry")),
+        }
+    }
+    Ok(())
+}

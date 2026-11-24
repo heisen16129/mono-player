@@ -1,17 +1,12 @@
-import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue';
+import { onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { useRustPlaybackListeners } from './useRustPlaybackListeners';
 import {
-  pauseRustBackend,
-  resumeRustBackend,
-  setRustBackendOutputDevice,
-  setRustBackendSpeed,
-  setRustBackendVolume,
-  stopRustBackend,
   type RustPlayerState,
   type RustQueueSnapshot,
 } from '../services/playerBackend';
 import { usePlayerStore } from '../stores/player';
 import type { Track } from '../types/music';
+import { queueTrackForSource, isSameQueueSource } from '../utils/queueSource';
 
 interface PlayerDockProgressRuntime {
   setPlaybackTime: (value: number) => void;
@@ -27,13 +22,11 @@ interface PlayerDockRuntimeOptions {
   isPreparingActiveTrack: ComputedRef<boolean>;
   playbackRate: Ref<number>;
   progress: PlayerDockProgressRuntime;
-  queue: ComputedRef<Track[]>;
   restoreRequestId: ComputedRef<number>;
   restoreTime: ComputedRef<number>;
   rustBackendActive: Ref<boolean>;
   togglePlaybackRequestId: ComputedRef<number>;
   onOutputDeviceFallback: (previousDeviceId: string) => void;
-  onClearPlaybackError: () => void;
   onPlaybackError: (error: unknown) => void;
   onPlaybackNotice: (message: string) => void;
   onPlaybackStateChange: (isPlaying: boolean) => void;
@@ -49,13 +42,11 @@ export function usePlayerDockRuntime({
   isPreparingActiveTrack,
   playbackRate,
   progress,
-  queue,
   restoreRequestId,
   restoreTime,
   rustBackendActive,
   togglePlaybackRequestId,
   onOutputDeviceFallback,
-  onClearPlaybackError,
   onPlaybackError,
   onPlaybackNotice,
   onPlaybackStateChange,
@@ -64,13 +55,12 @@ export function usePlayerDockRuntime({
   const player = usePlayerStore();
   const rustQueueSnapshot = ref<RustQueueSnapshot | null>(null);
   const volume = ref(72);
-  const previousVolume = ref(72);
   const isMuted = ref(false);
   let seamlessQueuedSource = '';
   let rustPlaybackStateHoldUntil = 0;
+  let disposed = false;
+  let resumeRevision = 0;
 
-  const rustQueueTracks = computed(() => rustQueueSnapshot.value?.tracks ?? []);
-  const queueTracks = computed(() => queue.value.length > 0 ? queue.value : rustQueueTracks.value);
 
   function normalizedBackendPath(path: string | null | undefined) {
     return (path ?? '').replace(/\\/g, '/').toLocaleLowerCase();
@@ -86,9 +76,9 @@ export function usePlayerDockRuntime({
 
   function isActiveRustPath(path: string | null | undefined) {
     const normalizedPath = normalizedBackendPath(path);
-    return normalizedPath === normalizedBackendPath(activeTrack.value?.path)
+    return !!normalizedPath && (normalizedPath === normalizedBackendPath(activeTrack.value?.path)
       || normalizedPath === normalizedBackendPath(rustQueueSnapshot.value?.currentSource)
-      || normalizedPath === normalizedBackendPath(seamlessQueuedSource);
+      || normalizedPath === normalizedBackendPath(seamlessQueuedSource));
   }
 
   function holdRustPlaybackStoppedState() {
@@ -96,20 +86,21 @@ export function usePlayerDockRuntime({
   }
 
   async function resumeAudio() {
-    if (!activeTrack.value?.path) return;
+    if (disposed || !activeTrack.value?.path) return;
+    const service = player.requirePlayback(), revision = ++resumeRevision, path = activeTrack.value.path;
+    const current = () => !disposed && revision === resumeRevision && activeTrack.value?.path === path && player.getPlaybackService() === service;
 
     try {
-      onClearPlaybackError();
       rustPlaybackStateHoldUntil = 0;
-      await resumeRustBackend();
+      await service.resume();
+      if (!current()) return;
       rustBackendActive.value = true;
       isPlaying.value = true;
       progress.syncSmoothProgressBase();
       progress.startSmoothProgress();
-      void setRustBackendVolume(isMuted.value ? 0 : volume.value / 100);
-      void setRustBackendSpeed(playbackRate.value);
       onPlaybackStateChange(true);
     } catch (error) {
+      if (!current()) return;
       rustBackendActive.value = false;
       isPlaying.value = false;
       onPlaybackStateChange(false);
@@ -137,7 +128,7 @@ export function usePlayerDockRuntime({
       progress.stopSmoothProgress();
       onPlaybackStateChange(false);
       try {
-        await pauseRustBackend(player.settings.fadePlayback);
+        await player.requirePlayback().pause(player.settings.fadePlayback);
       } catch (error) {
         isPlaying.value = true;
         progress.syncSmoothProgressBase();
@@ -154,23 +145,18 @@ export function usePlayerDockRuntime({
   }
 
   function applyVolume() {
-    if (rustBackendActive.value) {
-      void setRustBackendVolume(isMuted.value ? 0 : volume.value / 100);
-    }
+    void player.getPlaybackService()?.setVolume(isMuted.value ? 0 : volume.value / 100).catch(onPlaybackError);
   }
 
   function changePlaybackRate(nextRate: number) {
     playbackRate.value = Math.min(2, Math.max(0.5, nextRate));
     progress.syncSmoothProgressBase();
-    if (rustBackendActive.value) {
-      void setRustBackendSpeed(playbackRate.value);
-    }
+    void player.getPlaybackService()?.setSpeed(playbackRate.value).catch(onPlaybackError);
   }
 
   function changeVolume(value: number) {
     volume.value = value;
     if (volume.value > 0) {
-      previousVolume.value = volume.value;
       isMuted.value = false;
     } else {
       isMuted.value = true;
@@ -179,20 +165,15 @@ export function usePlayerDockRuntime({
   }
 
   function toggleMute() {
-    if (isMuted.value) {
-      isMuted.value = false;
-      volume.value = previousVolume.value || 72;
-    } else {
-      previousVolume.value = volume.value || previousVolume.value || 72;
-      isMuted.value = true;
-    }
-    applyVolume();
+    isMuted.value=!isMuted.value;
+    void player.getPlaybackService()?.setMuted(isMuted.value).catch(onPlaybackError);
   }
 
   function stopPlayback() {
+    resumeRevision++;
     if (rustBackendActive.value) {
       holdRustPlaybackStoppedState();
-      void stopRustBackend(player.settings.fadePlayback);
+      void player.requirePlayback().stop(player.settings.fadePlayback);
     }
     isPlaying.value = false;
     progress.stopSmoothProgress();
@@ -200,6 +181,9 @@ export function usePlayerDockRuntime({
   }
 
   function handleRustPlaybackState(state: RustPlayerState) {
+    volume.value=Math.round(Math.min(1,Math.max(0,state.volume))*100);
+    isMuted.value=state.isMuted===true || volume.value===0;
+    playbackRate.value=state.speed;
     if (!isActiveRustPath(state.currentPath)) {
       if (rustBackendActive.value || isPlaying.value) {
         rustBackendActive.value = false;
@@ -273,14 +257,6 @@ export function usePlayerDockRuntime({
     },
   );
 
-  watch(
-    () => player.settings.audioOutputDeviceId,
-    (deviceId) => {
-      void setRustBackendOutputDevice(deviceId || null);
-    },
-    { immediate: true },
-  );
-
   useRustPlaybackListeners({
     onAdvanced: ({ source, track, position }) => {
       progress.setPlaybackTime(position);
@@ -292,6 +268,11 @@ export function usePlayerDockRuntime({
     onState: handleRustPlaybackState,
     onQueue: (snapshot) => {
       rustQueueSnapshot.value = snapshot;
+      const track = snapshot.currentSource ? queueTrackForSource(snapshot.tracks, snapshot.currentSource) : null;
+      if (track && (!activeTrack.value || !isSameQueueSource(activeTrack.value, track))) {
+        onSeamlessAdvance(track);
+        seamlessQueuedSource = snapshot.currentSource!;
+      }
     },
     onError: (message) => {
       rustBackendActive.value = false;
@@ -301,9 +282,6 @@ export function usePlayerDockRuntime({
       onPlaybackNotice(message);
     },
     onOutputDeviceFallback: (event) => {
-      if (player.settings.audioOutputDeviceId) {
-        player.setAudioOutputDeviceId('');
-      }
       onOutputDeviceFallback(event.previousDeviceId);
     },
     onEnded: () => {
@@ -317,7 +295,8 @@ export function usePlayerDockRuntime({
   });
 
   onBeforeUnmount(() => {
-    void stopRustBackend(false);
+    disposed = true;
+    resumeRevision++;
     progress.stopSmoothProgress();
   });
 
@@ -328,7 +307,6 @@ export function usePlayerDockRuntime({
     isPlaying,
     playbackRate,
     playbackRates,
-    queueTracks,
     rustBackendActive,
     stopPlayback,
     toggleMute,

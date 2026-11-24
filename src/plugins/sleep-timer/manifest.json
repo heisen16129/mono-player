@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.sleep-timer",
+  "name": "定时关闭",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call",
+    "services.subscribe",
+    "sleep-timer.read",
+    "sleep-timer.control"
+  ],
+  "modules": [
+    {
+      "id": "ui",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.timer",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.sleep-timer-control",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.base-dialog",
+          "version": "^1.0.0"
+        }
+      ],
+      "provides": [
+        {
+          "serviceId": "mono.sleep-timer",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}

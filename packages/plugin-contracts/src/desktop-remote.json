@@ -1,0 +1,260 @@
+{
+  "serviceId": "mono.desktop-access",
+  "version": "1.0.0",
+  "methods": {
+    "readPresentation": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "afterVersion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      }
+    },
+    "sendAction": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "action": {}
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "resize": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "number",
+            "minimum": 100,
+            "maximum": 2000
+          },
+          "height": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 1200
+          },
+          "preserveCenter": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "preserveCenter"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "parseLyrics": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "content",
+          "format"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    },
+    "openWindow": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "hideToTray": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "exitApp": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "trayAction": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "pluginId": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "show",
+              "settings",
+              "exit",
+              "exit-wallpaper",
+              "open-wallpaper",
+              "toggle-play",
+              "next",
+              "previous",
+              "mode-shuffle",
+              "mode-repeat",
+              "mode-fixed"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "trayState": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "menuItems": {
+            "type": "array"
+          },
+          "isPlaying": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "title",
+          "artist",
+          "isPlaying",
+          "menuItems"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "closeWindow": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "windowVisible": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    },
+    "listFonts": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "wallpaper": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "readWallpaperMode": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    }
+  },
+  "events": {
+    "trayChanged": {
+      "type": "null"
+    },
+    "wallpaperChanged": {
+      "type": "boolean"
+    },
+    "trayActionRequested": {
+      "type": "string"
+    }
+  }
+}

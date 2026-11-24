@@ -1,0 +1,22 @@
+{
+  "serviceId": "mono.background-media-access",
+  "version": "1.0.0",
+  "methods": {
+    "openTheme": {
+      "input": { "type": "object", "properties": { "themeId": { "type": "string", "minLength": 8, "maxLength": 256 }, "slot": { "type": "string", "enum": ["preview", "background"] } }, "required": ["themeId", "slot"], "additionalProperties": false },
+      "output": { "type": "object", "properties": { "id": { "type": "string", "minLength": 36, "maxLength": 36 }, "url": { "type": "string", "minLength": 1, "maxLength": 256 }, "path": { "type": "string", "minLength": 1, "maxLength": 32768 } }, "required": ["id", "url", "path"], "additionalProperties": false }
+    },
+    "openConfigured": {
+      "input": { "type": "object", "properties": { "styleId": { "type": "string", "maxLength": 128 }, "backgroundId": { "type": "string", "maxLength": 128 }, "slot": { "type": "string", "enum": ["media", "wallpaperMedia", "wallpaperPreview"] } }, "required": ["slot"], "additionalProperties": false },
+      "output": { "type": "object", "properties": { "id": { "type": "string", "minLength": 36, "maxLength": 36 }, "url": { "type": "string", "minLength": 1, "maxLength": 256 }, "path": { "type": "string", "minLength": 1, "maxLength": 32768 } }, "required": ["id", "url", "path"], "additionalProperties": false }
+    },
+    "openWallpaperPreview": {
+      "input": { "type": "object", "properties": { "projectId": { "type": "string", "minLength": 16, "maxLength": 16 } }, "required": ["projectId"], "additionalProperties": false },
+      "output": { "type": "object", "properties": { "id": { "type": "string", "minLength": 36, "maxLength": 36 }, "url": { "type": "string", "minLength": 1, "maxLength": 256 }, "path": { "type": "string", "minLength": 1, "maxLength": 32768 } }, "required": ["id", "url", "path"], "additionalProperties": false }
+    },
+    "closeResource": {
+      "input": { "type": "object", "properties": { "id": { "type": "string", "minLength": 36, "maxLength": 36 } }, "required": ["id"], "additionalProperties": false },
+      "output": { "type": "boolean" }
+    }
+  }
+}

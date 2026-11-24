@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.amll-background",
+  "name": "AMLL",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": ["playback.read", "files.read"],
+  "modules": [{"id":"background","runtime":"isolated-web","entry":"index.html","required":true,"lyricsBackground":true}],
+  "configSchema": {"fields":{"speed":{"type":"number","title":"流动速度","minimum":0,"maximum":2,"default":0.2}}}
+}

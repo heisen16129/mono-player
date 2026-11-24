@@ -1,17 +1,18 @@
-import { onBeforeUnmount, watch } from 'vue';
+import { onScopeDispose, watch } from 'vue';
 
 const ROOT_CLASS = 'lyrics-desktop-transparent';
 
 export function useLyricsWindowTransparency(enabled: () => boolean) {
-  watch(
+  const stop = watch(
     enabled,
     (value) => {
       document.documentElement.classList.toggle(ROOT_CLASS, value);
     },
-    { immediate: true },
+    { immediate: true, flush: 'sync' },
   );
 
-  onBeforeUnmount(() => {
+  onScopeDispose(() => {
+    stop();
     document.documentElement.classList.remove(ROOT_CLASS);
   });
 }

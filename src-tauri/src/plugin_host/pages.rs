@@ -1,0 +1,285 @@
+use super::{archive, dependencies, lifecycle::Lifecycle, manifest, package::VerifiedPackage, repository};
+use crate::models::plugin_host::{DesiredState, ErrorCode, HostError, Result, Runtime};
+use serde::Serialize;
+use std::{collections::HashMap, path::Path};
+use tauri::{http::{Method, Request, Response}, Manager};
+
+struct CachedPage { package: VerifiedPackage, module_index: usize, bytes: usize, window: String, card_snapshot: Option<(super::gateway::Binding,serde_json::Value)> }
+#[derive(Default)]
+pub(crate) struct PageRegistry { pages: HashMap<String,CachedPage>, bytes: usize }
+pub(crate) struct PreparedPage { package: VerifiedPackage, module_index: usize, grants: Vec<String> }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PageActivation {
+    pub plugin_id: String,
+    pub instance_id: String,
+    pub package_revision: String,
+    pub module_id: String,
+    pub title: String,
+    pub url: String,
+    pub frame_url: String,
+}
+
+fn origin() -> &'static str {
+    if cfg!(windows) { "http://mono-plugin.localhost/" } else { "mono-plugin://localhost/" }
+}
+
+
+
+pub(crate) fn prepare_with_services(db: &impl crate::plugin_host::repository::Catalog, root: &Path, plugin_id: &str, services: &[crate::models::plugin_host::ServiceExport]) -> Result<PreparedPage> {
+    let stored = repository::get(db,plugin_id)?.ok_or_else(|| HostError::new(ErrorCode::NotFound,"Plugin is not installed"))?;
+    if plugin_id.starts_with("mono.") { return Err(HostError::new(ErrorCode::PermissionDenied,"Compiled builtins use their own runtime")); }
+    if stored.desired != DesiredState::Enabled { return Err(HostError::new(ErrorCode::PluginDisabled,"Plugin has not been authorized")); }
+    if stored.data_version != stored.manifest.data_version { return Err(HostError::new(ErrorCode::Conflict,"Plugin data migration is required")); }
+    let mut pages = stored.manifest.modules.iter().enumerate().filter(|(_, module)| module.runtime == Runtime::IsolatedWeb);
+    let (module_index, module) = pages.next().filter(|_| pages.next().is_none())
+        .ok_or_else(|| HostError::new(ErrorCode::Unsupported,"This runtime requires exactly one isolated page module"))?;
+    let entry = module.entry.to_ascii_lowercase();
+    if !entry.ends_with(".html") && !entry.ends_with(".htm") {
+        return Err(HostError::new(ErrorCode::Unsupported,"Isolated pages require an HTML entry"));
+    }
+    // Only the selected page is starting. A sibling service must already be
+    // published before it can satisfy a required dependency.
+    let mut page_manifest = stored.manifest.clone();
+    page_manifest.modules = vec![module.clone()];
+    dependencies::resolve(std::slice::from_ref(&page_manifest),services)?;
+    let package = archive::load(root,plugin_id,&stored.revision)?;
+    if package.manifest != stored.manifest {
+        return Err(HostError::invalid("Installed manifest does not match its archive"));
+    }
+    Ok(PreparedPage {package,module_index,grants:stored.grants})
+}
+
+impl PageRegistry {
+    pub(crate) fn publish_card(&mut self, plugin:&str, instance:&str, publisher:&super::gateway::Binding, value:serde_json::Value)->Result<()> {
+        if !self.owns_window("desktop-lyrics",plugin,instance){return Err(HostError::new(ErrorCode::PluginDisabled,"Desktop card has stopped"));}
+        self.pages.get_mut(instance).unwrap().card_snapshot=Some((publisher.clone(),value));Ok(())
+    }
+    pub(crate) fn read_card(&self, lifecycle:&Lifecycle, plugin:&str, instance:&str)->Result<serde_json::Value> {
+        if !self.owns_window("desktop-lyrics",plugin,instance){return Err(HostError::new(ErrorCode::PermissionDenied,"Caller is not an active desktop card"));}
+        let (publisher,value)=self.pages.get(instance).unwrap().card_snapshot.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Desktop card snapshot is not ready"))?;
+        let active=lifecycle.authorize(&publisher.plugin_id,&publisher.instance_id,Some("desktop.presentation.read"))?;
+        if active.revision!=publisher.revision{return Err(HostError::new(ErrorCode::PluginDisabled,"Desktop card publisher changed"));}
+        Ok(value.clone())
+    }
+    pub(crate) fn instance_ids(&self) -> Vec<String> { self.pages.keys().cloned().collect() }
+    pub(crate) fn owns_window(&self, label: &str, plugin_id: &str, instance_id: &str) -> bool {
+        self.pages.get(instance_id).is_some_and(|page|page.window == label && page.package.manifest.id == plugin_id)
+    }
+    // The caller module is read from host-owned verified page state, never
+    // from the iframe's request parameters.
+    pub(crate) fn module(&self,lifecycle:&Lifecycle,binding:&super::gateway::Binding)->Result<&str>{
+        let instance=lifecycle.authorize(&binding.plugin_id,&binding.instance_id,None)?;
+        if instance.revision!=binding.revision{return Err(HostError::new(ErrorCode::PluginDisabled,"Page revision changed"));}
+        let page=self.pages.get(&binding.instance_id).filter(|page|page.package.manifest.id==binding.plugin_id && page.package.revision==binding.revision)
+            .ok_or_else(||HostError::new(ErrorCode::PermissionDenied,"Remote service caller is not an active page"))?;
+        Ok(&page.package.manifest.modules[page.module_index].id)
+    }
+    
+    pub(super) fn start_page(&mut self, lifecycle: &mut Lifecycle, prepared: PreparedPage, window: &str, preview: bool, settings: bool) -> Result<PageActivation> {
+        if (preview || settings) && ((window != "main" && !window.starts_with("web:")) || prepared.package.manifest.modules[prepared.module_index].lyrics_renderer != Some(true)) {
+            return Err(HostError::new(ErrorCode::PermissionDenied,"Preview requires a lyrics renderer"));
+        }
+        if window == "lyrics-wallpaper" && (prepared.package.manifest.modules[prepared.module_index].desktop_wallpaper != Some(true)
+            || !["desktop.wallpaper.open","desktop.presentation.read","services.call"].iter().all(|p|prepared.grants.iter().any(|g|g==p))) {
+            return Err(HostError::new(ErrorCode::PermissionDenied,"Wallpaper requires an authorized contribution"));
+        }
+        if window == "desktop-lyrics" && (prepared.package.manifest.modules[prepared.module_index].desktop_card.is_none()
+            || !["services.call","playback.read","lyrics.read"].iter().all(|p|prepared.grants.iter().any(|g|g==p))) {
+            return Err(HostError::new(ErrorCode::PermissionDenied,"Desktop cards require an authorized contribution"));
+        }
+        let package = prepared.package;
+        let bytes: usize = package.files.values().map(Vec::len).sum();
+        if self.pages.len() >= 16 || self.bytes + bytes > 128 * 1024 * 1024 {
+            return Err(HostError::new(ErrorCode::ServiceUnavailable,"Page resource budget exceeded"));
+        }
+        let mut grants: std::collections::BTreeSet<_> = prepared.grants.into_iter().collect();
+        let instance = if let Some(owner)=window.strip_prefix("web:") {
+            if settings {grants.retain(|grant|matches!(grant.as_str(),"playback.read"|"lyrics.read"|"files.read"|"config.read"|"config.write"|"services.call"|"storage.files.read"|"storage.files.write"|"storage.files.delete"));}
+            else if preview {grants.retain(|grant|matches!(grant.as_str(),"playback.read"|"lyrics.read"|"files.read"|"config.read"));}
+            lifecycle.start_for_owner(&package.manifest.id,&package.revision,grants,owner,preview,settings)?
+        } else if settings {
+            grants.retain(|grant| matches!(grant.as_str(), "playback.read" | "lyrics.read" | "files.read" | "config.read" | "config.write" | "services.call" | "storage.files.read" | "storage.files.write" | "storage.files.delete"));
+            lifecycle.start_settings(&package.manifest.id,&package.revision,grants)?
+        } else if preview {
+            grants.retain(|grant| matches!(grant.as_str(), "playback.read" | "lyrics.read" | "files.read" | "config.read"));
+            lifecycle.start_preview(&package.manifest.id,&package.revision,grants)?
+        } else {
+            lifecycle.start(&package.manifest.id,&package.revision,grants)?
+        };
+        let module = &package.manifest.modules[prepared.module_index];
+        let mut url = tauri::Url::parse(origin()).unwrap();
+        url.path_segments_mut().unwrap().pop_if_empty().push(&instance.instance_id).extend(module.entry.split('/'));
+        let activation = PageActivation {plugin_id:package.manifest.id.clone(), instance_id:instance.instance_id.clone(),
+            package_revision:package.revision.clone(),module_id:module.id.clone(),title:package.manifest.name.clone(),url:url.to_string(),
+            frame_url:format!("{}{}/",origin(),instance.instance_id)};
+        self.pages.insert(instance.instance_id,CachedPage {package,module_index:prepared.module_index,bytes,window:window.into(),card_snapshot:None});
+        self.bytes += bytes;
+        Ok(activation)
+    }
+
+    pub fn release(&mut self, instance_id: &str) {
+        if let Some(page) = self.pages.remove(instance_id) { self.bytes -= page.bytes; }
+    }
+
+    pub(crate) fn reset_window(&mut self, lifecycle: &mut Lifecycle, window: &str) -> Result<()> {
+        for id in self.pages.iter().filter(|(_, page)|page.window == window).map(|(id, _)|id.clone()).collect::<Vec<_>>() {
+            if let Some(instance) = lifecycle.snapshot().iter().find(|instance|instance.instance_id == id) {
+                lifecycle.request_stop(&instance.plugin_id, &id)?;
+                lifecycle.stopped(&instance.plugin_id, &id)?;
+            }
+            self.release(&id);
+        }
+        Ok(())
+    }
+
+    
+
+    fn file(&self, lifecycle: &Lifecycle, instance_id: &str, path: &str) -> Result<Vec<u8>> {
+        let page = self.pages.get(instance_id).ok_or_else(|| HostError::new(ErrorCode::NotFound,"Page instance is not active"))?;
+        let instance = lifecycle.authorize(&page.package.manifest.id,instance_id,None)?;
+        if instance.revision != page.package.revision { return Err(HostError::new(ErrorCode::PluginDisabled,"Page revision changed")); }
+        page.package.files.get(path).cloned().ok_or_else(|| HostError::new(ErrorCode::NotFound,"Page resource is not in the verified archive"))
+    }
+}
+
+fn resource_path(path: &str) -> Result<(&str,String)> {
+    let (instance, encoded) = path.strip_prefix('/').and_then(|path| path.split_once('/'))
+        .ok_or_else(|| HostError::invalid("Invalid page resource URL"))?;
+    if instance.len() != 36 || uuid::Uuid::parse_str(instance).is_err() { return Err(HostError::invalid("Invalid page instance")); }
+    let decoded = percent_encoding::percent_decode_str(encoded).decode_utf8().map_err(|_| HostError::invalid("Invalid resource encoding"))?;
+    if !manifest::valid_path(&decoded) { return Err(HostError::invalid("Invalid page resource path")); }
+    Ok((instance,decoded.into_owned()))
+}
+
+fn mime(path: &str) -> &'static str {
+    match path.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
+        "html" | "htm" => "text/html; charset=utf-8", "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8", "json" => "application/json", "svg" => "image/svg+xml",
+        "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "webp" => "image/webp", "gif" => "image/gif",
+        "woff" => "font/woff", "woff2" => "font/woff2", _ => "application/octet-stream",
+    }
+}
+
+fn denied(status: u16) -> Response<Vec<u8>> {
+    Response::builder().status(status).header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff")
+        .header("Content-Security-Policy","sandbox; default-src 'none'")
+        .body(Vec::new()).unwrap()
+}
+
+pub(crate) fn response(app: &tauri::AppHandle, label: &str, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
+    // A directory URL is reserved for the fixed host container. Keeping the
+    // nested documents on one protocol site avoids WebView2 sending nested
+    // cross-site script requests to the network instead of the URI handler.
+    if uuid::Uuid::parse_str(request.uri().path().trim_matches('/')).is_ok() {
+        return frame_response(app,label,request);
+    }
+    if !matches!(label,"main"|"lyrics-wallpaper") { return denied(403); }
+    let Some(state) = app.try_state::<super::commands::HostState>() else { return denied(503); };
+    let Ok(lifecycle) = state.lifecycle.lock() else { return denied(503); };
+    let Ok(pages) = state.pages.lock() else { return denied(503); };
+    serve(&lifecycle,&pages,label,origin(),request)
+}
+
+pub(crate) fn frame_response(app: &tauri::AppHandle, label: &str, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
+    if !matches!(label,"main"|"lyrics-wallpaper") { return denied(403); }
+    if request.method() != Method::GET && request.method() != Method::HEAD { return denied(405); }
+    let id = request.uri().path().trim_matches('/');
+    if id.len() != 36 || uuid::Uuid::parse_str(id).is_err() { return denied(404); }
+    let Some(state) = app.try_state::<super::commands::HostState>() else { return denied(503); };
+    let Ok(lifecycle) = state.lifecycle.lock() else { return denied(503); };
+    let Ok(pages) = state.pages.lock() else { return denied(503); };
+    let Some(page) = pages.pages.get(id) else { return denied(404); };
+    if page.window != label { return denied(403); }
+    let entry = &page.package.manifest.modules[page.module_index].entry;
+    if pages.file(&lifecycle,id,entry).is_err() { return denied(404); }
+    frame_document(id,entry,origin(),request.method() == Method::HEAD)
+}
+
+fn frame_document(id: &str, entry: &str, base: &str, head: bool) -> Response<Vec<u8>> {
+    let mut url = tauri::Url::parse(base).unwrap();
+    url.path_segments_mut().unwrap().pop_if_empty().push(id).extend(entry.split('/'));
+    let escaped = url.as_str().replace('&',"&amp;").replace('"',"&quot;").replace('<',"&lt;");
+    let html = include_str!("page-frame.html").replace("__MONO_API_VERSION__",&crate::models::plugin_host::API_VERSION.to_string())
+        .replace("__MONO_ENTRY_URL__",&escaped);
+    // The fixed parent policy survives every child navigation. Package-owned
+    // documents cannot replace this policy by navigating to another origin.
+    let csp = format!("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src {}{id}/; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",base);
+    Response::builder().header("Content-Type","text/html; charset=utf-8").header("Content-Length",html.len())
+        .header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff").header("Content-Security-Policy",csp)
+        .body(if head {Vec::new()} else {html.into_bytes()}).unwrap()
+}
+
+fn serve(lifecycle: &Lifecycle, pages: &PageRegistry, label: &str, base: &str, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
+    if request.method() != Method::GET && request.method() != Method::HEAD { return denied(405); }
+    let Ok((instance,path)) = resource_path(request.uri().path()) else { return denied(404); };
+    if !pages.pages.get(instance).is_some_and(|page| page.window == label) { return denied(403); }
+    let Ok(body) = pages.file(&lifecycle,instance,&path) else { return denied(404); };
+    let prefix = format!("{base}{instance}/");
+    let local = pages.pages.get(instance).and_then(|page| {
+        let connection = page.package.manifest.modules[page.module_index].loopback_connection.as_ref()?;
+        let active = lifecycle.authorize(&page.package.manifest.id, instance, Some(manifest::LOOPBACK_CONNECT)).ok()?;
+        if !active.permissions.contains("services.call") { return None; }
+        Some(format!(" http://127.0.0.1:{} ws://127.0.0.1:{}", connection.port, connection.port))
+    }).unwrap_or_default();
+    let csp = format!("sandbox allow-scripts; default-src 'none'; script-src {prefix}; style-src {prefix} 'unsafe-inline'; img-src {prefix} data:; font-src {prefix}; connect-src {prefix}{local}; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
+    Response::builder().header("Content-Type",mime(&path)).header("Content-Length",body.len())
+        .header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff")
+        .header("Access-Control-Allow-Origin","*").header("Content-Security-Policy",csp)
+        .body(if request.method() == Method::HEAD {Vec::new()} else {body}).unwrap()
+}
+
+
+
+/// The HTTP adapter authenticates the capability before entering this archive reader.
+pub(crate) fn browser_response(app:&tauri::AppHandle,owner:&str,base:&str,request:Request<Vec<u8>>)->Response<Vec<u8>> {
+    let Some(state)=app.try_state::<super::commands::HostState>() else{return denied(503);};
+    let Ok(life)=state.lifecycle.lock() else{return denied(503);};
+    let Ok(pages)=state.pages.lock() else{return denied(503);};
+    browser_serve(&life,&pages,owner,base,request)
+}
+fn browser_serve(life:&Lifecycle,pages:&PageRegistry,owner:&str,base:&str,request:Request<Vec<u8>>)->Response<Vec<u8>> {
+    if request.method()!=Method::GET && request.method()!=Method::HEAD{return denied(405);}
+    let label=format!("web:{owner}");
+    if uuid::Uuid::parse_str(request.uri().path().trim_matches('/')).is_ok(){
+        let id=request.uri().path().trim_matches('/');
+        let Some(page)=pages.pages.get(id).filter(|page|page.window==label) else{return denied(403);};
+        let entry=&page.package.manifest.modules[page.module_index].entry;
+        if pages.file(life,id,entry).is_err(){return denied(404);}
+        frame_document(id,entry,base,request.method()==Method::HEAD)
+    }else{serve(life,pages,&label,base,request)}
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

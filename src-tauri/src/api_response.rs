@@ -1,4 +1,3 @@
-use crate::app_error::AppResult;
 use serde::Serialize;
 
 const SUCCESS_CODE: u8 = 1;
@@ -48,15 +47,7 @@ impl<T> ApiResponse<T> {
         }
     }
 
-    pub(crate) fn from_app_result(result: AppResult<T>) -> Self {
-        match result {
-            Ok(data) => Self::success(data),
-            Err(error) => {
-                error.log();
-                Self::error(error.message())
-            }
-        }
-    }
+
 }
 
 impl ApiResponse<()> {

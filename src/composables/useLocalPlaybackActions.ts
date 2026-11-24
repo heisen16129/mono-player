@@ -1,5 +1,6 @@
 import type { usePlayerStore } from '../stores/player';
 import type { Track } from '../types/music';
+import { normalizePlaybackErrorMessage } from '../utils/playback';
 
 interface ReadonlyRefValue<T> {
   readonly value: T;
@@ -18,19 +19,25 @@ export function useLocalPlaybackActions({
   visibleTracks,
   startRustPlaybackQueue,
 }: UseLocalPlaybackActionsOptions) {
-  async function playTrack(track: Track) {
+  async function start(tracks: Track[], track: Track | null) {
     player.error = null;
-    await startRustPlaybackQueue(visibleTracks.value, track);
+    try {
+      await startRustPlaybackQueue(tracks, track);
+    } catch (error) {
+      player.error = normalizePlaybackErrorMessage(error);
+    }
+  }
+
+  async function playTrack(track: Track) {
+    await start(visibleTracks.value, track);
   }
 
   async function playFavoriteTracks() {
-    player.error = null;
-    await startRustPlaybackQueue(visibleTracks.value, null);
+    await start(visibleTracks.value, null);
   }
 
   async function playQueueTrack(track: Track) {
-    player.error = null;
-    await startRustPlaybackQueue(rustPlaybackQueue.value.length ? rustPlaybackQueue.value : [track], track);
+    await start(rustPlaybackQueue.value.length ? rustPlaybackQueue.value : [track], track);
   }
 
   return {

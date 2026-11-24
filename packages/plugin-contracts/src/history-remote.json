@@ -1,0 +1,42 @@
+{
+  "serviceId": "mono.search-history-access",
+  "version": "1.0.0",
+  "methods": {
+    "updateSearchHistory": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "record",
+              "remove",
+              "clear"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "keyword": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "limit",
+          "keyword"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    }
+  }
+}

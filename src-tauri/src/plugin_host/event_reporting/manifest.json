@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "id": "mono.event-reporting-backend",
+  "name": "事件记录与上报后端",
+  "configSchema": {
+    "fields": {
+      "recordingEnabled": {
+        "type": "boolean",
+        "title": "启用本地文件记录（重启后生效）",
+        "default": true
+      },
+      "reportingEnabled": {
+        "type": "boolean",
+        "title": "启用网络上报（重启后生效）",
+        "default": false
+      },
+      "endpoint": {
+        "type": "string",
+        "title": "OTLP 完整接收地址（默认空）",
+        "default": "",
+        "maxLength": 2048
+      },
+      "compression": {
+        "type": "string",
+        "title": "网络压缩",
+        "default": "none",
+        "maxLength": 8,
+        "enum": [
+          "none",
+          "gzip"
+        ]
+      },
+      "timeoutMs": {
+        "type": "number",
+        "title": "网络导出总超时（含重试，毫秒）",
+        "default": 1000,
+        "minimum": 100,
+        "maximum": 30000
+      },
+      "shutdownMs": {
+        "type": "number",
+        "title": "关闭排空期限（毫秒）",
+        "default": 2000,
+        "minimum": 100,
+        "maximum": 10000
+      },
+      "maxAttempts": {
+        "type": "number",
+        "title": "最多发送次数",
+        "default": 3,
+        "minimum": 1,
+        "maximum": 5
+      },
+      "maxQueueRecords": {
+        "type": "number",
+        "title": "上报队列条数",
+        "default": 1024,
+        "minimum": 1,
+        "maximum": 4096
+      },
+      "maxQueueBytes": {
+        "type": "number",
+        "title": "上报队列字节数",
+        "default": 4194304,
+        "minimum": 65536,
+        "maximum": 16777216
+      },
+      "maxRecordBytes": {
+        "type": "number",
+        "title": "单条 OTLP 请求字节上限",
+        "default": 65536,
+        "minimum": 1024,
+        "maximum": 1048576
+      },
+      "maxBatchRecords": {
+        "type": "number",
+        "title": "批次条数",
+        "default": 128,
+        "minimum": 1,
+        "maximum": 4096
+      },
+      "maxBatchBytes": {
+        "type": "number",
+        "title": "批次字节数",
+        "default": 262144,
+        "minimum": 1024,
+        "maximum": 16777216
+      },
+      "scheduledDelayMs": {
+        "type": "number",
+        "title": "批次等待时间（毫秒）",
+        "default": 10000,
+        "minimum": 1,
+        "maximum": 300000
+      },
+      "maxWriteQueue": {
+        "type": "number",
+        "title": "本地待写记录条数",
+        "default": 64,
+        "minimum": 1,
+        "maximum": 256
+      },
+      "maxFileBytes": {
+        "type": "number",
+        "title": "单个日志分片字节数",
+        "default": 8388608,
+        "minimum": 65536,
+        "maximum": 67108864
+      },
+      "maxTotalBytes": {
+        "type": "number",
+        "title": "本地历史总容量",
+        "default": 67108864,
+        "minimum": 65536,
+        "maximum": 1073741824
+      },
+      "retentionDays": {
+        "type": "number",
+        "title": "本地历史保留天数",
+        "default": 7,
+        "minimum": 1,
+        "maximum": 365
+      },
+      "timezoneOffsetMinutes": {
+        "type": "number",
+        "title": "文件名时区偏移（分钟，0 为 UTC）",
+        "default": 0,
+        "minimum": -720,
+        "maximum": 840
+      },
+      "eventSchemasJson": {
+        "type": "string",
+        "title": "按来源插件注册事件及属性类型（JSON）",
+        "default": "{}",
+        "maxLength": 4096
+      }
+    }
+  },
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "rust",
+      "entry": "compiled.rs",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.event-recording",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.file-storage-access",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.otel",
+          "version": "^1.0.0",
+          "optional": true
+        }
+      ]
+    }
+  ]
+}

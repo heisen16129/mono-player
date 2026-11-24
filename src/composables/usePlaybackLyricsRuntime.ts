@@ -1,3 +1,4 @@
+import type {CoreSources} from '../../packages/plugin-contracts/src/sources';
 import { computed, type ComputedRef, type Ref } from 'vue';
 import { useDesktopLyricsSync } from './useDesktopLyricsSync';
 import { useLocalLyricsLoader } from './useLocalLyricsLoader';
@@ -10,8 +11,11 @@ import type { usePlayerStore } from '../stores/player';
 import type { Track } from '../types/music';
 import type { PluginSearchTrack } from '../types/plugin';
 import type { OnlineToastVariant } from './useOnlineToast';
+import type { LocalLyricsSource } from '../../packages/plugin-contracts/src/lyrics';
 
 interface UsePlaybackLyricsRuntimeOptions {
+  sources:ReadonlyRefValue<CoreSources|undefined>;
+  localLyricsSource: ReadonlyRefValue<LocalLyricsSource | undefined>;
   activeTrack: ComputedRef<Track | null>;
   currentPlaybackTrack: Ref<Track | null>;
   isAudioPlaying: Ref<boolean>;
@@ -30,6 +34,8 @@ interface ReadonlyRefValue<T> {
 }
 
 export function usePlaybackLyricsRuntime({
+  sources,
+  localLyricsSource,
   activeTrack,
   currentPlaybackTrack,
   isAudioPlaying,
@@ -81,6 +87,7 @@ export function usePlaybackLyricsRuntime({
     loadLocalTrackLyricsInBackground,
     playbackLyricMetadata,
   } = useLocalLyricsLoader({
+    localLyricsSource,
     activeTrack,
     applyLocalTrackLyrics: updateCurrentLocalTrackLyrics,
     isRemoteTrack,
@@ -91,6 +98,7 @@ export function usePlaybackLyricsRuntime({
   const {
     loadPlaybackTrackLyricsInBackground,
   } = useOnlineLyricsLoader({
+    sources,
     activeTrack,
     getOnlineTrackKey,
     loadLocalTrackLyricsInBackground,
@@ -121,11 +129,13 @@ export function usePlaybackLyricsRuntime({
     openDesktopLyrics,
     toggleDesktopLyrics,
   } = useDesktopLyricsSync({
+    playbackService:()=>player.getPlaybackService(),
     activeTrack,
     isAudioPlaying,
     playbackLyricVariant,
     playbackTime,
     settings: computed(() => player.settings),
+    theme: computed(() => player.theme),
   });
 
   return {

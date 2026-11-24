@@ -1,0 +1,59 @@
+{
+  "mono.ui-layout": [
+    "closeAction"
+  ],
+  "mono.library": [
+    "musicDir",
+    "musicDirs"
+  ],
+  "mono.sleep-timer": [
+    "sleepTimerAction",
+    "sleepTimerMinutes"
+  ],
+  "mono.lyrics-page": [
+    "autoHideLyricsDock",
+    "lyricFontSize",
+    "useThemeLyricColor",
+    "lyricFontColor",
+    "lyricHighlightColor",
+    "lyricGlowColor"
+  ],
+  "mono.background-media": [
+    "lyricsBackground"
+  ],
+  "mono.download-service": [
+    "downloadDir"
+  ],
+  "mono.playback": [
+    "audioCacheDir",
+    "audioCacheMaxMb",
+    "qualityFallback",
+    "onlinePlaybackFailureAction",
+    "seamlessPlayback",
+    "fadePlayback",
+    "crossfadePlayback"
+  ],
+  "mono.search-history": [
+    "searchHistoryLimit"
+  ],
+  "mono.settings-interface": [
+    "showTrackNumbers",
+    "showTrackCovers",
+    "enableLocalMetadataEditing",
+    "enableTrackMetadataEdit",
+    "enableTrackCoverEdit",
+    "enableTrackDurationRefresh"
+  ],
+  "mono.ui-language": [
+    "locale"
+  ],
+  "mono.shortcuts": [
+    "enableAppShortcuts",
+    "appShortcuts"
+  ],
+  "mono.local-lyric-priority": [
+    "localLyricFormatOrder",
+    "musicSearchProviderOrder",
+    "lyricsSearchProviderOrder"
+  ]
+}

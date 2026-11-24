@@ -22,7 +22,7 @@ function trackStats(locale: Locale, statistics: { count: number; totalSeconds: n
   const minutes = totalMinutes % 60;
   const duration = durationText(locale, hours, minutes);
 
-  return `${songCountLong(locale, statistics.count)} · ${duration} · ${t(locale, 'localLibrary')}`;
+  return `${songCountLong(locale, statistics.count)} · ${duration}`;
 }
 
 export function useWorkspaceCollectionDisplay(options: WorkspaceCollectionDisplayOptions) {

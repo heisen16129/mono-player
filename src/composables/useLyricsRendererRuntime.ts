@@ -5,16 +5,15 @@ import {
   listLyricsRenderers,
   lyricsRendererRegistryVersion,
 } from '../lyrics-renderers/registry';
-import { ensureBuiltinLyricsRenderers } from '../lyrics-renderers/builtins';
 
 export function useLyricsRendererRuntime(selectedPluginId?: Ref<string>) {
-  ensureBuiltinLyricsRenderers();
   const activePluginId = selectedPluginId ?? ref(DEFAULT_LYRICS_RENDERER_ID);
   const rendererPlugins = computed(() => {
     lyricsRendererRegistryVersion.value;
     return listLyricsRenderers();
   });
   const activePlugin = computed(() => {
+    lyricsRendererRegistryVersion.value;
     return getLyricsRenderer(activePluginId.value)
       ?? getLyricsRenderer(DEFAULT_LYRICS_RENDERER_ID)
       ?? rendererPlugins.value[0]
@@ -32,6 +31,9 @@ export function useLyricsRendererRuntime(selectedPluginId?: Ref<string>) {
   function handleRendererError(error: unknown, pluginId: string) {
     rendererError.value = error;
     console.error(`[LyricsRenderer:${pluginId}] render failed`, error);
+    if (pluginId !== DEFAULT_LYRICS_RENDERER_ID && getLyricsRenderer(DEFAULT_LYRICS_RENDERER_ID)) {
+      activePluginId.value = DEFAULT_LYRICS_RENDERER_ID;
+    }
   }
 
   return {

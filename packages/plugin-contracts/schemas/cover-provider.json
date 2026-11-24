@@ -1,0 +1,6 @@
+{
+  "resolve": {
+    "input": {"type":"object","required":["trackId"],"additionalProperties":false,"properties":{"trackId":{"type":"string","minLength":1,"maxLength":256}}},
+    "output": {"type":"object","required":["mimeType","data"],"additionalProperties":false,"properties":{"mimeType":{"type":"string","enum":["image/jpeg","image/png","image/webp"]},"data":{"type":"string","minLength":4,"maxLength":43692}}}
+  }
+}

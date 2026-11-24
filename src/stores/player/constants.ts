@@ -1,7 +1,5 @@
 import type { LyricsBackgroundSettings, PlayerSettings, ShortcutBindings } from '../../types/music';
 
-export const SETTINGS_KEY = 'mono-player-settings';
-export const STARTUP_BG_KEY = 'mono-player-startup-bg';
 
 export const MIN_LYRIC_FONT_SIZE = 14;
 export const MAX_LYRIC_FONT_SIZE = 34;
@@ -42,20 +40,19 @@ export const DEFAULT_LYRICS_BACKGROUND: LyricsBackgroundSettings = {
 export const fallbackSettings: PlayerSettings = {
   musicDir: '',
   musicDirs: [],
-  theme: 'blueWhite',
   closeAction: 'exit',
   locale: 'system',
   sleepTimerAction: 'stop',
   sleepTimerMinutes: 30,
   autoHideLyricsDock: false,
   lyricFontSize: 17,
+  localLyricFormatOrder: ['lrc', 'yrc', 'qrc', 'krc', 'trans', 'txt'],
   useThemeLyricColor: true,
   lyricFontColor: '#e31a1a',
   lyricsBackground: DEFAULT_LYRICS_BACKGROUND,
   downloadDir: '',
   audioCacheDir: '',
   audioCacheMaxMb: 1024,
-  audioOutputDeviceId: '',
   searchHistoryLimit: 10,
   showTrackNumbers: true,
   showTrackCovers: true,
@@ -63,13 +60,11 @@ export const fallbackSettings: PlayerSettings = {
   enableTrackMetadataEdit: false,
   enableTrackCoverEdit: false,
   enableTrackDurationRefresh: false,
-  enablePlugins: false,
   qualityFallback: 'lower',
   onlinePlaybackFailureAction: 'pause',
   seamlessPlayback: true,
   fadePlayback: false,
   crossfadePlayback: false,
-  mcpAutoStart: true,
   enableAppShortcuts: true,
   appShortcuts: DEFAULT_SHORTCUT_BINDINGS,
 };

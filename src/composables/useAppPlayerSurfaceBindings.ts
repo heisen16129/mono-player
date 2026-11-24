@@ -31,7 +31,6 @@ interface UseAppPlayerSurfaceBindingsState {
   playbackTime: Ref<number>;
   restorePlaybackRequestId: ReadonlyRefValue<number>;
   restorePlaybackTime: ReadonlyRefValue<number>;
-  rustPlaybackQueue: ReadonlyRefValue<Track[]>;
   seekRequestId: ReadonlyRefValue<number>;
   seekTime: ReadonlyRefValue<number>;
   shouldShowActiveTrackDownload: ReadonlyRefValue<boolean>;
@@ -48,14 +47,11 @@ interface UseAppPlayerSurfaceBindingsActions {
   downloadActiveOnlineTrack: PlayerDockListeners['onDownloadActiveTrack'];
   handlePlaybackFailure: PlayerDockListeners['onPlaybackError'];
   hideLyricsDock: LyricsViewListeners['onHidePlayerDock'];
-  hoverLyricsDock: PlayerDockListeners['onMouseenter'];
-  leaveLyricsDock: PlayerDockListeners['onMouseleave'];
   openDesktopLyrics: PlayerDockListeners['onOpenDesktopLyrics'];
   openSettingsView: () => void;
   playActiveTrack: PlayerDockListeners['onRequestInitialPlayback'];
   playNextTrack: PlayerDockListeners['onPlayNext'];
   playPreviousTrack: PlayerDockListeners['onPlayPrevious'];
-  playQueueTrack: PlayerDockListeners['onPlayQueueTrack'];
   seekToLyric: LyricsViewListeners['onSeek'];
   showLyricsDock: LyricsViewListeners['onShowPlayerDock'];
   showOnlineToast: LyricsViewListeners['onNotify'];
@@ -94,7 +90,6 @@ export function useAppPlayerSurfaceBindings({
       lyricFormats: () => state.playbackLyricFormats.value,
       playbackMode: () => player.playbackMode,
       playbackModeLabel: () => player.playbackModeLabel,
-      queue: () => state.rustPlaybackQueue.value,
       restoreRequestId: () => state.restorePlaybackRequestId.value,
       restoreTime: () => state.restorePlaybackTime.value,
       seekRequestId: () => state.seekRequestId.value,
@@ -108,8 +103,6 @@ export function useAppPlayerSurfaceBindings({
       togglePlaybackRequestId: () => state.togglePlaybackRequestId.value,
     },
     listeners: {
-      onMouseenter: actions.hoverLyricsDock,
-      onMouseleave: actions.leaveLyricsDock,
       onDownloadActiveTrack: actions.downloadActiveOnlineTrack,
       onOpenDesktopLyrics: actions.openDesktopLyrics,
       onToggleDesktopLyrics: actions.toggleDesktopLyrics,
@@ -118,7 +111,6 @@ export function useAppPlayerSurfaceBindings({
       onOnlineQualityChange: actions.changeOnlinePlaybackQuality,
       onPlayNext: actions.playNextTrack,
       onPlayPrevious: actions.playPreviousTrack,
-      onPlayQueueTrack: actions.playQueueTrack,
       onPlaybackError: actions.handlePlaybackFailure,
       onPlaybackStateChange: actions.updatePlaybackRunningState,
       onRequestInitialPlayback: actions.playActiveTrack,

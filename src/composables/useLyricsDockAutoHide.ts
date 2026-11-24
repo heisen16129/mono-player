@@ -1,4 +1,5 @@
-import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue';
+import { computed, onScopeDispose, shallowRef, watch, type ComputedRef, type Ref, type ShallowRef } from 'vue';
+import type { PlaybackBarPresentation, PlaybackBarSnapshot } from '../../packages/plugin-contracts/src/playback-bar';
 import type { Track } from '../types/music';
 
 interface LyricsDockAutoHideOptions {
@@ -6,105 +7,28 @@ interface LyricsDockAutoHideOptions {
   autoHideEnabled: ComputedRef<boolean>;
   isAudioPlaying: Ref<boolean>;
   isLyricsOpen: Ref<boolean>;
+  rendererOwnsSurface: ComputedRef<boolean>;
 }
 
-export function useLyricsDockAutoHide({ activeTrack, autoHideEnabled, isAudioPlaying, isLyricsOpen }: LyricsDockAutoHideOptions) {
-  const isLyricsDockHovered = ref(false);
-  const isLyricsDockManuallyHidden = ref(false);
-  const isLyricsDockReadyToHide = ref(false);
-  let lyricsDockHideTimer: number | null = null;
-
-  const shouldAutoHideLyricsDock = computed(() => {
-    return autoHideEnabled.value && isLyricsOpen.value && isAudioPlaying.value && isLyricsDockReadyToHide.value;
-  });
-  const isLyricsDockHidden = computed(() => {
-    if (!isLyricsOpen.value) return false;
-    if (isLyricsDockManuallyHidden.value) return true;
-    return shouldAutoHideLyricsDock.value && !isLyricsDockHovered.value;
-  });
-
-  function clearLyricsDockHideTimer() {
-    if (lyricsDockHideTimer === null) return;
-    window.clearTimeout(lyricsDockHideTimer);
-    lyricsDockHideTimer = null;
-  }
-
-  function scheduleLyricsDockHide() {
-    clearLyricsDockHideTimer();
-    isLyricsDockReadyToHide.value = false;
-
-    if (!autoHideEnabled.value || !isLyricsOpen.value || !isAudioPlaying.value) {
-      return;
-    }
-
-    lyricsDockHideTimer = window.setTimeout(() => {
-      isLyricsDockReadyToHide.value = true;
-      lyricsDockHideTimer = null;
-    }, 10000);
-  }
-
-  function hoverLyricsDock() {
-    isLyricsDockHovered.value = true;
-  }
-
-  function leaveLyricsDock() {
-    isLyricsDockHovered.value = false;
-  }
-
-  function hideLyricsDock() {
-    if (!isLyricsOpen.value) return;
-    isLyricsDockManuallyHidden.value = true;
-    isLyricsDockHovered.value = false;
-  }
-
-  function showLyricsDock() {
-    isLyricsDockManuallyHidden.value = false;
-    isLyricsDockReadyToHide.value = false;
-    isLyricsDockHovered.value = false;
-    scheduleLyricsDockHide();
-  }
-
-  watch(isAudioPlaying, (playing) => {
-    if (!playing) {
-      clearLyricsDockHideTimer();
-      isLyricsDockReadyToHide.value = false;
-      isLyricsDockHovered.value = false;
-      return;
-    }
-
-    isLyricsDockHovered.value = false;
-    scheduleLyricsDockHide();
-  });
-
-  watch(
-    () => activeTrack.value?.id,
-    () => {
-      isLyricsDockManuallyHidden.value = false;
-      scheduleLyricsDockHide();
-      isLyricsDockHovered.value = false;
-    },
-  );
-
-  watch(
-    [isLyricsOpen, autoHideEnabled],
-    ([open]) => {
-      if (!open) {
-        isLyricsDockManuallyHidden.value = false;
-      }
-      scheduleLyricsDockHide();
-      isLyricsDockHovered.value = false;
-    },
-  );
-
-  onBeforeUnmount(clearLyricsDockHideTimer);
-
+/** Publishes application inputs; presentation state and timers belong to the plugin. */
+export function useLyricsDockAutoHide(options: LyricsDockAutoHideOptions, service: ShallowRef<PlaybackBarPresentation | undefined>) {
+  const snapshot = shallowRef<PlaybackBarSnapshot>();
+  let active = true;
+  const stopService = watch(service, (current, _previous, cleanup) => {
+    snapshot.value = current?.getSnapshot();
+    if (current) cleanup(current.subscribe(() => { snapshot.value = current.getSnapshot(); }));
+  }, { immediate: true, flush: 'sync' });
+  const stopInputs = watch(() => ({ service: service.value, context: {
+    trackId: options.activeTrack.value?.id ?? null,
+    playing: options.isAudioPlaying.value,
+    lyricsOpen: options.isLyricsOpen.value,
+    autoHideEnabled: options.autoHideEnabled.value,
+    rendererOwnsSurface: options.rendererOwnsSurface.value,
+  } }), ({ service: current, context }) => { current?.updateContext(context); }, { immediate: true, flush: 'sync' });
+  onScopeDispose(() => { active = false; stopInputs(); stopService(); });
   return {
-    hideLyricsDock,
-    hoverLyricsDock,
-    isLyricsDockHidden,
-    isLyricsDockManuallyHidden,
-    leaveLyricsDock,
-    showLyricsDock,
-    shouldAutoHideLyricsDock,
+    isLyricsDockManuallyHidden: computed(() => snapshot.value?.manuallyHidden ?? false),
+    hideLyricsDock() { if (active) service.value?.hide(); },
+    showLyricsDock() { if (active) service.value?.show(); },
   };
 }

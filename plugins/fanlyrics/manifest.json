@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.fanlyrics",
+  "name": "扇形歌词",
+  "version": "2.0.5",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": ["playback.read", "lyrics.read", "files.read", "config.read", "services.call", "playback.control"],
+  "modules": [{
+    "id": "renderer", "runtime": "isolated-web", "entry": "index.html", "required": true, "lyricsRenderer": true,
+    "lyricsPresentation": { "edgeToEdge": true, "coverThumbnail": true },
+    "requires": [{"serviceId":"mono.playback-control","version":"^1.0.0","optional":true}]
+  }],
+  "configSchema": {"fields": {
+    "fanAngle": {"type":"number","title":"扇形角度","minimum":-45,"maximum":45,"default":30},
+    "lineGap": {"type":"number","title":"歌词行间距","minimum":0,"maximum":1.5,"default":0.55},
+    "blur": {"type":"boolean","title":"远处歌词模糊","default":true},
+    "scale": {"type":"boolean","title":"远处歌词缩放","default":true},
+    "showCover": {"type":"boolean","title":"显示封面","default":true}
+  }}
+}

@@ -1,4 +1,3 @@
-import { invokeApi } from './api';
 
 export type WallpaperEngineProject = {
   id: string;
@@ -7,10 +6,22 @@ export type WallpaperEngineProject = {
   mediaType: '' | 'image' | 'video';
   mediaPath: string;
   previewPath: string;
+  previewUrl: string;
   playable: boolean;
   enginePlayable: boolean;
   sourceLabel: string;
 };
+
+export function wallpaperProjectSettings(project: WallpaperEngineProject, manualRoot: string) {
+  return {
+    wallpaperRoot: manualRoot,
+    wallpaperProjectId: project.id,
+    wallpaperTitle: project.title,
+    wallpaperProjectType: project.projectType,
+    wallpaperMediaPath: project.mediaPath,
+    wallpaperPreviewPath: project.previewPath,
+  };
+}
 
 export type WallpaperEngineLibrarySnapshot = {
   projects: WallpaperEngineProject[];
@@ -23,22 +34,6 @@ export type WallpaperEngineSceneStatus = {
   active: boolean;
   projectId: string;
   sessionId: string;
+  frameUrl: string;
 };
 
-export function listWallpaperEngineProjects(manualRoot = '') {
-  return invokeApi<WallpaperEngineLibrarySnapshot>('wallpaper_engine_list_projects', {
-    manualRoot: manualRoot || null,
-  });
-}
-
-export function startWallpaperEngineScene(projectId: string) {
-  return invokeApi<WallpaperEngineSceneStatus>('wallpaper_engine_start_scene', { projectId });
-}
-
-export function getWallpaperEngineSceneStatus() {
-  return invokeApi<WallpaperEngineSceneStatus>('wallpaper_engine_scene_status');
-}
-
-export function stopWallpaperEngineScene(sessionId?: string) {
-  return invokeApi<WallpaperEngineSceneStatus>('wallpaper_engine_stop_scene', { sessionId: sessionId || null });
-}

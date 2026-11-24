@@ -1,8 +1,9 @@
+import {watch,onScopeDispose} from 'vue';
+import {useSourcesService} from '../plugin-host/ui/context';
 import type { ComputedRef, Ref } from 'vue';
 import { getPluginLyricsMetadata } from '../services/pluginSearch';
 import type { Track, TrackLyrics } from '../types/music';
 import type { PluginSearchTrack } from '../types/plugin';
-import { artworkDisplaySrc } from '../utils/artwork';
 import { getErrorMessage } from '../utils/error';
 
 export function useLyricsAssociation(options: {
@@ -24,24 +25,38 @@ export function useLyricsAssociation(options: {
   resolvingLyricTrackKey: Ref<string | null>;
   setArtworkCover: (artwork: string) => void;
 }) {
+  const sources=useSourcesService();
+  let generation=0,active=true;
+  const invalidate=()=>{generation++;options.resolvingLyricTrackKey.value=null;};
+  watch(()=>[sources.value,options.activeTrack.value?.id,options.activeTrack.value?.path],invalidate,{flush:'sync'});
+  onScopeDispose(()=>{active=false;invalidate();});
+
   function defaultLyricSearchQuery() {
     return [options.activeTrack.value?.title, options.activeTrack.value?.artist].filter(Boolean).join(' ').trim();
   }
 
   async function applyPluginLyrics(track: PluginSearchTrack) {
+    if(!active)return;
+    const request=++generation;
+    const current=()=>active && request===generation;
     const key = options.lyricTrackKey(track);
     options.resolvingLyricTrackKey.value = key;
     options.lyricSearchStatus.value = '';
 
     try {
-      const source = await getPluginLyricsMetadata(track);
+      const source = await getPluginLyricsMetadata(sources.value,track);
+      if(!current())return;
+      if (!source) {
+        options.lyricSearchStatus.value = '暂无歌词';
+        return;
+      }
       const variant = source.lyrics.find((item) => item.format === source.defaultFormat) ?? source.lyrics[0] ?? null;
       if (!variant?.content.trim()) {
         options.lyricSearchStatus.value = '这个结果没有可用歌词';
         return;
       }
 
-      const artwork = artworkDisplaySrc(track.artwork) || null;
+      const artwork = track.artwork?.trim() || null;
       if (artwork) {
         options.setArtworkCover(artwork);
       }
@@ -55,15 +70,16 @@ export function useLyricsAssociation(options: {
       );
       options.closeLyricSearchDialog();
     } catch (error) {
-      options.lyricSearchStatus.value = getErrorMessage(error);
+      if(current())options.lyricSearchStatus.value = getErrorMessage(error);
     } finally {
-      if (options.resolvingLyricTrackKey.value === key) {
+      if (current() && options.resolvingLyricTrackKey.value === key) {
         options.resolvingLyricTrackKey.value = null;
       }
     }
   }
 
   function clearAssociatedLyrics() {
+    invalidate();
     options.clearCoverState();
     options.onLyricsCleared();
     options.closeFontMenu();

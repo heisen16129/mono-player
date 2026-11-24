@@ -1,4 +1,4 @@
-import type { Locale, PlaybackMode, PlayerSettings, Track } from './music';
+import type { Locale, PlaybackMode, Track } from './music';
 import type { PluginPlaybackQuality, PluginPlaybackQualityOption } from './plugin';
 
 export interface PlayerDockProps {
@@ -12,7 +12,6 @@ export interface PlayerDockProps {
   lyricFormats: string[];
   playbackMode: PlaybackMode;
   playbackModeLabel: string;
-  queue: Track[];
   restoreRequestId: number;
   restoreTime: number;
   seekRequestId: number;
@@ -40,7 +39,6 @@ export interface PlayerDockEmits {
   timeChange: [value: number];
   toggleFavorite: [];
   togglePlaybackMode: [];
-  playQueueTrack: [track: Track];
   seamlessAdvance: [track: Track];
   requestInitialPlayback: [startTime?: number];
   playbackStateChange: [isPlaying: boolean];
@@ -48,8 +46,6 @@ export interface PlayerDockEmits {
 }
 
 export interface PlayerDockListeners {
-  onMouseenter: () => void;
-  onMouseleave: () => void;
   onDownloadActiveTrack: () => void;
   onOpenDesktopLyrics: () => void;
   onOpenLyrics: () => void;
@@ -58,7 +54,6 @@ export interface PlayerDockListeners {
   onOnlineQualityChange: (...args: PlayerDockEmits['onlineQualityChange']) => void;
   onPlayNext: () => void;
   onPlayPrevious: () => void;
-  onPlayQueueTrack: (...args: PlayerDockEmits['playQueueTrack']) => void;
   onPlaybackError: (...args: PlayerDockEmits['playbackError']) => void;
   onPlaybackStateChange: (...args: PlayerDockEmits['playbackStateChange']) => void;
   onRequestInitialPlayback: (...args: PlayerDockEmits['requestInitialPlayback']) => void;
@@ -74,8 +69,6 @@ export interface PlaybackMetaControlProps {
   isActiveTrackDownloading: boolean;
   isMuted: boolean;
   isPlaying: boolean;
-  isPreparingActiveTrack: boolean;
-  isQueueOpen: boolean;
   locale: Locale;
   lyricFormat: string | null;
   lyricFormatLabel: string;
@@ -85,23 +78,9 @@ export interface PlaybackMetaControlProps {
   onlineQualityOptions: PluginPlaybackQualityOption[];
   playbackRate: number;
   playbackRateLabel: string;
-  queueTracks: Track[];
   showActiveTrackDownload: boolean;
   showLyricFormat: boolean;
   showOnlineQuality: boolean;
-  showTrackCovers: boolean;
-  showTrackNumbers: boolean;
-  sleepTimerAction: PlayerSettings['sleepTimerAction'];
-  sleepTimerExecuteAtLabel: string;
-  sleepTimerHours: number;
-  isSleepTimerActive: boolean;
-  isSleepTimerDialogOpen: boolean;
-  isSleepTimerPaused: boolean;
-  isSleepTimerStatusOpen: boolean;
-  sleepTimerMinutes: number;
-  sleepTimerPresetMinutes: readonly number[];
-  sleepTimerProgressPercent: number;
-  sleepTimerRemainingLabel: string;
   volume: number;
 }
 

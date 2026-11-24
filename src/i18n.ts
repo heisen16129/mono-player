@@ -1,8 +1,12 @@
-﻿import type { AppLocale, Locale } from './types/music';
+import { translations } from './plugins/ui-language/translations';
+import { systemLocale } from './plugins/ui-language/locale';
+import type { AppLocale, Locale } from './types/music';
 
 type MessageKey =
+  | 'discoverMusic' | 'pluginManager' | 'downloadManager'
   | 'allSongs'
   | 'artist'
+  | 'albums'
   | 'artists'
   | 'artistsList'
   | 'artistSongs'
@@ -17,6 +21,7 @@ type MessageKey =
   | 'collapseSidebar'
   | 'confirm'
   | 'blueWhiteTheme'
+  | 'pinkTheme'
   | 'emptyArtists'
   | 'emptyFavorites'
   | 'emptyFolders'
@@ -81,13 +86,17 @@ type MessageKey =
   | 'useNowPlayingCover'
   | 'useThemeColor'
   | 'volume'
-  | 'mute';
+  | 'mute'
+  | 'songCount' | 'songCountLong' | 'durationMinutes' | 'durationHours';
 
 const messages: Record<AppLocale, Record<MessageKey, string>> = {
   'zh-CN': {
+    songCount: '{count} 首', songCountLong: '{count} 首歌曲', durationMinutes: '{minutes} 分', durationHours: '{hours} 小时 {minutes} 分',
+    discoverMusic: '发现音乐', pluginManager: '插件管理', downloadManager: '下载管理',
     allSongs: '全部歌曲',
     artist: '艺术家',
     artists: '艺术家',
+    albums: '专辑',
     artistsList: '艺术家列表',
     artistSongs: '艺术家歌曲列表',
     author: '作者',
@@ -101,6 +110,7 @@ const messages: Record<AppLocale, Record<MessageKey, string>> = {
     collapseSidebar: '收起侧边栏',
     confirm: '确认',
     blueWhiteTheme: '蓝白主题',
+    pinkTheme: '樱粉主题',
     emptyArtists: '还没有艺术家',
     emptyFavorites: '还没有收藏歌曲',
     emptyFolders: '尚未添加本地文件夹',
@@ -150,7 +160,7 @@ const messages: Record<AppLocale, Record<MessageKey, string>> = {
     scanHint: '将自动扫描勾选的文件夹（文件增删实时同步）',
     scanLocalMusic: '扫描本地音乐',
     scanning: '扫描中...',
-    searchPlaceholder: '搜索歌曲 / 歌手',
+    searchPlaceholder: '搜索歌曲 / 歌手 / 专辑',
     settings: '设置',
     shortcuts: '快捷键',
     songListHiddenColumns: '歌曲列表隐藏列',
@@ -168,9 +178,12 @@ const messages: Record<AppLocale, Record<MessageKey, string>> = {
     mute: '静音',
   },
   'en-US': {
+    songCount: '{count} songs', songCountLong: '{count} songs', durationMinutes: '{minutes} min', durationHours: '{hours} hr {minutes} min',
+    discoverMusic: 'Discover Music', pluginManager: 'Plugins', downloadManager: 'Downloads',
     allSongs: 'All Songs',
     artist: 'Artist',
     artists: 'Artists',
+    albums: 'Albums',
     artistsList: 'Artists',
     artistSongs: 'Artist songs',
     author: 'Author',
@@ -184,6 +197,7 @@ const messages: Record<AppLocale, Record<MessageKey, string>> = {
     collapseSidebar: 'Collapse sidebar',
     confirm: 'Confirm',
     blueWhiteTheme: 'Blue White theme',
+    pinkTheme: 'Cherry Pink theme',
     emptyArtists: 'No artists yet',
     emptyFavorites: 'No favorite songs yet',
     emptyFolders: 'No local folders yet',
@@ -233,7 +247,7 @@ const messages: Record<AppLocale, Record<MessageKey, string>> = {
     scanHint: 'Selected folders will be scanned automatically and kept in sync.',
     scanLocalMusic: 'Scan local music',
     scanning: 'Scanning...',
-    searchPlaceholder: 'Search songs / artists',
+    searchPlaceholder: 'Search songs / artists / albums',
     settings: 'Settings',
     shortcuts: 'Shortcuts',
     songListHiddenColumns: 'Hidden song list columns',
@@ -253,29 +267,26 @@ const messages: Record<AppLocale, Record<MessageKey, string>> = {
 };
 
 export function resolveLocale(locale: Locale): AppLocale {
-  if (locale !== 'system') return locale;
+  if (locale !== 'system') return translations.resolve(locale);
 
-  const language = navigator.language || navigator.languages?.[0] || '';
-  return language.toLocaleLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US';
+  return systemLocale();
 }
 
 export function t(locale: Locale, key: MessageKey) {
   const resolvedLocale = resolveLocale(locale);
-  return messages[resolvedLocale]?.[key] ?? messages['zh-CN'][key] ?? key;
+  return translations.scope('mono').t(key, messages[resolvedLocale]?.[key] ?? messages['en-US'][key] ?? key);
 }
 
 export function songCount(locale: Locale, count: number) {
-  return resolveLocale(locale) === 'en-US' ? `${count} songs` : `${count} 首`;
+  return t(locale, 'songCount').replace('{count}', String(count));
 }
 
 export function songCountLong(locale: Locale, count: number) {
-  return resolveLocale(locale) === 'en-US' ? `${count} songs` : `${count} 首歌曲`;
+  return t(locale, 'songCountLong').replace('{count}', String(count));
 }
 
 export function durationText(locale: Locale, hours: number, minutes: number) {
-  if (resolveLocale(locale) === 'en-US') {
-    return hours > 0 ? `${hours} hr ${minutes} min` : `${Math.max(1, minutes)} min`;
-  }
-
-  return hours > 0 ? `${hours} 小时 ${minutes} 分` : `${Math.max(1, minutes)} 分`;
+  return t(locale, hours > 0 ? 'durationHours' : 'durationMinutes')
+    .replace('{hours}', String(hours))
+    .replace('{minutes}', String(hours > 0 ? minutes : Math.max(1, minutes)));
 }

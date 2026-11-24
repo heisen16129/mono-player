@@ -1,16 +1,22 @@
-import { ref, watch, type Ref } from 'vue';
-import { open } from '@tauri-apps/plugin-dialog';
+import { useTrackCoverService } from './useTrackCoverService';
+import { onScopeDispose, watch, type Ref, type ShallowRef } from 'vue';
+import type { AppTrackDialogsService } from '../types/appDialogs';
+import { useTrackDialogState } from '../plugins/track-metadata/useDialogState';
+
 import { useCoverCropDialog } from './useCoverCropDialog';
 import type { TrackMetadataFormValue } from './useTrackMetadataForm';
-import { readTrackCoverOriginal, refreshTrackDuration, updateTrackCover, updateTrackMetadata } from '../services/music';
 import type { usePlayerStore } from '../stores/player';
 import type { Track } from '../types/music';
 import { getErrorMessage } from '../utils/error';
 import { normalizePath } from '../utils/path';
 
+import type { TrackInfoService } from '../../packages/plugin-contracts/src/track-info';
+
 type PlayerStore = ReturnType<typeof usePlayerStore>;
 
 interface TrackMetadataDialogOptions {
+  trackInfo: ShallowRef<TrackInfoService | undefined>;
+  dialogs: ShallowRef<AppTrackDialogsService | undefined>;
   canChangeTrackCover: Ref<boolean>;
   canEditTrackMetadata: Ref<boolean>;
   canRefreshTrackDuration: Ref<boolean>;
@@ -60,6 +66,8 @@ function patchTrackDuration(track: Track, trackId: number, duration: number): Tr
 }
 
 export function useTrackMetadataDialog({
+  trackInfo,
+  dialogs,
   canChangeTrackCover,
   canEditTrackMetadata,
   canRefreshTrackDuration,
@@ -72,16 +80,25 @@ export function useTrackMetadataDialog({
   selectedTrack,
   showToast,
 }: TrackMetadataDialogOptions) {
-  const metadataEditingTrack = ref<Track | null>(null);
-  const isSavingTrackMetadata = ref(false);
-  const trackMetadataError = ref<string | null>(null);
+  const { readTrackCoverOriginal, updateTrackCover } = useTrackCoverService(trackInfo);
+  const { metadataEditingTrack, isSavingTrackMetadata, trackMetadataError } = useTrackDialogState(() => dialogs.value);
+  let active = true;
+  onScopeDispose(() => { active = false; });
   const pendingCoverEmbeds = new Map<string, { coverPath: string; track: Track }>();
 
   const coverCropDialog = useCoverCropDialog({
+    trackInfo,
+    dialogs,
     isTrackPlaying,
     queueTrackCoverEmbed,
     showToast,
   });
+
+  function requireTrackInfo() {
+    const service = trackInfo.value;
+    if (!service) throw new Error('歌曲信息插件未启用。');
+    return service;
+  }
 
   function isTrackPlaying(track: Track) {
     const current = currentPlaybackTrack.value;
@@ -152,25 +169,22 @@ export function useTrackMetadataDialog({
   }
 
   function openTrackMetadataDialog(track: Track) {
-    if (!canEditTrackMetadata.value || isRemoteTrack(track)) return;
-    metadataEditingTrack.value = track;
-    trackMetadataError.value = null;
+    if (!active || !trackInfo.value || !dialogs.value || !canEditTrackMetadata.value || isRemoteTrack(track)) return;
+    dialogs.value.openMetadata(track);
     closeContextMenus();
   }
 
   function closeTrackMetadataDialog() {
-    if (isSavingTrackMetadata.value) return;
-    metadataEditingTrack.value = null;
-    trackMetadataError.value = null;
+    if (active) dialogs.value?.closeMetadata();
   }
 
   async function saveTrackMetadata(value: TrackMetadataFormValue) {
-    const track = metadataEditingTrack.value;
-    if (!track) return;
+    const provider = dialogs.value;
+    if (!active || !provider || provider.getSnapshot().isSavingTrackMetadata || !provider.getSnapshot().metadataEditingTrack) return;
 
     const title = value.title.trim();
     if (!title) {
-      trackMetadataError.value = '歌名不能为空。';
+      provider.setMetadataError('歌名不能为空。');
       return;
     }
 
@@ -179,11 +193,14 @@ export function useTrackMetadataDialog({
     const year = parseOptionalYear(value.year);
     const genre = normalizeMetadataText(value.genre);
     const trackNumber = parseOptionalPositiveInteger(value.trackNumber);
-    isSavingTrackMetadata.value = true;
-    trackMetadataError.value = null;
+    const operation = provider.beginMetadataSave();
+    if (!operation) return;
+    const track = operation.track;
+    const current = () => active && dialogs.value === provider && provider.isMetadataSaveCurrent(operation);
 
     try {
-      const result = await updateTrackMetadata({
+      if (!current()) return;
+      const result = await requireTrackInfo().updateMetadata({
         id: track.id,
         path: track.path,
         title,
@@ -194,6 +211,7 @@ export function useTrackMetadataDialog({
         trackNumber,
       });
 
+      if (!active) return;
       applyTrackMetadataUpdate(track.id, {
         title: result.title,
         artist: result.artist,
@@ -202,59 +220,64 @@ export function useTrackMetadataDialog({
         genre: result.genre,
         trackNumber: result.trackNumber,
       });
-      metadataEditingTrack.value = null;
-      showToast('元数据已更新', 'success');
+      if (current() && provider.completeMetadataSave(operation)) showToast('元数据已更新', 'success');
     } catch (error) {
       const message = getErrorMessage(error);
-      trackMetadataError.value = null;
-      showToast(`元数据更新失败：${message}`);
+      if (current()) showToast(`元数据更新失败：${message}`);
     } finally {
-      isSavingTrackMetadata.value = false;
+      provider.endMetadataSave(operation);
     }
   }
 
   async function changeTrackCover(track: Track) {
-    if (!canChangeTrackCover.value || isRemoteTrack(track)) return;
+    const provider = dialogs.value;
+    if (!active || !provider || !canChangeTrackCover.value || isRemoteTrack(track)) return;
     closeContextMenus();
-    coverCropDialog.openCoverCropDialog(track);
+    provider.openCover(track);
+    const selection = provider.beginCoverSelection();
+    if (!selection) return;
+    const current = () => active && dialogs.value === provider && provider.isCoverSelectionCurrent(selection);
+    const session = provider.getSnapshot().coverSession;
+    const sameDialog = () => active && dialogs.value === provider && provider.getSnapshot().coverSession === session;
+    const fallback = async () => {
+      const selected = await chooseCoverImage(provider);
+      if (selected === false && sameDialog() && !provider.getSnapshot().coverCropImagePath) provider.closeCover();
+    };
     try {
-      const originalPath = await readTrackCoverOriginal(track.path);
-      if (normalizePath(coverCropDialog.coverCropTrack.value?.path ?? '') !== normalizePath(track.path)) return;
+      const originalPath = await readTrackCoverOriginal(selection.track.path);
+      if (!current()) return;
       if (originalPath) {
-        coverCropDialog.setCoverCropImagePath(originalPath);
+        provider.acceptCoverSelection(selection, originalPath);
         return;
       }
-      const selected = await chooseTrackCoverImage();
-      if (!selected && !coverCropDialog.coverCropImagePath.value) {
-        coverCropDialog.closeCoverCropDialog();
-      }
+      await fallback();
     } catch (error) {
+      if (!current()) return;
       showToast(`读取原始封面失败：${getErrorMessage(error)}`);
-      if (normalizePath(coverCropDialog.coverCropTrack.value?.path ?? '') === normalizePath(track.path)) {
-        const selected = await chooseTrackCoverImage();
-        if (!selected && !coverCropDialog.coverCropImagePath.value) {
-          coverCropDialog.closeCoverCropDialog();
-        }
-      }
+      await fallback();
+    }
+  }
+
+  async function chooseCoverImage(provider: AppTrackDialogsService): Promise<boolean | null> {
+    if (!active || dialogs.value !== provider) return null;
+    const selection = provider.beginCoverSelection();
+    if (!selection) return null;
+    const current = () => active && dialogs.value === provider && provider.isCoverSelectionCurrent(selection);
+    try {
+      const selected = await provider.selectCoverFile();
+      if (!current()) return null;
+      if (typeof selected !== 'string') return false;
+      return provider.acceptCoverSelection(selection, selected);
+    } catch (error) {
+      const message = getErrorMessage(error);
+      if (!current()) return null;
+      showToast(`封面更新失败：${message}`); return false;
     }
   }
 
   async function chooseTrackCoverImage() {
-    if (!coverCropDialog.coverCropTrack.value) return false;
-    try {
-      const selected = await open({
-        multiple: false,
-        directory: false,
-        filters: [{ name: '图片', extensions: ['jpg', 'jpeg', 'png', 'bmp', 'webp'] }],
-      });
-      if (typeof selected !== 'string') return false;
-      coverCropDialog.setCoverCropImagePath(selected);
-      return true;
-    } catch (error) {
-      const message = getErrorMessage(error);
-      showToast(`封面更新失败：${message}`);
-      return false;
-    }
+    const provider = dialogs.value;
+    return provider ? (await chooseCoverImage(provider)) === true : false;
   }
 
   async function refreshLocalTrackDuration(track: Track) {
@@ -262,7 +285,7 @@ export function useTrackMetadataDialog({
     closeContextMenus();
 
     try {
-      const result = await refreshTrackDuration({ id: track.id, path: track.path });
+      const result = await requireTrackInfo().refreshDuration({ id: track.id, path: track.path });
       applyTrackDurationUpdate(track.id, result.duration);
       showToast('歌曲时长已更新', 'success');
     } catch (error) {

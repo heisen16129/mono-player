@@ -2,9 +2,15 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default permissions for the Mono Player window",
-  "windows": ["main", "tray-menu", "desktop-lyrics", "desktop-playback-card", "plugin-desktop-*"],
+  "windows": [
+    "main",
+    "tray-menu",
+    "desktop-lyrics",
+    "lyrics-wallpaper"
+  ],
   "permissions": [
     "core:default",
+    "app-commands",
     "core:window:allow-close",
     "core:window:allow-show",
     "core:window:allow-set-position",
@@ -19,7 +25,6 @@
     "core:window:allow-start-dragging",
     "core:window:allow-toggle-maximize",
     "core:window:allow-unmaximize",
-    "core:webview:allow-create-webview-window",
     "dialog:default"
   ]
 }

@@ -1,22 +1,13 @@
-use crate::{api_response::ApiResponse, database::recent_played, models::Track, state::AppState};
-use tauri::{AppHandle, Emitter, Manager, State};
-
-#[tauri::command]
-pub(crate) fn list_recently_played_tracks(state: State<'_, AppState>) -> ApiResponse<Vec<Track>> {
-    ApiResponse::from_result((|| {
-        let db = state.db.lock().map_err(|e| e.to_string())?;
-        recent_played::read(&db)
-    })())
-}
+use crate::{database::library_domain,models::sqlite_domain::TrackChange,plugin_host::{storage::{domain::{Domains},sqlite::{Control}},requests::Deadline}};
+use tauri::{AppHandle,Manager};
 
 pub(crate) fn record(app: &AppHandle, path: &str) -> Result<(), String> {
     let changed = {
-        let state = app.state::<AppState>();
-        let db = state.db.lock().map_err(|e| e.to_string())?;
-        recent_played::record(&db, path, chrono::Utc::now().timestamp_millis())?
+        library_domain::change_track(&app.state::<Domains>(),TrackChange::LastPlayed{path:path.into(),timestamp:chrono::Utc::now().timestamp_millis()},
+            &Control::new(Deadline::after(std::time::Duration::from_secs(5)))).map_err(|error|error.to_string())?>0
     };
     if changed {
-        let _ = app.emit("recently-played-changed", ());
+        let _ = crate::plugin_host::service_events::emit_library(app,"recentChanged");
     }
     Ok(())
 }

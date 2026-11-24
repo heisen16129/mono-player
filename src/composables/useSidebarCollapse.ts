@@ -1,34 +1,18 @@
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onScopeDispose, shallowRef, watch, type ShallowRef } from 'vue';
+import type { LayoutService, LayoutSnapshot } from '../../packages/plugin-contracts/src/ui-layout';
 
-const SIDEBAR_AUTO_COLLAPSE_WIDTH = 1220;
-const SIDEBAR_AUTO_EXPAND_WIDTH = 1320;
-
-export function useSidebarCollapse() {
-  const isSidebarCollapsed = ref(false);
-
-  function updateSidebarCollapsedForWindowWidth() {
-    const width = window.innerWidth;
-    if (width < SIDEBAR_AUTO_COLLAPSE_WIDTH) {
-      isSidebarCollapsed.value = true;
-      return;
-    }
-
-    if (width > SIDEBAR_AUTO_EXPAND_WIDTH) {
-      isSidebarCollapsed.value = false;
-    }
-  }
-
-  onMounted(() => {
-    updateSidebarCollapsedForWindowWidth();
-    window.addEventListener('resize', updateSidebarCollapsedForWindowWidth);
+/** Compatibility refs; the layout plugin owns both state and viewport listeners. */
+export function useSidebarCollapse(service: ShallowRef<LayoutService | undefined>) {
+  const snapshot = shallowRef<LayoutSnapshot>();
+  let active = true;
+  const stop = watch(service, (layout, _previous, cleanup) => {
+    snapshot.value = layout?.getSnapshot();
+    if (layout) cleanup(layout.subscribe(() => { snapshot.value = layout.getSnapshot(); }));
+  }, { immediate: true, flush: 'sync' });
+  onScopeDispose(() => { active = false; stop(); });
+  const isSidebarCollapsed = computed({
+    get: () => snapshot.value?.sidebarCollapsed ?? false,
+    set: (collapsed: boolean) => { if (active) service.value?.setSidebarCollapsed(collapsed); },
   });
-
-  onBeforeUnmount(() => {
-    window.removeEventListener('resize', updateSidebarCollapsedForWindowWidth);
-  });
-
-  return {
-    isSidebarCollapsed,
-    updateSidebarCollapsedForWindowWidth,
-  };
+  return { isSidebarCollapsed };
 }

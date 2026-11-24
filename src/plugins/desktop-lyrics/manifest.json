@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.desktop-lyrics",
+  "name": "桌面歌词",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "desktop.window.resize",
+    "desktop.actions.send",
+    "desktop.presentation.read",
+    "services.call",
+    "files.read",
+    "settings.read",
+    "settings.write",
+    "desktop.window.control",
+    "settings.shared.read",
+    "settings.shared.write",
+    "services.subscribe"
+  ],
+  "modules": [
+    {
+      "id": "surface",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.desktop-lyrics.controls",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "mono.desktop-lyrics.window",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "mono.desktop-lyrics.page",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "mono.desktop-lyrics.presentation",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.desktop-access",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.gateway-runtime",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.desktop-card",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.application.context",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.settings",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.plugin-manager-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.ui-language-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.gateway",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

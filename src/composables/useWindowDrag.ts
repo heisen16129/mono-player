@@ -1,21 +1,25 @@
-import { getCurrentWindow } from '@tauri-apps/api/window';
-import { isTauriRuntime } from '../services/music';
+import { onScopeDispose } from 'vue';
+import { mainWindow } from '../services/mainWindow';
 import { shouldSkipWindowDrag } from '../utils/windowDrag';
 
 export function useWindowDrag() {
   let starting = false;
-  async function startWindowDrag(event: MouseEvent) {
-    if (event.defaultPrevented || starting || !isTauriRuntime() || event.button !== 0 || event.clientY > 64 || shouldSkipWindowDrag(event.target)) {
-      return;
+  let active = true;
+  onScopeDispose(() => { active = false; });
+  async function startWindowDrag(event: MouseEvent, fromTitleBar = false) {
+    if (!active || event.defaultPrevented || starting || !mainWindow.isAvailable() || event.button !== 0 || (!fromTitleBar && event.clientY > 64) || shouldSkipWindowDrag(event.target)) {
+      return false;
     }
 
     event.preventDefault();
     event.stopPropagation();
     starting = true;
     try {
-      await getCurrentWindow().startDragging();
+      await mainWindow.startDragging();
+      return true;
     } catch (error) {
       console.warn('[Window drag]', error);
+      return false;
     } finally {
       starting = false;
     }

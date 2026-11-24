@@ -23,7 +23,7 @@ export function useAppShellState({ activeCollection, activeView, isLibraryPanelM
   });
 
   const hasThemeBackground = computed(() => {
-    return player.customThemes.some((theme) => theme.id === player.settings.theme && Boolean(theme.background));
+    return player.customThemes.some((theme) => theme.id === player.theme && Boolean(theme.background));
   });
 
   return {

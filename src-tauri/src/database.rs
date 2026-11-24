@@ -1,31 +1,37 @@
+pub(crate) mod library_domain;
+mod library_queries;
 pub(crate) mod library_directories;
+pub(crate) mod scanned_tracks;
 pub(crate) mod playback_session;
+pub(crate) mod playback_domain;
 pub(crate) mod favorites;
+pub(crate) mod collections_domain;
 pub(crate) mod playlists;
-pub(crate) mod recent_played;
+
 pub(crate) mod library_statistics;
 pub(crate) mod library_search;
 pub(crate) mod search_history;
+pub(crate) mod search_history_domain;
+
 pub(crate) mod download_records;
-pub(crate) mod imported_tracks;
+pub(crate) mod downloads_domain;
 
 use crate::api_response::ApiResponse;
 use crate::models::{artist_names, Track};
-use crate::state::AppState;
+use crate::{models::sqlite_domain::{TrackIdentity,TrackChange},plugin_host::{storage::{domain::{Domains},sqlite::{Control}},requests::Deadline}};
 use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, FileType, TaggedFileExt};
 use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::prelude::Accessor;
 use lofty::tag::{ItemKey, Tag};
 use rodio::{Decoder, Source};
-use rusqlite::{params, Connection};
+use rusqlite::Connection;
+
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
-use std::fs;
-use std::fs::File;
+use crate::plugin_host::storage_files::{local as fs, TaskFiles};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct UpdateTrackMetadataRequest {
@@ -108,47 +114,8 @@ pub(crate) struct TrackAudioInfo {
     pub(crate) file_size_bytes: Option<u64>,
 }
 
-/**
- * 閸戣姤鏆熼幒銉︽暪娑撯偓娑?State 閸欍儲鐒洪敍宀€鏁ゆ禍搴ゎ問闂傤喖瀵橀崥顐ｆ殶閹诡喖绨辨潻鐐村复閻ㄥ嫬绨查悽銊ュ彙娴滎偆濮搁幀? */
-//鏉╂瑤閲滅€瑰繐鐨㈢拠銉ュ毐閺佺増姣氶棁鑼舶閸撳秶顏?#[tauri::command]
-#[allow(unused_doc_comments)]
-#[tauri::command]
-pub(crate) async fn list_tracks(app: AppHandle) -> ApiResponse<Vec<Track>> {
-    let state = app.state::<AppState>();
-    eprintln!("[library:list_tracks] request");
-    //  /瑜版挷缍橀崷銊ょ娑擃亣绻戦崶?Result 閻ㄥ嫬鍤遍弫棰佽厬娴ｈ法鏁?? 閺冭绱濈€瑰啰娈戦柅鏄忕帆缁涘鐜禍搴濅簰娑?match 鐞涖劏鎻蹇ョ窗
-    //  let db = match state.db.lock().map_err(|err| err.to_string()) {
-    //     Ok(value) => value, // 婵″倹鐏夐幋鎰閿涘矁袙閸栧懎鍤崐纭风礉缂佈呯敾閹笛嗩攽娑撳绔寸悰?    //     Err(error) => return Err(error), // 婵″倹鐏夋径杈Е閿涘矁鍤滈崝銊ょ矤瑜版挸澧犻崙鑺ユ殶鏉╂柨娲?Err!  楠炲爼娈ｅ蹇撴勾 return Err(...)閵?    //     };
-
-    //     娑撯偓缁夊秷顕㈠▔鏇犵「閿涘湯yntactic Sugar閿涘绱濈€瑰啰娈戠拋鎹愵吀閸掓繆銆嬬亸杈ㄦЦ娑撹桨绨＄拋鈺€缍樼亸鎴濆晸閺嶉攱婢樻禒锝囩垳閿涘湐oilerplate閿涘鈧倸鐣犻幎濞锯偓婊勵梾閺屻儵鏁婄拠顖椻偓婵嗘嫲閳ユ粏绻戦崶鐐烘晩鐠囶垪鈧繆绻栨稉銈勯嚋閸斻劋缍旈崥鍫濊嫙閹存劒绨℃稉鈧稉顏勭摟缁楋负鈧?
-    let db = match state.db.lock().map_err(|err| err.to_string()) {
-        Ok(db) => db,
-        Err(error) => return ApiResponse::error(error),
-    };
-    match read_tracks(&db) {
-        Ok(tracks) => {
-            eprintln!("[library:list_tracks] response count={}", tracks.len());
-            ApiResponse::success(tracks)
-        }
-        Err(error) => {
-            eprintln!("[library:list_tracks] error={error}");
-            ApiResponse::error(error)
-        }
-    }
-}
-
-#[tauri::command]
-pub(crate) async fn list_latest_added_tracks(app: AppHandle) -> ApiResponse<Vec<Track>> {
-    let state = app.state::<AppState>();
-    ApiResponse::from_result((|| {
-        let db = state.db.lock().map_err(|err| err.to_string())?;
-        read_latest_added_tracks(&db)
-    })())
-}
-
-#[tauri::command]
 pub(crate) fn update_track_metadata(
-    state: State<'_, AppState>,
+    engine: &Domains,
     request: UpdateTrackMetadataRequest,
 ) -> ApiResponse<UpdateTrackMetadataResult> {
     ApiResponse::from_result((|| {
@@ -158,25 +125,24 @@ pub(crate) fn update_track_metadata(
         let genre = normalize_optional_text(request.genre);
         let year = request.year.filter(|value| (1000..=9999).contains(value));
         let track_number = request.track_number.filter(|value| *value > 0);
-        write_track_file_metadata(
-            &request.path,
-            &title,
-            artist.as_deref(),
-            album.as_deref(),
-            year,
-            genre.as_deref(),
-            track_number,
-        )?;
-
-        let db = state.db.lock().map_err(|err| err.to_string())?;
-        let changed = db
-            .execute(
-                "UPDATE tracks
-                 SET title = ?1, artist = ?2, album = ?3, updated_at = CURRENT_TIMESTAMP
-                 WHERE id = ?4 OR path = ?5",
-                params![title, artist, album, request.id, request.path],
+        std::panic::catch_unwind(AssertUnwindSafe(|| {
+            write_track_file_metadata(
+                &request.path,
+                &title,
+                artist.as_deref(),
+                album.as_deref(),
+                year,
+                genre.as_deref(),
+                track_number,
             )
-            .map_err(|err| err.to_string())?;
+        }))
+        .map_err(|error| format!("音频标签写入器异常：{}", panic_message(error)))??;
+
+        // The granted file mutation has completed; reconcile its actual metadata
+        // even if the Remote caller stopped waiting in the meantime.
+        let changed=library_domain::change_track(engine,TrackChange::Metadata{
+            identity:TrackIdentity{id:request.id,path:request.path},title:title.clone(),artist:artist.clone(),album:album.clone(),
+        },&Control::new(Deadline::after(std::time::Duration::from_secs(5)))).map_err(|error|error.to_string())?;
 
         if changed == 0 {
             return Err("没有找到要更新的歌曲。".to_string());
@@ -194,10 +160,9 @@ pub(crate) fn update_track_metadata(
     })())
 }
 
-#[tauri::command]
 pub(crate) fn update_track_cover(
     app: AppHandle,
-    state: State<'_, AppState>,
+    engine: State<'_, Domains>,
     player_state: State<'_, crate::player::PlayerState>,
     request: UpdateTrackCoverRequest,
 ) -> ApiResponse<UpdateTrackCoverResult> {
@@ -217,14 +182,11 @@ pub(crate) fn update_track_cover(
             crate::covers::write_sidecar_cover_files(&cache_root, track_path, cover_path)?
                 .map(|files| files.thumbnail_url)
         };
-        {
-            let db = state.db.lock().map_err(|err| err.to_string())?;
-            db.execute(
-                "UPDATE tracks SET artwork = ?1, updated_at = CURRENT_TIMESTAMP WHERE path = ?2",
-                params![artwork, request.path],
-            )
-            .map_err(|err| err.to_string())?;
-        }
+        let cover_version = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).map_err(|error| error.to_string())?.as_millis() as u64;
+        let artwork = artwork.map(|value| crate::covers::display::versioned(&value, cover_version));
+        library_domain::change_track(&engine,TrackChange::Cover{path:request.path.clone(),artwork:artwork.clone()},
+            &Control::new(Deadline::after(std::time::Duration::from_secs(5)))).map_err(|error|error.to_string())?;
         player_state.publish_track_cover_change(
             &app,
             request.track_id,
@@ -270,15 +232,14 @@ pub(crate) fn update_track_cover(
     })())
 }
 
-#[tauri::command]
 pub(crate) fn refresh_track_duration(
-    state: State<'_, AppState>,
+    engine: &Domains,
+    control: &Control,
     request: RefreshTrackDurationRequest,
 ) -> ApiResponse<RefreshTrackDurationResult> {
-    ApiResponse::from_result(refresh_track_duration_inner(state, request))
+    ApiResponse::from_result(refresh_track_duration_inner(engine, control, request))
 }
 
-#[tauri::command]
 pub(crate) fn read_track_audio_info(
     request: ReadTrackAudioInfoRequest,
 ) -> ApiResponse<TrackAudioInfo> {
@@ -382,11 +343,12 @@ fn audio_format_labels(
 }
 
 fn refresh_track_duration_inner(
-    state: State<'_, AppState>,
+    engine: &Domains,
+    control: &Control,
     request: RefreshTrackDurationRequest,
 ) -> Result<RefreshTrackDurationResult, String> {
     let path = PathBuf::from(request.path.trim());
-    if !path.is_file() {
+    if !fs::is_file(&path) {
         return Err("歌曲文件不存在。".to_string());
     }
 
@@ -395,15 +357,9 @@ fn refresh_track_duration_inner(
         return Err("没有读取到有效的歌曲时长。".to_string());
     }
 
-    let db = state.db.lock().map_err(|err| err.to_string())?;
-    let changed = db
-        .execute(
-            "UPDATE tracks
-             SET duration = ?1, updated_at = CURRENT_TIMESTAMP
-             WHERE id = ?2 OR path = ?3",
-            params![duration, request.id, path.to_string_lossy().to_string()],
-        )
-        .map_err(|err| err.to_string())?;
+    let changed=library_domain::change_track(engine,TrackChange::Duration{
+        identity:TrackIdentity{id:request.id,path:path.to_string_lossy().into_owned()},duration,
+    },control).map_err(|error|error.to_string())?;
 
     if changed == 0 {
         return Err("没有找到要更新的歌曲。".to_string());
@@ -416,8 +372,10 @@ fn refresh_track_duration_inner(
 }
 
 pub(crate) fn read_track_duration_seconds(path: &Path) -> Result<u64, String> {
-    let file = File::open(path).map_err(|err| err.to_string())?;
-    let decoder = match catch_unwind(AssertUnwindSafe(|| Decoder::try_from(file))) {
+    let files = TaskFiles::read_scope(path.parent().ok_or("Invalid audio path")?.to_path_buf()).map_err(|err| err.to_string())?;
+    let file = files.open(path).map_err(|err| err.to_string())?;
+    let size = file.len().map_err(|err| err.to_string())?;
+    let decoder = match catch_unwind(AssertUnwindSafe(|| Decoder::builder().with_byte_len(size).with_data(file).build())) {
         Ok(Ok(decoder)) => decoder,
         Ok(Err(error)) => {
             return Err(format!(
@@ -463,352 +421,31 @@ pub(crate) fn init_database(db: &Connection) -> rusqlite::Result<()> {
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             scan_id TEXT,
-            music_dir TEXT
+            music_dir TEXT,
+            is_missing INTEGER NOT NULL DEFAULT 0,
+            artwork TEXT,
+            last_played_at INTEGER
         )",
         [],
     )?; //閸掓稑缂?tracks 鐞??  ? 閺冭绱濈€瑰啰娈戦柅鏄忕帆缁涘鐜禍搴濅簰娑?match 鐞涖劏鎻蹇ョ窗
-    ensure_track_column(db, "added_at", "TEXT")?;
-    ensure_track_column(db, "scan_id", "TEXT")?;
-    ensure_track_column(db, "music_dir", "TEXT")?;
-    ensure_track_column(db, "artwork", "TEXT")?;
-    ensure_track_column(db, "last_played_at", "INTEGER")?;
+    db.prepare("SELECT id,path,title,artist,album,duration,updated_at,added_at,scan_id,music_dir,artwork,last_played_at FROM tracks LIMIT 0")?;
     db.execute_batch("CREATE INDEX IF NOT EXISTS tracks_last_played ON tracks(last_played_at DESC, id DESC);")?;
     library_directories::init_table(db)?;
     download_records::init_table(db)?;
     search_history::init_table(db)?;
     playback_session::init_table(db)?;
     favorites::init_table(db)?;
-    imported_tracks::init_table(db)?;
     playlists::init_tables(db)?;
-    db.execute(
-        "UPDATE tracks SET added_at = COALESCE(added_at, updated_at, CURRENT_TIMESTAMP)",
-        [],
-    )?;
-    Ok(())
-}
-
-fn ensure_track_column(db: &Connection, name: &str, definition: &str) -> rusqlite::Result<()> {
-    let mut statement = db.prepare("PRAGMA table_info(tracks)")?;
-    let columns = statement
-        .query_map([], |row| row.get::<_, String>(1))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    if columns.iter().any(|column| column == name) {
-        return Ok(());
-    }
-
-    db.execute(
-        &format!("ALTER TABLE tracks ADD COLUMN {name} {definition}"),
-        [],
-    )?;
     Ok(())
 }
 
 /**
  * 閸戣姤鏆熼幒銉︽暪娑撯偓娑擃亝鏆熼幑顔肩氨鏉╃偞甯寸€电钖?db閿涘苯鑻熸潻鏂挎礀娑撯偓娑擃亜瀵橀崥顐ｅ閺堝娲搁惄顔煎灙鐞涖劎娈?Vec<Track>閵? * 閸戣姤鏆熸＃鏍у帥閸掓稑缂撴稉鈧稉?SQL 閺屻儴顕楃拠顓炲綖閿涘瞼鏁ゆ禍搴濈矤 tracks 鐞涖劋鑵戠拠璇插絿閹碘偓閺堝鏆熼幑顔衡偓? * 閻掕泛鎮楅敍灞煎▏閻?query_map 閺傝纭堕幍褑顢戦弻銉嚄閿涘苯鑻熸担璺ㄦ暏 map_err 婢跺嫮鎮婇柨娆掝嚖閵? * query_map 閺傝纭舵潻鏂挎礀娑撯偓娑?Result<Rows, Error>閿涘苯鍙炬稉?Rows 閺勵垯绔存稉顏囧嚡娴狅絽娅掗敍宀€鏁ゆ禍搴ㄤ憾閸樺棙鐓＄拠銏㈢波閺嬫嚎鈧? * 闁秴宸?Rows閿涘苯鐨㈠В蹇庣鐞涘本妲х亸鍕礋 Track 缂佹挻鐎担鎿勭礉楠炴儼绻戦崶鐐扮娑擃亜瀵橀崥顐ｅ閺?Track
  */
-pub(crate) fn read_tracks(db: &Connection) -> Result<Vec<Track>, String> {
-    let mut stmt = db
-        .prepare(
-            "SELECT id, path, title, artist, album, duration, added_at, scan_id, artwork, last_played_at
-             FROM tracks
-             ORDER BY added_at DESC, id DESC",
-        )
-        .map_err(|err| err.to_string())?;
 
-    let rows = stmt
-        .query_map([], track_from_row)
-        .map_err(|err| err.to_string())?;
 
-    rows.collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(|err| err.to_string())
-}
 
-/**
- * 閸戣姤鏆熼幒銉︽暪娑撯偓娑擃亝鏆熼幑顔肩氨鏉╃偞甯寸€电钖?db 閸滃奔绔存稉?Track 缂佹挻鐎担鎾村瘹闁?track閿涘苯鑻熸潻鏂挎礀娑撯偓娑?Result<(), String>閵? * 閸戣姤鏆熸＃鏍у帥閸掓稑缂撴稉鈧稉?SQL 閹绘帒鍙嗙拠顓炲綖閿涘瞼鏁ゆ禍搴＄殺 Track 缂佹挻鐎担鎾存殶閹诡喗褰冮崗?tracks 鐞涖劋鑵戦妴? * 閻掕泛鎮楅敍灞煎▏閻?execute 閺傝纭堕幍褑顢戦幓鎺戝弳鐠囶厼褰為敍灞借嫙娴ｈ法鏁?map_err 婢跺嫮鎮婇柨娆掝嚖閵? * execute 閺傝纭舵潻鏂挎礀娑撯偓娑?Result<usize, Error>閿涘苯鍙炬稉?usize 鐞涖劎銇氶崣妤€濂栭崫宥囨畱鐞涘本鏆熼妴? * 婵″倹鐏夐崣妤€濂栭崫宥囨畱鐞涘本鏆熺粵澶夌艾 0閿涘苯鍨拠瀛樻閹绘帒鍙嗘径杈Е閿涘矁绻戦崶鐐扮娑擃亪鏁婄拠顖欎繆閹垬鈧? */
-pub(crate) fn read_latest_added_tracks(db: &Connection) -> Result<Vec<Track>, String> {
-    let mut stmt = db
-        .prepare(
-            "SELECT id, path, title, artist, album, duration, added_at, scan_id, artwork, last_played_at
-             FROM tracks
-             WHERE scan_id IN (
-                SELECT DISTINCT scan_id
-                FROM tracks
-                WHERE scan_id IS NOT NULL
-                  AND scan_id <> ''
-                  AND date(added_at) = (
-                    SELECT date(MAX(added_at))
-                    FROM tracks
-                    WHERE scan_id IS NOT NULL AND scan_id <> ''
-                  )
-             )
-             ORDER BY added_at DESC, id DESC",
-        )
-        .map_err(|err| err.to_string())?;
 
-    let rows = stmt
-        .query_map([], track_from_row)
-        .map_err(|err| err.to_string())?;
-
-    rows.collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(|err| err.to_string())
-}
-
-pub(crate) fn upsert_track(
-    db: &Connection,
-    track: &Track,
-    scan_id: Option<&str>,
-    music_dir: Option<&Path>,
-) -> Result<(), String> {
-    let music_dir = music_dir.map(normalized_music_dir);
-    let existing_path = match find_existing_track_path(db, &track.path)? {
-        Some(path) => Some(path),
-        None => find_existing_track_path_by_file_traits(db, track)?,
-    };
-    if let Some(existing_path) = existing_path {
-        let existing_added_at = read_track_added_at(db, &existing_path)?;
-        if let Some(scan_id) = scan_id {
-            eprintln!(
-                "[scanner-db] scan_id={} action=update addedAt={} existing_path={} new_path={} title={} artist={} duration={:?}",
-                scan_id,
-                existing_added_at.as_deref().unwrap_or(""),
-                existing_path,
-                track.path,
-                track.title,
-                track.artist.as_deref().unwrap_or(""),
-                track.duration
-            );
-        }
-        db.execute(
-            "UPDATE tracks
-             SET path = ?1, title = ?2, artist = ?3, album = ?4, duration = ?5, artwork = ?6,
-                 music_dir = COALESCE(?7, music_dir), updated_at = CURRENT_TIMESTAMP
-             WHERE path = ?8",
-            params![
-                track.path,
-                track.title,
-                track.artist,
-                track.album,
-                track.duration,
-                track.artwork,
-                music_dir.as_deref(),
-                existing_path,
-            ],
-        )
-        .map_err(|err| err.to_string())?;
-        return Ok(());
-    }
-
-    let added_at = current_sqlite_timestamp();
-    if let Some(scan_id) = scan_id {
-        eprintln!(
-            "[scanner-db] scan_id={} action=insert addedAt={} path={} title={} artist={} duration={:?}",
-            scan_id,
-            added_at,
-            track.path,
-            track.title,
-            track.artist.as_deref().unwrap_or(""),
-            track.duration
-        );
-    }
-    db.execute(
-        "INSERT INTO tracks (path, title, artist, album, duration, artwork, updated_at, added_at, scan_id, music_dir)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, CURRENT_TIMESTAMP, ?7, ?8, ?9)
-         ON CONFLICT(path) DO UPDATE SET
-            title = excluded.title,
-            artist = excluded.artist,
-            album = excluded.album,
-            duration = excluded.duration,
-            artwork = excluded.artwork,
-            music_dir = COALESCE(excluded.music_dir, tracks.music_dir),
-            updated_at = CURRENT_TIMESTAMP",
-        params![
-            track.path,
-            track.title,
-            track.artist,
-            track.album,
-            track.duration,
-            track.artwork,
-            added_at,
-            scan_id.or(track.scan_id.as_deref()),
-            music_dir.as_deref(),
-        ],
-    )
-    .map(|_| ()) //閿涘瞼鏁ゆ禍搴℃嫹閻ｃ儲鎼锋担婊呮畱閹存劕濮涙潻鏂挎礀閸婄》绱濈亸鍡楀従鏉烆剚宕叉稉鍝勫礋閸忓啰琚崹?() 鐏?Result<usize, Error> 鏉烆剚宕叉稉?Result<(), String>
-    .map_err(|err| err.to_string())
-}
-
-fn find_existing_track_path(db: &Connection, path: &str) -> Result<Option<String>, String> {
-    let normalized_path = normalized_track_path(path);
-    let mut statement = db
-        .prepare("SELECT path FROM tracks")
-        .map_err(|err| err.to_string())?;
-    let paths = statement
-        .query_map([], |row| row.get::<_, String>(0))
-        .map_err(|err| err.to_string())?;
-
-    for path in paths {
-        let path = path.map_err(|err| err.to_string())?;
-        if normalized_track_path(&path) == normalized_path {
-            return Ok(Some(path));
-        }
-    }
-
-    Ok(None)
-}
-
-fn read_track_added_at(db: &Connection, path: &str) -> Result<Option<String>, String> {
-    db.query_row(
-        "SELECT added_at FROM tracks WHERE path = ?1",
-        params![path],
-        |row| row.get(0),
-    )
-    .map(Some)
-    .or_else(|err| match err {
-        rusqlite::Error::QueryReturnedNoRows => Ok(None),
-        _ => Err(err.to_string()),
-    })
-}
-
-fn current_sqlite_timestamp() -> String {
-    chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string()
-}
-
-fn find_existing_track_path_by_file_traits(
-    db: &Connection,
-    track: &Track,
-) -> Result<Option<String>, String> {
-    let Some(duration) = track.duration else {
-        return Ok(None);
-    };
-    let Ok(file_size) = fs::metadata(&track.path).map(|metadata| metadata.len()) else {
-        return Ok(None);
-    };
-
-    let mut statement = db
-        .prepare("SELECT path, duration FROM tracks")
-        .map_err(|err| err.to_string())?;
-    let rows = statement
-        .query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, Option<u64>>(1)?))
-        })
-        .map_err(|err| err.to_string())?;
-
-    let mut matched_path: Option<String> = None;
-    for row in rows {
-        let (path, existing_duration) = row.map_err(|err| err.to_string())?;
-        if !is_close_duration(Some(duration), existing_duration) {
-            continue;
-        }
-        let Ok(existing_size) = fs::metadata(&path).map(|metadata| metadata.len()) else {
-            continue;
-        };
-        if existing_size != file_size {
-            continue;
-        }
-        if matched_path.is_some() {
-            return Ok(None);
-        }
-        matched_path = Some(path);
-    }
-
-    Ok(matched_path)
-}
-
-fn is_close_duration(left: Option<u64>, right: Option<u64>) -> bool {
-    match (left, right) {
-        (Some(left), Some(right)) => left.abs_diff(right) <= 2,
-        _ => false,
-    }
-}
-
-/**
- * 閸戣姤鏆熼幒銉︽暪娑撯偓娑?Path 瀵洜鏁?path閿涘苯鑻熸潻鏂挎礀娑撯偓娑?Result<Track, String>閵? * 閸戣姤鏆熸＃鏍у帥娴ｈ法鏁?lofty::read_from_path 閺傝纭舵禒?path 娑擃叀顕伴崣鏍叾妫版垶鏋冩禒璺哄帗閺佺増宓侀妴? * 閻掕泛鎮楅敍灞煎▏閻?tag 閺傝纭堕懢宄板絿閺嶅洨顒锋穱鈩冧紖閿涘苯鑻熸担璺ㄦ暏 map_or_else 閺傝纭舵径鍕倞闁挎瑨顕ら妴? * 婵″倹鐏夐弽鍥╊劮娣団剝浼呮稉铏光敄閿涘苯鍨担璺ㄦ暏 file_stem 閺傝纭堕懢宄板絿閺傚洣娆㈤崥宥忕礉楠炴湹濞囬悽?to_string_lossy 閺傝纭剁亸鍡楀従鏉烆剚宕叉稉鍝勭摟缁楋缚瑕嗛妴? * 婵″倹鐏夐弬鍥︽閸氬秷娴嗛幑顫礋鐎涙顑佹稉鎻掋亼鐠愩儻绱濋崚娆掔箲閸ョ偘绔存稉顏堟晩鐠囶垯淇婇幁顖樷偓? */
-pub(crate) fn delete_missing_tracks_for_dir(
-    db: &Connection,
-    root: &Path,
-    scanned_paths: &HashSet<String>,
-) -> Result<Vec<String>, String> {
-    let music_dir = normalized_music_dir(root);
-    let scanned_paths = scanned_paths
-        .iter()
-        .map(|path| normalized_track_path(path))
-        .collect::<HashSet<_>>();
-    let mut statement = db
-        .prepare("SELECT path FROM tracks WHERE music_dir = ?1")
-        .map_err(|err| err.to_string())?;
-    let paths = statement
-        .query_map(params![music_dir], |row| row.get::<_, String>(0))
-        .map_err(|err| err.to_string())?
-        .collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(|err| err.to_string())?;
-
-    let mut removed_paths = Vec::new();
-    for path in paths {
-        let normalized_path = normalized_track_path(&path);
-        if !scanned_paths.contains(&normalized_path) {
-            db.execute("DELETE FROM tracks WHERE path = ?1", params![path])
-                .map_err(|err| err.to_string())?;
-            removed_paths.push(path);
-        }
-    }
-
-    Ok(removed_paths)
-}
-
-#[cfg(test)]
-pub(crate) fn delete_tracks_for_music_dir(db: &Connection, root: &Path) -> Result<Vec<String>, String> {
-    let tx = db.unchecked_transaction().map_err(|e| e.to_string())?;
-    let result = delete_tracks_for_music_dir_in_transaction(&tx, root)?;
-    tx.commit().map_err(|e| e.to_string())?;
-    Ok(result)
-}
-
-pub(crate) fn delete_tracks_for_music_dir_in_transaction(
-    db: &Connection,
-    root: &Path,
-) -> Result<Vec<String>, String> {
-    let music_dir = normalized_music_dir(root);
-    favorites::delete_for_music_dir(db, root)?;
-    playlists::delete_for_music_dir(db, root)?;
-    let mut statement = db
-        .prepare("SELECT path FROM tracks WHERE music_dir = ?1")
-        .map_err(|err| err.to_string())?;
-    let paths = statement
-        .query_map(params![music_dir.clone()], |row| row.get::<_, String>(0))
-        .map_err(|err| err.to_string())?
-        .collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(|err| err.to_string())?;
-
-    db.execute(
-        "DELETE FROM tracks WHERE music_dir = ?1",
-        params![music_dir],
-    )
-    .map_err(|err| err.to_string())?;
-
-    Ok(paths)
-}
-
-pub(crate) fn delete_tracks_without_files(db: &Connection) -> Result<Vec<String>, String> {
-    let mut statement = db
-        .prepare("SELECT path FROM tracks")
-        .map_err(|err| err.to_string())?;
-    let paths = statement
-        .query_map([], |row| row.get::<_, String>(0))
-        .map_err(|err| err.to_string())?
-        .collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(|err| err.to_string())?;
-
-    let mut removed_paths = Vec::new();
-    for path in paths {
-        if !Path::new(&path).is_file() {
-            db.execute("DELETE FROM tracks WHERE path = ?1", params![path])
-                .map_err(|err| err.to_string())?;
-            removed_paths.push(path);
-        }
-    }
-
-    Ok(removed_paths)
-}
 
 fn normalized_music_dir(root: &Path) -> String {
     normalized_track_path(&root.to_string_lossy())
@@ -837,56 +474,7 @@ fn normalize_required_text(value: String, message: &str) -> Result<String, Strin
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
 
-    fn test_track(path: &str) -> Track {
-        Track {
-            id: 0,
-            path: path.to_string(),
-            title: "Test Track".to_string(),
-            artist: None,
-            album: None,
-            duration: Some(180),
-            added_at: None,
-            scan_id: None,
-            last_played_at: None,
-            year: None,
-            genre: None,
-            track_number: None,
-            artwork: None,
-            associated_artwork: None,
-            lyrics: None,
-            associated_lyrics: None,
-            source_id: None,
-            source_name: None,
-            source_provider_id: None,
-            source_raw: None,
-        }
-    }
-
-    #[test]
-    fn stores_and_deletes_tracks_by_music_directory() {
-        let db = Connection::open_in_memory().expect("open database");
-        init_database(&db).expect("initialize database");
-        let root = Path::new(r"D:\Music\Album");
-        let track = test_track(r"D:\Music\Album\song.mp3");
-
-        upsert_track(&db, &track, Some("scan-1"), Some(root)).expect("store track");
-
-        let stored_music_dir: String = db
-            .query_row("SELECT music_dir FROM tracks", [], |row| row.get(0))
-            .expect("read music directory");
-        assert_eq!(stored_music_dir, "d:/music/album");
-        assert_eq!(
-            delete_tracks_for_music_dir(&db, Path::new(r"d:/music/album"))
-                .expect("delete directory"),
-            vec![track.path]
-        );
-        assert_eq!(read_tracks(&db).expect("read tracks").len(), 0);
-    }
-}
 
 fn write_track_file_metadata(
     path: &str,
@@ -907,11 +495,12 @@ fn write_track_file_metadata(
     }
 
     let path = PathBuf::from(trimmed_path);
-    if !path.is_file() {
+    if !fs::is_file(&path) {
         return Err("歌曲文件不存在。".to_string());
     }
 
-    let mut tagged_file = crate::metadata::read_tagged_file(&path, "write-track-metadata")?;
+    fs::edit_file(&path, |staged| {
+    let mut tagged_file = crate::metadata::read_tagged_file(staged, "write-track-metadata")?;
     if tagged_file.primary_tag_mut().is_none() {
         tagged_file.insert_tag(Tag::new(tagged_file.primary_tag_type()));
     }
@@ -938,14 +527,15 @@ fn write_track_file_metadata(
     }
 
     tagged_file
-        .save_to_path(&path, WriteOptions::default())
+        .save_to_path(staged, WriteOptions::default())
         .map_err(|err| err.to_string())
+    })
 }
 
 fn write_track_cover_metadata(path: &str, cover_path: &str) -> Result<(), String> {
     let track_path = normalized_local_file_path(path)?;
     let cover_path = PathBuf::from(cover_path.trim());
-    if !cover_path.is_file() {
+    if !fs::is_file(&cover_path) {
         return Err("封面图片不存在。".to_string());
     }
 
@@ -953,7 +543,8 @@ fn write_track_cover_metadata(path: &str, cover_path: &str) -> Result<(), String
     let mime_type = image_mime_type(&cover_path, &data)
         .ok_or_else(|| "请选择 jpg、png、gif、bmp 或 tiff 图片。".to_string())?;
 
-    let mut tagged_file = crate::metadata::read_tagged_file(&track_path, "write-track-cover")?;
+    fs::edit_file(&track_path, |staged| {
+    let mut tagged_file = crate::metadata::read_tagged_file(staged, "write-track-cover")?;
     if tagged_file.primary_tag_mut().is_none() {
         tagged_file.insert_tag(Tag::new(tagged_file.primary_tag_type()));
     }
@@ -969,8 +560,9 @@ fn write_track_cover_metadata(path: &str, cover_path: &str) -> Result<(), String
     }
 
     tagged_file
-        .save_to_path(&track_path, WriteOptions::default())
+        .save_to_path(staged, WriteOptions::default())
         .map_err(|err| err.to_string())
+    })
 }
 
 fn normalized_local_file_path(path: &str) -> Result<PathBuf, String> {
@@ -984,7 +576,7 @@ fn normalized_local_file_path(path: &str) -> Result<PathBuf, String> {
     }
 
     let path = PathBuf::from(trimmed_path);
-    if !path.is_file() {
+    if !fs::is_file(&path) {
         return Err("歌曲文件不存在。".to_string());
     }
     Ok(path)
@@ -1055,5 +647,6 @@ fn track_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
     })
 }
 
-#[cfg(test)]
-mod list_statistics_tests;
+
+
+

@@ -1,14 +1,15 @@
 import { ref, watch, type Ref } from 'vue';
-import { updateSearchHistory } from '../services/searchHistory';
+import { usePluginContext } from '../plugins/remote-client/vue';
 
 export function useSearchHistory(limit: Ref<number>) {
+  const ctx = usePluginContext();
   const searchHistory = ref<string[]>([]);
   let pending = Promise.resolve();
 
   function update(action: 'list' | 'record' | 'remove' | 'clear', keyword?: string) {
     const requestedLimit = limit.value;
     const operation = pending.then(async () => {
-      searchHistory.value = await updateSearchHistory(action, requestedLimit, keyword);
+      searchHistory.value = await ctx.remote['mono.search-history-access'].updateSearchHistory<string[]>({action,limit:requestedLimit,keyword:keyword??null}, {timeoutMs:30000});
     });
     pending = operation.catch(() => {});
     return operation;

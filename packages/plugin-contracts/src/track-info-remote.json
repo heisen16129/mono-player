@@ -1,0 +1,436 @@
+{
+  "serviceId": "mono.track-info-access",
+  "version": "1.0.0",
+  "methods": {
+    "readAudioInfo": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "durationSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "containerFormat": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "codec": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bitrateKbps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sampleRateHz": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "bitDepth": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lossless": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "channels": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "fileSizeBytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "durationSeconds",
+          "containerFormat",
+          "codec",
+          "bitrateKbps",
+          "sampleRateHz",
+          "bitDepth",
+          "lossless",
+          "channels",
+          "fileSizeBytes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "updateMetadata": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 4096,
+                "minLength": 1
+              },
+              "artist": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4096
+              },
+              "album": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4096
+              },
+              "year": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1000,
+                "maximum": 9999
+              },
+              "genre": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 4096
+              },
+              "trackNumber": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 4294967295
+              }
+            },
+            "required": [
+              "id",
+              "path",
+              "title",
+              "artist",
+              "album",
+              "year",
+              "genre",
+              "trackNumber"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "album": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trackNumber": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "artist",
+          "album",
+          "year",
+          "genre",
+          "trackNumber"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "refreshDuration": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              }
+            },
+            "required": [
+              "id",
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "duration"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "updateCover": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "object",
+            "properties": {
+              "trackId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              },
+              "coverPath": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              },
+              "embedMetadata": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "trackId",
+              "path",
+              "coverPath"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "artwork": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "artwork"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cropCover": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "object",
+            "properties": {
+              "imagePath": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              },
+              "imageDataUrl": {
+                "type": "string"
+              },
+              "x": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "size"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "readCoverOriginal": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  },
+  "mcp": {
+    "tools": [
+      {
+        "name": "mono.track-info-access__readCoverOriginal",
+        "title": "读取歌曲原始封面",
+        "method": "readCoverOriginal",
+        "description": "读取歌曲原封面内容。"
+      },
+      {
+        "name": "mono.track-info-access__readAudioInfo",
+        "title": "读取歌曲音频信息",
+        "method": "readAudioInfo",
+        "description": "读取歌曲音频信息。"
+      }
+    ],
+    "resources": []
+  }
+}

@@ -1,7 +1,8 @@
-body.tray-menu-page,
-body.tray-menu-page #app {
-  width: 100vw;
-  height: 100vh;
+html.tray-menu-page,
+html.tray-menu-page body,
+html.tray-menu-page #app {
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   margin: 0;

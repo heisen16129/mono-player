@@ -1,0 +1,34 @@
+use crate::models::plugin_host::{ErrorCode,HostError,Result};
+use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::Methods,registry::{Policies,Registry}}};
+use serde_json::{Value,json};
+use tauri::Manager;
+const ID:&str="mono.wallpaper-engine";
+const SERVICE:&str="mono.wallpaper-engine-access";
+pub(crate) fn mount(app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{
+ let spec:Value=serde_json::from_slice(include_bytes!("../../../packages/plugin-contracts/src/wallpaper-remote.json")).expect("compiled business contract");
+ let names=&[("listWallpaperEngineProjects","wallpaper.read"),("startWallpaperEngineScene","wallpaper.control"),("getWallpaperEngineSceneStatus","wallpaper.read"),("stopWallpaperEngineScene","wallpaper.control")];
+ let policies:Policies=[(SERVICE.into(),names.iter().map(|(name,permission)|((*name).into(),vec!["services.call".into(),(*permission).into()])).collect())].into();
+ let implementations:Methods=[(SERVICE.into(),names.iter().map(|(name,_)|{let app=app.clone();let name=*name;let method:super::remote::native::Method=std::sync::Arc::new(move|params,context|{context.check()?;let mut value=dispatch(&app,name,&params)?;
+ if value.get("sessionId").is_some(){
+  let id=value["sessionId"].as_str().unwrap_or("");
+  #[cfg(any(target_os="windows",target_os="android"))]let prefix="http://wallpaper-frame.localhost";
+  #[cfg(not(any(target_os="windows",target_os="android")))]let prefix="wallpaper-frame://localhost";
+  let url=if value["active"]==true{format!("{prefix}/{id}")}else{String::new()};
+  value["frameUrl"]=Value::String(url);
+ }context.check()?;Ok(value)});(name.into(),method)}).collect())].into();
+ super::remote::builtin::mount(db,life,registry,include_bytes!("wallpaper_remote/manifest.json"),&json!([spec]),&policies,&Policies::new(),implementations)
+}
+fn decode<T:serde::de::DeserializeOwned>(value:&Value)->Result<T>{serde_json::from_value(value.clone()).map_err(|_|HostError::invalid("Invalid business request"))}
+fn encode<T:serde::Serialize>(value:T)->Result<Value>{serde_json::to_value(value).map_err(|_|HostError::new(ErrorCode::Internal,"Cannot encode response"))}
+fn business(error:String)->HostError{HostError::new(ErrorCode::ServiceUnavailable,error)}
+fn dispatch(app:&tauri::AppHandle,method:&str,params:&Value)->Result<Value>{match method{
+        "listWallpaperEngineProjects"=>encode(crate::wallpaper_engine::wallpaper_engine_list_projects(app.state(),decode(&params["manualRoot"])?).map_err(business)?),
+        "startWallpaperEngineScene"=>{
+            let window=app.get_webview_window("main").ok_or_else(||business("Main window unavailable".into()))?;
+            encode(tauri::async_runtime::block_on(crate::wallpaper_engine::wallpaper_engine_start_scene(window.as_ref().window().clone(),app.state(),decode(&params["projectId"])?)).map_err(business)?)
+        },
+        "getWallpaperEngineSceneStatus"=>encode(crate::wallpaper_engine::wallpaper_engine_scene_status(app.state()).map_err(business)?),
+        "stopWallpaperEngineScene"=>encode(tauri::async_runtime::block_on(crate::wallpaper_engine::wallpaper_engine_stop_scene(app.state(),decode(&params["sessionId"])?)).map_err(business)?),
+ _=>Err(HostError::new(ErrorCode::NotFound,"Unknown business method")),
+}}
+pub(crate) fn ensure(app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{if let Some(binding)=registry.rust_provider_binding(ID,SERVICE){if life.authorize(&binding.plugin_id,&binding.instance_id,None).is_ok(){return Ok(binding);}}mount(app,db,life,registry)}

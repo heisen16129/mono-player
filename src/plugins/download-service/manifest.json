@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.download-service",
+  "name": "核心下载服务",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "downloads.read",
+    "downloads.control",
+    "downloads.records.write",
+    "downloads.reveal",
+    "downloads.enqueue",
+    "downloads.files.delete",
+    "downloads.lyrics.write",
+    "downloads.covers.write",
+    "downloads.covers.embed",
+    "services.call",
+    "services.subscribe"
+  ],
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.downloads",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.download-tasks",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.music-source-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

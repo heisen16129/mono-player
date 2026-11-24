@@ -1,0 +1,19 @@
+{
+  "namespace": "mono.ui-layout",
+  "defaults": {
+    "closeAction": "exit"
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "closeAction": {
+        "type": "string",
+        "enum": [
+          "exit",
+          "tray"
+        ]
+      }
+    }
+  }
+}

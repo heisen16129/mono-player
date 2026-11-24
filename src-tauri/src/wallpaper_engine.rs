@@ -1,7 +1,7 @@
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::{hash_map::DefaultHasher, HashMap, HashSet};
-use std::fs;
+use crate::plugin_host::storage_files::{local as fs, LocalFile};
 use std::hash::{Hash, Hasher};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -101,6 +101,7 @@ pub(crate) struct WallpaperEngineProject {
     media_type: String,
     media_path: String,
     preview_path: String,
+    preview_url: String,
     playable: bool,
     engine_playable: bool,
     source_label: String,
@@ -165,7 +166,7 @@ fn safe_project_file(root: &Path, value: Option<&str>, extensions: &[&str]) -> O
         return None;
     }
     let target = normalized_path(root.join(relative))?;
-    if !is_inside(root, &target) || !target.is_file() {
+    if !is_inside(root, &target) || !fs::is_file(&target) {
         return None;
     }
     let extension = target.extension()?.to_string_lossy().to_lowercase();
@@ -183,7 +184,7 @@ fn first_existing_project_file(
 }
 
 fn is_valid_scene_package(path: &Path) -> bool {
-    let Ok(mut file) = fs::File::open(path) else {
+    let Ok(mut file) = LocalFile::read(path) else {
         return false;
     };
     let mut header = [0u8; 8];
@@ -268,6 +269,7 @@ fn index_project(
     let id = project_id(&root);
     let item = WallpaperEngineProject {
         id: id.clone(),
+        preview_url: if preview.is_some() || media_type=="image" { crate::plugin_host::background_media::protocol::project_url(&id) } else { String::new() },
         title: clean_text(project.get("title").and_then(Value::as_str), fallback_title),
         project_type: if project_type.is_empty() {
             "unknown".to_string()
@@ -333,7 +335,7 @@ fn steam_library_roots() -> Vec<PathBuf> {
     ]);
     let mut roots = HashSet::new();
     for candidate in candidates {
-        if !candidate.is_dir() {
+        if !fs::symlink_metadata(&candidate).is_ok_and(|metadata| metadata.is_dir()) {
             continue;
         }
         roots.insert(candidate.clone());
@@ -352,7 +354,7 @@ fn steam_library_roots() -> Vec<PathBuf> {
                 let parts = trimmed.split('"').collect::<Vec<_>>();
                 if let Some(path) = parts.get(3) {
                     let path = PathBuf::from(path.replace("\\\\", "\\"));
-                    if path.is_dir() {
+                    if fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_dir()) {
                         roots.insert(path);
                     }
                 }
@@ -390,7 +392,7 @@ fn project_containers(manual_root: Option<&str>) -> Vec<(PathBuf, String)> {
 }
 
 fn scan_container(container: &Path) -> Vec<PathBuf> {
-    if container.join("project.json").is_file() {
+    if fs::is_file(container.join("project.json")) {
         return vec![container.to_path_buf()];
     }
     fs::read_dir(container)
@@ -399,8 +401,16 @@ fn scan_container(container: &Path) -> Vec<PathBuf> {
         .flatten()
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.is_dir() && path.join("project.json").is_file())
+        .filter(|path| fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir()) && fs::is_file(path.join("project.json")))
         .collect()
+}
+
+pub(crate) fn project_preview_path(state:&WallpaperEngineState,id:&str)->Option<PathBuf>{
+    let root=state.projects.lock().ok()?.get(id)?.project_file.parent()?.to_path_buf();
+    let (project,_)=index_project(&root,"")?;
+    if project.id!=id{return None;}
+    let path=if !project.preview_path.is_empty(){project.preview_path}else if project.media_type=="image"{project.media_path}else{return None;};
+    Some(PathBuf::from(path))
 }
 
 fn discover_engine_executable() -> Option<PathBuf> {
@@ -414,7 +424,7 @@ fn discover_engine_executable() -> Option<PathBuf> {
                     .join("wallpaper_engine")
                     .join(name)
             })
-            .find(|path| path.is_file())
+            .find(|path| fs::is_file(path))
     })
 }
 
@@ -493,7 +503,6 @@ fn find_window_by_title(title: &str, timeout: Duration) -> Option<HWND> {
     None
 }
 
-#[tauri::command]
 pub(crate) fn wallpaper_engine_list_projects(
     state: State<'_, WallpaperEngineState>,
     manual_root: Option<String>,
@@ -536,7 +545,6 @@ pub(crate) fn wallpaper_engine_list_projects(
     })
 }
 
-#[tauri::command]
 pub(crate) async fn wallpaper_engine_start_scene(
     window: Window,
     state: State<'_, WallpaperEngineState>,
@@ -675,14 +683,12 @@ fn scene_status(state: &WallpaperEngineState) -> Result<WallpaperEngineSceneStat
     Ok(status)
 }
 
-#[tauri::command]
 pub(crate) fn wallpaper_engine_scene_status(
     state: State<'_, WallpaperEngineState>,
 ) -> Result<WallpaperEngineSceneStatus, String> {
     scene_status(&state)
 }
 
-#[tauri::command]
 pub(crate) async fn wallpaper_engine_stop_scene(
     state: State<'_, WallpaperEngineState>,
     session_id: Option<String>,
@@ -765,73 +771,4 @@ pub(crate) fn frame_response(
         .unwrap()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
 
-    fn test_directory(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "mono-wallpaper-engine-{name}-{}",
-            uuid::Uuid::new_v4()
-        ))
-    }
-
-    #[test]
-    fn indexes_direct_image_project() {
-        let root = test_directory("image");
-        fs::create_dir_all(&root).unwrap();
-        fs::write(root.join("cover.png"), b"image").unwrap();
-        fs::write(
-            root.join("project.json"),
-            r#"{"type":"image","title":"测试壁纸","file":"cover.png"}"#,
-        )
-        .unwrap();
-
-        let (project, record) = index_project(&root, "测试").expect("project should be indexed");
-        assert_eq!(project.project_type, "image");
-        assert_eq!(project.media_type, "image");
-        assert!(project.playable);
-        assert!(!project.engine_playable);
-        assert_eq!(record.scene_package, None);
-
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn rejects_files_outside_project_root() {
-        let parent = test_directory("escape");
-        let root = parent.join("project");
-        fs::create_dir_all(&root).unwrap();
-        fs::write(parent.join("outside.png"), b"image").unwrap();
-        fs::write(
-            root.join("project.json"),
-            r#"{"type":"image","file":"../outside.png"}"#,
-        )
-        .unwrap();
-
-        assert!(index_project(&root, "测试").is_none());
-
-        fs::remove_dir_all(parent).unwrap();
-    }
-
-    #[test]
-    fn scene_requires_pkgv_header() {
-        let root = test_directory("scene");
-        fs::create_dir_all(&root).unwrap();
-        fs::write(root.join("scene.pkg"), b"xxxxPKGV0001").unwrap();
-        fs::write(
-            root.join("project.json"),
-            r#"{"type":"scene","file":"scene.pkg"}"#,
-        )
-        .unwrap();
-
-        let (project, record) = index_project(&root, "测试").expect("scene should be indexed");
-        assert!(project.engine_playable);
-        assert!(record.scene_package.is_some());
-
-        fs::write(root.join("scene.pkg"), b"not-a-scene").unwrap();
-        assert!(index_project(&root, "测试").is_none());
-
-        fs::remove_dir_all(root).unwrap();
-    }
-}

@@ -1,38 +1,39 @@
-import { onScopeDispose, ref, watch, type Ref } from 'vue';
+import { onScopeDispose, shallowRef, watch, type Ref } from 'vue';
 import { t } from '../i18n';
-import { isTauriRuntime } from '../services/music';
-import { readLibraryStatistics } from '../services/libraryStatistics';
+import type {CoreLibrary} from '../../packages/plugin-contracts/src/library';
 import type { LibraryStatistics } from '../types/library';
 import type { PlayerSettings, Track } from '../types/music';
 import { getErrorMessage } from '../utils/error';
 
-export function useLibraryStatistics({ tracks, settings, query, error }: {
+export function useLibraryStatistics({ library,tracks, settings, query, error }: {
+  library:Readonly<Ref<CoreLibrary | undefined>>;
   tracks: Ref<Track[]>;
   settings: Ref<PlayerSettings>;
   query: Ref<string>;
   error: Ref<string | null>;
 }) {
-  const libraryStatistics = ref<LibraryStatistics>({ artists: [], artistCount: 0, artistTrackCount: 0, folders: [], folderTrackCount: 0 });
+  const libraryStatistics = shallowRef<LibraryStatistics>({ albums: [], artists: [], artistCount: 0, artistTrackCount: 0, folders: [], folderTrackCount: 0 });
   let revision = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   async function refreshLibraryStatistics(requestRevision = ++revision) {
     clearTimeout(timer);
-    if (!isTauriRuntime()) return;
+    const service = library.value;
+    if (!service) return;
     try {
-      const next = await readLibraryStatistics([...settings.value.musicDirs], query.value, t(settings.value.locale, 'unknownArtist'));
-      if (requestRevision === revision) libraryStatistics.value = next;
+      const next = await service.statistics({directories:[...settings.value.musicDirs],query:query.value,unknownArtist:t(settings.value.locale,'unknownArtist')});
+      if (requestRevision === revision && library.value === service) libraryStatistics.value = next;
     } catch (err) {
-      if (requestRevision === revision) error.value = getErrorMessage(err);
+      if (requestRevision === revision && library.value === service) error.value = getErrorMessage(err);
     }
   }
 
   watch(
-    () => [tracks.value, settings.value.musicDirs, query.value, settings.value.locale],
+    () => [library.value,tracks.value, settings.value.musicDirs, query.value, settings.value.locale],
     () => {
       const requestRevision = ++revision;
       clearTimeout(timer);
-      if (!isTauriRuntime()) return;
+      if (!library.value) return;
       timer = setTimeout(() => refreshLibraryStatistics(requestRevision), 100);
     },
     { immediate: true, deep: true },

@@ -1,39 +1,15 @@
-import { onBeforeUnmount, ref } from 'vue';
+import { onScopeDispose, type ShallowRef } from 'vue';
+import type { NotificationsService, NotificationVariant } from '../../packages/plugin-contracts/src/notifications';
 
-export type OnlineToastVariant = 'success' | 'error';
+export type OnlineToastVariant = NotificationVariant;
 
-export function useOnlineToast() {
-  const onlineToastMessage = ref<string | null>(null);
-  const onlineToastVariant = ref<OnlineToastVariant>('error');
-  let onlineToastTimer: number | null = null;
-
-  function clearOnlineToastTimer() {
-    if (onlineToastTimer === null) return;
-    window.clearTimeout(onlineToastTimer);
-    onlineToastTimer = null;
-  }
-
-  function showOnlineToast(message: string, variant: OnlineToastVariant = 'error') {
-    onlineToastMessage.value = message;
-    onlineToastVariant.value = variant;
-    clearOnlineToastTimer();
-    onlineToastTimer = window.setTimeout(() => {
-      onlineToastMessage.value = null;
-      onlineToastTimer = null;
-    }, 3600);
-  }
-
-  function closeOnlineToast() {
-    clearOnlineToastTimer();
-    onlineToastMessage.value = null;
-  }
-
-  onBeforeUnmount(clearOnlineToastTimer);
-
+/** Compatibility action name; state and timers belong to the optional plugin. */
+export function useOnlineToast(service: ShallowRef<NotificationsService | undefined>) {
+  let active = true;
+  onScopeDispose(() => { active = false; });
   return {
-    closeOnlineToast,
-    onlineToastMessage,
-    onlineToastVariant,
-    showOnlineToast,
+    showOnlineToast(message: string, variant: OnlineToastVariant = 'error') {
+      if (active) service.value?.show(message, variant);
+    },
   };
 }

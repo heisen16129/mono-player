@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.web-connection",
+  "name": "浏览器连接",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [
+    {
+      "id": "host",
+      "runtime": "rust",
+      "entry": "web/connection.rs",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.webserver",
+          "version": "^1.0.0"
+        }
+      ],
+      "provides": [
+        {
+          "serviceId": "mono.web-connection",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}

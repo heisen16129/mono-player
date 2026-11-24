@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.mineradio-lyric",
+  "name": "MineRadio 歌词",
+  "version": "1.1.7",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": ["playback.read", "lyrics.read", "files.read", "config.read", "config.write", "services.subscribe"],
+  "modules": [{
+    "id": "renderer",
+    "runtime": "isolated-web",
+    "entry": "index.html",
+    "required": true,
+    "lyricsRenderer": true,
+    "requires": [{"serviceId": "mono.playback-control", "version": "^1.0.0", "optional": true}]
+  }],
+  "configSchema": {
+    "fields": {
+      "preset": { "type": "string", "title": "视觉样式", "default": "Emily 专辑封面", "enum": ["Emily 专辑封面", "滚筒", "星球", "虚空", "唱片", "星河", "安魂", "音域回响 · 地形", "音域回响 · WE", "黑洞"] },
+      "motion0": { "type": "string", "title": "Emily 专辑封面动效", "default": "{}", "maxLength": 4096, "secret": true },
+      "motion1": { "type": "string", "title": "滚筒动效", "default": "{}", "maxLength": 4096, "secret": true },
+      "motion2": { "type": "string", "title": "星球动效", "default": "{}", "maxLength": 4096, "secret": true },
+      "motion3": { "type": "string", "title": "虚空动效", "default": "{}", "maxLength": 4096, "secret": true },
+      "motion4": { "type": "string", "title": "唱片动效", "default": "{}", "maxLength": 4096, "secret": true },
+      "motion5": { "type": "string", "title": "星河动效", "default": "{}", "maxLength": 4096, "secret": true },
+      "motion6": { "type": "string", "title": "安魂动效", "default": "{}", "maxLength": 4096, "secret": true },
+      "motion7": { "type": "string", "title": "音域地形动效", "default": "{}", "maxLength": 4096, "secret": true },
+      "motion8": { "type": "string", "title": "音域回响 WE 动效", "default": "{}", "maxLength": 4096, "secret": true },
+      "motion9": { "type": "string", "title": "黑洞动效", "default": "{}", "maxLength": 4096, "secret": true }
+    }
+  }
+}

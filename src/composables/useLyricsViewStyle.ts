@@ -8,7 +8,7 @@ interface LyricsViewStyleOptions {
 }
 
 export function useLyricsViewStyle(options: LyricsViewStyleOptions) {
-  const { base, highlight, glow } = useLyricsColors();
+  const { base, highlight, glow } = useLyricsColors(true);
   const lyricsViewStyle = computed(() => ({
     '--lyrics-font-size': `${toValue(options.lyricFontSize)}px`,
     '--smw-lyrics-current': highlight.value,

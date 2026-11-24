@@ -1,0 +1,4 @@
+input[role=switch] { appearance: none; flex: 0 0 36px; height: 20px; margin: 0 0 0 auto; border-radius: 12px; background: var(--smw-bg-selected); border: 1px solid var(--smw-border); cursor: pointer; }
+input[role=switch]::before { content: ''; display: block; width: 14px; height: 14px; margin: 2px; border-radius: 50%; background: var(--smw-text-secondary); }
+input[role=switch]:checked { background: var(--smw-button-primary); border-color: var(--smw-button-primary); }
+input[role=switch]:checked::before { transform: translateX(16px); background: var(--smw-bg-panel); }

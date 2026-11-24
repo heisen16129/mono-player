@@ -10,6 +10,7 @@ export function useDesktopLyricsRuntimeState() {
   const lyricContent = ref<string | null>(null);
   const lyricFormat = ref<string | null>(null);
   const lyricColor = ref('#ff2c69');
+  const lyricGlowColor = ref('#ff2c69');
 
   function trackLyricsKey(track: Track | null) {
     const lyrics = normalizeTrackLyrics(track);
@@ -20,6 +21,7 @@ export function useDesktopLyricsRuntimeState() {
     currentTime.value = state.currentTime;
     isPlaying.value = state.isPlaying;
     lyricColor.value = state.lyricColor || lyricColor.value;
+    lyricGlowColor.value = state.lyricGlowColor || state.lyricColor || lyricColor.value;
     lyricContent.value = state.lyricContent;
     lyricFormat.value = state.lyricFormat;
 
@@ -34,6 +36,7 @@ export function useDesktopLyricsRuntimeState() {
     currentTime,
     isPlaying,
     lyricColor,
+    lyricGlowColor,
     lyricContent,
     lyricFormat,
   };

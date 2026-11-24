@@ -1,0 +1,28 @@
+package mono:plugin@2.0.0;
+
+interface music-source {
+    record track {
+        source-id: string,
+        title: string,
+        artists: list<string>,
+        album: option<string>,
+        duration-seconds: option<f64>,
+    }
+
+    record search-page {
+        items: list<track>,
+        next-cursor: option<string>,
+    }
+
+    record playable {
+        url: string,
+        expires-at-unix-ms: option<u64>,
+    }
+
+    search: func(query: string, limit: u32, cursor: option<string>) -> result<search-page, string>;
+    resolve-playback: func(source-id: string) -> result<playable, string>;
+}
+
+world music-source-plugin {
+    export music-source;
+}

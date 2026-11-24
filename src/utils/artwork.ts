@@ -1,35 +1,31 @@
-import { convertFileSrc } from '@tauri-apps/api/core';
 import type { Track } from '../types/music';
+import { imageDisplaySource } from '../platform/resources';
 
 export function trackArtworkSource(track: Pick<Track, 'artwork'> | null | undefined) {
   return track?.artwork ?? null;
 }
 
 export function artworkDisplaySrc(url: string | null | undefined) {
-  const value = url?.trim();
-  if (!value) return '';
-  if (!value.toLocaleLowerCase().startsWith('file:///')) return value;
-
-  return convertFileSrc(value.replace(/^file:\/\/\//i, ''));
+  return imageDisplaySource(url);
 }
 
 export function filePathToArtworkUrl(path: string) {
-  const normalizedPath = path.trim().replace(/\\/g, '/');
+  let normalizedPath = path.trim().replace(/\\/g, '/');
   if (!normalizedPath) return '';
+  if (normalizedPath.startsWith('//?/UNC/')) normalizedPath = `//${normalizedPath.slice(8)}`;
+  else if (normalizedPath.startsWith('//?/')) normalizedPath = normalizedPath.slice(4);
   if (/^[a-z]+:\/\//i.test(normalizedPath)) return normalizedPath;
-  return `file:///${normalizedPath}`;
+  const url = new URL('file:///');
+  if (normalizedPath.startsWith('//')) {
+    const slash = normalizedPath.indexOf('/', 2);
+    if (slash < 0) return '';
+    url.hostname = normalizedPath.slice(2, slash); url.pathname = normalizedPath.slice(slash);
+  } else url.pathname = normalizedPath.startsWith('/') ? normalizedPath : `/${normalizedPath}`;
+  return url.href;
 }
 
-function versionedLocalArtworkSrc(url: string, version?: number | null) {
-  if (!version || !/^(?:https?:\/\/asset\.localhost(?:\/|$)|asset:\/\/localhost(?:\/|$))/i.test(url)) {
-    return url;
-  }
-  const separator = url.includes('?') ? '&' : '?';
-  return `${url}${separator}monoCoverVersion=${version}`;
-}
-
-export function usableArtworkDisplaySrc(url: string | null | undefined, failedUrls?: Set<string>, version?: number | null) {
-  const displayUrl = versionedLocalArtworkSrc(artworkDisplaySrc(url), version);
+export function usableArtworkDisplaySrc(url: string | null | undefined, failedUrls?: Set<string>) {
+  const displayUrl = artworkDisplaySrc(url);
   if (!displayUrl || failedUrls?.has(displayUrl)) return '';
   return displayUrl;
 }
@@ -44,7 +40,7 @@ export function artworkBlobDataUrl(blob: Blob) {
 }
 
 export async function artworkUrlDataUrl(url: string) {
-  const source = url.trim();
+  const source = artworkDisplaySrc(url);
   if (!source) return '';
   if (/^data:image\//i.test(source)) return source;
   const response = await fetch(source);
@@ -56,8 +52,6 @@ export async function artworkUrlDataUrl(url: string) {
   return artworkBlobDataUrl(blob);
 }
 
-const artworkColorCache = new Map<string, Promise<string[]>>();
-
 function loadArtworkImage(source: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
@@ -67,16 +61,14 @@ function loadArtworkImage(source: string) {
   });
 }
 
-function colorChannel(value: number) {
-  return Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0');
-}
-
-async function calculateArtworkColors(url: string) {
-  let source = url;
+async function sampleArtwork(url: string) {
+  const display = artworkDisplaySrc(url);
+  if (!display) return '';
+  let source = display;
   try {
-    source = await artworkUrlDataUrl(url) || url;
+    source = await artworkUrlDataUrl(display) || display;
   } catch {
-    // Local asset URLs and data URLs can still be sampled directly.
+    // Web or in-memory images may still be sampled directly.
   }
 
   const image = await loadArtworkImage(source);
@@ -84,68 +76,18 @@ async function calculateArtworkColors(url: string) {
   canvas.width = 48;
   canvas.height = 48;
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) return [];
+  if (!context) return '';
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-  const buckets = new Map<number, { blue: number; count: number; green: number; red: number; score: number }>();
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  for (let index = 0; index < pixels.length; index += 4) {
-    const alpha = pixels[index + 3];
-    if (alpha < 160) continue;
-    const red = pixels[index];
-    const green = pixels[index + 1];
-    const blue = pixels[index + 2];
-    const max = Math.max(red, green, blue);
-    const min = Math.min(red, green, blue);
-    const lightness = (max + min) / 510;
-    if (lightness < 0.035 || lightness > 0.97) continue;
-    const saturation = max === min ? 0 : (max - min) / (255 - Math.abs(max + min - 255));
-    const edgePenalty = lightness > 0.88 || lightness < 0.1 ? 0.48 : 1;
-    const weight = (0.72 + saturation * 0.72) * edgePenalty;
-    const key = ((red >> 5) << 6) | ((green >> 5) << 3) | (blue >> 5);
-    const bucket = buckets.get(key) ?? { blue: 0, count: 0, green: 0, red: 0, score: 0 };
-    bucket.red += red;
-    bucket.green += green;
-    bucket.blue += blue;
-    bucket.count += 1;
-    bucket.score += weight;
-    buckets.set(key, bucket);
-  }
-
-  const colors: Array<{ blue: number; green: number; red: number }> = [];
-  for (const bucket of [...buckets.values()].sort((left, right) => right.score - left.score)) {
-    if (!bucket.count) continue;
-    const color = {
-      red: bucket.red / bucket.count,
-      green: bucket.green / bucket.count,
-      blue: bucket.blue / bucket.count,
-    };
-    const isDistinct = colors.every((existing) => (
-      Math.hypot(existing.red - color.red, existing.green - color.green, existing.blue - color.blue) >= 54
-    ));
-    if (!isDistinct) continue;
-    colors.push(color);
-    if (colors.length >= 8) break;
-  }
-  return colors.map((color) => (
-    `#${colorChannel(color.red)}${colorChannel(color.green)}${colorChannel(color.blue)}`
-  ));
+  return btoa(String.fromCharCode(...pixels));
 }
 
-function artworkColors(url: string) {
-  const source = url.trim();
-  if (!source) return Promise.resolve([]);
-  const cached = artworkColorCache.get(source);
-  if (cached) return cached;
-  const pending = calculateArtworkColors(source).catch(() => []);
-  artworkColorCache.set(source, pending);
-  return pending;
+export type ArtworkPaletteResolver = (pixels: string) => Promise<string[]>;
+export async function artworkColorPalette(url: string, resolve: ArtworkPaletteResolver, limit = 4) {
+  const pixels=await sampleArtwork(url);
+  return pixels ? (await resolve(pixels)).slice(0,Math.max(0,limit)) : [];
 }
-
-export function artworkDominantColor(url: string) {
-  return artworkColors(url).then((colors) => colors[0] || '');
-}
-
-export function artworkColorPalette(url: string, limit = 4) {
-  return artworkColors(url).then((colors) => colors.slice(0, Math.max(0, limit)));
+export function artworkDominantColor(url: string, resolve: ArtworkPaletteResolver) {
+  return artworkColorPalette(url,resolve,1).then(colors=>colors[0] || '');
 }

@@ -1,47 +1,47 @@
-import { computed, onMounted, onUnmounted, ref, watch, type ComputedRef } from 'vue';
-import { listInstalledPluginManifests } from '../services/plugins';
+import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue';
+import type { RemoteContext } from '../plugins/remote-client/service';
+import type {} from '../plugins/sources/events';
+import type {CoreSources,SourceProvider} from '../../packages/plugin-contracts/src/sources';
+import type {Ref} from 'vue';
 
-export const PLUGINS_CHANGED_EVENT = 'mono:plugins-changed';
 
-export function useMusicSourcePluginAvailability(pluginsEnabled: ComputedRef<boolean>) {
-  const hasInstalledMusicSourcePlugin = ref(false);
+export function useMusicSourcePluginAvailability(sources:Readonly<Ref<CoreSources|undefined>>, context:Readonly<Ref<RemoteContext|undefined>>) {
+  const catalog=shallowRef<{music:SourceProvider[];lyrics:SourceProvider[]}>({music:[],lyrics:[]});
+  let generation=0,active=true;
 
   async function refreshMusicSourcePluginAvailability() {
-    if (!pluginsEnabled.value) {
-      hasInstalledMusicSourcePlugin.value = false;
+    const revision=++generation,service=sources.value;
+    if (!active || !service) {
+      catalog.value={music:[],lyrics:[]};
       return;
     }
 
-    const plugins = await listInstalledPluginManifests().catch(() => []);
-    hasInstalledMusicSourcePlugin.value = plugins.some((plugin) => (
-      plugin.enabled
-      && plugin.kind === 'music'
-      && plugin.capabilities.includes('search')
-      && plugin.capabilities.includes('play')
-    ));
+    const [music,lyrics]=await Promise.all([service.listSources({capability:'music'}).catch(()=>[]),service.listSources({capability:'lyrics'}).catch(()=>[])]);
+    if(active && revision===generation && sources.value===service)catalog.value={music,lyrics};
+
   }
 
   function handlePluginsChanged() {
     void refreshMusicSourcePluginAvailability();
   }
 
-  onMounted(() => {
-    window.addEventListener(PLUGINS_CHANGED_EVENT, handlePluginsChanged);
-    void refreshMusicSourcePluginAvailability();
-  });
-
+  const stopContext = watch(context, (ctx, _previous, cleanup) => {
+    if (ctx) cleanup(ctx.on('mono/sources/changed', handlePluginsChanged));
+    handlePluginsChanged();
+  }, { immediate: true, flush: 'sync' });
+  onMounted(handlePluginsChanged);
   onUnmounted(() => {
-    window.removeEventListener(PLUGINS_CHANGED_EVENT, handlePluginsChanged);
+    active=false;generation++;catalog.value={music:[],lyrics:[]};stopContext();
   });
 
-  watch(pluginsEnabled, () => {
-    void refreshMusicSourcePluginAvailability();
-  });
+  watch(sources,()=>{catalog.value={music:[],lyrics:[]};void refreshMusicSourcePluginAvailability();},{flush:'sync'});
 
-  const hasMusicSourcePlugin = computed(() => pluginsEnabled.value && hasInstalledMusicSourcePlugin.value);
+  const hasMusicSourcePlugin = computed(() => catalog.value.music.some(provider=>provider.enabled));
+  const hasNativeSources=computed(()=>[...catalog.value.music,...catalog.value.lyrics].some(provider=>provider.enabled));
 
   return {
     hasMusicSourcePlugin,
+    hasNativeSources,
     refreshMusicSourcePluginAvailability,
   };
 }

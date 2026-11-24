@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.music-source-service",
+  "name": "音乐来源服务",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "rust",
+      "entry": "compiled.rs",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.music-source-service",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.download-tasks",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

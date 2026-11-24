@@ -1,19 +1,18 @@
-import { onBeforeUnmount, ref } from 'vue';
-import { getCurrentWindow } from '@tauri-apps/api/window';
-import { isTauriRuntime } from '../services/music';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { currentWindow, windowPlatform } from '../platform/window';
 
 export function useLyricsFullscreen() {
   const isFullscreen = ref(false);
   let restoreMaximizedAfterFullscreen = false;
 
   async function updateFullscreenState() {
-    if (!isTauriRuntime()) return;
-    isFullscreen.value = await getCurrentWindow().isFullscreen();
+    if (!windowPlatform.capabilities.fullscreen) return;
+    isFullscreen.value = await currentWindow.isFullscreen();
   }
 
   async function closeFullscreenIfNeeded() {
-    if (!isTauriRuntime() || !isFullscreen.value) return;
-    const appWindow = getCurrentWindow();
+    if (!windowPlatform.capabilities.fullscreen || !isFullscreen.value) return;
+    const appWindow = currentWindow;
     await appWindow.setFullscreen(false);
     isFullscreen.value = false;
     if (restoreMaximizedAfterFullscreen) {
@@ -23,8 +22,13 @@ export function useLyricsFullscreen() {
   }
 
   async function toggleLyricsFullscreen() {
-    if (!isTauriRuntime()) return;
-    const appWindow = getCurrentWindow();
+    if (!windowPlatform.capabilities.fullscreen) return;
+    const appWindow = currentWindow;
+    if (!windowPlatform.capabilities.nativeControls) {
+      await appWindow.setFullscreen(!isFullscreen.value);
+      isFullscreen.value = await appWindow.isFullscreen();
+      return;
+    }
     const currentlyFullscreen = await appWindow.isFullscreen();
 
     if (currentlyFullscreen) {
@@ -41,11 +45,15 @@ export function useLyricsFullscreen() {
     isFullscreen.value = true;
   }
 
+  const handleFullscreenChange = () => { void updateFullscreenState(); };
+  onMounted(() => document.addEventListener('fullscreenchange', handleFullscreenChange));
+
   onBeforeUnmount(() => {
-    if (isTauriRuntime() && isFullscreen.value) {
-      void getCurrentWindow().setFullscreen(false).then(() => {
+    document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    if (windowPlatform.capabilities.fullscreen && isFullscreen.value) {
+      void currentWindow.setFullscreen(false).then(() => {
         if (restoreMaximizedAfterFullscreen) {
-          return getCurrentWindow().maximize();
+          return currentWindow.maximize();
         }
         return undefined;
       });

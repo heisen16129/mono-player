@@ -6,7 +6,7 @@ interface ReadonlyRefValue<T> {
 
 interface UseContentNavigationActionsOptions {
   hasMusicSourcePlugin: ReadonlyRefValue<boolean>;
-  pluginsEnabled: ReadonlyRefValue<boolean>;
+  sourcesEnabled: ReadonlyRefValue<boolean>;
   onlineResolvingTrackKey: Ref<string | null>;
   openDiscoverView: () => void;
   openFolder: (path: string) => void;
@@ -18,7 +18,7 @@ interface UseContentNavigationActionsOptions {
 
 export function useContentNavigationActions({
   hasMusicSourcePlugin,
-  pluginsEnabled,
+  sourcesEnabled,
   onlineResolvingTrackKey,
   openDiscoverView,
   openFolder,
@@ -53,13 +53,13 @@ export function useContentNavigationActions({
   }
 
   function openDiscoverMusicView() {
-    if (!pluginsEnabled.value || !hasMusicSourcePlugin.value) return;
+    if (!sourcesEnabled.value || !hasMusicSourcePlugin.value) return;
     openDiscoverView();
     clearOnlineNavigationState();
   }
 
   function handleOnlineSearchStarted() {
-    if (!pluginsEnabled.value || !hasMusicSourcePlugin.value) return;
+    if (!sourcesEnabled.value || !hasMusicSourcePlugin.value) return;
     openDiscoverView();
   }
 

@@ -8,7 +8,7 @@ interface ReadonlyRefValue<T> {
 interface UseNavigationAvailabilityGuardsOptions {
   activeView: ReadonlyRefValue<AppView>;
   hasMusicSourcePlugin: ReadonlyRefValue<boolean>;
-  pluginsEnabled: ReadonlyRefValue<boolean>;
+  sourcesEnabled: ReadonlyRefValue<boolean>;
   shouldShowDownloadsMenu: ReadonlyRefValue<boolean>;
   returnToLocalLibrary: () => void;
 }
@@ -16,14 +16,14 @@ interface UseNavigationAvailabilityGuardsOptions {
 export function useNavigationAvailabilityGuards({
   activeView,
   hasMusicSourcePlugin,
-  pluginsEnabled,
+  sourcesEnabled,
   shouldShowDownloadsMenu,
   returnToLocalLibrary,
 }: UseNavigationAvailabilityGuardsOptions) {
   watch(
-    () => pluginsEnabled.value,
+    () => sourcesEnabled.value,
     (enabled) => {
-      if (enabled || !['discover', 'plugins'].includes(activeView.value)) return;
+      if (enabled || hasMusicSourcePlugin.value || activeView.value !== 'discover') return;
       returnToLocalLibrary();
     },
   );

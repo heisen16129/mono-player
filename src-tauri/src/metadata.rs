@@ -4,7 +4,12 @@ use std::path::Path;
 
 pub(crate) fn read_tagged_file(path: &Path, context: &str) -> Result<TaggedFile, String> {
     let path = path.to_path_buf();
-    match catch_unwind(AssertUnwindSafe(|| lofty::read_from_path(&path))) {
+    match catch_unwind(AssertUnwindSafe(|| -> Result<TaggedFile,String> {
+        let parent=path.parent().ok_or("Invalid metadata file")?;
+        let files=crate::plugin_host::storage_files::TaskFiles::read_scope(parent.to_path_buf()).map_err(|error|error.to_string())?;
+        let file=files.open(&path).map_err(|error|error.to_string())?;
+        lofty::probe::Probe::new(std::io::BufReader::new(file)).guess_file_type().map_err(|error|error.to_string())?.read().map_err(|error|error.to_string())
+    })) {
         Ok(Ok(tagged_file)) => Ok(tagged_file),
         Ok(Err(error)) => {
             eprintln!(

@@ -17,7 +17,6 @@
 - dist/service.mjs：构建后的后台入口。不需要 WASM。
 
 构建：node plugin/stem-separation/build.mjs。
-测试：node --test plugin/stem-separation/backend/*.test.mjs。
 
 ## 数据与任务
 

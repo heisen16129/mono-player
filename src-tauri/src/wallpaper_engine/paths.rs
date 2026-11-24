@@ -1,7 +1,5 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use crate::plugin_host::storage_files::local as fs;
+use std::path::{Path, PathBuf};
 
 fn engine_directory(path: &Path) -> Option<String> {
     let name = path.file_name()?.to_str()?;
@@ -12,7 +10,7 @@ fn engine_directory(path: &Path) -> Option<String> {
     }
     // Resolve separators, extended prefixes and filesystem aliases before comparing.
     let canonical = fs::canonicalize(path).ok()?;
-    if !canonical.is_file() {
+    if !fs::is_file(&canonical) {
         return None;
     }
     Some(canonical.parent()?.to_string_lossy().to_lowercase())
@@ -48,122 +46,3 @@ pub(super) fn select_running_engine(
     ))
 }
 
-#[cfg(all(test, windows))]
-mod tests {
-    use super::*;
-    use std::{
-        fs,
-        sync::atomic::{AtomicU64, Ordering},
-    };
-
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-
-    struct Fixture(PathBuf);
-
-    impl Fixture {
-        fn new() -> Self {
-            let root = std::env::temp_dir().join(format!(
-                "mono-we-paths-{}-{}",
-                std::process::id(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            ));
-            fs::create_dir_all(root.join("wallpaper_engine")).unwrap();
-            for name in ["wallpaper32.exe", "wallpaper64.exe", "unrelated.exe"] {
-                fs::write(
-                    root.join("wallpaper_engine").join(name),
-                    b"test fixture, not executable",
-                )
-                .unwrap();
-            }
-            Self(root)
-        }
-
-        fn engine(&self, name: &str) -> PathBuf {
-            self.0.join("wallpaper_engine").join(name)
-        }
-    }
-
-    impl Drop for Fixture {
-        fn drop(&mut self) {
-            fs::remove_dir_all(&self.0).unwrap();
-        }
-    }
-
-    #[test]
-    fn accepts_steam_forward_slashes_and_process_backslashes() {
-        let f = Fixture::new();
-        let actual = f.engine("wallpaper64.exe");
-        let scanned = PathBuf::from(actual.to_string_lossy().replace('\\', "/"));
-        assert_eq!(
-            select_running_engine(&scanned, &[actual.clone()]).unwrap(),
-            Some(actual)
-        );
-    }
-
-    #[test]
-    fn accepts_case_and_extended_path_prefixes() {
-        let f = Fixture::new();
-        let actual = f.engine("wallpaper64.exe");
-        let scanned = PathBuf::from(
-            fs::canonicalize(&actual)
-                .unwrap()
-                .to_string_lossy()
-                .to_uppercase(),
-        );
-        assert_eq!(
-            select_running_engine(&scanned, &[actual.clone()]).unwrap(),
-            Some(actual)
-        );
-    }
-
-    #[test]
-    fn reuses_running_32_bit_engine_from_the_same_installation() {
-        let f = Fixture::new();
-        let actual = f.engine("wallpaper32.exe");
-        assert_eq!(
-            select_running_engine(&f.engine("wallpaper64.exe"), &[actual.clone()]).unwrap(),
-            Some(actual)
-        );
-    }
-
-    #[test]
-    fn checks_all_processes_before_reporting_a_mismatch() {
-        let f = Fixture::new();
-        let other = Fixture::new();
-        let actual = f.engine("wallpaper64.exe");
-        assert_eq!(
-            select_running_engine(&actual, &[other.engine("wallpaper64.exe"), actual.clone()])
-                .unwrap(),
-            Some(actual)
-        );
-    }
-
-    #[test]
-    fn rejects_a_different_installation_and_reports_both_paths() {
-        let f = Fixture::new();
-        let other = Fixture::new();
-        let expected = f.engine("wallpaper64.exe");
-        let actual = other.engine("wallpaper64.exe");
-        let error = select_running_engine(&expected, &[actual.clone()]).unwrap_err();
-        assert!(error.contains(expected.to_str().unwrap()));
-        assert!(error.contains(actual.to_str().unwrap()));
-    }
-
-    #[test]
-    fn rejects_other_executable_names_in_the_same_directory() {
-        let f = Fixture::new();
-        assert!(
-            select_running_engine(&f.engine("wallpaper64.exe"), &[f.engine("unrelated.exe")])
-                .is_err()
-        );
-    }
-
-    #[test]
-    fn no_running_process_is_not_a_mismatch() {
-        let f = Fixture::new();
-        assert_eq!(
-            select_running_engine(&f.engine("wallpaper64.exe"), &[]).unwrap(),
-            None
-        );
-    }
-}

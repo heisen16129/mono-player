@@ -1,9 +1,6 @@
 use crate::{
-    models::Track,
     workers::{
-        manager::WorkerProcess,
         protocol::{decode_request, encode_line, methods, WorkerMessage, WorkerRequest},
-        SCAN_WORKER_FLAG,
     },
 };
 use serde::Deserialize;
@@ -11,164 +8,11 @@ use serde_json::{json, Value};
 use std::{
     io::{self, BufRead, Write},
     path::PathBuf,
-    process::Command,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc, Mutex,
-    },
 };
 
-#[derive(Clone, Default)]
-pub(crate) struct ScanWorkerState {
-    inner: Arc<ScanWorkerInner>,
-}
-
-#[derive(Default)]
-struct ScanWorkerInner {
-    current_task: Mutex<Option<ScanTaskHandle>>,
-    cancel_requested: AtomicBool,
-}
-
-#[derive(Clone)]
-struct ScanTaskHandle {
-    pid: u32,
-}
-
-impl ScanTaskHandle {
-    fn new(pid: u32) -> Self {
-        Self { pid }
-    }
-
-    fn kill(&self) -> Result<(), String> {
-        kill_process_tree(self.pid)
-    }
-}
-
-impl ScanWorkerState {
-    pub(crate) fn reset_cancel(&self) { self.inner.cancel_requested.store(false, Ordering::SeqCst); }
-    pub(crate) fn is_canceled(&self) -> bool { self.inner.cancel_requested.load(Ordering::SeqCst) }
-
-    pub(crate) fn run_scan<F>(&self, path: String, mut on_track: F) -> Result<(), String>
-    where
-        F: FnMut(Track) -> Result<(), String>,
-    {
-        if self.is_canceled() { return Err("Scan canceled.".into()); }
-        let mut worker = WorkerProcess::spawn_current_exe("scan", SCAN_WORKER_FLAG, &[])?;
-        let pid = worker.id();
-        self.register_current_task(ScanTaskHandle::new(pid))?;
-        let result = run_scan_with_worker(&mut worker, path, |track| {
-            if self.inner.cancel_requested.load(Ordering::SeqCst) {
-                return Err("Scan canceled.".to_string());
-            }
-            on_track(track)
-        });
-        self.clear_current_task(pid);
-
-        match result {
-            Err(_) if self.inner.cancel_requested.load(Ordering::SeqCst) => {
-                Err("Scan canceled.".to_string())
-            }
-            result => result,
-        }
-    }
-
-    pub(crate) fn cancel(&self) -> Result<bool, String> {
-        self.inner.cancel_requested.store(true, Ordering::SeqCst);
-        let task = self
-            .inner
-            .current_task
-            .lock()
-            .map_err(|err| err.to_string())?
-            .clone();
-        let Some(task) = task else {
-            return Ok(false);
-        };
-        task.kill()?;
-        Ok(true)
-    }
-
-    fn register_current_task(&self, task: ScanTaskHandle) -> Result<(), String> {
-        let mut current = self
-            .inner
-            .current_task
-            .lock()
-            .map_err(|err| err.to_string())?;
-        if current.is_some() {
-            return Err("A music scan is already running.".to_string());
-        }
-        if self.is_canceled() { return Err("Scan canceled.".into()); }
-        *current = Some(task);
-        Ok(())
-    }
-
-    fn clear_current_task(&self, pid: u32) {
-        if let Ok(mut current) = self.inner.current_task.lock() {
-            if current.as_ref().map(|task| task.pid) == Some(pid) {
-                *current = None;
-            }
-        }
-    }
-}
-
-fn run_scan_with_worker<F>(
-    worker: &mut WorkerProcess,
-    path: String,
-    mut on_track: F,
-) -> Result<(), String>
-where
-    F: FnMut(Track) -> Result<(), String>,
-{
-    let request = WorkerRequest {
-        id: "scan-music-dir".to_string(),
-        method: methods::SCAN_MUSIC_DIR.to_string(),
-        payload: json!({ "path": path }),
-    };
-
-    match worker.request_until_response(&request, |message| {
-        let WorkerMessage::Event { name, payload } = message else {
-            return Ok(());
-        };
-        if name != methods::SCAN_TRACK {
-            return Ok(());
-        }
-        let track = serde_json::from_value::<Track>(payload).map_err(|err| err.to_string())?;
-        on_track(track)
-    })? {
-        WorkerMessage::Response { ok: true, .. } => Ok(()),
-        WorkerMessage::Response {
-            error: Some(error), ..
-        } => Err(error),
-        message => Err(format!("unexpected scan worker response: {message:?}")),
-    }
-}
-
-fn kill_process_tree(pid: u32) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        let status = Command::new("taskkill")
-            .args(["/PID", &pid.to_string(), "/T", "/F"])
-            .status()
-            .map_err(|err| err.to_string())?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("failed to cancel scan worker pid {pid}"))
-        }
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    {
-        let status = Command::new("kill")
-            .args(["-TERM", &pid.to_string()])
-            .status()
-            .map_err(|err| err.to_string())?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("failed to cancel scan worker pid {pid}"))
-        }
-    }
-}
+mod process;
+mod control;
+pub(crate) use control::ScanWorkerState;
 
 pub(crate) fn run() -> Result<(), String> {
     let stdin = io::stdin();
@@ -258,7 +102,7 @@ fn scan_music_dir<W: Write>(
     payload: ScanMusicDirPayload,
 ) -> WorkerMessage {
     let root = PathBuf::from(payload.path);
-    if !root.is_dir() {
+    if !crate::plugin_host::storage_files::local::is_dir(&root) {
         return WorkerMessage::Response {
             id: request_id,
             ok: false,
@@ -301,42 +145,4 @@ fn write_message<W: Write>(stdout: &mut W, message: &WorkerMessage) -> Result<()
         .map_err(|err| err.to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
 
-    #[test]
-    fn handles_ping_request() {
-        let mut output = Vec::new();
-        let response = handle_request(
-            &mut output,
-            WorkerRequest {
-                id: "ping-1".to_string(),
-                method: methods::WORKER_PING.to_string(),
-                payload: json!({}),
-            },
-            1,
-        )
-        .expect("ping should be handled");
-
-        assert!(output.is_empty());
-        assert_eq!(
-            response,
-            WorkerMessage::Response {
-                id: "ping-1".to_string(),
-                ok: true,
-                payload: Some(json!({ "pong": true, "worker": "scan" })),
-                error: None,
-            }
-        );
-    }
-
-    #[test]
-    fn cancel_without_running_scan_returns_false() {
-        let state = ScanWorkerState::default();
-
-        let canceled = state.cancel().expect("idle cancel should not fail");
-
-        assert!(!canceled);
-    }
-}

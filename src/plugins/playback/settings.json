@@ -1,0 +1,50 @@
+{
+  "namespace": "mono.playback",
+  "defaults": {
+    "audioCacheDir": "",
+    "audioCacheMaxMb": 1024,
+    "qualityFallback": "lower",
+    "onlinePlaybackFailureAction": "pause",
+    "seamlessPlayback": true,
+    "fadePlayback": false,
+    "crossfadePlayback": false
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "audioCacheDir": {
+        "type": "string"
+      },
+      "audioCacheMaxMb": {
+        "type": "integer",
+        "minimum": 64,
+        "maximum": 51200
+      },
+      "qualityFallback": {
+        "type": "string",
+        "enum": [
+          "lower",
+          "higher",
+          "none"
+        ]
+      },
+      "onlinePlaybackFailureAction": {
+        "type": "string",
+        "enum": [
+          "pause",
+          "next"
+        ]
+      },
+      "seamlessPlayback": {
+        "type": "boolean"
+      },
+      "fadePlayback": {
+        "type": "boolean"
+      },
+      "crossfadePlayback": {
+        "type": "boolean"
+      }
+    }
+  }
+}

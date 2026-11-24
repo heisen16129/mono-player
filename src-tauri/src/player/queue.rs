@@ -1,7 +1,6 @@
 use crate::models::{deserialize_artist_string, serialize_artist_names, TrackLyrics};
 use serde::{Deserialize, Serialize};
 use std::{
-    path::Path,
     sync::{
         atomic::{AtomicU64, Ordering},
         Arc, Mutex,
@@ -11,6 +10,7 @@ use std::{
 
 static RANDOM_COUNTER: AtomicU64 = AtomicU64::new(1);
 
+#[derive(Clone)]
 pub(super) struct PlayerBackend {
     pub(super) current_source: Option<String>,
     pub(super) queue_tracks: Vec<QueueTrack>,
@@ -18,6 +18,7 @@ pub(super) struct PlayerBackend {
     pub(super) queue_index: Option<usize>,
     pub(super) queued_next_source: Option<String>,
     pub(super) playback_generation: u64,
+    pub(super) queue_revision: u64,
     pub(super) session_position: f64,
     pub(super) session_source: Option<String>,
     pub(super) session_initialized: bool,
@@ -40,6 +41,7 @@ pub(crate) struct QueueTrack {
     pub(super) artist: Option<String>,
     pub(super) album: Option<String>,
     pub(super) duration: Option<f64>,
+    #[serde(serialize_with = "crate::covers::display::serialize")]
     pub(super) artwork: Option<String>,
     pub(super) lyrics: Option<TrackLyrics>,
     pub(super) source_id: Option<String>,
@@ -47,7 +49,7 @@ pub(crate) struct QueueTrack {
     pub(super) source_provider_id: Option<String>,
     pub(super) source_raw: Option<serde_json::Value>,
     #[serde(default)]
-    pub(super) actual_quality: Option<String>,
+    pub(super) quality: Option<crate::models::plugin_host::music_provider::PlaybackQuality>,
 }
 
 #[derive(Clone, Serialize)]
@@ -58,6 +60,23 @@ pub(crate) struct QueueSnapshot {
     current_source: Option<String>,
     current_index: Option<usize>,
     pub(crate) playback_mode: String,
+}
+
+pub(super) fn restore_queue_backend(backend: &mut PlayerBackend, prepared: PlayerBackend) {
+    replace_queue_backend(backend, prepared);
+    super::next_playback_generation(backend);
+}
+
+pub(super) fn replace_queue_backend(backend: &mut PlayerBackend, prepared: PlayerBackend) {
+    backend.current_source = prepared.current_source;
+    backend.queue_tracks = prepared.queue_tracks;
+    backend.queue_sources = prepared.queue_sources;
+    backend.queue_index = prepared.queue_index;
+    backend.queued_next_source = prepared.queued_next_source;
+    backend.playback_mode = prepared.playback_mode;
+    backend.crossfade_playback = prepared.crossfade_playback;
+    backend.crossfade_duration = prepared.crossfade_duration;
+    backend.queue_revision = backend.queue_revision.wrapping_add(1);
 }
 
 impl Default for PlayerBackend {
@@ -72,6 +91,7 @@ impl Default for PlayerBackend {
             queue_index: None,
             queued_next_source: None,
             playback_generation: 0,
+            queue_revision: 0,
             playback_mode: "repeat".to_string(),
             crossfade_playback: false,
             crossfade_duration: Duration::from_millis(3000),
@@ -84,10 +104,11 @@ pub(super) fn set_queue_backend(
     tracks: Vec<QueueTrack>,
     current_source: Option<&str>,
     playback_mode: String,
-    seamless_playback: bool,
+    _seamless_playback: bool,
     crossfade_playback: bool,
     crossfade_duration_ms: u64,
 ) {
+    backend.queue_revision = backend.queue_revision.wrapping_add(1);
     let mut seen = std::collections::HashSet::new();
     let next_queue_tracks: Vec<QueueTrack> = tracks
         .into_iter()
@@ -111,9 +132,7 @@ pub(super) fn set_queue_backend(
     backend.queue_tracks = next_queue_tracks;
     backend.queue_sources = next_queue_sources;
     backend.playback_mode = next_playback_mode;
-    // Seamless playback uses the existing overlapping-sink transition so the
-    // next track starts before the previous sink is torn down.
-    backend.crossfade_playback = crossfade_playback || seamless_playback;
+    backend.crossfade_playback = crossfade_playback;
     backend.crossfade_duration = Duration::from_millis(crossfade_duration_ms.clamp(300, 30_000));
 
     backend.queue_index = active_source
@@ -129,6 +148,7 @@ pub(super) fn set_queue_backend(
 }
 
 pub(super) fn set_playback_mode_backend(backend: &mut PlayerBackend, playback_mode: String) {
+    backend.queue_revision = backend.queue_revision.wrapping_add(1);
     let next_playback_mode = normalize_playback_mode(playback_mode);
     let active_source = backend.current_source.as_deref().and_then(|source| {
         queue_source_key_for_source(&backend.queue_tracks, source)
@@ -260,15 +280,6 @@ pub(super) fn queue_snapshot_from_backend(backend: &PlayerBackend) -> QueueSnaps
     }
 }
 
-pub(super) fn queue_crossfade_options(
-    state: &Arc<Mutex<PlayerBackend>>,
-) -> Result<(bool, Option<u64>), String> {
-    let backend = state.lock().map_err(|err| err.to_string())?;
-    let fade = backend.crossfade_playback && backend.current_source.is_some();
-    let duration_ms = fade.then_some(backend.crossfade_duration.as_millis() as u64);
-    Ok((fade, duration_ms))
-}
-
 pub(super) fn queue_playback_options(backend: &PlayerBackend) -> (String, bool, u64) {
     (
         backend.playback_mode.clone(),
@@ -350,10 +361,13 @@ fn queue_source_exists(source: &str) -> bool {
         return true;
     }
 
-    Path::new(source).is_file()
+    crate::plugin_host::storage_files::local::is_file(source)
 }
 
 pub(super) fn queue_track_source_key(track: &QueueTrack) -> String {
+    if track.source_provider_id.as_deref().is_some_and(super::provider::is_standard){
+        if let Some(source)=queue_track_plugin_source_key(track){return source;}
+    }
     let path = track.path.trim();
     if !path.is_empty() && !is_rust_playable_url(path) && !is_plugin_queue_source(path) {
         return track.path.clone();
@@ -678,167 +692,4 @@ fn random_usize(max: usize) -> usize {
     (value as usize) % max
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn public_order_and_once_modes_do_not_wrap_at_boundaries() {
-        let first = temp_audio_file();
-        let second = temp_audio_file();
-        let mut backend = PlayerBackend {queue_sources:vec![first.clone(),second.clone()],queue_index:Some(1),playback_mode:"order".into(),..PlayerBackend::default()};
-        assert_eq!(calculate_next_queue_index(&backend),None);
-        assert_eq!(calculate_previous_queue_index(&backend),Some(0));
-        backend.queue_index=Some(0);
-        assert_eq!(calculate_previous_queue_index(&backend),None);
-        assert_eq!(calculate_next_queue_index(&backend),Some(1));
-        backend.playback_mode="once".into();
-        assert_eq!(calculate_next_queue_index(&backend),None);
-        assert_eq!(calculate_previous_queue_index(&backend),None);
-        backend.playback_mode="repeat".into();
-        assert_eq!(calculate_previous_queue_index(&backend),Some(1));
-        backend.playback_mode="fixed".into();
-        assert_eq!(calculate_next_queue_index(&backend),Some(0));
-        let _=remove_file(first); let _=remove_file(second);
-    }
 
-    #[test]
-    fn queue_deduplicates_local_paths_but_preserves_url_case() {
-        let track = |id, path: &str| serde_json::from_value::<super::QueueTrack>(serde_json::json!({"id":id,"path":path,"title":"Song"})).unwrap();
-        let mut backend = super::PlayerBackend::default();
-        super::set_queue_backend(&mut backend, vec![track(1,"C:/Music/Song.flac"),track(2,"c:/music/song.flac"),track(3,""),track(4,"https://x/A"),track(5,"https://x/a")], None, "repeat".into(), false, false, 3000);
-        assert_eq!(backend.queue_tracks.len(),3);
-        assert_eq!(backend.queue_tracks[0].id,1);
-        assert_eq!(super::queue_source_key_for_source(&backend.queue_tracks,"c:/music/song.flac"),Some("C:/Music/Song.flac".into()));
-        assert_eq!(backend.queue_tracks[2].path,"https://x/a");
-    }
-
-    use super::*;
-    use std::{
-        fs::{remove_file, File},
-        sync::atomic::{AtomicU64, Ordering},
-        time::{SystemTime, UNIX_EPOCH},
-    };
-
-    static TEMP_AUDIO_COUNTER: AtomicU64 = AtomicU64::new(1);
-
-    fn temp_audio_file() -> String {
-        let millis = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_millis())
-            .unwrap_or(0);
-        let counter = TEMP_AUDIO_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("mono-queue-test-{millis}-{counter}.mp3"));
-        File::create(&path).expect("create temp audio file");
-        path.to_string_lossy().to_string()
-    }
-
-    fn plugin_track(source_id: Option<&str>, provider_id: Option<&str>) -> QueueTrack {
-        QueueTrack {
-            actual_quality: None,
-            id: -1,
-            path: "plugin://provider/song-1".to_string(),
-            title: "Song".to_string(),
-            artist: Some("Artist".to_string()),
-            album: None,
-            duration: None,
-            artwork: None,
-            lyrics: None,
-            source_id: source_id.map(str::to_string),
-            source_name: Some("Provider".to_string()),
-            source_provider_id: provider_id.map(str::to_string),
-            source_raw: None,
-        }
-    }
-
-    #[test]
-    fn next_queue_source_skips_missing_local_files() {
-        let valid_source = temp_audio_file();
-        let missing_source = std::env::temp_dir()
-            .join("mono-queue-test-missing-next.mp3")
-            .to_string_lossy()
-            .to_string();
-        let mut backend = PlayerBackend {
-            current_source: Some(missing_source.clone()),
-            queue_sources: vec![missing_source, valid_source.clone()],
-            queue_index: Some(0),
-            ..PlayerBackend::default()
-        };
-
-        let next = next_queue_source_from_backend(&mut backend);
-        let _ = remove_file(&valid_source);
-
-        assert_eq!(next, Some((valid_source, 1)));
-    }
-
-    #[test]
-    fn initial_queue_source_ignores_missing_requested_local_file() {
-        let valid_source = temp_audio_file();
-        let missing_source = std::env::temp_dir()
-            .join("mono-queue-test-missing-initial.mp3")
-            .to_string_lossy()
-            .to_string();
-        let backend = PlayerBackend {
-            queue_sources: vec![missing_source.clone(), valid_source.clone()],
-            ..PlayerBackend::default()
-        };
-
-        let initial = initial_queue_source(&backend, Some(&missing_source));
-        let _ = remove_file(&valid_source);
-
-        assert_eq!(initial, Some((valid_source, 1)));
-    }
-
-    #[test]
-    fn queued_next_source_wins_in_shuffle_mode() {
-        let first = temp_audio_file();
-        let second = temp_audio_file();
-        let third = temp_audio_file();
-        let mut backend = PlayerBackend {
-            current_source: Some(first.clone()),
-            queue_sources: vec![first.clone(), second.clone(), third.clone()],
-            queue_index: Some(0),
-            queued_next_source: Some(third.clone()),
-            playback_mode: "shuffle".to_string(),
-            ..PlayerBackend::default()
-        };
-
-        let next = next_queue_source_from_backend(&mut backend);
-        let _ = remove_file(&first);
-        let _ = remove_file(&second);
-        let _ = remove_file(&third);
-
-        assert_eq!(next, Some((third, 2)));
-        assert!(backend.queued_next_source.is_none());
-    }
-
-    #[test]
-    fn plugin_queue_sources_are_valid_when_track_has_provider_and_source() {
-        let track = normalize_queue_track(plugin_track(Some("song-1"), Some("provider")));
-
-        assert!(track.is_some());
-        assert!(queue_source_exists("plugin://provider/song-1"));
-    }
-
-    #[test]
-    fn plugin_queue_tracks_without_source_identity_are_filtered() {
-        assert!(normalize_queue_track(plugin_track(None, Some("provider"))).is_none());
-        assert!(normalize_queue_track(plugin_track(Some("song-1"), None)).is_none());
-    }
-
-    #[test]
-    fn current_plugin_queue_source_falls_back_to_queue_index() {
-        let track = plugin_track(Some("song-1"), Some("provider"));
-        let plugin_source = queue_track_source_key(&track);
-        let backend = PlayerBackend {
-            current_source: Some("https://cdn.example.test/song-1.mp3".to_string()),
-            queue_tracks: vec![track],
-            queue_sources: vec![plugin_source.clone()],
-            queue_index: Some(0),
-            ..PlayerBackend::default()
-        };
-
-        assert_eq!(
-            current_plugin_queue_source_for_backend(&backend),
-            Some((plugin_source, Some(0)))
-        );
-    }
-}

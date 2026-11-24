@@ -1,0 +1,18 @@
+import type { RemoteServiceDescriptor, RemoteCallDelegation, OperationStatus, TrackedCall } from './remote';
+
+export interface GatewayRequestOptions { signal?: AbortSignal; timeoutMs?: number }
+export interface GatewayCallOptions extends GatewayRequestOptions { delegation?: RemoteCallDelegation; operationId?: string; durable?: boolean }
+export interface GatewaySubscription { close(): Promise<void>; done: Promise<void> }
+export interface GatewayHandle {
+  descriptor: RemoteServiceDescriptor;
+  call<T = unknown>(method: string, params: unknown, options?: GatewayCallOptions): Promise<T>;
+  subscribe(topic: string, listener: (data: unknown) => void | Promise<void>, options?: GatewayRequestOptions): Promise<GatewaySubscription>;
+  startCall<T = unknown>(method: string, params: unknown, options?: GatewayCallOptions): TrackedCall<T>;
+  status(operationId: string): Promise<OperationStatus>;
+  close(): Promise<void>;
+}
+export interface GatewayService {
+  resolve(serviceId: string, options?: GatewayRequestOptions): Promise<GatewayHandle>;
+  call<T = unknown>(serviceId: string, method: string, params: unknown, options?: GatewayCallOptions): Promise<T>;
+  subscribe(serviceId: string, topic: string, listener: (data: unknown) => void | Promise<void>, options?: GatewayRequestOptions): Promise<GatewaySubscription>;
+}

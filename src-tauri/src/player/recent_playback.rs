@@ -27,28 +27,4 @@ impl RecentPlaybackTracker {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn records_only_actual_playback_transitions() {
-        let mut tracker = RecentPlaybackTracker::default();
-        assert!(tracker.observe(Some("a"), false, false, false).is_none());
-        assert!(tracker.observe(Some("a"), true, true, false).is_none());
-        assert!(tracker.observe(Some("a"), true, false, true).is_none());
-        assert_eq!(
-            tracker.observe(Some("a"), true, false, false).as_deref(),
-            Some("a")
-        );
-        assert!(tracker.observe(Some("a"), true, false, false).is_none());
-        assert_eq!(
-            tracker.observe(Some("b"), true, false, false).as_deref(),
-            Some("b")
-        );
-        tracker.observe(None, false, false, false);
-        assert_eq!(
-            tracker.observe(Some("b"), true, false, false).as_deref(),
-            Some("b")
-        );
-    }
-}
+

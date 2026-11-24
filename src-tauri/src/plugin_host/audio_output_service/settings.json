@@ -1,0 +1,15 @@
+{
+  "namespace": "mono.audio-output-service",
+  "defaults": {
+    "audioOutputDeviceId": ""
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "audioOutputDeviceId": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -1,176 +1,193 @@
-import { computed, onScopeDispose, ref, type Ref } from 'vue';
-import { open } from '@tauri-apps/plugin-dialog';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { onScopeDispose, ref, shallowRef,watch, type Ref } from 'vue';
+import type { ScanDialogService } from '../../packages/plugin-contracts/src/scan-dialog';
+import { useScanDialogState } from '../plugins/scan-dialog/useDialogState';
+import type {CoreLibrary,LibraryScanProgress} from '../../packages/plugin-contracts/src/library';
+import type { PlaybackQueueSnapshot } from '../../packages/plugin-contracts/src/playback';
 import { resolveLocale } from '../i18n';
-import { cancelScanMusicDir, isTauriRuntime } from '../services/music';
 import type { usePlayerStore } from '../stores/player';
 import { getErrorMessage } from '../utils/error';
 
 type PlayerStore = ReturnType<typeof usePlayerStore>;
 
 interface ScanFoldersOptions {
+  dialogs: Readonly<Ref<ScanDialogService | undefined>>;
+  library:Readonly<Ref<CoreLibrary|undefined>>;
+  libraryService:()=>Promise<CoreLibrary>;
   activeFolderPath: Ref<string | null>;
   player: PlayerStore;
+  onPlaybackSnapshot: (snapshot: PlaybackQueueSnapshot) => void;
 }
 
-export function useScanFolders({ activeFolderPath, player }: ScanFoldersOptions) {
-  const isScanDialogOpen = ref(false);
+export function useScanFolders({ dialogs,library,libraryService,activeFolderPath, player,onPlaybackSnapshot }: ScanFoldersOptions) {
+  const { isScanDialogOpen, scanFolders, scanProgressText } = useScanDialogState(() => dialogs.value, () => resolveLocale(player.settings.locale));
   const isConfirmingScan = ref(false);
-  const scanFolders = ref<{ path: string; checked: boolean }[]>([]);
   const pendingRecentFolderPath = ref<string | null>(null);
-  const currentScanFolder = ref('');
-  const scannedTrackCount = ref(0);
-  const completedFolderCount = ref(0);
-  const totalFolderCount = ref(0);
+  const scanProgress = shallowRef<LibraryScanProgress | null>(null);
   const isCancelingScan = ref(false);
-  let unlistenScanProgress: UnlistenFn | null = null;
+  let unlistenScanProgress: (()=>void) | null = null;
+  let disposed=false,listenerGeneration=0,scanSubmitted=false,scanGeneration=0,confirmingTask=false;
+  const selectionController = new AbortController();
+  onScopeDispose(() => selectionController.abort());
+  watch(library,()=>{
+    stopScanProgressListeners();
+    if(!confirmingTask){isConfirmingScan.value=false;isCancelingScan.value=false;scanProgress.value=null;}
+    if(library.value)void startScanProgressListeners().catch(error=>{if(!disposed)console.warn('[Scan] Task snapshot unavailable',error);});
+  },{flush:'sync',immediate:true});
 
-  const scanProgressText = computed(() => {
-    if (!isConfirmingScan.value) return '';
-    const folderProgress = totalFolderCount.value > 1
-      ? `${Math.min(completedFolderCount.value + 1, totalFolderCount.value)}/${totalFolderCount.value} - `
-      : '';
-    const label = resolveLocale(player.settings.locale) === 'en-US' ? 'tracks scanned' : '首歌曲已扫描';
-    const folder = currentScanFolder.value.split(/[\\/]/).pop() || currentScanFolder.value;
-    return `${folderProgress}${scannedTrackCount.value} ${label}${folder ? ` - ${folder}` : ''}`;
-  });
+  watch(() => ({ dialog: dialogs.value, running: isConfirmingScan.value, canceling: isCancelingScan.value, progress: scanProgress.value }),
+    ({ dialog, ...task }) => { dialog?.updateTask(task); }, { immediate: true, flush: 'sync' });
 
   function localScanUnavailableMessage() {
     return resolveLocale(player.settings.locale) === 'en-US'
-      ? 'Folder selection and local scanning are available in the Tauri desktop window.'
-      : '本地扫描仅可在 Tauri 桌面窗口中使用。';
+      ? 'Folder selection or library scanning service is unavailable.'
+      : '文件夹选择或曲库扫描服务不可用。';
   }
 
   async function chooseFolder() {
-    if (!isTauriRuntime()) {
+    if(disposed)return;
+    if (!dialogs.value || !library.value) {
       player.error = localScanUnavailableMessage();
       return;
     }
 
-    const selected = await open({
-      directory: true,
-      multiple: false,
-      title: resolveLocale(player.settings.locale) === 'en-US' ? 'Select music folder' : '选择音乐文件夹',
-    });
-
+    const provider = dialogs.value;
+    if (!provider) return;
+    const selected = await provider.selectFolder(
+      resolveLocale(player.settings.locale) === 'en-US' ? 'Select music folder' : '选择音乐文件夹', selectionController.signal);
+    if(disposed || dialogs.value !== provider)return;
     if (typeof selected === 'string') {
-      await player.scanLibrary(selected);
+      const result=await player.scanLibrary(selected);
+      if(!disposed && result?.playbackSnapshot)onPlaybackSnapshot(result.playbackSnapshot);
     }
   }
 
   function openScanDialog() {
+    if (disposed) return;
     const musicDirs = Array.isArray(player.settings.musicDirs) ? player.settings.musicDirs : [];
-    scanFolders.value = musicDirs.map((path) => ({ path, checked: false }));
     pendingRecentFolderPath.value = null;
-    isScanDialogOpen.value = true;
+    dialogs.value?.open(musicDirs);
   }
 
   function closeScanDialog() {
-    if (isConfirmingScan.value) return;
-    isScanDialogOpen.value = false;
+    if (!disposed) dialogs.value?.close();
   }
 
   async function addScanFolder() {
-    if (isConfirmingScan.value) return;
-    if (!isTauriRuntime()) {
+    if (disposed || isConfirmingScan.value) return;
+    if (!dialogs.value || !library.value) {
       player.error = localScanUnavailableMessage();
       return;
     }
 
-    const selected = await open({
-      directory: true,
-      multiple: false,
-      title: resolveLocale(player.settings.locale) === 'en-US' ? 'Add scan folder' : '添加扫描文件夹',
-    });
-
-    if (typeof selected !== 'string') return;
-    if (scanFolders.value.some((folder) => folder.path === selected)) return;
-    pendingRecentFolderPath.value = selected;
-    scanFolders.value = [...scanFolders.value, { path: selected, checked: true }];
+    const provider = dialogs.value, selection = provider?.beginSelection();
+    if (!provider || !selection) return;
+    try {
+      const selected = await provider.selectFolder(
+        resolveLocale(player.settings.locale) === 'en-US' ? 'Add scan folder' : '添加扫描文件夹', selectionController.signal);
+      if (disposed || dialogs.value !== provider || typeof selected !== 'string') return;
+      if (provider.acceptSelection(selection, selected)) pendingRecentFolderPath.value = selected;
+    } catch (error) {
+      if (!disposed && dialogs.value === provider && provider.isSelectionCurrent(selection)) player.error = getErrorMessage(error);
+    }
   }
 
   async function removeScanFolder(path: string) {
-    if (isConfirmingScan.value) return;
-    const remaining = scanFolders.value.filter((folder) => folder.path !== path);
+    if (disposed || isConfirmingScan.value) return;
+    const provider = dialogs.value, snapshot = provider?.getSnapshot();
+    if (!provider || !snapshot?.open) return;
+    const remaining = snapshot.folders.filter((folder) => folder.path !== path);
     try { await player.setMusicDirs(remaining.map((folder) => folder.path)); }
     catch { return; }
-    scanFolders.value = remaining;
+    if(disposed)return;
+    if (dialogs.value === provider && provider.getSnapshot() === snapshot) provider.remove(path);
     if (activeFolderPath.value === path) {
       activeFolderPath.value = null;
     }
   }
 
   function updateScanFolderChecked(path: string, checked: boolean) {
-    scanFolders.value = scanFolders.value.map((folder) => {
-      return folder.path === path ? { ...folder, checked } : folder;
-    });
+    if (!disposed) dialogs.value?.setChecked(path, checked);
   }
 
   async function confirmScanFolders() {
-    if (isConfirmingScan.value) return;
+    if (disposed || isConfirmingScan.value) return;
 
-    const folders = scanFolders.value.filter((folder) => folder.checked).map((folder) => folder.path);
-    try { await player.setMusicDirs(scanFolders.value.map((folder) => folder.path)); }
-    catch { return; }
-
-    if (folders.length === 0) {
-      isScanDialogOpen.value = false;
-      return;
-    }
-
+    const dialog = dialogs.value, snapshot = dialog?.getSnapshot();
+    if (!dialog || !snapshot?.open) return;
+    confirmingTask=true;
+    scanGeneration++;
+    const folders = snapshot.folders.filter((folder) => folder.checked).map((folder) => folder.path);
     isConfirmingScan.value = true;
     isCancelingScan.value = false;
-    completedFolderCount.value = 0;
-    totalFolderCount.value = folders.length;
-
+    scanProgress.value = { running: true, canceling: false, currentFolder: '', completedFolders: 0, totalFolders: folders.length, scannedTracks: 0 };
+    const provider=library.value;
     try {
-      await startScanProgressListeners();
-      if (isCancelingScan.value) return;
+      try { await player.setMusicDirs(snapshot.folders.map(folder => folder.path)); }
+      catch { return; }
+      if (disposed || library.value !== provider || isCancelingScan.value) return;
+      if (!folders.length) { if (dialogs.value === dialog) dialog.completeScan(snapshot.session); return; }
+      const listening=await startScanProgressListeners();
+      if (disposed || !listening || isCancelingScan.value) return;
+      scanSubmitted = true;
       const result = await player.scanLibraries(folders);
-      if (result && !result.canceled) isScanDialogOpen.value = false;
+      if(disposed || library.value!==provider)return;
+      if(result?.playbackSnapshot)onPlaybackSnapshot(result.playbackSnapshot);
+      if (result && !result.canceled && dialogs.value === dialog) dialog.completeScan(snapshot.session);
       pendingRecentFolderPath.value = null;
     } catch (err) {
-      player.error = getErrorMessage(err);
+      if(!disposed && library.value===provider)player.error = getErrorMessage(err);
     } finally {
-      stopScanProgressListeners();
+      confirmingTask=false;
+      scanSubmitted = false;
       isConfirmingScan.value = false;
       isCancelingScan.value = false;
-      currentScanFolder.value = '';
-      scannedTrackCount.value = 0;
-      completedFolderCount.value = 0;
-      totalFolderCount.value = 0;
+      scanProgress.value = null;
     }
   }
 
   async function cancelScanFolders() {
-    if (!isConfirmingScan.value || isCancelingScan.value) return;
+    if (disposed || !isConfirmingScan.value || isCancelingScan.value) return;
+    if(!confirmingTask && !player.isLibraryScanning())return;
     isCancelingScan.value = true;
+    if (!scanSubmitted) return;
+    const generation = scanGeneration, provider = library.value;
     try {
-      await cancelScanMusicDir();
+      await player.cancelLibraryScan();
     } catch (err) {
-      player.error = getErrorMessage(err);
+      if(!disposed && generation === scanGeneration && library.value === provider && isConfirmingScan.value) {
+        isCancelingScan.value = false;
+        player.error = getErrorMessage(err);
+      }
     }
   }
 
   async function startScanProgressListeners() {
-    if (!isTauriRuntime()) return;
+    if (!library.value || disposed) return false;
     stopScanProgressListeners();
-    unlistenScanProgress = await listen<{
-      currentFolder: string; completedFolders: number; totalFolders: number; scannedTracks: number;
-    }>('scan://batch', ({ payload }) => {
-      currentScanFolder.value = payload.currentFolder;
-      completedFolderCount.value = payload.completedFolders;
-      totalFolderCount.value = payload.totalFolders;
-      scannedTrackCount.value = payload.scannedTracks;
-    });
+    const generation=listenerGeneration,provider=await libraryService();
+    const current=()=>!disposed && generation===listenerGeneration && library.value===provider;
+    if(!current())return false;
+    let progressVersion=0;
+    const apply=(payload:LibraryScanProgress)=>{
+      scanProgress.value = payload;
+      if(!confirmingTask){isConfirmingScan.value=payload.running;isCancelingScan.value=payload.canceling;scanSubmitted=player.isLibraryScanning();}
+    };
+    const stop=await provider.onScanProgress(progress=>{if(current()){progressVersion++;apply(progress);}});
+    if(!current()){stop();return false;}
+    unlistenScanProgress=stop;
+    const version=progressVersion,progress=await provider.scanState();
+    if(!current())return false;
+    if(version===progressVersion && (progress.running || !confirmingTask))apply(progress);
+    return true;
   }
 
   function stopScanProgressListeners() {
+    listenerGeneration++;
     unlistenScanProgress?.();
     unlistenScanProgress = null;
   }
 
-  onScopeDispose(stopScanProgressListeners);
+  onScopeDispose(()=>{disposed=true;stopScanProgressListeners();});
 
   return {
     addScanFolder,

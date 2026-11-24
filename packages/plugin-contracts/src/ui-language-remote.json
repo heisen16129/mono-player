@@ -1,0 +1,27 @@
+{
+  "serviceId": "mono.ui-language-service",
+  "version": "1.0.0",
+  "methods": {
+    "snapshot": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "publish": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "type": "object"
+      }
+    }
+  },
+  "events": {
+    "changed": {
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "serviceId": "mono.artwork-service",
+  "version": "1.0.0",
+  "methods": {
+    "open": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "artwork": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "original": {
+            "type": "boolean"
+          },
+          "trackId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "artwork",
+          "original"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "id",
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "close": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    },
+    "palette": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "pixels": {
+            "type": "string",
+            "minLength": 12288,
+            "maxLength": 12288
+          }
+        },
+        "required": [
+          "pixels"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "maxItems": 8,
+        "items": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7
+        }
+      }
+    },
+    "readRemote": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    }
+  }
+}

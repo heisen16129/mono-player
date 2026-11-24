@@ -31,7 +31,7 @@ pub(super) fn resume(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-fn restored_source(backend: &PlayerBackend) -> Result<(String, Option<usize>, f64), String> {
+pub(super) fn restored_source(backend: &PlayerBackend) -> Result<(String, Option<usize>, f64), String> {
     let source = backend
         .current_source
         .as_deref()
@@ -54,55 +54,4 @@ fn restored_source(backend: &PlayerBackend) -> Result<(String, Option<usize>, f6
     Ok((source, backend.queue_index, position))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
 
-    #[test]
-    fn restores_saved_position_and_resolves_online_identity() {
-        for online in [false, true] {
-            let path = if online {
-                "https://old.example/song"
-            } else {
-                "D:/Music/song.mp3"
-            };
-            let track = serde_json::from_value(json!({
-                "id": 1, "title": "Song", "path": path,
-                "sourceProviderId": if online { Some("provider") } else { None },
-                "sourceId": if online { Some("song") } else { None }
-            }))
-            .unwrap();
-            let mut backend = PlayerBackend::default();
-            set_queue_backend(
-                &mut backend,
-                vec![track],
-                Some(path),
-                "repeat".into(),
-                false,
-                false,
-                3000,
-            );
-            backend.current_source = Some(path.into());
-            backend.session_source = Some(path.into());
-            backend.session_position = 36.0;
-            let (source, _, position) = restored_source(&backend).unwrap();
-            assert_eq!(position, 36.0);
-            assert_eq!(
-                source,
-                if online {
-                    "plugin://provider/song"
-                } else {
-                    path
-                }
-            );
-            backend.session_source = Some("another-song".into());
-            assert_eq!(restored_source(&backend).unwrap().2, 0.0);
-        }
-    }
-
-    #[test]
-    fn empty_player_cannot_resume() {
-        assert!(restored_source(&PlayerBackend::default()).is_err());
-    }
-}

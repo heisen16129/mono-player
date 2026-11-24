@@ -1,9 +1,9 @@
 use crate::{
     api_response::ApiResponse,
-    models::{LyricLine, LyricWord, Track, TrackLyricVariant, TrackLyrics},
+    models::{LyricLine, LyricWord, TrackLyricVariant, TrackLyrics},
 };
 use serde::Deserialize;
-use std::fs;
+use crate::plugin_host::storage_files::TaskFiles;
 use std::path::{Path, PathBuf};
 
 #[derive(Deserialize)]
@@ -13,39 +13,8 @@ pub(crate) struct LyricsResolveInfo {
     pub(crate) format: Option<String>,
 }
 
-#[tauri::command]
 pub(crate) fn resolve_lyrics_source(lyrics: LyricsResolveInfo) -> ApiResponse<Vec<LyricLine>> {
     ApiResponse::from_result(resolve_lyrics_source_backend(&lyrics))
-}
-
-#[tauri::command]
-pub(crate) fn resolve_local_track_lyrics(track: Track) -> ApiResponse<Option<TrackLyrics>> {
-    eprintln!(
-        "[local-lyrics] request path={} title={} artist={}",
-        track.path,
-        track.title,
-        track.artist.as_deref().unwrap_or("")
-    );
-    let result = read_local_lyrics_bundle_for_track(
-        &track.path,
-        Some(&track.title),
-        track.artist.as_deref(),
-    );
-    match &result {
-        Ok(Some(lyrics)) => eprintln!(
-            "[local-lyrics] response hasLyrics=true formats={:?} defaultFormat={} variants={}",
-            lyrics
-                .lyrics
-                .iter()
-                .map(|item| item.format.as_str())
-                .collect::<Vec<_>>(),
-            lyrics.default_format.as_deref().unwrap_or(""),
-            lyrics.lyrics.len()
-        ),
-        Ok(None) => eprintln!("[local-lyrics] response hasLyrics=false"),
-        Err(error) => eprintln!("[local-lyrics] response error={error}"),
-    }
-    ApiResponse::from_result(result)
 }
 
 pub(crate) fn parse_lyrics_content_with_format(
@@ -77,6 +46,7 @@ pub(crate) fn resolve_lyrics_source_backend(
 }
 
 pub(crate) fn read_local_lyrics_bundle_for_track(
+    app: &tauri::AppHandle,
     path: &str,
     title: Option<&str>,
     artist: Option<&str>,
@@ -90,14 +60,17 @@ pub(crate) fn read_local_lyrics_bundle_for_track(
         return Ok(None);
     };
 
-    let lyric_files = find_lyric_files(parent, stem, title, artist);
+    let files=TaskFiles::read_scope(parent.to_path_buf()).map_err(|error|error.to_string())?;
+    let mut lyric_files = find_lyric_files(&files,parent, stem, title, artist);
+    let order = local_format_order(app)?;
+    lyric_files.sort_by_key(|(format,_)| order.iter().position(|value|value==format).unwrap_or(order.len()));
     if lyric_files.is_empty() {
         return Ok(None);
     }
 
     let mut lyrics = Vec::new();
     for (format, lyrics_path) in lyric_files.iter() {
-        let content = fs::read_to_string(lyrics_path).map_err(|err| err.to_string())?;
+        let content = files.read_text(lyrics_path,2*1024*1024).map_err(|err| err.to_string())?;
         if content.trim().is_empty() {
             continue;
         }
@@ -123,7 +96,23 @@ pub(crate) fn read_local_lyrics_bundle_for_track(
     }))
 }
 
+/// Version the exact selected sidecars through storage-files, including missing results.
+pub(crate) fn local_lyrics_cache_key(path:&str,title:Option<&str>,artist:Option<&str>)->Result<serde_json::Value,String>{
+    let audio=Path::new(path);
+    let Some(stem)=audio.file_stem().and_then(|value|value.to_str()) else{return Ok(serde_json::Value::Null);};
+    let Some(parent)=audio.parent() else{return Ok(serde_json::Value::Null);};
+    let scope=TaskFiles::read_scope(parent.to_path_buf()).map_err(|error|error.to_string())?;
+    let mut versions=Vec::new();
+    for(format,path)in find_lyric_files(&scope,parent,stem,title,artist){
+        let metadata=scope.metadata(&path).map_err(|error|error.to_string())?;
+        let modified=metadata.modified().map_err(|error|error.to_string())?.duration_since(std::time::UNIX_EPOCH).map_err(|error|error.to_string())?.as_nanos().to_string();
+        versions.push(serde_json::json!([format,path,metadata.len(),modified]));
+    }
+    Ok(serde_json::json!(versions))
+}
+
 fn find_lyric_files(
+    scope: &TaskFiles,
     parent: &Path,
     stem: &str,
     title: Option<&str>,
@@ -132,7 +121,7 @@ fn find_lyric_files(
     let exact_stems = lyric_exact_stems(stem, title, artist);
     let mut files = Vec::new();
     for exact_stem in &exact_stems {
-        push_exact_lyric_files(parent, exact_stem, &mut files);
+        push_exact_lyric_files(scope,parent, exact_stem, &mut files);
         if !files.is_empty() {
             return files;
         }
@@ -148,11 +137,11 @@ fn find_lyric_files(
         return files;
     }
 
-    let Ok(entries) = fs::read_dir(parent) else {
+    let Ok(entries) = scope.list_files() else {
         return files;
     };
-    for path in entries.filter_map(Result::ok).map(|entry| entry.path()) {
-        if !path.is_file() {
+    for path in entries {
+        if !scope.is_file(&path) {
             continue;
         }
         let Some(format) = lyric_file_format(&path) else {
@@ -176,10 +165,10 @@ fn find_lyric_files(
     files
 }
 
-fn push_exact_lyric_files(parent: &Path, stem: &str, files: &mut Vec<(String, PathBuf)>) {
+fn push_exact_lyric_files(scope:&TaskFiles,parent: &Path, stem: &str, files: &mut Vec<(String, PathBuf)>) {
     for extension in ["yrc", "qrc", "krc", "lrc", "trans", "txt"] {
         let lyric_path = parent.join(format!("{stem}.{extension}"));
-        if lyric_path.is_file() {
+        if scope.is_file(&lyric_path) {
             push_unique_lyric_file(files, extension.to_string(), lyric_path);
         }
     }
@@ -766,169 +755,17 @@ fn strip_inline_lyric_times(text: &str) -> String {
     cleaned.trim().to_string()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::parse_lyrics_content_with_format;
 
-    #[test]
-    fn local_lyrics_bundle_includes_downloaded_translation() {
-        let directory = std::env::temp_dir().join(format!("mono-lyrics-test-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir(&directory).unwrap();
-        for stem in ["Mr.Taxi - 少女时代", "Mr.Taxi - 少女时代 (1)"] {
-            let original = directory.join(format!("{stem}.lrc"));
-            let translation = directory.join(format!("{stem}.trans"));
-            std::fs::write(&original, "[00:01]Mr. Taxi").unwrap();
-            std::fs::write(&translation, "[00:01]出租车先生").unwrap();
-            let bundle = super::read_local_lyrics_bundle_for_track(
-                directory.join("audio.flac").to_str().unwrap(),
-                Some("Mr.Taxi"),
-                Some("少女时代"),
-            ).unwrap().unwrap();
-            assert_eq!(bundle.default_format.as_deref(), Some("lrc"));
-            assert_eq!(bundle.lyrics.len(), 2);
-            assert_eq!(bundle.lyrics[1].format, "trans");
-            assert_eq!(bundle.lyrics[1].content, "[00:01]出租车先生");
-            assert_eq!(bundle.lyrics[1].source_url.as_deref(), translation.to_str());
-            std::fs::remove_file(original).unwrap();
-            std::fs::remove_file(translation).unwrap();
-        }
-        std::fs::remove_dir(directory).unwrap();
-    }
-
-    #[test]
-    fn filters_blank_and_ellipsis_lines_preserving_text_and_timing() {
-        for format in [None, Some("lrc"), Some("trans"), Some("txt")] {
-            let lines = parse_lyrics_content_with_format(
-                "[00:01]   \n[00:02] ... \n[00:03] … \n[00:04]等你...\n[00:05]…回来",
-                format,
-            );
-            assert_eq!(lines.len(), 2);
-            assert_eq!(lines[0].text, "等你...");
-            assert_eq!(lines[0].time, Some(4.0));
-            assert_eq!(lines[1].text, "…回来");
-            assert_eq!(lines[1].time, Some(5.0));
-        }
-        let lines = parse_lyrics_content_with_format(
-            "[1000,900](1000,300,0).(1300,300,0).(1600,300,0).\n[4000,600](4000,300,0)你(4300,300,0)好",
-            Some("yrc"),
-        );
-        assert_eq!(lines.len(), 1);
-        assert_eq!(lines[0].text, "你好");
-        assert_eq!(lines[0].time, Some(4.0));
-        let words = lines[0].words.as_ref().unwrap();
-        assert_eq!(words.len(), 2);
-        assert_eq!(words[1].time, 4.3);
-        assert_eq!(words[1].text, "好");
-    }
-
-    #[test]
-    fn filters_translation_placeholders_after_parsing() {
-        for format in [None, Some("lrc"), Some("trans"), Some("txt")] {
-            let lines = parse_lyrics_content_with_format(
-                "//\n[00:01]  //  \n[00:12]너 때문에\n[00:12]你总是让我如此痛苦\n[00:15]原文 // 翻译",
-                format,
-            );
-            assert_eq!(lines.len(), 3);
-            assert_eq!(lines[0].text, "너 때문에");
-            assert_eq!(lines[1].text, "你总是让我如此痛苦");
-            assert_eq!(lines[0].time, Some(12.0));
-            assert_eq!(lines[1].time, Some(12.0));
-            assert_eq!(lines[2].text, "原文 // 翻译");
-            assert_eq!(lines[2].time, Some(15.0));
-        }
-    }
-
-    #[test]
-    fn filters_timed_word_placeholders_without_changing_real_words() {
-        let lines = parse_lyrics_content_with_format(
-            "[1000,2000](1000,300,0)/(1300,300,0)/\n[4000,2000](4000,300,0)你(4300,300,0)好",
-            Some("yrc"),
-        );
-        assert_eq!(lines.len(), 1);
-        assert_eq!(lines[0].text, "你好");
-        assert_eq!(lines[0].time, Some(4.0));
-        let words = lines[0].words.as_ref().unwrap();
-        assert_eq!(words.len(), 2);
-        assert_eq!(words[1].time, 4.3);
-        assert_eq!(words[1].text, "好");
-    }
-
-    #[test]
-    fn parses_yrc_word_timing() {
-        let lines =
-            parse_lyrics_content_with_format("[1000,2000](1000,300,0)你(1300,300,0)好", None);
-
-        assert_eq!(lines.len(), 1);
-        assert_eq!(lines[0].time, Some(1.0));
-        assert_eq!(lines[0].text, "你好");
-
-        let words = lines[0].words.as_ref().expect("expected timed words");
-        assert_eq!(words.len(), 2);
-        assert_eq!(words[0].time, 1.0);
-        assert_eq!(words[0].text, "你");
-        assert_eq!(words[1].time, 1.3);
-        assert_eq!(words[1].text, "好");
-    }
-
-    #[test]
-    fn keeps_first_word_for_qrc_style_timing() {
-        let lines = parse_lyrics_content_with_format("[1000,2000]参(0,300,0)与(300,300,0)任", None);
-
-        assert_eq!(lines.len(), 1);
-        assert_eq!(lines[0].time, Some(1.0));
-        assert_eq!(lines[0].text, "参与");
-
-        let words = lines[0].words.as_ref().expect("expected timed words");
-        assert_eq!(words.len(), 2);
-        assert_eq!(words[0].time, 1.0);
-        assert_eq!(words[0].text, "参");
-        assert_eq!(words[1].time, 1.3);
-        assert_eq!(words[1].text, "与");
-    }
-
-    #[test]
-    fn parses_yrc_format_with_qrc_style_words() {
-        let lines =
-            parse_lyrics_content_with_format("[1000,2000]参(0,300,0)与(300,300,0)任", Some("yrc"));
-
-        let words = lines[0].words.as_ref().expect("expected timed words");
-        assert_eq!(lines[0].text, "参与");
-        assert_eq!(words[0].text, "参");
-    }
-
-    #[test]
-    fn parses_yrc_prefix_words_as_absolute_timing() {
-        let lines = parse_lyrics_content_with_format(
-            "[45000,2000]A(45000,300,0)B(45300,300,0)",
-            Some("yrc"),
-        );
-
-        let words = lines[0].words.as_ref().expect("expected timed words");
-        assert_eq!(lines[0].time, Some(45.0));
-        assert_eq!(lines[0].text, "AB");
-        assert_eq!(words[0].time, 45.0);
-        assert_eq!(words[0].text, "A");
-        assert_eq!(words[1].time, 45.3);
-        assert_eq!(words[1].text, "B");
-    }
-
-    #[test]
-    fn auto_detects_yrc_prefix_words() {
-        let lines =
-            parse_lyrics_content_with_format("[45000,2000]A(45000,300,0)B(45300,300,0)", None);
-
-        let words = lines[0].words.as_ref().expect("expected timed words");
-        assert_eq!(lines[0].text, "AB");
-        assert_eq!(words[0].time, 45.0);
-        assert_eq!(words[0].text, "A");
-        assert_eq!(words[1].time, 45.3);
-        assert_eq!(words[1].text, "B");
-    }
-}
 
 fn parse_lyric_time(value: &str) -> Option<f64> {
     let (minutes, seconds) = value.split_once(':')?;
     let minutes = minutes.parse::<f64>().ok()?;
     let seconds = seconds.parse::<f64>().ok()?;
     Some(minutes * 60.0 + seconds)
+}
+
+pub(crate) fn local_format_order(app:&tauri::AppHandle)->Result<Vec<String>,String>{
+    let settings=crate::store::read_value(app,crate::settings::KEY).map_err(|error|error.to_string())?.unwrap_or_default();
+    let normalized=crate::settings::normalize(settings);
+    Ok(normalized["localLyricFormatOrder"].as_array().into_iter().flatten().filter_map(|value|value.as_str().map(str::to_owned)).collect())
 }

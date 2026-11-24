@@ -1,10 +1,20 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { cordisLoaderBrowser } from './scripts/cordis-loader-browser.mjs';
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [cordisLoaderBrowser(), vue()],
   clearScreen: false,
+  optimizeDeps: {
+    entries: ['index.html'],
+  },
   server: {
+    proxy: {
+      '/api/mono': {
+        target: `http://127.0.0.1:${process.env.MONO_WEB_PORT ?? '17332'}`,
+        ws: true,
+      },
+    },
     strictPort: true,
     port: 1420,
     watch: {

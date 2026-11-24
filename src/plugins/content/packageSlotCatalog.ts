@@ -1,0 +1,87 @@
+import type { LayoutService } from '../../../packages/plugin-contracts/src/ui-layout';
+import type { SettingsTabsService } from '../ui-settings/model';
+import type { SlotContribution, SlotRegistry } from '../../../packages/plugin-contracts/src/ui-slots';
+import type { ExternalPageCatalogHost } from './external-pages/catalog';
+
+const tabSlots = new Set(['settings.tab', 'settings.lyrics.style.tab']);
+
+export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPageCatalogHost, component: unknown, tabSlot?: { name: string; tabs: SettingsTabsService }, navigation?: { layout: LayoutService; pageDialog?: unknown }) {
+  const active = new Map<string, { fingerprint: string; release: () => void }>();
+  let generation = 0;
+  let disposed = false;
+
+  async function refresh() {
+    const request = ++generation;
+    try {
+      const packages = await host.list();
+      if (disposed || request !== generation) return;
+      const needsBackground = packages.some(item => item.desired === 'enabled' &&
+        item.manifest.modules.some(module => module.uiSlots?.some(spec => spec.requiresBackground)));
+      const instances = needsBackground && host.listInstances ? await host.listInstances().catch(error => { host.report(error); return []; }) : [];
+      if (disposed || request !== generation) return;
+      const wanted = new Map(packages.filter(item => item.trust !== 'builtin' && item.desired === 'enabled'
+        && item.dataVersion === item.manifest.dataVersion).flatMap(item =>
+        item.manifest.modules.flatMap(module => (module.uiSlots ?? []).filter(spec => !spec.requiresBackground || instances.some(instance =>
+          instance.pluginId === item.manifest.id && instance.revision === item.revision
+          && instance.hostOwned && instance.state === 'running')).filter(spec => tabSlot ? spec.slot === tabSlot.name : !tabSlots.has(spec.slot)).map(spec =>
+          [`${item.manifest.id}:${module.id}:${spec.id}` as string, { item, spec }] as const))));
+      for (const [id, entry] of active) {
+        const next = wanted.get(id);
+        if (next && JSON.stringify([next.item.revision, next.item.grants]) === entry.fingerprint) continue;
+        entry.release();
+        active.delete(id);
+      }
+      for (const [id, { item, spec }] of wanted) {
+        if (active.has(id)) continue;
+        if (spec.view === 'page-dialog' && !navigation?.pageDialog) continue;
+        const base = spec.view === 'page-dialog' ? { component: navigation!.pageDialog, bindings: {
+          pluginId: item.manifest.id, expectedRevision: item.revision, label: spec.label, icon: spec.icon,
+        } } : { component, bindings: { item, spec } };
+        let contribution: SlotContribution;
+        switch (spec.kind) {
+          case 'single': contribution = { ...base, kind: 'single', priority: -1 }; break;
+          case 'keyed': contribution = { ...base, kind: 'keyed', key: spec.slot === 'audio-effects.panels' ? item.manifest.id : `package:${id}${spec.key ? `:${spec.key}` : ''}` }; break;
+          case 'chain': contribution = { ...base, kind: 'chain', priority: -1, select: () => ({}) }; break;
+          case 'list': contribution = { ...base, kind: 'list', id, order: spec.order }; break;
+        }
+        const release = slots.whenDeclared(spec.slot, target => {
+          try {
+            if (slots.kindOf(spec.slot) !== spec.kind) throw new Error('Slot kind does not match declaration');
+            const remove = target.register(contribution);
+            if (contribution.kind !== 'keyed') return remove;
+            const key = contribution.key;
+            if (spec.slot === 'main.page' && navigation) {
+              return () => {
+                if (navigation.layout.getSnapshot().panelId === key) navigation.layout.selectPanel(null);
+                remove();
+              };
+            }
+            if (!tabSlot) return remove;
+            try {
+              const removeTab = tabSlot.tabs.register({ id: contribution.key, label: spec.label,
+                englishLabel: spec.label, rendererIds: spec.rendererIds, configFields: spec.view === 'config' && spec.rendererIds ? spec.fields : undefined, order: spec.order ?? 100 });
+              return () => { removeTab(); remove(); };
+            } catch (error) {
+              remove();
+              throw error;
+            }
+          } catch (cause) {
+            console.warn('Plugin slot contribution could not register', id, spec.slot, cause);
+            return () => {};
+          }
+        });
+        active.set(id, { fingerprint: JSON.stringify([item.revision, item.grants]), release });
+      }
+    } catch (error) { if (!disposed && request === generation) host.report(error); }
+  }
+
+  const unsubscribe = host.subscribe(() => { void refresh(); });
+  void refresh();
+  return () => {
+    disposed = true;
+    unsubscribe();
+    for (const entry of active.values()) entry.release();
+    active.clear();
+  };
+}
+

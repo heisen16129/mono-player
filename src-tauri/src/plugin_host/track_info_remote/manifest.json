@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.track-info-backend",
+  "name": "歌曲信息后端",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "rust",
+      "entry": "compiled.rs",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.track-info-access",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}

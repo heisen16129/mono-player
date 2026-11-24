@@ -1,11 +1,11 @@
-import { computed, ref, watch, type ComputedRef } from 'vue';
+import { computed, shallowRef, watch, type ComputedRef } from 'vue';
 import type { Track } from '../types/music';
 import { normalizeTrackLyrics, trackLyricFormats } from '../utils/trackLyrics';
 
 type LyricsViewStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
 
 export function useLyricsState(activeTrack: ComputedRef<Track | null>) {
-  const lyricsViewState = ref<{
+  const lyricsViewState = shallowRef<{
     trackKey: string | null;
     status: LyricsViewStatus;
     error: string | null;
@@ -14,7 +14,6 @@ export function useLyricsState(activeTrack: ComputedRef<Track | null>) {
     status: 'idle',
     error: null,
   });
-  const settledEmptyLyricsStateByKey = new Map<string, { status: 'empty' | 'error'; error: string | null }>();
 
   const activeLyricsViewStatus = computed(() => lyricsViewState.value.status);
 
@@ -42,23 +41,6 @@ export function useLyricsState(activeTrack: ComputedRef<Track | null>) {
 
   function setLyricsViewState(track: Track | null, status: LyricsViewStatus, error: string | null = null) {
     const trackKey = lyricsTrackKey(track);
-    if (trackKey && status === 'loading') {
-      const settledState = settledEmptyLyricsStateByKey.get(trackKey);
-      if (settledState) {
-        lyricsViewState.value = {
-          trackKey,
-          status: settledState.status,
-          error: settledState.error,
-        };
-        return;
-      }
-    }
-    if (trackKey && (status === 'empty' || status === 'error')) {
-      settledEmptyLyricsStateByKey.set(trackKey, { status, error });
-    }
-    if (trackKey && status === 'ready') {
-      settledEmptyLyricsStateByKey.delete(trackKey);
-    }
     lyricsViewState.value = {
       trackKey,
       status,
@@ -74,11 +56,6 @@ export function useLyricsState(activeTrack: ComputedRef<Track | null>) {
     const trackKey = lyricsTrackKey(track);
     if (normalizeTrackLyrics(track)?.lyrics.length) {
       setLyricsViewState(track, 'ready');
-      return;
-    }
-    const settledState = trackKey ? settledEmptyLyricsStateByKey.get(trackKey) : null;
-    if (settledState) {
-      setLyricsViewState(track, settledState.status, settledState.error);
       return;
     }
     if (

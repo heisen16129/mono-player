@@ -1,0 +1,7 @@
+{
+  "name": "@mono/plugin-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./remote-client": "./src/remote-client.ts" }
+}

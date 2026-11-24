@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.ui-layout",
+  "name": "默认界面布局",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call",
+    "services.subscribe",
+    "files.read",
+    "system.tray.hide",
+    "system.exit",
+    "system.main.exit",
+    "settings.write",
+    "settings.read",
+    "settings.shared.read",
+    "settings.shared.write",
+    "desktop.window.read",
+    "system.tray.read"
+  ],
+  "modules": [
+    {
+      "id": "host",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "provides": [
+        {
+          "version": "1.0.0",
+          "serviceId": "mono.layout"
+        },
+        {
+          "serviceId": "mono.layout.panel",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "mono.application.context",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.ui-theme",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.background-media-access",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "version": "^1.0.0",
+          "serviceId": "mono.slots"
+        },
+        {
+          "serviceId": "mono.desktop-access",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.settings",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.ui-language",
+  "name": "界面语言",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call",
+    "services.subscribe",
+    "settings.read",
+    "settings.write"
+  ],
+  "modules": [
+    {
+      "id": "host",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.ui-language",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "mono.i18n",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.settings",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.ui-language-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 import type { Ref } from 'vue';
-import type { Locale, LyricsBackgroundSettings, PlayerSettings, ShortcutAction } from '../../types/music';
+import type { LyricsBackgroundSettings, PlayerSettings, ShortcutAction } from '../../types/music';
 import { normalizeLyricsBackground } from './settingsNormalizers';
 
 interface PlayerSettingsActionsOptions {
-  persistSettings: (refreshTheme?: boolean) => void;
+  persistSettings: () => void;
   settings: Ref<PlayerSettings>;
 }
 
@@ -17,11 +17,6 @@ export function createPlayerSettingsActions({ persistSettings, settings }: Playe
 
   function setCloseAction(action: PlayerSettings['closeAction']) {
     settings.value.closeAction = action;
-    persistSettings();
-  }
-
-  function setLocale(locale: Locale) {
-    settings.value.locale = locale;
     persistSettings();
   }
 
@@ -40,23 +35,28 @@ export function createPlayerSettingsActions({ persistSettings, settings }: Playe
     persistSettings();
   }
 
+  function setAutoHideLyricsDock(enabled: boolean) {
+    settings.value.autoHideLyricsDock = enabled;
+    persistSettings();
+  }
+
   function setUseThemeLyricColor(enabled: boolean) {
     if (settings.value.useThemeLyricColor === enabled) return;
     settings.value.useThemeLyricColor = enabled;
-    persistSettings(false);
+    persistSettings();
   }
 
   function setLyricFontColor(color: string) {
     if (settings.value.lyricFontColor === color && !settings.value.useThemeLyricColor) return;
     settings.value.lyricFontColor = color;
     settings.value.useThemeLyricColor = false;
-    persistSettings(false);
+    persistSettings();
   }
 
   function setLyricEffectColor(key: 'lyricHighlightColor' | 'lyricGlowColor', color: string) {
     if ((settings.value[key] || '') === color) return;
     settings.value[key] = color;
-    persistSettings(false);
+    persistSettings();
   }
 
   function setLyricsBackground(patch: Partial<LyricsBackgroundSettings>) {
@@ -83,10 +83,6 @@ export function createPlayerSettingsActions({ persistSettings, settings }: Playe
     persistSettings();
   }
 
-  function setAudioOutputDeviceId(deviceId: string) {
-    settings.value.audioOutputDeviceId = deviceId;
-    persistSettings();
-  }
 
   function setSearchHistoryLimit(limit: number) {
     settings.value.searchHistoryLimit = limit;
@@ -118,10 +114,6 @@ export function createPlayerSettingsActions({ persistSettings, settings }: Playe
     persistSettings();
   }
 
-  function setEnablePlugins(enabled: boolean) {
-    settings.value.enablePlugins = enabled;
-    persistSettings();
-  }
 
   function setQualityFallback(fallback: PlayerSettings['qualityFallback']) {
     settings.value.qualityFallback = fallback;
@@ -148,11 +140,6 @@ export function createPlayerSettingsActions({ persistSettings, settings }: Playe
     persistSettings();
   }
 
-  function setMcpAutoStart(enabled: boolean) {
-    settings.value.mcpAutoStart = enabled;
-    persistSettings();
-  }
-
   function setEnableAppShortcuts(enabled: boolean) {
     settings.value.enableAppShortcuts = enabled;
     persistSettings();
@@ -164,26 +151,23 @@ export function createPlayerSettingsActions({ persistSettings, settings }: Playe
   }
 
   return {
+    setAutoHideLyricsDock,
     setAudioCacheDir,
     setAudioCacheMaxMb,
-    setAudioOutputDeviceId,
     setCloseAction,
     setCrossfadePlayback,
     setDownloadDir,
     setAppShortcut,
     setEnableAppShortcuts,
-    setEnablePlugins,
     setEnableTrackCoverEdit,
     setEnableTrackDurationRefresh,
     setEnableTrackMetadataEdit,
     setFadePlayback,
-    setLocale,
     setLyricFontColor,
     setLyricEffectColor,
     setLyricFontSize,
     setLyricsBackground,
     previewLyricsBackground,
-    setMcpAutoStart,
     setOnlinePlaybackFailureAction,
     setQualityFallback,
     setSearchHistoryLimit,

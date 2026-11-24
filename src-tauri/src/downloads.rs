@@ -1,21 +1,22 @@
-use crate::api_response::ApiResponse;
+pub(crate) mod lyrics;
+pub(crate) mod cover;
+pub(crate) mod provider_media;
+
 use crate::models::{Track, TrackLyricVariant, TrackLyrics};
-use crate::state::AppState;
 use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::prelude::Accessor;
 use lofty::tag::{ItemKey, Tag};
-use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use std::fs;
+use crate::plugin_host::storage_files::local as file_storage;
 use std::io::{Read, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tauri::{AppHandle, Manager, State};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct DownloadTrackRequest {
     #[serde(rename = "taskId")]
     pub(crate) task_id: Option<String>,
@@ -30,8 +31,6 @@ pub(crate) struct DownloadTrackRequest {
     pub(crate) lyric_format: Option<String>,
     #[serde(rename = "trackLyrics")]
     pub(crate) track_lyrics: Option<TrackLyrics>,
-    #[serde(default)]
-    pub(crate) plugins: Vec<crate::plugins::PluginPlaybackPlanPlugin>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -39,6 +38,8 @@ pub(crate) struct ResolvedDownloadTrackRequest {
     #[serde(rename = "taskId")]
     pub(crate) task_id: Option<String>,
     pub(crate) url: String,
+    #[serde(default,rename="nativeMedia",skip_serializing_if="Option::is_none")]
+    pub(crate) native_media:Option<provider_media::NativeMedia>,
     #[serde(rename = "downloadDir")]
     pub(crate) download_dir: String,
     pub(crate) title: String,
@@ -56,28 +57,7 @@ pub(crate) struct ResolvedDownloadTrackRequest {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub(crate) struct DeleteDownloadedTrackFileRequest {
-    #[serde(rename = "filePath")]
-    pub(crate) file_path: Option<String>,
-    #[serde(rename = "lyricsPath")]
-    pub(crate) lyrics_path: Option<String>,
-    #[serde(rename = "downloadDir")]
-    pub(crate) download_dir: Option<String>,
-    pub(crate) title: Option<String>,
-    pub(crate) artist: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub(crate) struct DownloadLyricsRequest {
-    #[serde(rename = "downloadDir")]
-    pub(crate) download_dir: String,
-    pub(crate) title: String,
-    pub(crate) artist: Option<String>,
-    pub(crate) lyrics: String,
-    pub(crate) format: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct DownloadCoverRequest {
     #[serde(rename = "downloadDir")]
     pub(crate) download_dir: String,
@@ -102,6 +82,7 @@ struct CoverArtwork {
 
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct DownloadTrackResult {
+    pub(crate) warning: Option<String>,
     #[serde(rename = "filePath")]
     pub(crate) file_path: String,
     #[serde(rename = "lyricsPath")]
@@ -109,22 +90,12 @@ pub(crate) struct DownloadTrackResult {
 }
 
 #[derive(Debug, Serialize)]
-pub(crate) struct DownloadLyricsResult {
-    pub(crate) path: String,
-}
-
-#[derive(Debug, Serialize)]
 pub(crate) struct DownloadCoverResult {
     pub(crate) path: Option<String>,
     #[serde(rename = "embeddedInTrack")]
     pub(crate) embedded_in_track: bool,
+    #[serde(serialize_with = "crate::covers::display::serialize")]
     pub(crate) artwork: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub(crate) struct EnqueueDownloadResult {
-    #[serde(rename = "taskId")]
-    pub(crate) task_id: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -142,478 +113,17 @@ const AUDIO_DOWNLOAD_USER_AGENT: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36";
 const NETEASE_REFERER: &str = "https://music.163.com/";
 
-#[tauri::command]
-pub(crate) fn enqueue_download_online_track(
-    app: tauri::AppHandle,
-    request: DownloadTrackRequest,
-) -> ApiResponse<EnqueueDownloadResult> {
-    ApiResponse::from_result(crate::download_records::enqueue(&app, request))
-}
-
-pub(crate) fn delete_downloaded_track_file(
-    request: DeleteDownloadedTrackFileRequest,
-) -> ApiResponse<()> {
-    ApiResponse::from_empty_result((|| {
-        let file_path = resolve_downloaded_track_file(&request)?;
-
-        fs::remove_file(&file_path).map_err(|err| err.to_string())?;
-
-        if let Some(lyrics_path) = request
-            .lyrics_path
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        {
-            let lyrics_path = PathBuf::from(lyrics_path);
-            if lyrics_path.is_file() {
-                let _ = fs::remove_file(lyrics_path);
-            }
-        } else {
-            let fallback_lyrics_path = file_path.with_extension("lrc");
-            if fallback_lyrics_path.is_file() {
-                let _ = fs::remove_file(fallback_lyrics_path);
-            }
-        }
-
-        Ok(())
-    })())
-}
-
-#[tauri::command]
-pub(crate) fn open_downloaded_track_in_folder(
-    request: DeleteDownloadedTrackFileRequest,
-) -> ApiResponse<()> {
-    ApiResponse::from_empty_result((|| {
-        let file_path = resolve_downloaded_track_file(&request)?;
-        open_file_in_folder(&file_path)
-    })())
-}
-
-#[tauri::command]
-pub(crate) fn download_lyrics_file(
-    request: DownloadLyricsRequest,
-) -> ApiResponse<DownloadLyricsResult> {
-    ApiResponse::from_result((|| {
-        let download_dir = PathBuf::from(request.download_dir.trim());
-        if download_dir.as_os_str().is_empty() {
-            return Err("请先在设置中选择下载位置。".to_string());
-        }
-        fs::create_dir_all(&download_dir).map_err(|err| err.to_string())?;
-
-        let lyrics = request.lyrics.trim();
-        if lyrics.is_empty() {
-            return Err("当前歌曲没有可下载的歌词。".to_string());
-        }
-
-        let extension = normalize_lyrics_extension(Some(&request.format))
-            .ok_or_else(|| "不支持的歌词格式。".to_string())?;
-        let stem = make_download_stem_from_parts(request.artist.as_deref(), request.title.trim());
-        let file_path = download_dir.join(format!("{stem}.{extension}"));
-        fs::write(&file_path, lyrics).map_err(|err| err.to_string())?;
-
-        Ok(DownloadLyricsResult {
-            path: file_path.to_string_lossy().to_string(),
-        })
-    })())
-}
-
-#[tauri::command]
-pub(crate) fn download_cover_file(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    player_state: State<'_, crate::player::PlayerState>,
-    request: DownloadCoverRequest,
-) -> ApiResponse<DownloadCoverResult> {
-    let event_id = request.track_id;
-    let event_path = request.track_path.clone().unwrap_or_default();
-    let associated_artwork = request.artwork_url.clone();
-    let result = download_cover_file_inner(&state, &player_state, request);
-
-    if let Ok(downloaded) = &result {
-        if let Some(artwork) = downloaded.artwork.clone() {
-            player_state.publish_track_cover_change(
-                &app,
-                event_id,
-                &event_path,
-                Some(artwork),
-                associated_artwork,
-            );
-        }
-    }
-
-    ApiResponse::from_result(result)
-}
-
-fn download_cover_file_inner(
-    state: &State<'_, AppState>,
-    player_state: &State<'_, crate::player::PlayerState>,
-    request: DownloadCoverRequest,
-) -> Result<DownloadCoverResult, String> {
-    eprintln!(
-        "[download-cover] request title={:?} artist={:?} trackPath={:?} artworkUrl={:?} mimeType={:?} dataBytes={}",
-        request.title,
-        request.artist,
-        request.track_path,
-        request.artwork_url,
-        request.mime_type,
-        request.data.as_ref().map(Vec::len).unwrap_or(0)
-    );
-
-    let download_dir = PathBuf::from(request.download_dir.trim());
-    if download_dir.as_os_str().is_empty() {
-        return Err("请先在设置中选择下载位置。".to_string());
-    }
-    fs::create_dir_all(&download_dir).map_err(|err| err.to_string())?;
-
-    let (data, mime_type) = if let Some(data) = request.data.filter(|value| !value.is_empty()) {
-        let mime_type = request
-            .mime_type
-            .as_deref()
-            .and_then(mime_type_from_content_type)
-            .or_else(|| mime_type_from_bytes(&data));
-        eprintln!(
-            "[download-cover] using inline cover data bytes={} mime={:?} head={}",
-            data.len(),
-            mime_type,
-            hex_head(&data)
-        );
-        (data, mime_type)
-    } else {
-        let artwork_url = request
-            .artwork_url
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| "当前歌曲没有可下载的封面。".to_string())?;
-        if !artwork_url.starts_with("https://") && !artwork_url.starts_with("http://") {
-            return Err("当前封面无法直接下载。".to_string());
-        }
-
-        let client = reqwest::blocking::Client::builder()
-            .timeout(Duration::from_secs(30))
-            .user_agent("Mono Player/0.1.0")
-            .build()
-            .map_err(|err| err.to_string())?;
-        let response = client
-            .get(artwork_url)
-            .send()
-            .map_err(|err| err.to_string())?;
-        if !response.status().is_success() {
-            return Err(format!("HTTP {}", response.status().as_u16()));
-        }
-        let header_mime = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .and_then(mime_type_from_content_type);
-        let data = response.bytes().map_err(|err| err.to_string())?.to_vec();
-        let mime_type = header_mime.or_else(|| mime_type_from_bytes(&data));
-        eprintln!(
-            "[download-cover] fetched cover url={:?} bytes={} mime={:?} head={}",
-            artwork_url,
-            data.len(),
-            mime_type,
-            hex_head(&data)
-        );
-        (data, mime_type)
-    };
-
-    eprintln!(
-        "[download-cover] writing cover target trackPath={:?} bytes={} mime={:?}",
-        request.track_path,
-        data.len(),
-        mime_type
-    );
-    let write_result = catch_unwind(AssertUnwindSafe(|| {
-        write_cover_to_track_metadata(request.track_path.as_deref(), &data, mime_type.clone())
-    }));
-    let embedded_in_track = match write_result {
-        Ok(Ok(value)) => {
-            eprintln!("[download-cover] write metadata result embeddedInTrack={value}");
-            value
-        }
-        Ok(Err(error)) => {
-            eprintln!(
-                "[download-cover] embed cover failed, fallback to image file: trackPath={:?}, title={:?}, artist={:?}, error={}",
-                request.track_path, request.title, request.artist, error
-            );
-            false
-        }
-        Err(error) => {
-            eprintln!(
-                "[download-cover] embed cover skipped after panic, fallback to image file: trackPath={:?}, title={:?}, artist={:?}, panic={}",
-                request.track_path,
-                request.title,
-                request.artist,
-                panic_message(error)
-            );
-            false
-        }
-    };
-    if !embedded_in_track {
-        if let Some(track_path) = request
-            .track_path
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        {
-            if write_track_sidecar_cover_file_url(Path::new(track_path), &data, mime_type.as_ref())?
-                .is_some()
-            {
-                let artwork = crate::covers::refresh_cached_cover_files_from_data_in(
-                    &player_state.cache_dir()?,
-                    Path::new(track_path),
-                    &data,
-                )?
-                .map(|files| files.original_url);
-                let db = state.db.lock().map_err(|err| err.to_string())?;
-                db.execute(
-                    "UPDATE tracks SET artwork = ?1, updated_at = CURRENT_TIMESTAMP WHERE path = ?2",
-                    params![artwork, track_path],
-                )
-                .map_err(|err| err.to_string())?;
-                return Ok(DownloadCoverResult {
-                    path: None,
-                    embedded_in_track,
-                    artwork,
-                });
-            }
-        }
-    }
-    if embedded_in_track {
-        let mut embedded_artwork = None;
-        if let Some(track_path) = request
-            .track_path
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        {
-            if let Some(cover_files) = crate::covers::refresh_cached_cover_files_in(
-                &player_state.cache_dir()?,
-                Path::new(track_path),
-            )? {
-                let artwork = cover_files.original_url;
-                let db = state.db.lock().map_err(|err| err.to_string())?;
-                db.execute(
-                    "UPDATE tracks SET artwork = ?1, updated_at = CURRENT_TIMESTAMP WHERE path = ?2",
-                    params![artwork, track_path],
-                )
-                .map_err(|err| err.to_string())?;
-                embedded_artwork = Some(artwork);
-            }
-        }
-        return Ok(DownloadCoverResult {
-            path: None,
-            embedded_in_track,
-            artwork: embedded_artwork,
-        });
-    }
-
-    let extension = cover_extension(mime_type.as_ref(), &data);
-    let stem = make_download_stem_from_parts(request.artist.as_deref(), request.title.trim());
-    let file_path = unique_file_path(&download_dir, &stem, extension);
-    fs::write(&file_path, data).map_err(|err| err.to_string())?;
-
-    Ok(DownloadCoverResult {
-        path: Some(file_path.to_string_lossy().to_string()),
-        embedded_in_track,
-        artwork: None,
-    })
-}
-
-fn resolve_downloaded_track_file(
-    request: &DeleteDownloadedTrackFileRequest,
-) -> Result<PathBuf, String> {
-    if let Some(file_path) = request
-        .file_path
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
-        let path = PathBuf::from(file_path);
-        if path.is_file() {
-            return Ok(path.canonicalize().unwrap_or(path));
-        }
-    }
-
-    let download_dir = request
-        .download_dir
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .ok_or_else(|| "下载文件不存在，且没有可用于查找的下载目录。".to_string())?;
-    let title = request
-        .title
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .ok_or_else(|| "下载文件不存在，且没有可用于查找的歌曲标题。".to_string())?;
-
-    let stem = make_download_stem_from_parts(request.artist.as_deref(), title);
-    let download_dir = PathBuf::from(download_dir);
-    for extension in ["mp3", "flac", "m4a", "aac", "ogg", "opus", "wav"] {
-        let exact_path = download_dir.join(format!("{stem}.{extension}"));
-        if exact_path.is_file() {
-            return Ok(exact_path.canonicalize().unwrap_or(exact_path));
-        }
-    }
-
-    let entries = fs::read_dir(&download_dir).map_err(|err| err.to_string())?;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !path.is_file() || !is_audio_path(&path) {
-            continue;
-        }
-        let Some(file_stem) = path.file_stem().and_then(|value| value.to_str()) else {
-            continue;
-        };
-        if file_stem == stem || file_stem.starts_with(&format!("{stem} (")) {
-            return Ok(path.canonicalize().unwrap_or(path));
-        }
-    }
-
-    Err("没有找到真实下载文件。".to_string())
-}
-
-fn is_audio_path(path: &Path) -> bool {
-    matches!(
-        path.extension()
-            .and_then(|value| value.to_str())
-            .map(|value| value.to_ascii_lowercase())
-            .as_deref(),
-        Some("mp3" | "flac" | "m4a" | "aac" | "ogg" | "opus" | "wav")
-    )
-}
-
-fn open_file_in_folder(path: &Path) -> Result<(), String> {
-    if !path.is_file() {
-        return Err("歌曲文件不存在。".to_string());
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("explorer")
-            .arg("/select,")
-            .arg(path)
-            .spawn()
-            .map(|_| ())
-            .map_err(|err| err.to_string())
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .arg("-R")
-            .arg(path)
-            .spawn()
-            .map(|_| ())
-            .map_err(|err| err.to_string())
-    }
-
-    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
-    {
-        let Some(parent) = path.parent() else {
-            return Err("无法打开歌曲所在文件夹。".to_string());
-        };
-
-        std::process::Command::new("xdg-open")
-            .arg(parent)
-            .spawn()
-            .map(|_| ())
-            .map_err(|err| err.to_string())
-    }
-}
-
 pub(crate) fn resolve_download_track_request(
-    app: &tauri::AppHandle,
+    _app: &tauri::AppHandle,
     request: DownloadTrackRequest,
 ) -> Result<ResolvedDownloadTrackRequest, String> {
     let mut track = request.track;
-    let mut url = track.path.trim().to_string();
-    let preferred_quality = request
-        .preferred_quality
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string);
-    let quality_fallback = request
-        .quality_fallback
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .unwrap_or("standard")
-        .to_string();
+    let url = track.path.trim().to_string();
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("download url must start with http:// or https://".into());
+    }
     if request.track_lyrics.is_some() {
         track.lyrics = request.track_lyrics.clone();
-    }
-
-    if !is_http_url(&url) {
-        let provider_id = track
-            .source_provider_id
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| {
-                if url.is_empty() {
-                    "歌曲缺少下载来源。".to_string()
-                } else if url.starts_with("plugin://") {
-                    "在线歌曲缺少插件来源信息，无法下载。".to_string()
-                } else {
-                    "本地歌曲无需下载。".to_string()
-                }
-            })?
-            .to_string();
-        let plugin_track = plugin_track_value(&track);
-        let worker = app.state::<crate::workers::plugin::PluginWorkerState>();
-        let source = crate::plugins::resolve_plugin_download_source_backend(
-            &worker,
-            provider_id.clone(),
-            plugin_track,
-            preferred_quality,
-            quality_fallback,
-            true,
-            crate::plugins::read_playback_plugin(app, &provider_id)?,
-        )?;
-        url = source.url.clone();
-        track.path = source.url;
-        if !source.title.trim().is_empty() {
-            track.title = source.title;
-        }
-        if !source.artist.trim().is_empty() {
-            track.artist = Some(source.artist);
-        }
-        if !source.album.trim().is_empty() {
-            track.album = Some(source.album);
-        }
-        track.duration = source.duration.or(track.duration);
-        track.artwork = source.artwork.or(track.artwork);
-        track.source_id = Some(source.source_id)
-            .filter(|value| !value.trim().is_empty())
-            .or(track.source_id);
-        track.source_name = Some(source.source_name)
-            .filter(|value| !value.trim().is_empty())
-            .or(track.source_name);
-        track.source_provider_id = Some(source.source_provider_id)
-            .filter(|value| !value.trim().is_empty())
-            .or(track.source_provider_id);
-        if !source.source_raw.is_null() {
-            track.source_raw = Some(source.source_raw);
-        }
-        if track_lyrics_raw(&track.lyrics).is_none() {
-            track.lyrics = source
-                .lyrics
-                .map(|lyrics| plugin_lyrics_to_track_lyrics(&track, lyrics));
-        }
-    }
-
-    if !is_http_url(&url) {
-        return Err("download url must start with http:// or https://".to_string());
-    }
-
-    if track_lyrics_raw(&track.lyrics).is_none() {
-        if let Some(lyrics) = resolve_missing_track_lyrics(app, &track, &request.plugins) {
-            track.lyrics = Some(lyrics);
-        }
     }
 
     let lyric_variant = track_lyrics_variant(&track.lyrics, request.lyric_format.as_deref());
@@ -625,6 +135,7 @@ pub(crate) fn resolve_download_track_request(
     Ok(ResolvedDownloadTrackRequest {
         task_id: request.task_id,
         url,
+        native_media:None,
         download_dir: request.download_dir,
         title: track.title,
         artist: track.artist,
@@ -639,15 +150,7 @@ pub(crate) fn resolve_download_track_request(
     })
 }
 
-fn is_http_url(value: &str) -> bool {
-    value.starts_with("https://") || value.starts_with("http://")
-}
-
-fn track_lyrics_raw(lyrics: &Option<TrackLyrics>) -> Option<String> {
-    track_lyrics_variant(lyrics, None).map(|variant| variant.content)
-}
-
-fn track_lyrics_variant(
+pub(crate) fn track_lyrics_variant(
     lyrics: &Option<TrackLyrics>,
     preferred_format: Option<&str>,
 ) -> Option<TrackLyricVariant> {
@@ -677,61 +180,11 @@ fn track_lyrics_variant(
         .cloned()
 }
 
-fn plugin_track_value(track: &Track) -> serde_json::Value {
-    serde_json::to_value(track).unwrap_or_else(|_| serde_json::json!({}))
-}
-
-fn resolve_missing_track_lyrics(
-    app: &tauri::AppHandle,
-    track: &Track,
-    plugins: &[crate::plugins::PluginPlaybackPlanPlugin],
-) -> Option<TrackLyrics> {
-    let provider_id = track
-        .source_provider_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())?
-        .to_string();
-    let worker = app.state::<crate::workers::plugin::PluginWorkerState>();
-    crate::plugins::resolve_plugin_download_lyrics_metadata_backend(
-        &worker,
-        provider_id,
-        plugin_track_value(track),
-        plugins.to_vec(),
-    )
-    .ok()
-    .map(|lyrics| plugin_lyrics_to_track_lyrics(track, lyrics))
-}
-
-fn plugin_lyrics_to_track_lyrics(
-    track: &Track,
-    lyrics: crate::plugins::PluginLyricsMetadata,
-) -> TrackLyrics {
-    TrackLyrics {
-        provider_id: lyrics
-            .provider_id
-            .or_else(|| track.source_provider_id.clone()),
-        provider_name: lyrics.provider_name.or_else(|| track.source_name.clone()),
-        track_id: lyrics.track_id.or_else(|| track.source_id.clone()),
-        default_format: lyrics.default_format,
-        lyrics: lyrics
-            .lyrics
-            .into_iter()
-            .map(|variant| TrackLyricVariant {
-                format: variant.format,
-                content: variant.content,
-                source_url: variant.source_url,
-                quality: variant.quality,
-            })
-            .collect(),
-        track_raw: lyrics.track_raw.or_else(|| track.source_raw.clone()),
-    }
-}
-
 pub(crate) fn download_online_track_blocking_with_progress<F: FnMut(u8) -> Result<(), String>>(
     request: ResolvedDownloadTrackRequest,
     mut report_progress: F,
 ) -> Result<DownloadTrackResult, String> {
+    if request.native_media.is_some(){return provider_media::download(request,report_progress);}
     if !request.url.starts_with("https://") && !request.url.starts_with("http://") {
         return Err("download url must start with http:// or https://".to_string());
     }
@@ -740,7 +193,7 @@ pub(crate) fn download_online_track_blocking_with_progress<F: FnMut(u8) -> Resul
     if download_dir.as_os_str().is_empty() {
         return Err("请先在设置中选择下载位置。".to_string());
     }
-    fs::create_dir_all(&download_dir).map_err(|err| err.to_string())?;
+    let files = crate::plugin_host::storage_files::TaskFiles::new(download_dir.clone()).map_err(|err|err.to_string())?;
 
     let client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(90))
@@ -766,45 +219,26 @@ pub(crate) fn download_online_track_blocking_with_progress<F: FnMut(u8) -> Resul
         .map(str::to_string);
     let extension = infer_audio_extension(&request.url, content_type.as_deref());
     let stem = make_download_stem(&request);
-    let file_path = unique_file_path(&download_dir, &stem, extension);
-    if let Err(error) = write_response_to_file(response, &file_path, &mut report_progress) {
-        let _ = fs::remove_file(&file_path);
-        return Err(error);
-    }
-
-    let artwork = download_artwork(&client, request.artwork.as_deref());
-    if let Err(error) = report_progress(94) {
-        let _ = fs::remove_file(&file_path);
-        return Err(error);
-    }
-    write_audio_metadata_safely(&file_path, &request, artwork);
-    let lyrics_stem = file_path
-        .file_stem()
-        .and_then(|value| value.to_str())
-        .unwrap_or(&stem);
-    let lyrics_path = write_lyrics_file(
-        &download_dir,
-        lyrics_stem,
-        request.lyrics.as_deref(),
-        request.lyrics_format.as_deref(),
-    )?;
-
-    Ok(DownloadTrackResult {
-        file_path: file_path.to_string_lossy().to_string(),
-        lyrics_path: lyrics_path.map(|path| path.to_string_lossy().to_string()),
-    })
+    let mut pending=files.begin().map_err(|error|error.to_string())?;
+    write_response_to_file(response,&mut pending,&mut report_progress)?;
+    let artwork=download_artwork(&client,request.artwork.as_deref());
+    report_progress(94)?;
+    let (pending,fallback)=write_audio_metadata_safely(&files,pending,&request,artwork);
+    report_progress(96)?;
+    let file_path=pending.finish(&stem,extension).map_err(|error|error.to_string())?;
+    complete_download(&files,file_path,&request,fallback)
 }
 
 fn write_response_to_file<F>(
     mut response: reqwest::blocking::Response,
-    file_path: &Path,
+    file: &mut crate::plugin_host::storage_files::PendingFile,
     report_progress: &mut F,
 ) -> Result<(), String>
 where
     F: FnMut(u8) -> Result<(), String>,
 {
     let total_bytes = response.content_length();
-    let mut file = fs::File::create(file_path).map_err(|err| err.to_string())?;
+
     let mut buffer = [0_u8; 64 * 1024];
     let mut downloaded = 0_u64;
 
@@ -826,51 +260,32 @@ where
         }
     }
 
-    file.flush().map_err(|err| err.to_string())?;
+    file.sync_all().map_err(|err| err.to_string())?;
     report_progress(92)?;
     Ok(())
 }
 
-fn write_audio_metadata_safely(
-    path: &Path,
-    request: &ResolvedDownloadTrackRequest,
-    artwork: Option<CoverArtwork>,
-) {
-    let Some(artwork) = artwork else {
-        if let Err(error) = catch_unwind(AssertUnwindSafe(|| {
-            if let Err(error) = write_audio_metadata(path, request, None) {
-                eprintln!("[download] write audio metadata failed: {error}");
-            }
-        })) {
-            eprintln!(
-                "[download] write audio metadata skipped after panic: {}",
-                panic_message(error)
-            );
-        }
-        return;
-    };
-
-    let artwork_for_fallback = artwork.clone();
-    let write_result = catch_unwind(AssertUnwindSafe(|| {
-        write_audio_metadata(path, request, Some(artwork))
+fn write_audio_metadata_safely(files:&crate::plugin_host::storage_files::TaskFiles,pending:crate::plugin_host::storage_files::PendingFile,request:&ResolvedDownloadTrackRequest,artwork:Option<CoverArtwork>)->(crate::plugin_host::storage_files::PendingFile,Option<CoverArtwork>){
+    let fallback=artwork.clone();
+    let result=catch_unwind(AssertUnwindSafe(||{
+        let mut edited=files.begin().map_err(|error|error.to_string())?;
+        let mut source=files.open(pending.path()).map_err(|error|error.to_string())?;
+        std::io::copy(&mut source,&mut edited).map_err(|error|error.to_string())?;
+        edited.sync_all().map_err(|error|error.to_string())?;
+        files.edit(edited.path(),|path|write_audio_metadata(path,request,artwork))?;
+        Ok::<_,String>(edited)
     }));
-
-    match write_result {
-        Ok(Ok(())) => {}
-        Ok(Err(error)) => {
-            eprintln!("[download] write audio metadata failed: {error}");
-            write_downloaded_track_sidecar_cover(path, &artwork_for_fallback);
-        }
-        Err(error) => {
-            eprintln!(
-                "[download] write audio metadata skipped after panic: {}",
-                panic_message(error)
-            );
-            write_downloaded_track_sidecar_cover(path, &artwork_for_fallback);
-        }
+    match result{
+        Ok(Ok(edited))=>(edited,None),
+        _=>{eprintln!("[download] metadata could not be written; preserving downloaded audio");(pending,fallback)}
     }
+}fn complete_download(files:&crate::plugin_host::storage_files::TaskFiles,path:PathBuf,request:&ResolvedDownloadTrackRequest,fallback:Option<CoverArtwork>)->Result<DownloadTrackResult,String>{
+    let stem=path.file_stem().and_then(|name|name.to_str()).ok_or("Invalid committed filename")?;
+    let mut warnings=Vec::new();
+    if let Some(artwork)=fallback{if files.save(stem,cover_extension(Some(&artwork.mime_type),&artwork.data),&artwork.data).is_err(){warnings.push("封面附件保存失败".to_string());}}
+    let lyrics_path=match write_lyrics_file(files,stem,request.lyrics.as_deref(),request.lyrics_format.as_deref()){Ok(path)=>path,Err(_)=>{warnings.push("歌词附件保存失败".to_string());None}};
+    Ok(DownloadTrackResult{file_path:path.to_string_lossy().into_owned(),lyrics_path:lyrics_path.map(|path|path.to_string_lossy().into_owned()),warning:if warnings.is_empty(){None}else{Some(warnings.join("；"))}})
 }
-
 fn write_audio_metadata(
     path: &Path,
     request: &ResolvedDownloadTrackRequest,
@@ -940,24 +355,12 @@ fn write_audio_metadata(
     Ok(())
 }
 
-fn write_downloaded_track_sidecar_cover(path: &Path, artwork: &CoverArtwork) {
-    if let Err(error) =
-        write_track_sidecar_cover_file_url(path, &artwork.data, Some(&artwork.mime_type))
-    {
-        eprintln!(
-            "[download] write sidecar cover failed path={} error={}",
-            path.to_string_lossy(),
-            error
-        );
-    }
-}
-
 fn write_track_sidecar_cover_file_url(
     track_path: &Path,
     data: &[u8],
     mime_type: Option<&MimeType>,
 ) -> Result<Option<String>, String> {
-    if !track_path.is_file() {
+    if !file_storage::is_file(track_path) {
         return Ok(None);
     }
     let Some(parent) = track_path.parent() else {
@@ -969,7 +372,7 @@ fn write_track_sidecar_cover_file_url(
 
     let extension = cover_extension(mime_type, data);
     let cover_path = parent.join(format!("{stem}.{extension}"));
-    fs::write(&cover_path, data).map_err(|err| err.to_string())?;
+    file_storage::write(&cover_path, data).map_err(|err| err.to_string())?;
     Ok(local_file_url(&cover_path))
 }
 
@@ -1004,11 +407,12 @@ fn write_cover_to_track_metadata(
     }
 
     let path = PathBuf::from(track_path);
-    if !path.is_file() {
+    if !file_storage::is_file(&path) {
         return Ok(false);
     }
 
-    let mut tagged_file = crate::metadata::read_tagged_file(&path, "download-write-cover")?;
+    file_storage::edit_file(&path,|path| {
+    let mut tagged_file = crate::metadata::read_tagged_file(path, "download-write-cover")?;
     if tagged_file.primary_tag_mut().is_none() {
         tagged_file.insert_tag(Tag::new(tagged_file.primary_tag_type()));
     }
@@ -1030,6 +434,7 @@ fn write_cover_to_track_metadata(
         .save_to_path(&path, WriteOptions::default())
         .map_err(|err| err.to_string())?;
     Ok(true)
+    })
 }
 
 fn download_artwork(
@@ -1037,6 +442,13 @@ fn download_artwork(
     artwork_url: Option<&str>,
 ) -> Option<CoverArtwork> {
     let artwork_url = artwork_url?.trim();
+    if let Some(image)=artwork_url.strip_prefix("data:"){
+        use base64::{engine::general_purpose::STANDARD,Engine as _};
+        let (header,body)=image.split_once(",")?;let mime=header.strip_suffix(";base64")?;
+        let data=STANDARD.decode(body).ok()?;let mime_type=mime_type_from_bytes(&data).or_else(||mime_type_from_content_type(mime))?;
+        return Some(CoverArtwork{mime_type,data});
+    }
+
     if artwork_url.is_empty()
         || (!artwork_url.starts_with("https://") && !artwork_url.starts_with("http://"))
     {
@@ -1073,11 +485,13 @@ fn mime_type_from_bytes(data: &[u8]) -> Option<MimeType> {
         [0x89, b'P', b'N', b'G', ..] => Some(MimeType::Png),
         [b'G', b'I', b'F', ..] => Some(MimeType::Gif),
         [b'B', b'M', ..] => Some(MimeType::Bmp),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some(MimeType::from_str("image/webp")),
         _ => None,
     }
 }
 
 fn cover_extension(mime_type: Option<&MimeType>, data: &[u8]) -> &'static str {
+    if data.len()>=12 && &data[..4]==b"RIFF" && &data[8..12]==b"WEBP"{return "webp";}
     let inferred_mime_type = mime_type.cloned().or_else(|| mime_type_from_bytes(data));
     match inferred_mime_type.as_ref() {
         Some(MimeType::Jpeg) => "jpg",
@@ -1088,16 +502,8 @@ fn cover_extension(mime_type: Option<&MimeType>, data: &[u8]) -> &'static str {
     }
 }
 
-fn hex_head(data: &[u8]) -> String {
-    data.iter()
-        .take(16)
-        .map(|byte| format!("{byte:02X}"))
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 fn write_lyrics_file(
-    download_dir: &Path,
+    files: &crate::plugin_host::storage_files::TaskFiles,
     stem: &str,
     lyrics: Option<&str>,
     format: Option<&str>,
@@ -1107,8 +513,7 @@ fn write_lyrics_file(
     };
 
     let extension = normalize_lyrics_extension(format).unwrap_or("lrc");
-    let lyrics_path = unique_file_path(download_dir, stem, extension);
-    fs::write(&lyrics_path, lyrics).map_err(|err| err.to_string())?;
+    let lyrics_path = files.save(stem,extension,lyrics.as_bytes()).map_err(|error|error.to_string())?;
     Ok(Some(lyrics_path))
 }
 
@@ -1160,26 +565,6 @@ fn sanitize_file_name(value: &str) -> String {
 
 fn limit_file_name_chars(value: &str, max_chars: usize) -> String {
     value.chars().take(max_chars).collect()
-}
-
-fn panic_message(error: Box<dyn std::any::Any + Send>) -> String {
-    if let Some(message) = error.downcast_ref::<&str>() {
-        return (*message).to_string();
-    }
-    if let Some(message) = error.downcast_ref::<String>() {
-        return message.clone();
-    }
-    "unknown panic".to_string()
-}
-
-fn unique_file_path(dir: &Path, stem: &str, extension: &str) -> PathBuf {
-    let mut path = dir.join(format!("{stem}.{extension}"));
-    let mut index = 1;
-    while path.exists() {
-        path = dir.join(format!("{stem} ({index}).{extension}"));
-        index += 1;
-    }
-    path
 }
 
 fn infer_audio_extension(url: &str, content_type: Option<&str>) -> &'static str {

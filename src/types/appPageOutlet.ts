@@ -26,7 +26,6 @@ export interface AppPageOutletProps {
   localFolders: LocalFolderItem[];
   onlineActiveTrackKey: string | null;
   onlinePreparingTrackKey: string | null;
-  onlineSearchError: string | null;
   pendingDownloadTrackKeys: string[];
   playerError: string | null;
   playerQuery: string;
@@ -44,7 +43,6 @@ export interface AppPageOutletEmits {
   downloadTrack: [track: Track];
   notify: [message: string, variant?: 'success' | 'error'];
   onlineSearchStarted: [];
-  onlineSearchUpdated: [snapshot: OnlineSearchSnapshot];
   openArtistFromTrack: [artistName: string];
   openDownloadedItemFolder: [item: DownloadItem];
   openLocalFolderFromPanel: [path: string];
@@ -72,6 +70,7 @@ export interface AppPageOutletEmits {
 }
 
 export interface AppLibraryHomePageOutletProps {
+  openInAlbums?: boolean;
   downloadsActive?: boolean;
   activeCollection: LibraryCollection;
   activeFolderPath: string | null;
@@ -141,7 +140,6 @@ export interface AppDiscoverPageOutletProps {
   isPlaying: boolean;
   pendingDownloadTrackKeys: string[];
   resolvingTrackKey: string | null;
-  searchError: string | null;
 }
 
 export interface AppDiscoverPageOutletEmits {
@@ -150,9 +148,7 @@ export interface AppDiscoverPageOutletEmits {
   notify: [message: string, variant?: 'success' | 'error'];
   openTrackMenu: [track: PluginSearchTrack, x: number, y: number];
   playTrack: [track: PluginSearchTrack];
-  searchReady: [snapshot: OnlineSearchSnapshot];
   searchStarted: [];
-  searchUpdated: [snapshot: OnlineSearchSnapshot];
   toggleFavorite: [track: Track];
 }
 
@@ -162,13 +158,14 @@ export interface AppDiscoverPageOutletListeners {
   onNotify: (...args: AppDiscoverPageOutletEmits['notify']) => void;
   onOpenTrackMenu: (...args: AppDiscoverPageOutletEmits['openTrackMenu']) => void;
   onPlayTrack: (...args: AppDiscoverPageOutletEmits['playTrack']) => void;
-  onSearchReady: (...args: AppDiscoverPageOutletEmits['searchReady']) => void;
   onSearchStarted: () => void;
-  onSearchUpdated: (...args: AppDiscoverPageOutletEmits['searchUpdated']) => void;
   onToggleFavorite: (...args: AppDiscoverPageOutletEmits['toggleFavorite']) => void;
 }
 
-export type DiscoverMusicPageListeners = AppDiscoverPageOutletListeners;
+export type DiscoverMusicPageListeners = AppDiscoverPageOutletListeners & {
+  onSearchReady: (snapshot: OnlineSearchSnapshot) => void;
+  onSearchUpdated: (snapshot: OnlineSearchSnapshot) => void;
+};
 
 export interface AppWorkspacePageOutletProps {
   activeCollection: LibraryCollection;
@@ -244,16 +241,6 @@ export type AppDownloadsPageOutletEmits = DownloadManagerViewEmits;
 
 export type AppDownloadsPageOutletListeners = DownloadManagerViewListeners;
 
-export interface AppUtilityPageOutletProps {
-  activeView: AppView;
+export interface AppPluginManagerPageOutletListeners {
+  onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
-
-export interface AppUtilityPageOutletEmits {
-  notify: [message: string, variant?: 'success' | 'error'];
-}
-
-export interface AppUtilityPageOutletListeners {
-  onNotify: (...args: AppUtilityPageOutletEmits['notify']) => void;
-}
-
-export type PluginManagerViewListeners = AppUtilityPageOutletListeners;

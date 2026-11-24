@@ -1,0 +1,107 @@
+:root[data-theme='pink'] {
+  --smw-bg-canvas: #fffafb;
+  --smw-bg-page: #fff6f9;
+  --smw-bg-sidebar: #fff8fa;
+  --smw-bg-panel: #fff8fa;
+  --smw-library-bg: #fff8fa;
+  --smw-library-border: #f1dce5;
+  --smw-bg-workspace: #fffcfd;
+  --smw-bg-input: #ffffff;
+  --smw-bg-selected: #fce8f0;
+  --smw-bg-hover: #fff0f5;
+  --smw-border: #f1dce5;
+  --smw-border-soft: #f8eaf0;
+  --smw-border-strong: #b94d78;
+  --smw-window-border: #ead6df;
+  --smw-player-bg: rgba(255, 248, 250, 0.98);
+  --smw-shell-bg: #fff6f9;
+  --smw-startup-bg: var(--smw-shell-bg);
+  --smw-text-primary: #33272d;
+  --smw-text-body: #45353e;
+  --smw-text-secondary: #88717d;
+  --smw-text-muted: #a38d98;
+  --smw-icon-muted: #806472;
+  --smw-button-primary: #b94d78;
+  --smw-scrollbar-thumb: rgba(136, 113, 125, 0.34);
+  --smw-scrollbar-thumb-hover: rgba(185, 77, 120, 0.52);
+  --smw-accent-blue: #b94d78;
+  --smw-lyrics-bg: #fffafb;
+  --smw-lyrics-glow-left: rgba(185, 77, 120, 0.08);
+  --smw-lyrics-glow-right: rgba(185, 77, 120, 0.16);
+  --smw-lyrics-current: #a03d65;
+  --smw-volume-bg: #ffffff;
+  --smw-volume-track: #f0d6e1;
+  --smw-volume-fill: #b94d78;
+  --smw-volume-thumb: #b94d78;
+  --smw-volume-text: #927583;
+  --smw-progress-track: #f0d6e1;
+  --smw-progress-fill: #b94d78;
+  --smw-progress-thumb: #b94d78;
+  --smw-progress-thumb-border: #fff8fa;
+  --smw-progress-thumb-ring: rgba(185, 77, 120, 0.28);
+  --smw-status-green: #28c840;
+  --smw-error-text: #8a3333;
+  --smw-error-bg: #fff7f7;
+  --smw-error-border: #d8b8b8;
+}
+
+:root[data-theme='pink'] .quick-row.selected,
+:root[data-theme='pink'] .playlist-row.selected,
+:root[data-theme='pink'] .track-row.selected,
+:root[data-theme='pink'] .main-nav .is-active {
+  box-shadow: inset 0 0 0 1px rgba(185, 77, 120, 0.08);
+}
+
+:root[data-theme='pink'] .primary-button,
+:root[data-theme='pink'] .play-button,
+:root[data-theme='pink'] .confirm-button,
+:root[data-theme='pink'] .collection-play-button {
+  color: #ffffff;
+}
+
+:root[data-theme='pink'] .player-dock {
+  border-top-color: #f0d6e1;
+  background: linear-gradient(180deg, rgba(255, 252, 253, 0.98), rgba(255, 244, 248, 0.98));
+}
+
+:root[data-theme='pink'] .dock-progress::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    var(--smw-progress-fill) 0 var(--progress-percent),
+    var(--smw-progress-track) var(--progress-percent) 100%
+  );
+}
+
+:root[data-theme='pink'] .dock-progress::-webkit-slider-thumb {
+  border-color: var(--smw-progress-thumb-border);
+  background: var(--smw-progress-thumb);
+  box-shadow: 0 0 0 1px var(--smw-progress-thumb-ring);
+}
+
+:root[data-theme='pink'] .dock-progress::-moz-range-track {
+  background: var(--smw-progress-track);
+}
+
+:root[data-theme='pink'] .dock-progress::-moz-range-progress,
+:root[data-theme='pink'] .dock-progress::-moz-range-thumb {
+  background: var(--smw-progress-fill);
+}
+
+:root[data-theme='pink'] .lyrics-panel .current {
+  color: var(--smw-lyrics-current);
+  text-shadow: 0 8px 24px rgba(185, 77, 120, 0.16);
+}
+
+:root[data-theme='pink'] .lyrics-panel p.can-seek:hover,
+:root[data-theme='pink'] .lyrics-panel p.can-seek:focus-visible {
+  color: var(--smw-lyrics-current);
+}
+
+:root[data-theme='pink'] .lyrics-scrollbar {
+  background: #f0d6e1;
+}
+
+:root[data-theme='pink'] .lyrics-scrollbar i {
+  background: var(--smw-accent-blue);
+}
+

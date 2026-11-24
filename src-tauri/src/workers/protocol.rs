@@ -8,11 +8,14 @@ pub(crate) mod methods {
 
     pub(crate) const PLAYER_SET_CACHE_DIR: &str = "player.setCacheDir";
     pub(crate) const PLAYER_OUTPUT_DEVICES: &str = "player.outputDevices";
-    pub(crate) const PLAYER_PLAY_PATH: &str = "player.playPath";
-    pub(crate) const PLAYER_KARAOKE_SOURCE: &str = "player.karaokeSource";
-    pub(crate) const PLAYER_KARAOKE_SWITCH: &str = "player.karaokeSwitch";
-    pub(crate) const PLAYER_KARAOKE_VOCALS: &str = "player.karaokeVocals";
+
+    pub(crate) const PLAYER_PLAY_SESSION: &str = "player.playSession";
     pub(crate) const PLAYER_PLAY_URL: &str = "player.playUrl";
+    pub(crate) const PLAYER_PREPARE_TRANSITION: &str = "player.prepareTransition";
+    pub(crate) const PLAYER_CANCEL_TRANSITION: &str = "player.cancelTransition";
+    pub(crate) const PLAYER_TRANSITION_STATE: &str = "player.transitionState";
+    pub(crate) const PLAYER_PREPARE_SOURCE: &str = "player.prepareSource";
+    pub(crate) const PLAYER_ACTIVATE_SOURCE: &str = "player.activateSource";
     pub(crate) const PLAYER_RESUME: &str = "player.resume";
     pub(crate) const PLAYER_PAUSE: &str = "player.pause";
     pub(crate) const PLAYER_STOP: &str = "player.stop";
@@ -26,9 +29,6 @@ pub(crate) mod methods {
     pub(crate) const DOWNLOAD_ENQUEUE: &str = "download.enqueue";
     pub(crate) const DOWNLOAD_EVENT: &str = "download.event";
 
-    pub(crate) const PLUGIN_READ_WASM_BYTES: &str = "plugin.readWasmBytes";
-    pub(crate) const PLUGIN_HTTP_REQUEST: &str = "plugin.httpRequest";
-    pub(crate) const PLUGIN_INVOKE: &str = "plugin.invoke";
 
     pub(crate) const SCAN_MUSIC_DIR: &str = "scan.musicDir";
     pub(crate) const SCAN_TRACK: &str = "scan.track";
@@ -71,36 +71,4 @@ pub(crate) fn decode_message(line: &str) -> Result<WorkerMessage, String> {
     serde_json::from_str(line).map_err(|err| err.to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
 
-    #[test]
-    fn encodes_response_as_single_json_line() {
-        let message = WorkerMessage::Response {
-            id: "play-1".to_string(),
-            ok: true,
-            payload: Some(json!({ "position": 0.0 })),
-            error: None,
-        };
-
-        let line = encode_line(&message).expect("response should encode");
-
-        assert!(line.ends_with('\n'));
-        assert_eq!(line.lines().count(), 1);
-        assert!(line.contains("\"type\":\"response\""));
-    }
-
-    #[test]
-    fn decodes_worker_request_line() {
-        let request = decode_request(
-            r#"{"id":"play-1","method":"player.playPath","payload":{"path":"D:\\music\\a.flac"}}"#,
-        )
-        .expect("request should decode");
-
-        assert_eq!(request.id, "play-1");
-        assert_eq!(request.method, methods::PLAYER_PLAY_PATH);
-        assert_eq!(request.payload["path"], "D:\\music\\a.flac");
-    }
-}

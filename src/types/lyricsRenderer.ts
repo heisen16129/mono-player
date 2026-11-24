@@ -1,4 +1,5 @@
 import type { Component } from 'vue';
+import type { MonetBackgroundTuning, NomandBackgroundTuning } from '../plugins/lyrics-renderers/backgrounds/folia/types';
 import type {
   PluginConfig,
   PluginConfigSchema,
@@ -9,8 +10,6 @@ import type {
   LyricLine,
   LyricsBackgroundMediaKind,
   LyricsBackgroundSource,
-  PlaybackMode,
-  Track,
 } from './music';
 
 export interface LyricsRendererBackgroundContext {
@@ -22,6 +21,8 @@ export interface LyricsRendererBackgroundContext {
   wallpaperFrameUrl?: string;
   opacity: number;
   blur: number;
+  monetTuning?: MonetBackgroundTuning;
+  nomandTuning?: NomandBackgroundTuning;
   windowOpacity: number;
   positionX: number;
   positionY: number;
@@ -76,6 +77,8 @@ export interface LyricsRendererSearchDialogContext {
 }
 
 export interface LyricsRendererContext {
+  appearance?: import('../plugins/lyrics-renderers/appearance').LyricsAppearance;
+  subtitleTracks?: import('../plugins/lyrics-renderers/appearance').SubtitleTracks;
   actionMenu: LyricsRendererActionMenuContext;
   searchDialog: LyricsRendererSearchDialogContext;
   lines: LyricLine[];
@@ -127,64 +130,6 @@ export interface LyricsRendererContext {
   openActionMenu: (event: MouseEvent) => void;
 }
 
-export interface LyricsRendererHandle {
-  update: (context: LyricsRendererContext) => void;
-  destroy: () => void;
-}
-
-export type ExternalLyricsRendererTrack = Pick<
-  Track,
-  | 'id'
-  | 'path'
-  | 'title'
-  | 'artist'
-  | 'album'
-  | 'duration'
-  | 'coverVersion'
-  | 'artwork'
-  | 'associatedArtwork'
-  | 'sourceId'
-  | 'sourceName'
-  | 'sourceProviderId'
-> & {
-  artworkDataUrl?: string;
-};
-
-export interface ExternalLyricsRendererPlaybackContext {
-  currentTime: number;
-  isPlaying: boolean;
-  isFavorite: boolean;
-  volume: number;
-  isMuted: boolean;
-  playbackRate: number;
-  playbackMode: PlaybackMode;
-  playbackModeLabel: string;
-}
-
-export interface ExternalLyricsRendererUiContext {
-  activeLyricIndex: number;
-  lyricTimeOffset: number;
-  fontSize: number;
-  lyricColor: string | null;
-  useThemeLyricColor: boolean;
-  lyricHighlightColor?: string;
-  lyricGlowColor?: string;
-  isLoading: boolean;
-  loadingText: string;
-  emptyMessage: string;
-  locale: string;
-}
-
-export type ExternalLyricsRendererHostMessage =
-  | { type: 'init'; protocolVersion: 2 }
-  | { type: 'track'; trackKey: string; activeTrack: ExternalLyricsRendererTrack | null }
-  | { type: 'lyrics'; trackKey: string; lines: LyricLine[] }
-  | { type: 'queue'; queueTracks: ExternalLyricsRendererTrack[] }
-  | { type: 'background'; background: LyricsRendererBackgroundContext }
-  | { type: 'config'; config: PluginConfig }
-  | { type: 'playback'; playback: ExternalLyricsRendererPlaybackContext }
-  | { type: 'lyrics-ui'; lyricsUi: ExternalLyricsRendererUiContext };
-
 export interface LyricsRendererPlugin {
   id: string;
   name: string;
@@ -192,6 +137,19 @@ export interface LyricsRendererPlugin {
   description: string;
   component: Component;
   ownsSurface?: boolean;
+  defaultBackgroundConfigKey?: string;
+  expandedSettings?: boolean;
+  coverThumbnail?: boolean;
+  thumbnailAccent?: string;
+  animationFields?: readonly string[];
+  imageSettings?: { packageId: string; styleKey: string; controls: import('../../packages/plugin-contracts/src/lyrics-style').LyricsImageControl[] };
   configSchema?: PluginConfigSchema | null;
   defaultConfig?: PluginConfig;
+  previewComponent?: Component;
+  animationSettingsComponent?: Component;
+  thumbnailUrl?: string;
+  packageConfig?: {
+    read: () => Promise<PluginConfig>;
+    write: (config: PluginConfig) => Promise<PluginConfig>;
+  };
 }

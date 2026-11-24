@@ -1,47 +1,56 @@
-use crate::api_response::ApiResponse;
-use crate::models::{Track, TrackLyricVariant, TrackLyrics};
+use crate::models::{Track};
 use rodio::cpal::traits::{DeviceTrait, HostTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    fs,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager};
 
-mod cache;
+pub(crate) mod cache;
 pub(crate) mod cache_settings;
-pub(crate) mod karaoke_source;
 mod queue;
-pub(crate) mod plugin_queue;
 mod recent_playback;
 mod resume;
+pub(crate) mod restore;
+pub(crate) mod transport;
+pub(crate) mod control;
+pub(crate) mod diagnostics;
+mod provider;
+mod transition;
+pub(crate) mod public;
+pub(crate) use provider::check_origin as check_provider_origin;
+pub(crate) mod files;
+pub(crate) mod queue_commands;
 pub(crate) mod session;
 
 use crate::workers::audio::OnlineAudioCacheIdentity;
 use cache::*;
 pub(crate) use cache::{mono_cache_dir, online_audio_cache_dir};
 use queue::*;
+pub(crate) use queue::{QueueTrack,QueueSnapshot};
 
 const PLAYER_AUDIO_FRAME_POLL_INTERVAL: Duration = Duration::from_millis(33);
 const PLAYER_STATE_EMIT_EVERY_AUDIO_FRAME_TICKS: u64 = 8;
 
 pub(crate) struct PlayerState {
     inner: Arc<Mutex<PlayerBackend>>,
+    watcher_sequence: std::sync::atomic::AtomicU64,
     cache_dir: Arc<Mutex<PathBuf>>,
     default_cache_dir: PathBuf,
 }
 
 impl PlayerState {
     pub(crate) fn new(cache_dir: PathBuf) -> Self {
-        let _ = fs::create_dir_all(&cache_dir);
+        let _ = crate::plugin_host::storage_files::local::create_dir_all(&cache_dir);
         let default_cache_dir = cache_dir.clone();
 
         let state = Self {
             inner: Arc::new(Mutex::new(PlayerBackend::default())),
+            watcher_sequence: std::sync::atomic::AtomicU64::new(0),
             cache_dir: Arc::new(Mutex::new(cache_dir)),
             default_cache_dir,
         };
@@ -54,6 +63,16 @@ impl PlayerState {
             .lock()
             .map(|path| path.clone())
             .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn default_cache_dir(&self) -> &Path {
+        &self.default_cache_dir
+    }
+
+    pub(crate) fn cache_dir_is_current(&self, expected: &Path) -> bool {
+        // Settings may hold this lock while waiting for the audio pipe. Cache
+        // clearing already owns the pipe and must abort instead of waiting.
+        self.cache_dir.try_lock().is_ok_and(|path| path.as_path()==expected)
     }
 
     pub(crate) fn publish_track_cover_change(
@@ -78,8 +97,7 @@ impl PlayerState {
                             == normalized_path
                         {
                             track.artwork = artwork.as_ref().map(|value| {
-                                let separator = if value.contains('?') { '&' } else { '?' };
-                                format!("{value}{separator}monoCoverVersion={cover_version}")
+                                crate::covers::display::versioned(value, cover_version)
                             });
                             updated = true;
                         }
@@ -103,7 +121,7 @@ impl PlayerState {
             associated_artwork,
             cover_version,
         };
-        if let Err(error) = app.emit("player://cover-changed", event) {
+        if let Err(error) = crate::plugin_host::service_events::emit(&app,"coverChanged", event) {
             eprintln!("[player://cover-changed] emit failed: {error}");
         }
     }
@@ -114,7 +132,9 @@ impl PlayerState {
 struct PlayerCoverChangedEvent {
     id: i64,
     path: String,
+    #[serde(serialize_with = "crate::covers::display::serialize")]
     artwork: Option<String>,
+    #[serde(serialize_with = "crate::covers::display::serialize")]
     associated_artwork: Option<String>,
     cover_version: u64,
 }
@@ -123,7 +143,6 @@ struct PlayerCoverChangedEvent {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PlayerSnapshot {
     #[serde(default)]
-    pub(crate) is_karaoke: bool,
     pub(crate) current_path: Option<String>,
     pub(crate) position: f64,
     pub(crate) is_playing: bool,
@@ -157,16 +176,6 @@ pub(crate) struct AudioOutputDevice {
     id: String,
     name: String,
     is_default: bool,
-}
-
-#[tauri::command]
-pub(crate) fn player_system_temp_cache_dir() -> ApiResponse<String> {
-    ApiResponse::success(system_temp_cache_dir().to_string_lossy().to_string())
-}
-
-#[tauri::command]
-pub(crate) fn player_default_cache_dir(state: State<'_, PlayerState>) -> ApiResponse<String> {
-    ApiResponse::success(state.default_cache_dir.to_string_lossy().to_string())
 }
 
 fn normalize_cache_dir_path(path: &str) -> String {
@@ -210,253 +219,19 @@ fn ensure_current_playback_generation(
     Ok(())
 }
 
-fn queue_track_plugin_value(track: &QueueTrack) -> Value {
-    json!({
-        "id": track.id,
-        "sourceId": track.source_id.as_deref().unwrap_or(""),
-        "providerId": track.source_provider_id.as_deref().unwrap_or(""),
-        "sourceProviderId": track.source_provider_id.as_deref().unwrap_or(""),
-        "providerName": track.source_name.as_deref().unwrap_or(""),
-        "sourceName": track.source_name.as_deref().unwrap_or(""),
-        "title": track.title,
-        "artist": track.artist.as_deref().unwrap_or(""),
-        "album": track.album.as_deref().unwrap_or(""),
-        "duration": track.duration,
-        "artwork": track.artwork,
-        "sourceRaw": track.source_raw,
-    })
-}
-
-fn read_quality_fallback(app: &AppHandle) -> String {
-    crate::store::read_value(app, "mono-player-settings")
-        .ok()
-        .flatten()
-        .and_then(|settings| {
-            settings
-                .get("qualityFallback")
-                .and_then(Value::as_str)
-                .map(str::to_string)
-        })
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "lower".to_string())
-}
-
 fn read_playback_failure_action(app: &AppHandle) -> String {
-    crate::store::read_value(app, "mono-player-settings")
-        .ok()
-        .flatten()
-        .and_then(|settings| {
-            settings
-                .get("onlinePlaybackFailureAction")
-                .and_then(Value::as_str)
-                .map(str::to_string)
-        })
-        .filter(|value| matches!(value.trim(), "next" | "pause"))
-        .unwrap_or_else(|| "pause".to_string())
-}
-
-fn plugin_cover_cache_key(provider_id: &str, track_id: &str) -> String {
-    let input = format!("{}\0{}", provider_id.trim(), track_id.trim());
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in input.as_bytes() {
-        hash ^= *byte as u64;
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    format!("{hash:016x}")
-}
-
-fn plugin_cover_cache_path(
-    cache_root: &std::path::Path,
-    provider_id: &str,
-    track_id: &str,
-) -> PathBuf {
-    mono_cache_dir(cache_root)
-        .join("plugin-covers")
-        .join(format!(
-            "{}.txt",
-            plugin_cover_cache_key(provider_id, track_id)
-        ))
-}
-
-fn plugin_lyrics_cache_path(
-    cache_root: &std::path::Path,
-    provider_id: &str,
-    track_id: &str,
-) -> PathBuf {
-    mono_cache_dir(cache_root)
-        .join("plugin-lyrics")
-        .join(format!(
-            "{}.json",
-            plugin_cover_cache_key(provider_id, track_id)
-        ))
-}
-
-fn read_cached_plugin_cover(app: &AppHandle, provider_id: &str, track_id: &str) -> Option<String> {
-    if provider_id.trim().is_empty() || track_id.trim().is_empty() {
-        return None;
-    }
-    let cache_root = app.state::<PlayerState>().cache_dir().ok()?;
-    let cache_path = plugin_cover_cache_path(&cache_root, provider_id, track_id);
-    fs::read_to_string(cache_path)
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-}
-
-fn write_cached_plugin_cover(app: &AppHandle, provider_id: &str, track_id: &str, artwork: &str) {
-    if provider_id.trim().is_empty() || track_id.trim().is_empty() {
-        return;
-    }
-    let artwork = artwork.trim();
-    if artwork.is_empty() {
-        return;
-    }
-    let Ok(cache_root) = app.state::<PlayerState>().cache_dir() else {
-        return;
-    };
-    let cache_path = plugin_cover_cache_path(&cache_root, provider_id, track_id);
-    if let Some(parent) = cache_path.parent() {
-        if let Err(error) = fs::create_dir_all(parent) {
-            eprintln!("[plugin-cover-cache] create cache dir failed: {error}");
-            return;
-        }
-    }
-    if let Err(error) = fs::write(cache_path, artwork) {
-        eprintln!("[plugin-cover-cache] write cover cache failed: {error}");
-    }
-}
-
-pub(crate) fn read_cached_plugin_lyrics_metadata(
-    app: &AppHandle,
-    provider_id: &str,
-    track_id: &str,
-) -> Option<crate::plugins::PluginLyricsMetadata> {
-    if provider_id.trim().is_empty() || track_id.trim().is_empty() {
-        return None;
-    }
-    let cache_root = app.state::<PlayerState>().cache_dir().ok()?;
-    let cache_path = plugin_lyrics_cache_path(&cache_root, provider_id, track_id);
-    fs::read_to_string(cache_path)
-        .ok()
-        .and_then(|value| serde_json::from_str::<crate::plugins::PluginLyricsMetadata>(&value).ok())
-        .filter(|lyrics| !lyrics.lyrics.is_empty())
-}
-
-pub(crate) fn write_cached_plugin_lyrics_metadata(
-    app: &AppHandle,
-    provider_id: &str,
-    track_id: &str,
-    lyrics: &crate::plugins::PluginLyricsMetadata,
-) {
-    if provider_id.trim().is_empty() || track_id.trim().is_empty() || lyrics.lyrics.is_empty() {
-        return;
-    }
-    let Ok(cache_root) = app.state::<PlayerState>().cache_dir() else {
-        return;
-    };
-    let cache_path = plugin_lyrics_cache_path(&cache_root, provider_id, track_id);
-    if let Some(parent) = cache_path.parent() {
-        if let Err(error) = fs::create_dir_all(parent) {
-            eprintln!("[plugin-lyrics-cache] create cache dir failed: {error}");
-            return;
-        }
-    }
-    let Ok(content) = serde_json::to_string(lyrics) else {
-        return;
-    };
-    if let Err(error) = fs::write(cache_path, content) {
-        eprintln!("[plugin-lyrics-cache] write lyrics cache failed: {error}");
-    }
-}
-
-#[tauri::command]
-pub(crate) fn player_clear_cache(
-    state: State<'_, PlayerState>,
-) -> ApiResponse<CacheCleanupSnapshot> {
-    ApiResponse::from_result((|| {
-        let cache_dir = state.cache_dir()?;
-        let active_paths = active_cache_paths();
-        Ok(clear_cache_files(&cache_dir, &active_paths))
-    })())
-}
-
-#[tauri::command]
-pub(crate) fn player_cache_status(
-    state: State<'_, PlayerState>,
-) -> ApiResponse<CacheStatusSnapshot> {
-    ApiResponse::from_result((|| {
-        let cache_dir = state.cache_dir()?;
-        let active_paths = active_cache_paths();
-        Ok(cache_status(&cache_dir, &active_paths))
-    })())
-}
-
-#[tauri::command]
-pub(crate) async fn player_start_queue(
-    state: State<'_, PlayerState>,
-    app: AppHandle,
-    tracks: Vec<QueueTrack>,
-    requested_source: Option<String>,
-    playback_mode: String,
-    seamless_playback: bool,
-    crossfade_playback: bool,
-    crossfade_duration_ms: u64,
-    start_position: f64,
-) -> Result<ApiResponse<QueueSnapshot>, String> {
-    let state = Arc::clone(&state.inner);
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let (source, queue_index, generation) = {
-            let mut backend = state.lock().map_err(|err| err.to_string())?;
-            set_queue_backend(
-                &mut backend,
-                tracks,
-                None,
-                playback_mode,
-                seamless_playback,
-                crossfade_playback,
-                crossfade_duration_ms,
-            );
-            let Some((source, queue_index)) =
-                initial_queue_source(&mut backend, requested_source.as_deref())
-            else {
-                return Err("No playable queue source.".to_string());
-            };
-            backend.queue_index = Some(queue_index);
-            let generation = next_playback_generation(&mut backend);
-            (source, queue_index, generation)
-        };
-        let _ = app
-            .state::<crate::workers::audio::AudioWorkerState>()
-            .stop(false);
-
-        let snapshot = play_queue_source_at_position(
-            &state,
-            &app,
-            source,
-            Some(queue_index),
-            start_position,
-            false,
-            None,
-            Some(generation),
-            None,
-        )?;
-        emit_queue_snapshot(&app, "start_queue", &snapshot);
-        Ok(snapshot)
-    })
-    .await
-    .map_err(|err| err.to_string())
-    .and_then(|result| result);
-    Ok(ApiResponse::from_result(result))
+    crate::plugin_host::playback_behavior_service::read(app).ok().and_then(|value|value["onlinePlaybackFailureAction"].as_str().map(str::to_owned)).unwrap_or_else(||"pause".into())
 }
 
 struct ResolvedPlaybackSource {
     source: String,
     cache_identity: Option<OnlineAudioCacheIdentity>,
+    provider_asset: Option<crate::plugin_host::remote::media_cache::Asset>,
+    provider_origin: Option<crate::models::plugin_host::music_provider::SourceIdentity>,
 }
-
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct PlaybackAdvancedEvent {
+pub(crate) struct PlaybackAdvancedEvent {
     source: String,
     track: Option<QueueTrack>,
     position: f64,
@@ -469,6 +244,10 @@ fn emit_playback_advanced(app: &AppHandle, event: PlaybackAdvancedEvent) {
         backend.session_initialized = true;
     }
     session::save_logged(app);
+    publish_playback_advanced(app, &event);
+}
+
+fn publish_playback_advanced(app: &AppHandle, event: &PlaybackAdvancedEvent) {
     let tray_title = event
         .track
         .as_ref()
@@ -485,7 +264,7 @@ fn emit_playback_advanced(app: &AppHandle, event: PlaybackAdvancedEvent) {
         })
         .unwrap_or_default();
     crate::tray::update_tray_now_playing_in_background(app, tray_title);
-    let _ = app.emit("player://advanced", &event);
+    let _ = crate::plugin_host::service_events::emit(&app,"advanced", event);
 }
 
 fn emit_queue_snapshot(app: &AppHandle, reason: &str, snapshot: &QueueSnapshot) {
@@ -493,281 +272,10 @@ fn emit_queue_snapshot(app: &AppHandle, reason: &str, snapshot: &QueueSnapshot) 
         if reason != "cover_changed" { backend.session_initialized = true; }
     }
     session::save_logged(app);
-    match app.emit("player://queue", snapshot) {
+    match crate::plugin_host::service_events::emit(&app,"queue", snapshot) {
         Ok(()) => eprintln!("[player://queue] emit reason={reason}"),
         Err(error) => eprintln!("[player://queue] emit failed reason={reason} error={error}"),
     }
-}
-
-#[tauri::command]
-pub(crate) fn player_restore_queue(
-    state: State<'_, PlayerState>,
-    app: AppHandle,
-    tracks: Vec<QueueTrack>,
-    current_source: Option<String>,
-    current_time: f64,
-    playback_mode: String,
-    seamless_playback: bool,
-    crossfade_playback: bool,
-    crossfade_duration_ms: u64,
-) -> ApiResponse<QueueSnapshot> {
-    ApiResponse::from_result((|| {
-        let (snapshot, restored_source, restored_index) = {
-            let mut backend = state.inner.lock().map_err(|err| err.to_string())?;
-            set_queue_backend(
-                &mut backend,
-                tracks,
-                current_source.as_deref(),
-                playback_mode,
-                seamless_playback,
-                crossfade_playback,
-                crossfade_duration_ms,
-            );
-            let restored = initial_queue_source(&mut backend, current_source.as_deref());
-            if let Some((source, queue_index)) = &restored {
-                backend.current_source = Some(source.clone());
-                backend.queue_index = Some(*queue_index);
-            } else {
-                backend.current_source = None;
-                backend.queue_index = None;
-            }
-            (
-                queue_snapshot_from_backend(&mut backend),
-                restored.as_ref().map(|(source, _)| source.clone()),
-                restored.map(|(_, queue_index)| queue_index),
-            )
-        };
-
-        if let Some(source) = restored_source {
-            let is_online = is_plugin_queue_source(&source) || is_rust_playable_url(&source);
-            let track = playback_advanced_track(
-                &state.inner,
-                &app,
-                &source,
-                restored_index,
-                is_online,
-                None,
-            )?;
-            let advanced_event = PlaybackAdvancedEvent {
-                source,
-                track,
-                position: current_time.max(0.0),
-            };
-            emit_playback_advanced(&app, advanced_event);
-        }
-        emit_queue_snapshot(&app, "restore_queue", &snapshot);
-        Ok(snapshot)
-    })())
-}
-
-#[tauri::command]
-pub(crate) fn player_set_playback_mode(
-    app: AppHandle,
-    state: State<'_, PlayerState>,
-    playback_mode: String,
-) -> ApiResponse<()> {
-    ApiResponse::from_empty_result((|| {
-        let mut backend = state.inner.lock().map_err(|err| err.to_string())?;
-        set_playback_mode_backend(&mut backend, playback_mode);
-        drop(backend);
-        session::save(&app)?;
-        let snapshot = queue_snapshot(&state.inner)?;
-        emit_queue_snapshot(&app, "playback_mode", &snapshot);
-        Ok(())
-    })())
-}
-
-#[tauri::command]
-pub(crate) async fn player_next(
-    state: State<'_, PlayerState>,
-    app: AppHandle,
-) -> Result<ApiResponse<QueueSnapshot>, String> {
-    let state = Arc::clone(&state.inner);
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let (source, next_index, generation) = {
-            let mut backend = state.lock().map_err(|err| err.to_string())?;
-            let (source, next_index) = next_queue_source_from_backend(&mut backend)
-                .ok_or_else(|| "No next queue source.".to_string())?;
-            let generation = next_playback_generation(&mut backend);
-            (source, next_index, generation)
-        };
-        let _ = app
-            .state::<crate::workers::audio::AudioWorkerState>()
-            .stop(false);
-        play_queue_source(&state, &app, source, Some(next_index), Some(generation))
-    })
-    .await
-    .map_err(|err| err.to_string())
-    .and_then(|result| result);
-    Ok(ApiResponse::from_result(result))
-}
-
-#[tauri::command]
-pub(crate) async fn player_previous(
-    state: State<'_, PlayerState>,
-    app: AppHandle,
-) -> Result<ApiResponse<QueueSnapshot>, String> {
-    let state = Arc::clone(&state.inner);
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let (source, previous_index) = previous_queue_source(&state)?
-            .ok_or_else(|| "No previous queue source.".to_string())?;
-        let generation = {
-            let mut backend = state.lock().map_err(|err| err.to_string())?;
-            next_playback_generation(&mut backend)
-        };
-        let _ = app
-            .state::<crate::workers::audio::AudioWorkerState>()
-            .stop(false);
-        play_queue_source(&state, &app, source, Some(previous_index), Some(generation))
-    })
-    .await
-    .map_err(|err| err.to_string())
-    .and_then(|result| result);
-    Ok(ApiResponse::from_result(result))
-}
-
-#[tauri::command]
-pub(crate) async fn player_change_queue_track_quality(
-    state: State<'_, PlayerState>,
-    app: AppHandle,
-    quality: String,
-    start_position: f64,
-    provider_id: Option<String>,
-    source_id: Option<String>,
-    track: Option<QueueTrack>,
-) -> Result<ApiResponse<QueueSnapshot>, String> {
-    let state = Arc::clone(&state.inner);
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let quality = quality.trim().to_string();
-        if quality.is_empty() {
-            return Err("Playback quality is required.".to_string());
-        }
-
-        let (source, queue_index, generation) = {
-            let mut backend = state.lock().map_err(|err| err.to_string())?;
-            let explicit_source = provider_id.as_deref().zip(source_id.as_deref()).and_then(
-                |(provider_id, source_id)| {
-                    plugin_queue_source_for_identity(&backend, provider_id, source_id)
-                },
-            );
-            let track_source = track
-                .clone()
-                .and_then(|track| ensure_plugin_queue_track_for_backend(&mut backend, track));
-            let (queue_source, queue_index) = current_plugin_queue_source_for_backend(&backend)
-                .or(explicit_source)
-                .or(track_source)
-                .ok_or_else(|| "Current queue track is not an online track.".to_string())?;
-            let generation = next_playback_generation(&mut backend);
-            (queue_source, queue_index, generation)
-        };
-
-        play_queue_source_at_position(
-            &state,
-            &app,
-            source,
-            queue_index,
-            start_position,
-            false,
-            None,
-            Some(generation),
-            Some(quality),
-        )
-    })
-    .await
-    .map_err(|err| err.to_string())
-    .and_then(|result| result);
-    Ok(ApiResponse::from_result(result))
-}
-
-#[tauri::command]
-pub(crate) fn player_queue_insert_next(
-    state: State<'_, PlayerState>,
-    app: AppHandle,
-    track: QueueTrack,
-) -> ApiResponse<QueueSnapshot> {
-    ApiResponse::from_result((|| {
-        let track = normalize_queue_track(track)
-            .ok_or_else(|| "Queue track is not playable.".to_string())?;
-        let source_key = queue_track_source_key(&track);
-        let mut backend = state.inner.lock().map_err(|err| err.to_string())?;
-        backend
-            .queue_tracks
-            .retain(|item| queue_track_source_key(item) != source_key);
-        backend.queue_sources.retain(|item| item != &source_key);
-        let insert_index = backend
-            .queue_index
-            .map(|index| index.saturating_add(1).min(backend.queue_sources.len()))
-            .unwrap_or(0);
-        let track_insert_index = backend
-            .queue_tracks
-            .iter()
-            .position(|item| {
-                backend.queue_sources.get(insert_index) == Some(&queue_track_source_key(item))
-            })
-            .unwrap_or_else(|| insert_index.min(backend.queue_tracks.len()));
-        backend.queue_tracks.insert(track_insert_index, track);
-        backend
-            .queue_sources
-            .insert(insert_index, source_key.clone());
-        backend.queued_next_source = Some(source_key);
-        refresh_queue_index(&mut backend);
-        let snapshot = queue_snapshot_from_backend(&mut backend);
-        drop(backend);
-        emit_queue_snapshot(&app, "insert_next", &snapshot);
-        Ok(snapshot)
-    })())
-}
-
-#[tauri::command]
-pub(crate) fn player_queue_append(
-    state: State<'_, PlayerState>,
-    app: AppHandle,
-    track: QueueTrack,
-) -> ApiResponse<QueueSnapshot> {
-    ApiResponse::from_result((|| {
-        let track = normalize_queue_track(track)
-            .ok_or_else(|| "Queue track is not playable.".to_string())?;
-        let source_key = queue_track_source_key(&track);
-        let mut backend = state.inner.lock().map_err(|err| err.to_string())?;
-        backend
-            .queue_tracks
-            .retain(|item| queue_track_source_key(item) != source_key);
-        backend.queue_sources.retain(|item| item != &source_key);
-        backend.queue_tracks.push(track);
-        backend.queue_sources.push(source_key);
-        refresh_queue_index(&mut backend);
-        let snapshot = queue_snapshot_from_backend(&mut backend);
-        drop(backend);
-        emit_queue_snapshot(&app, "append", &snapshot);
-        Ok(snapshot)
-    })())
-}
-
-#[tauri::command]
-pub(crate) fn player_queue_remove(
-    state: State<'_, PlayerState>,
-    app: AppHandle,
-    source: String,
-) -> ApiResponse<QueueSnapshot> {
-    ApiResponse::from_result((|| {
-        let source = normalize_queue_source(&source)
-            .ok_or_else(|| "Queue source is not playable.".to_string())?;
-        let mut backend = state.inner.lock().map_err(|err| err.to_string())?;
-        let source_key =
-            queue_source_key_for_source(&backend.queue_tracks, &source).unwrap_or(source);
-        backend
-            .queue_tracks
-            .retain(|item| queue_track_source_key(item) != source_key);
-        backend.queue_sources.retain(|item| item != &source_key);
-        if backend.queued_next_source.as_deref() == Some(source_key.as_str()) {
-            backend.queued_next_source = None;
-        }
-        refresh_queue_index(&mut backend);
-        let snapshot = queue_snapshot_from_backend(&mut backend);
-        drop(backend);
-        emit_queue_snapshot(&app, "remove", &snapshot);
-        Ok(snapshot)
-    })())
 }
 
 pub(crate) fn remove_library_queue_sources(
@@ -815,6 +323,7 @@ pub(crate) fn remove_library_queue_sources(
             backend.queued_next_source = None;
         }
         refresh_queue_index(&mut backend);
+        backend.queue_revision = backend.queue_revision.wrapping_add(1);
         removed_current_source
     };
 
@@ -824,13 +333,6 @@ pub(crate) fn remove_library_queue_sources(
     let snapshot = queue_snapshot(&state.inner)?;
     emit_queue_snapshot(app, "library_remove", &snapshot);
     Ok(snapshot)
-}
-
-#[tauri::command]
-pub(crate) fn player_output_devices(
-    audio_worker: State<'_, crate::workers::audio::AudioWorkerState>,
-) -> ApiResponse<Vec<AudioOutputDevice>> {
-    ApiResponse::from_result(audio_worker.list_output_devices())
 }
 
 pub(crate) fn list_output_devices_backend() -> Result<Vec<AudioOutputDevice>, String> {
@@ -855,82 +357,7 @@ pub(crate) fn list_output_devices_backend() -> Result<Vec<AudioOutputDevice>, St
     Ok(output_devices)
 }
 
-#[tauri::command]
-pub(crate) fn player_set_output_device(
-    _state: State<'_, PlayerState>,
-    audio_worker: State<'_, crate::workers::audio::AudioWorkerState>,
-    _app: AppHandle,
-    device_id: Option<String>,
-) -> ApiResponse<()> {
-    ApiResponse::from_empty_result(audio_worker.set_output_device(device_id))
-}
-
-#[tauri::command]
-pub(crate) fn player_pause(
-    audio_worker: State<'_, crate::workers::audio::AudioWorkerState>,
-    fade: bool,
-) -> ApiResponse<()> {
-    ApiResponse::from_empty_result(audio_worker.pause(fade))
-}
-
-#[tauri::command]
-pub(crate) async fn player_resume(app: AppHandle) -> Result<ApiResponse<()>, String> {
-    let result = tauri::async_runtime::spawn_blocking(move || resume::resume(&app))
-        .await.map_err(|error| error.to_string())?;
-    Ok(ApiResponse::from_empty_result(result))
-}
-
-#[tauri::command]
-pub(crate) fn player_stop(
-    state: State<'_, PlayerState>,
-    audio_worker: State<'_, crate::workers::audio::AudioWorkerState>,
-    fade: bool,
-) -> ApiResponse<()> {
-    ApiResponse::from_empty_result((|| {
-        {
-            let mut backend = state.inner.lock().map_err(|err| err.to_string())?;
-            next_playback_generation(&mut backend);
-        }
-        audio_worker.stop(fade)?;
-        let mut backend = state.inner.lock().map_err(|err| err.to_string())?;
-        backend.current_source = None;
-        refresh_queue_index(&mut backend);
-        Ok(())
-    })())
-}
-
-#[tauri::command]
-pub(crate) fn player_seek(
-    app: AppHandle,
-    audio_worker: State<'_, crate::workers::audio::AudioWorkerState>,
-    seconds: f64,
-) -> ApiResponse<()> {
-    ApiResponse::from_empty_result((|| {
-        audio_worker.seek(seconds)?;
-        if let Ok(mut backend) = app.state::<PlayerState>().inner.lock() {
-            backend.session_position = seconds.max(0.0);
-        }
-        session::save(&app)
-    })())
-}
-
-#[tauri::command]
-pub(crate) fn player_set_volume(
-    audio_worker: State<'_, crate::workers::audio::AudioWorkerState>,
-    volume: f32,
-) -> ApiResponse<()> {
-    ApiResponse::from_empty_result(audio_worker.set_volume(volume))
-}
-
-#[tauri::command]
-pub(crate) fn player_set_speed(
-    audio_worker: State<'_, crate::workers::audio::AudioWorkerState>,
-    speed: f32,
-) -> ApiResponse<()> {
-    ApiResponse::from_empty_result(audio_worker.set_speed(speed))
-}
-
-pub(crate) fn mcp_player_state(app: &AppHandle) -> Result<PlayerSnapshot, String> {
+pub(crate) fn player_snapshot(app: &AppHandle) -> Result<PlayerSnapshot, String> {
     app.state::<crate::workers::audio::AudioWorkerState>()
         .state()
 }
@@ -942,7 +369,7 @@ pub(crate) fn current_track_labels(app: &AppHandle) -> Result<(String, String), 
     Ok(track.map(|track| (track.title, track.artist.unwrap_or_default())).unwrap_or_else(|| ("Mono Player".into(), String::new())))
 }
 
-pub(crate) fn mcp_queue_snapshot(app: &AppHandle) -> Result<QueueSnapshot, String> {
+pub(crate) fn read_queue_snapshot(app: &AppHandle) -> Result<QueueSnapshot, String> {
     let state = app.state::<PlayerState>();
     queue_snapshot(&state.inner)
 }
@@ -968,7 +395,7 @@ pub(crate) fn is_current_plugin_queue_track(
 
 fn model_track_to_queue_track(track: Track) -> QueueTrack {
     QueueTrack {
-        actual_quality: None,
+        quality: None,
         id: track.id,
         path: track.path,
         title: track.title,
@@ -984,63 +411,16 @@ fn model_track_to_queue_track(track: Track) -> QueueTrack {
     }
 }
 
-fn play_mcp_queue(
-    app: &AppHandle,
-    tracks: Vec<QueueTrack>,
-    requested_source: Option<String>,
-) -> Result<QueueSnapshot, String> {
-    let state = app.state::<PlayerState>();
-    let (source, queue_index, generation) = {
-        let mut backend = state.inner.lock().map_err(|err| err.to_string())?;
-        let (playback_mode, crossfade_playback, crossfade_duration_ms) =
-            queue_playback_options(&backend);
-        set_queue_backend(
-            &mut backend,
-            tracks,
-            None,
-            playback_mode,
-            false,
-            crossfade_playback,
-            crossfade_duration_ms,
-        );
-        let Some((source, queue_index)) =
-            initial_queue_source(&mut backend, requested_source.as_deref())
-        else {
-            return Err("No playable queue source.".to_string());
-        };
-        backend.queue_index = Some(queue_index);
-        let generation = next_playback_generation(&mut backend);
-        (source, queue_index, generation)
-    };
-
-    let _ = app
-        .state::<crate::workers::audio::AudioWorkerState>()
-        .stop(false);
-    let snapshot = play_queue_source(
-        &state.inner,
-        app,
-        source,
-        Some(queue_index),
-        Some(generation),
-    )?;
-    emit_queue_snapshot(app, "mcp_play_queue", &snapshot);
-    Ok(snapshot)
-}
-
-pub(crate) fn mcp_play_track(app: &AppHandle, track: Track) -> Result<QueueSnapshot, String> {
-    play_mcp_queue(app, vec![model_track_to_queue_track(track)], None)
-}
-
-pub(crate) fn mcp_pause(app: &AppHandle) -> Result<(), String> {
+pub(crate) fn pause_playback(app: &AppHandle) -> Result<(), String> {
     app.state::<crate::workers::audio::AudioWorkerState>()
         .pause(false)
 }
 
-pub(crate) fn mcp_resume(app: &AppHandle) -> Result<(), String> {
+pub(crate) fn resume_playback(app: &AppHandle) -> Result<(), String> {
     resume::resume(app)
 }
 
-pub(crate) fn mcp_stop(app: &AppHandle) -> Result<(), String> {
+pub(crate) fn stop_playback(app: &AppHandle) -> Result<(), String> {
     {
         let state = app.state::<PlayerState>();
         let mut backend = state.inner.lock().map_err(|err| err.to_string())?;
@@ -1055,7 +435,7 @@ pub(crate) fn mcp_stop(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn mcp_next(app: &AppHandle) -> Result<QueueSnapshot, String> {
+pub(crate) fn next_playback(app: &AppHandle) -> Result<QueueSnapshot, String> {
     let state = app.state::<PlayerState>();
     let (source, next_index, generation) = {
         let mut backend = state.inner.lock().map_err(|err| err.to_string())?;
@@ -1073,7 +453,7 @@ pub(crate) fn mcp_next(app: &AppHandle) -> Result<QueueSnapshot, String> {
     )
 }
 
-pub(crate) fn mcp_previous(app: &AppHandle) -> Result<QueueSnapshot, String> {
+pub(crate) fn previous_playback(app: &AppHandle) -> Result<QueueSnapshot, String> {
     let state = app.state::<PlayerState>();
     let (source, previous_index) = previous_queue_source(&state.inner)?
         .ok_or_else(|| "No previous queue source.".to_string())?;
@@ -1090,21 +470,10 @@ pub(crate) fn mcp_previous(app: &AppHandle) -> Result<QueueSnapshot, String> {
     )
 }
 
-pub(crate) fn mcp_seek(app: &AppHandle, seconds: f64) -> Result<(), String> {
-    app.state::<crate::workers::audio::AudioWorkerState>().seek(seconds)?;
-    if let Ok(mut backend) = app.state::<PlayerState>().inner.lock() {
-        backend.session_position = seconds.max(0.0);
-    }
-    session::save(app)
-}
-
-pub(crate) fn mcp_set_volume(app: &AppHandle, volume: f32) -> Result<(), String> {
-    app.state::<crate::workers::audio::AudioWorkerState>()
-        .set_volume(volume)
-}
-
 fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
+    let watcher=app.state::<PlayerState>().watcher_sequence.fetch_add(1,std::sync::atomic::Ordering::AcqRel).wrapping_add(1);
     thread::spawn(move || {
+        let mut automatic=transition::Automatic::default();
         let mut inactive_ticks = 0_u8;
         let mut state_ticks = 0_u64;
         let mut had_active_source = false;
@@ -1113,6 +482,7 @@ fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
         let mut last_audio_frame_sequence = 0_u64;
         let mut recent_playback = recent_playback::RecentPlaybackTracker::default();
         loop {
+            if app.state::<PlayerState>().watcher_sequence.load(std::sync::atomic::Ordering::Acquire)!=watcher{break;}
             if let Some(expected_generation) = generation {
                 let player_state = app.state::<PlayerState>();
                 if current_playback_generation(&player_state.inner).ok()
@@ -1122,6 +492,7 @@ fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
                 }
             }
 
+            if let Err(error)=automatic.validate(&app){eprintln!("[playback] next-source preparation cancelled: {error}");}
             let snapshot = {
                 let audio_worker = app.state::<crate::workers::audio::AudioWorkerState>();
                 match audio_worker.state() {
@@ -1129,6 +500,12 @@ fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
                     Err(_) => break,
                 }
             };
+
+            match automatic.tick(&app,&snapshot){
+                Ok(true)=>break,
+                Ok(false)=>{},
+                Err(error)=>eprintln!("[playback] next-source preparation failed: {error}"),
+            }
 
             if let Some(path) = recent_playback.observe(
                 snapshot.current_path.as_deref(), snapshot.is_playing,
@@ -1154,7 +531,7 @@ fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
             if let Some(audio_frame) = snapshot.audio_frame.as_ref() {
                 if audio_frame.sequence != last_audio_frame_sequence {
                     last_audio_frame_sequence = audio_frame.sequence;
-                    let _ = app.emit("player://audio-frame", audio_frame);
+                    let _ = crate::plugin_host::service_events::emit(&app,"audioFrame", audio_frame);
                 }
             }
             if state_ticks % PLAYER_STATE_EMIT_EVERY_AUDIO_FRAME_TICKS != 1 {
@@ -1163,7 +540,7 @@ fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
             }
             let mut state_snapshot = snapshot.clone();
             state_snapshot.audio_frame = None;
-            let _ = app.emit("player://state", &state_snapshot);
+            let _ = crate::plugin_host::service_events::emit(&app,"state", &state_snapshot);
 
             if let Some(error) = snapshot
                 .last_error
@@ -1223,7 +600,7 @@ fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
                         continue;
                     }
                     if !advance_worker_queue_after_end(&app).unwrap_or(false) {
-                        let _ = app.emit("player://ended", ());
+                        let _ = crate::plugin_host::service_events::emit(&app,"ended", ());
                     }
                     had_active_source = false;
                 }
@@ -1286,7 +663,7 @@ fn handle_worker_playback_failure(
     }
 
     stop_playback_and_emit_state(app)?;
-    let _ = app.emit("player://error", message.to_string());
+    let _ = crate::plugin_host::service_events::emit(&app,"error", message.to_string());
     Ok(false)
 }
 
@@ -1304,7 +681,7 @@ fn stop_playback_and_emit_state(app: &AppHandle) -> Result<(), String> {
 
     if let Ok(mut snapshot) = audio_worker.state() {
         snapshot.audio_frame = None;
-        let _ = app.emit("player://state", snapshot);
+        let _ = crate::plugin_host::service_events::emit(&app,"state", snapshot);
     }
     Ok(())
 }
@@ -1378,7 +755,7 @@ fn retry_current_queue_track_from_plugin(
 
 fn advance_worker_queue_after_end(app: &AppHandle) -> Result<bool, String> {
     if crate::sleep_timer::consume_finish_track_pending(app) {
-        let _ = mcp_stop(app);
+        let _ = stop_playback(app);
         return Ok(false);
     }
 
@@ -1445,10 +822,26 @@ fn resolve_queue_source_for_playback(
     generation: Option<u64>,
     preferred_quality: Option<String>,
 ) -> Result<ResolvedPlaybackSource, String> {
+    resolve_queue_source_authorized(state, app, source, queue_index, generation, preferred_quality, crate::plugin_host::requests::Deadline::after(Duration::from_secs(30)), false, &|| Ok(()))
+}
+
+fn resolve_queue_source_authorized(
+    state: &Arc<Mutex<PlayerBackend>>,
+    app: &AppHandle,
+    source: String,
+    queue_index: Option<usize>,
+    generation: Option<u64>,
+    preferred_quality: Option<String>,
+    deadline:crate::plugin_host::requests::Deadline,
+    restore_origin:bool,
+    check: &dyn Fn() -> Result<(), String>,
+) -> Result<ResolvedPlaybackSource, String> {
+    check()?;
     if !is_plugin_queue_source(&source) {
         return Ok(ResolvedPlaybackSource {
             source,
             cache_identity: None,
+            provider_asset:None,provider_origin:None,
         });
     }
 
@@ -1467,247 +860,10 @@ fn resolve_queue_source_for_playback(
         .clone()
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| "Plugin queue track is missing sourceProviderId.".to_string())?;
-    let cached_source = app
-        .state::<crate::workers::audio::AudioWorkerState>()
-        .completed_cache_for_track(
-            &provider_id,
-            track.source_id.as_deref().unwrap_or(""),
-            preferred_quality.as_deref(),
-        );
-    if let Some(cached_source) = cached_source {
-        {
-            let mut backend = state.lock().map_err(|e| e.to_string())?;
-            for item in &mut backend.queue_tracks {
-                if item.source_provider_id == track.source_provider_id && item.source_id == track.source_id {
-                    item.actual_quality = cached_source.identity.actual_quality.clone();
-                }
-            }
-        }
-        if let Some(track_id) = track
-            .source_id
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        {
-            if let Some(artwork) = read_cached_plugin_cover(app, &provider_id, track_id) {
-                apply_plugin_cover_to_queue_track(state, &track, artwork);
-            } else if let Some(artwork) =
-                resolve_and_cache_plugin_cover_for_queue_track(app, &provider_id, &track)
-            {
-                apply_plugin_cover_to_queue_track(state, &track, artwork);
-            }
-            if let Some(lyrics) = read_cached_plugin_lyrics_metadata(app, &provider_id, track_id) {
-                apply_plugin_lyrics_to_queue_track(
-                    state,
-                    &track,
-                    plugin_lyrics_to_track_lyrics(&track, lyrics),
-                );
-            }
-        }
-        eprintln!(
-            "[plugin-playback] cache hit args={}",
-            json!({
-                "providerId": cached_source.identity.provider_id.as_str(),
-                "trackId": cached_source.identity.track_id.as_str(),
-                "quality": cached_source.identity.quality.as_str(),
-                "path": cached_source.path.to_string_lossy(),
-            })
-        );
-        return Ok(ResolvedPlaybackSource {
-            source: cached_source.path.to_string_lossy().to_string(),
-            cache_identity: Some(cached_source.identity),
-        });
+    if provider::is_standard(&provider_id){
+        return provider::resolve(app,state,&track,&provider_id,preferred_quality.as_deref(),deadline,restore_origin,&||{check()?;ensure_current_playback_generation(state,generation)});
     }
-    let plugins = crate::plugins::read_playback_plugin(app, &provider_id)?;
-    let authorized_plugin = plugins.first().cloned().ok_or_else(|| "Playback provider is unavailable.".to_string())?;
-    let quality_fallback = read_quality_fallback(app);
-    let track_value = queue_track_plugin_value(&track);
-    ensure_current_playback_generation(state, generation)?;
-    let worker = app.state::<crate::workers::plugin::PluginWorkerState>();
-    let source_result = crate::plugins::resolve_plugin_playback_source_backend_when_ready(
-        &worker,
-        provider_id.clone(),
-        track_value,
-        preferred_quality,
-        quality_fallback,
-        false,
-        plugins,
-        || {
-            ensure_current_playback_generation(state, generation)?;
-            crate::plugins::verify_playback_plugin(app, &authorized_plugin)
-        },
-    )?;
-    if let Some(artwork) = source_result.artwork.as_deref() {
-        if let Some(track_id) = track
-            .source_id
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        {
-            write_cached_plugin_cover(app, &provider_id, track_id, artwork);
-        }
-    }
-    if let Some(lyrics) = source_result.lyrics.as_ref() {
-        if let Some(track_id) = track
-            .source_id
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        {
-            write_cached_plugin_lyrics_metadata(app, &provider_id, track_id, lyrics);
-        }
-    }
-    let resolved_source = source_result.url.clone();
-    crate::plugins::verify_playback_plugin(app, &authorized_plugin)?;
-    let mut cache_track_id = source_result.source_id.trim().to_string();
-    if cache_track_id.is_empty() {
-        cache_track_id = track.source_id.clone().unwrap_or_default();
-    }
-    let cache_identity = (!cache_track_id.trim().is_empty()).then(|| OnlineAudioCacheIdentity {
-        provider_id: source_result.source_provider_id.clone(),
-        track_id: cache_track_id,
-        quality: source_result.quality.clone(),
-        actual_quality: source_result.actual_quality.clone(),
-    });
-
-    ensure_current_playback_generation(state, generation)?;
-
-    {
-        let mut backend = state.lock().map_err(|err| err.to_string())?;
-        let track_key = queue_track_source_key(&track);
-        if let Some(queue_track) = backend
-            .queue_tracks
-            .iter_mut()
-            .find(|item| queue_track_source_key(item) == track_key)
-        {
-            apply_plugin_playback_source(queue_track, &source_result, &resolved_source);
-        }
-    }
-
-    Ok(ResolvedPlaybackSource {
-        source: resolved_source,
-        cache_identity,
-    })
-}
-
-fn resolve_and_cache_plugin_cover_for_queue_track(
-    app: &AppHandle,
-    provider_id: &str,
-    track: &QueueTrack,
-) -> Option<String> {
-    let track_id = track.source_id.as_deref()?.trim();
-    if provider_id.trim().is_empty() || track_id.is_empty() {
-        return None;
-    }
-    let plugins = crate::plugins::read_playback_plugin(app, provider_id).ok()?;
-    let worker = app.state::<crate::workers::plugin::PluginWorkerState>();
-    let artwork = crate::plugins::resolve_plugin_cover_metadata_backend(
-        &worker,
-        provider_id.to_string(),
-        queue_track_plugin_value(track),
-        plugins,
-    )
-    .ok()?;
-    write_cached_plugin_cover(app, provider_id, track_id, &artwork);
-    Some(artwork)
-}
-
-fn apply_plugin_cover_to_queue_track(
-    state: &Arc<Mutex<PlayerBackend>>,
-    track: &QueueTrack,
-    artwork: String,
-) {
-    if artwork.trim().is_empty() {
-        return;
-    }
-    let Ok(mut backend) = state.lock() else {
-        return;
-    };
-    let track_key = queue_track_source_key(track);
-    if let Some(queue_track) = backend
-        .queue_tracks
-        .iter_mut()
-        .find(|item| queue_track_source_key(item) == track_key)
-    {
-        queue_track.artwork = Some(artwork);
-    }
-}
-
-fn apply_plugin_lyrics_to_queue_track(
-    state: &Arc<Mutex<PlayerBackend>>,
-    track: &QueueTrack,
-    lyrics: TrackLyrics,
-) {
-    if lyrics.lyrics.is_empty() {
-        return;
-    }
-    let Ok(mut backend) = state.lock() else {
-        return;
-    };
-    let track_key = queue_track_source_key(track);
-    if let Some(queue_track) = backend
-        .queue_tracks
-        .iter_mut()
-        .find(|item| queue_track_source_key(item) == track_key)
-    {
-        queue_track.lyrics = Some(lyrics);
-    }
-}
-
-fn plugin_lyrics_to_track_lyrics(
-    track: &QueueTrack,
-    lyrics: crate::plugins::PluginLyricsMetadata,
-) -> TrackLyrics {
-    TrackLyrics {
-        provider_id: lyrics
-            .provider_id
-            .or_else(|| track.source_provider_id.clone()),
-        provider_name: lyrics.provider_name.or_else(|| track.source_name.clone()),
-        track_id: lyrics.track_id.or_else(|| track.source_id.clone()),
-        default_format: lyrics.default_format,
-        lyrics: lyrics
-            .lyrics
-            .into_iter()
-            .map(|variant| TrackLyricVariant {
-                format: variant.format,
-                content: variant.content,
-                source_url: variant.source_url,
-                quality: variant.quality,
-            })
-            .collect(),
-        track_raw: lyrics.track_raw.or_else(|| track.source_raw.clone()),
-    }
-}
-
-fn apply_plugin_playback_source(
-    queue_track: &mut QueueTrack,
-    source_result: &crate::plugins::PluginPlaybackSource,
-    resolved_source: &str,
-) {
-    queue_track.actual_quality = source_result.actual_quality.clone();
-    queue_track.path = resolved_source.to_string();
-    queue_track.title = if source_result.title.trim().is_empty() {
-        queue_track.title.clone()
-    } else {
-        source_result.title.clone()
-    };
-    queue_track.artist = (!source_result.artist.trim().is_empty())
-        .then_some(source_result.artist.clone())
-        .or(queue_track.artist.clone());
-    queue_track.album = (!source_result.album.trim().is_empty())
-        .then_some(source_result.album.clone())
-        .or(queue_track.album.clone());
-    queue_track.duration = source_result
-        .duration
-        .map(|duration| duration as f64)
-        .or(queue_track.duration);
-    queue_track.artwork = source_result
-        .artwork
-        .clone()
-        .or(queue_track.artwork.clone());
-    if let Some(lyrics) = source_result.lyrics.clone() {
-        queue_track.lyrics = Some(plugin_lyrics_to_track_lyrics(queue_track, lyrics));
-    }
+    Err("Unsupported music source".into())
 }
 
 fn play_queue_source(
@@ -1717,7 +873,10 @@ fn play_queue_source(
     queue_index: Option<usize>,
     generation: Option<u64>,
 ) -> Result<QueueSnapshot, String> {
-    let (fade, fade_duration_ms) = queue_crossfade_options(state)?;
+    let behavior=crate::plugin_host::playback_behavior_service::read(app).map_err(|error|error.message)?;
+    let crossfade=behavior["crossfadePlayback"].as_bool().unwrap_or(false);
+    let fade=crossfade || behavior["fadePlayback"].as_bool().unwrap_or(false);
+    let fade_duration_ms=Some(if crossfade {3000} else {700});
     play_queue_source_at_position(
         state,
         app,
@@ -1742,7 +901,6 @@ fn play_queue_source_at_position(
     generation: Option<u64>,
     preferred_quality: Option<String>,
 ) -> Result<QueueSnapshot, String> {
-    let requested_source = source.clone();
     match play_queue_source_raw(
         state,
         app,
@@ -1757,21 +915,7 @@ fn play_queue_source_at_position(
         Ok(snapshot) => Ok(snapshot),
         Err(error) if error == "Playback request was replaced." => queue_snapshot(state),
         Err(error) => {
-            if is_plugin_queue_source(&requested_source) {
-                if let Ok(snapshot) = play_queue_source_raw(
-                    state,
-                    app,
-                    requested_source,
-                    queue_index,
-                    position,
-                    fade,
-                    fade_duration_ms,
-                    generation,
-                    preferred_quality.clone(),
-                ) {
-                    return Ok(snapshot);
-                }
-            }
+            if error=="Audio command outcome is unknown"{return Err(error);}
             if let Some(snapshot) =
                 retry_current_queue_track_from_plugin(app, position, generation)?
             {
@@ -1862,6 +1006,7 @@ fn playback_advanced_track(
     }
 
     match crate::lyrics::read_local_lyrics_bundle_for_track(
+        app,
         &current_track.path,
         Some(&current_track.title),
         current_track.artist.as_deref(),
@@ -1919,6 +1064,7 @@ fn play_queue_source_raw(
             return Err(error);
         }
     };
+    if let Some(origin)=&resolved.provider_origin{provider::check_origin(app,origin)?;}
     let source = resolved.source;
     let cache_identity = resolved.cache_identity;
     let audio_worker = app.state::<crate::workers::audio::AudioWorkerState>();
@@ -1943,7 +1089,7 @@ fn play_queue_source_raw(
         }
     } else {
         let path = PathBuf::from(source.trim());
-        if !path.is_file() {
+        if !crate::plugin_host::storage_files::local::is_file(&path) {
             let error = "Audio file does not exist.".to_string();
             eprintln!(
                 "[playback] local file failed source={} elapsed_ms={} error={}",
@@ -1953,7 +1099,8 @@ fn play_queue_source_raw(
             );
             return Err(error);
         }
-        if let Err(error) = audio_worker.play_path(source.clone(), true, fade, fade_duration_ms) {
+        let result=if let Some(asset)=resolved.provider_asset{let origin=asset.receipt.source.clone();audio_worker.play_provider_media(app,asset,fade,fade_duration_ms,&||{ensure_current_playback_generation(state,generation)?;provider::check_origin(app,&origin)})}else{audio_worker.play_authorized_file(app,source.clone(), fade, fade_duration_ms)};
+        if let Err(error) = result {
             if let Some(identity) = &cache_identity {
                 audio_worker.remove_cached_track(identity);
             }

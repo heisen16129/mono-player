@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, type ComputedRef, typ
 import type { LyricLine } from '../types/music';
 
 export function useLyricsHighlight(options: {
+  enabled: ComputedRef<boolean>;
   currentTime: ComputedRef<number>;
   isPlaying: ComputedRef<boolean>;
   lines: Ref<LyricLine[]>;
@@ -10,6 +11,7 @@ export function useLyricsHighlight(options: {
   const smoothCurrentTime = ref(0);
   let lyricAnimationFrame = 0;
   let lastLyricFrameAt = 0;
+  let mounted = false;
 
   const syncedLyricTime = computed(() => smoothCurrentTime.value + options.lyricTimeOffset.value);
 
@@ -60,6 +62,10 @@ export function useLyricsHighlight(options: {
   }
 
   function tickLyricAnimation(now: number) {
+    if (!mounted || !options.enabled.value) {
+      lyricAnimationFrame = 0;
+      return;
+    }
     if (lastLyricFrameAt === 0) {
       lastLyricFrameAt = now;
     }
@@ -84,15 +90,29 @@ export function useLyricsHighlight(options: {
     { immediate: true },
   );
 
-  onMounted(() => {
-    lyricAnimationFrame = window.requestAnimationFrame(tickLyricAnimation);
-  });
-
-  onBeforeUnmount(() => {
+  function stopAnimation() {
     if (lyricAnimationFrame) {
       window.cancelAnimationFrame(lyricAnimationFrame);
       lyricAnimationFrame = 0;
     }
+    lastLyricFrameAt = 0;
+  }
+
+  function syncAnimation() {
+    stopAnimation();
+    smoothCurrentTime.value = options.currentTime.value;
+    if (mounted && options.enabled.value) {
+      lyricAnimationFrame = window.requestAnimationFrame(tickLyricAnimation);
+    }
+  }
+  watch(options.enabled, syncAnimation);
+  onMounted(() => {
+    mounted = true;
+    syncAnimation();
+  });
+  onBeforeUnmount(() => {
+    mounted = false;
+    stopAnimation();
   });
 
   return {

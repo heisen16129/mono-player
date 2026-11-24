@@ -1,4 +1,22 @@
 import type { Locale, Track, UserPlaylist } from './music';
+import type { ContextMenusService } from '../../packages/plugin-contracts/src/context-menus';
+
+export type AppContextMenusService = ContextMenusService<Track, UserPlaylist>;
+
+/** Business actions and live display conditions; open-menu state belongs to the plugin. */
+export interface AppContextMenuBindings {
+  playlist: { locale: () => Locale; listeners: PlaylistContextMenuListeners };
+  track: {
+    activePlaylistId: () => string | null;
+    canChangeCover: () => boolean;
+    canEditMetadata: () => boolean;
+    canRefreshDuration: () => boolean;
+    isDownloaded: (menu: TrackContextMenuModel) => boolean;
+    isFavorite: (menu: TrackContextMenuModel) => boolean;
+    locale: () => Locale;
+    listeners: TrackContextMenuListeners;
+  };
+}
 
 export interface PlaylistContextMenuModel {
   playlist: UserPlaylist;

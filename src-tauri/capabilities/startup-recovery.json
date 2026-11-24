@@ -1,0 +1,1 @@
+{"identifier":"startup-recovery","description":"Allow the main window to close when UI plugin startup fails","windows":["main"],"permissions":["core:window:allow-destroy"]}

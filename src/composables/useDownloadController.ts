@@ -1,12 +1,15 @@
+import {onScopeDispose,type Ref} from 'vue';
+import type {CoreDownloads} from '../../packages/plugin-contracts/src/downloads';
+import type {DownloadRequest} from '../../packages/plugin-contracts/src/downloads';
 import { useDownloadState } from './useDownloadState';
-import { downloadRecordAction, enqueueDownloadOnlineTrack, openDownloadedTrackInFolder, type DownloadOnlineTrackRequest, type DownloadQueueEvent } from '../services/downloads';
-import { isTauriRuntime } from '../services/music';
+import type {DownloadQueueEvent} from '../../packages/plugin-contracts/src/downloads';
 import { usePlayerStore } from '../stores/player';
 import type { DownloadItem, Track, TrackLyrics } from '../types/music';
-import { artistLabel } from '../utils/artist';
 import { getErrorMessage } from '../utils/error';
 
 interface UseDownloadControllerOptions {
+  downloads:Readonly<Ref<CoreDownloads | undefined>>;
+  downloadsService:()=>Promise<CoreDownloads>;
   closeContextMenus: () => void;
   showToast: (message: string, variant?: 'success' | 'error') => void;
 }
@@ -17,8 +20,10 @@ export interface DownloadTrackOptions {
   trackLyrics?: TrackLyrics | null;
 }
 
-export function useDownloadController({ closeContextMenus, showToast }: UseDownloadControllerOptions) {
+export function useDownloadController({ downloads, downloadsService, closeContextMenus, showToast }: UseDownloadControllerOptions) {
   const player = usePlayerStore();
+  let disposed=false;
+  onScopeDispose(()=>{disposed=true;});
   const {
     downloadItems,
     downloadedTrackKeys,
@@ -28,7 +33,7 @@ export function useDownloadController({ closeContextMenus, showToast }: UseDownl
     isTrackDownloadPending,
     loadDownloadItems,
     pendingDownloadTrackKeys,
-  } = useDownloadState();
+  } = useDownloadState(downloads,downloadsService);
 
   async function handleDownloadQueueEvent(event: DownloadQueueEvent) {
     const result = await applyDownloadQueueEvent(event);
@@ -40,39 +45,40 @@ export function useDownloadController({ closeContextMenus, showToast }: UseDownl
     }
   }
 
-  async function applyAction(item: DownloadItem, action: 'pause' | 'resume' | 'retry' | 'clear' | 'delete', label: string) {
-    try {
-      await downloadRecordAction(item.id, action);
-      await loadDownloadItems();
-      showToast(`${label}：${item.title}`, 'success');
-    } catch (error) {
-      showToast(`${label}失败：${getErrorMessage(error)}`);
-    }
-  }
-
-  const deleteDownloadedItem = (item: DownloadItem) => applyAction(item, 'delete', '已删除本地下载');
-  const clearDownloadedItemRecord = (item: DownloadItem) => applyAction(item, 'clear', '已清除下载记录');
+  const deleteDownloadedItem = (item: DownloadItem) => applyServiceAction(item, 'deleteFiles', '删除本地下载');
+  const clearDownloadedItemRecord = (item: DownloadItem) => applyServiceAction(item, 'clearRecord', '清除下载记录');
 
   async function openDownloadedItemFolder(item: DownloadItem) {
-    if (!isTauriRuntime()) return;
-
+    const expected=downloads.value;
+    let service:CoreDownloads | undefined;
     try {
-      await openDownloadedTrackInFolder({
-        filePath: item.filePath,
-        lyricsPath: item.lyricsPath,
-        downloadDir: player.settings.downloadDir,
-        title: item.title,
-        artist: artistLabel(item.artist, ''),
-      });
+      service=await downloadsService();
+      if(disposed || downloads.value!==service)return;
+      await service.reveal(item.id);
     } catch (error) {
+      if(disposed || downloads.value!==(service ?? expected))return;
       player.error = getErrorMessage(error);
       showToast(player.error);
     }
   }
 
-  const pauseDownloadItem = (item: DownloadItem) => applyAction(item, 'pause', '已暂停');
-  const retryDownloadItem = (item: DownloadItem) => applyAction(item, 'retry', '重试下载');
-  const resumeDownloadItem = (item: DownloadItem) => applyAction(item, 'resume', '继续下载');
+  async function applyServiceAction(item:DownloadItem,method:'pause'|'clearRecord'|'resume'|'retry'|'deleteFiles',label:string) {
+    const expected=downloads.value;
+    let service:CoreDownloads | undefined;
+    try {
+      service=await downloadsService();
+      if(disposed || downloads.value!==service)return;
+      await service[method](item.id);
+      if(disposed || downloads.value!==service)return;
+      await loadDownloadItems();
+      if(!disposed && downloads.value===service)showToast(`已${label}：${item.title}`,'success');
+    } catch(error) {
+      if(!disposed && downloads.value===(service ?? expected))showToast(`${label}失败：${getErrorMessage(error)}`);
+    }
+  }
+  const pauseDownloadItem = (item:DownloadItem) => applyServiceAction(item,'pause','暂停');
+  const retryDownloadItem = (item: DownloadItem) => applyServiceAction(item, 'retry', '重试下载');
+  const resumeDownloadItem = (item: DownloadItem) => applyServiceAction(item, 'resume', '继续下载');
 
   async function downloadTrack(track: Track, options: DownloadTrackOptions = {}) {
     closeContextMenus();
@@ -81,8 +87,12 @@ export function useDownloadController({ closeContextMenus, showToast }: UseDownl
       showToast(`已在下载列表中：${track.title}`);
       return;
     }
+    const expected=downloads.value;
+    let service:CoreDownloads|undefined;
     try {
-      const request: DownloadOnlineTrackRequest = {
+      service=await downloadsService();
+      if(disposed || downloads.value!==service)return;
+      const request: DownloadRequest = {
         downloadDir: player.settings.downloadDir,
         preferredQuality: options.preferredQuality ?? null,
         qualityFallback: player.settings.qualityFallback,
@@ -90,10 +100,13 @@ export function useDownloadController({ closeContextMenus, showToast }: UseDownl
         trackLyrics: options.trackLyrics ?? null,
         track,
       };
-      await enqueueDownloadOnlineTrack(request);
+      await service.enqueue(request);
+      if(disposed || downloads.value!==service)return;
       await loadDownloadItems();
+      if(disposed || downloads.value!==service)return;
       showToast(`已添加到下载队列：${track.title}`, 'success');
     } catch (error) {
+      if(disposed || downloads.value!==(service ?? expected))return;
       showToast(`${track.title} 下载失败：${getErrorMessage(error)}`);
     }
   }

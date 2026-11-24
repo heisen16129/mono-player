@@ -53,7 +53,19 @@ export function useActivePlaybackSeekActions({
   }
 
   async function seekToLyric(time: number) {
-    if (!player.currentSource && activeTrack.value?.path) {
+    const track = activeTrack.value;
+    if (!track?.path) return;
+    let loaded = false;
+    try {
+      const state = await player.requirePlayback().readState();
+      loaded = !!state.currentPath && (normalizePath(state.currentPath) === normalizePath(track.path)
+        || (!!player.currentTrack && isSameQueueSource(player.currentTrack, track) && state.isPlaying));
+    } catch (error) {
+      showToast(normalizePlaybackErrorMessage(error, '播放失败'));
+      return;
+    }
+    if (activeTrack.value !== track) return;
+    if (!loaded) {
       await playActiveTrack(time);
       return;
     }
@@ -67,3 +79,4 @@ export function useActivePlaybackSeekActions({
     seekToLyric,
   };
 }
+

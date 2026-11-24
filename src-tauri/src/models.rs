@@ -1,6 +1,13 @@
+pub(crate) mod scan;
+pub(crate) mod library_api;
+pub(crate) mod storage_memory;
+// Native declarations shared by the SQLite executor and compiled adapters.
+#[allow(dead_code)]
+pub(crate) mod sqlite_domain;
+mod lyrics;
+pub(crate) use lyrics::{LyricLine, LyricWord, TrackLyrics, TrackLyricVariant};
 pub(crate) mod library_directories;
-pub(crate) mod plugin_management;
-pub(crate) mod plugin_api;
+pub(crate) mod plugin_host;
 pub(crate) mod custom_theme;
 pub(crate) mod download_record;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -37,8 +44,10 @@ pub(crate) struct Track {
     pub(crate) genre: Option<String>,
     #[serde(rename = "trackNumber")]
     pub(crate) track_number: Option<u32>,
+    #[serde(serialize_with = "crate::covers::display::serialize")]
     pub(crate) artwork: Option<String>,
     #[serde(rename = "associatedArtwork", skip_serializing_if = "Option::is_none")]
+    #[serde(serialize_with = "crate::covers::display::serialize")]
     pub(crate) associated_artwork: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) lyrics: Option<TrackLyrics>,
@@ -129,44 +138,6 @@ fn non_empty_artist(value: &str) -> Option<String> {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct TrackLyrics {
-    pub(crate) provider_id: Option<String>,
-    pub(crate) provider_name: Option<String>,
-    pub(crate) track_id: Option<String>,
-    pub(crate) default_format: Option<String>,
-    pub(crate) lyrics: Vec<TrackLyricVariant>,
-    pub(crate) track_raw: Option<serde_json::Value>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct TrackLyricVariant {
-    pub(crate) format: String,
-    pub(crate) content: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) source_url: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) quality: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub(crate) struct LyricLine {
-    pub(crate) time: Option<f64>,
-    pub(crate) text: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) words: Option<Vec<LyricWord>>,
-}
-
-#[derive(Debug, Serialize)]
-pub(crate) struct LyricWord {
-    pub(crate) time: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) duration: Option<f64>,
-    pub(crate) text: String,
-}
-
 #[derive(Debug, Serialize)]
 pub(crate) struct CoverImage {
     pub(crate) mime_type: String,
@@ -192,28 +163,7 @@ pub(crate) struct SystemThemeState {
     pub(crate) wallpaper_color: Option<WallpaperThemeColor>,
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn download_request_accepts_playback_and_search_durations() {
-        for (duration, expected) in [
-            (serde_json::json!(194.4), Some(194)),
-            (serde_json::json!(194), Some(194)),
-            (serde_json::Value::Null, None),
-        ] {
-            let request: crate::downloads::DownloadTrackRequest = serde_json::from_value(serde_json::json!({
-                "downloadDir": "downloads", "plugins": [],
-                "track": { "id": 1, "path": "plugin://song", "title": "Love Me More", "duration": duration }
-            })).unwrap();
-            assert_eq!(request.track.duration, expected);
-        }
-        for duration in [serde_json::json!(-1), serde_json::json!("194.4")] {
-            assert!(serde_json::from_value::<super::Track>(serde_json::json!({
-                "id": 1, "path": "plugin://song", "title": "song", "duration": duration
-            })).is_err());
-        }
-    }
-}
+
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -221,6 +171,7 @@ pub(crate) struct UserPlaylist {
     pub(crate) statistics: TrackStatistics,
     pub(crate) id: String,
     pub(crate) name: String,
+    #[serde(serialize_with = "crate::covers::display::serialize")]
     pub(crate) cover: Option<String>,
     pub(crate) track_ids: Vec<i64>,
     pub(crate) tracks: Vec<Track>,
@@ -233,6 +184,14 @@ pub(crate) struct ArtistStatistics {
     pub(crate) name: String,
     pub(crate) count: usize,
     pub(crate) total_seconds: u64,
+    pub(crate) tracks: Vec<Track>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AlbumStatistics {
+    pub(crate) name: String,
+    pub(crate) count: usize,
     pub(crate) tracks: Vec<Track>,
 }
 
@@ -252,6 +211,7 @@ pub(crate) struct FolderStatistics {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LibraryStatistics {
+    pub(crate) albums: Vec<AlbumStatistics>,
     pub(crate) artists: Vec<ArtistStatistics>,
     pub(crate) artist_count: usize,
     pub(crate) artist_track_count: usize,

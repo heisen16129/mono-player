@@ -1,60 +1,29 @@
-import { ref } from 'vue';
-import type { Track, UserPlaylist } from '../types/music';
+import { computed, onScopeDispose, shallowRef, watch, type ShallowRef } from 'vue';
+import type { AppPlaylistDialogsService } from '../types/appDialogs';
 
-export function usePlaylistDialogs() {
-  const isPlaylistDialogOpen = ref(false);
-  const addToPlaylistTrack = ref<Track | null>(null);
-  const newPlaylistName = ref('');
-  const newPlaylistCover = ref<string | null>(null);
-  const editingPlaylistId = ref<string | null>(null);
-
-  function openCreatePlaylistDialog() {
-    editingPlaylistId.value = null;
-    newPlaylistName.value = '';
-    newPlaylistCover.value = null;
-    isPlaylistDialogOpen.value = true;
-  }
-
-  function openCreatePlaylistFromAddDialog() {
-    editingPlaylistId.value = null;
-    newPlaylistName.value = '';
-    newPlaylistCover.value = null;
-    isPlaylistDialogOpen.value = true;
-  }
-
-  function closeCreatePlaylistDialog() {
-    isPlaylistDialogOpen.value = false;
-    newPlaylistName.value = '';
-    newPlaylistCover.value = null;
-    editingPlaylistId.value = null;
-  }
-
-  function openAddToPlaylistDialog(track: Track) {
-    addToPlaylistTrack.value = track;
-  }
-
-  function closeAddToPlaylistDialog() {
-    addToPlaylistTrack.value = null;
-  }
-
-  function openRenamePlaylistDialog(playlist: UserPlaylist) {
-    editingPlaylistId.value = playlist.id;
-    newPlaylistName.value = playlist.name;
-    newPlaylistCover.value = playlist.cover ?? null;
-    isPlaylistDialogOpen.value = true;
-  }
-
+/** The dialog plugin owns the draft; this composable binds its live snapshot and actions. */
+export function usePlaylistDialogs(service: ShallowRef<AppPlaylistDialogsService | undefined>) {
+  const snapshot = shallowRef<ReturnType<AppPlaylistDialogsService['getSnapshot']>>();
+  let active = true;
+  const stop = watch(service, (current, _previous, cleanup) => {
+    snapshot.value = current?.getSnapshot();
+    if (current) cleanup(current.subscribe(() => { snapshot.value = current.getSnapshot(); }));
+  }, { immediate: true, flush: 'sync' });
+  onScopeDispose(() => { active = false; stop(); });
   return {
-    addToPlaylistTrack,
-    closeAddToPlaylistDialog,
-    closeCreatePlaylistDialog,
-    editingPlaylistId,
-    isPlaylistDialogOpen,
-    newPlaylistCover,
-    newPlaylistName,
-    openAddToPlaylistDialog,
-    openCreatePlaylistDialog,
-    openCreatePlaylistFromAddDialog,
-    openRenamePlaylistDialog,
+    addToPlaylistTrack: computed(() => snapshot.value?.addToPlaylistTrack ?? null),
+    editingPlaylistId: computed(() => snapshot.value?.editingPlaylistId ?? null),
+    isPlaylistDialogOpen: computed(() => snapshot.value?.isPlaylistDialogOpen ?? false),
+    playlistCoverCropImagePath: computed(() => snapshot.value?.playlistCoverCropImagePath ?? ''),
+    isSavingPlaylistCoverCrop: computed(() => snapshot.value?.isSavingPlaylistCoverCrop ?? false),
+    newPlaylistName: computed({ get: () => snapshot.value?.newPlaylistName ?? '', set: value => { if (active) service.value?.updateDraft({ newPlaylistName: value }); } }),
+    newPlaylistCover: computed({ get: () => snapshot.value?.newPlaylistCover ?? null, set: value => { if (active) service.value?.updateDraft({ newPlaylistCover: value }); } }),
+    openCreatePlaylistDialog() { if (active) service.value?.openCreate(); },
+    openCreatePlaylistFromAddDialog() { if (active) service.value?.openCreate(); },
+    closeCreatePlaylistDialog() { if (active) service.value?.closeCreate(); },
+    closePlaylistCoverCropDialog() { if (active) service.value?.closeCrop(); },
+    openAddToPlaylistDialog(...args: Parameters<AppPlaylistDialogsService['openAdd']>) { if (active) service.value?.openAdd(...args); },
+    closeAddToPlaylistDialog() { if (active) service.value?.closeAdd(); },
+    openRenamePlaylistDialog(...args: Parameters<AppPlaylistDialogsService['openRename']>) { if (active) service.value?.openRename(...args); },
   };
 }

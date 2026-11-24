@@ -1,0 +1,157 @@
+{
+  "serviceId": "mono.playback-behavior-service",
+  "version": "1.0.0",
+  "methods": {
+    "read": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "seamlessPlayback": {
+            "type": "boolean"
+          },
+          "fadePlayback": {
+            "type": "boolean"
+          },
+          "crossfadePlayback": {
+            "type": "boolean"
+          },
+          "qualityFallback": {
+            "type": "string",
+            "enum": [
+              "lower",
+              "higher",
+              "none"
+            ]
+          },
+          "onlinePlaybackFailureAction": {
+            "type": "string",
+            "enum": [
+              "pause",
+              "next"
+            ]
+          }
+        },
+        "required": [
+          "seamlessPlayback",
+          "fadePlayback",
+          "crossfadePlayback",
+          "qualityFallback",
+          "onlinePlaybackFailureAction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "update": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "seamlessPlayback": {
+            "type": "boolean"
+          },
+          "fadePlayback": {
+            "type": "boolean"
+          },
+          "crossfadePlayback": {
+            "type": "boolean"
+          },
+          "qualityFallback": {
+            "type": "string",
+            "enum": [
+              "lower",
+              "higher",
+              "none"
+            ]
+          },
+          "onlinePlaybackFailureAction": {
+            "type": "string",
+            "enum": [
+              "pause",
+              "next"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "seamlessPlayback": {
+            "type": "boolean"
+          },
+          "fadePlayback": {
+            "type": "boolean"
+          },
+          "crossfadePlayback": {
+            "type": "boolean"
+          },
+          "qualityFallback": {
+            "type": "string",
+            "enum": [
+              "lower",
+              "higher",
+              "none"
+            ]
+          },
+          "onlinePlaybackFailureAction": {
+            "type": "string",
+            "enum": [
+              "pause",
+              "next"
+            ]
+          }
+        },
+        "required": [
+          "seamlessPlayback",
+          "fadePlayback",
+          "crossfadePlayback",
+          "qualityFallback",
+          "onlinePlaybackFailureAction"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "events": {
+    "changed": {
+      "type": "object",
+      "properties": {
+        "seamlessPlayback": {
+          "type": "boolean"
+        },
+        "fadePlayback": {
+          "type": "boolean"
+        },
+        "crossfadePlayback": {
+          "type": "boolean"
+        },
+        "qualityFallback": {
+          "type": "string",
+          "enum": [
+            "lower",
+            "higher",
+            "none"
+          ]
+        },
+        "onlinePlaybackFailureAction": {
+          "type": "string",
+          "enum": [
+            "pause",
+            "next"
+          ]
+        }
+      },
+      "required": [
+        "seamlessPlayback",
+        "fadePlayback",
+        "crossfadePlayback",
+        "qualityFallback",
+        "onlinePlaybackFailureAction"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

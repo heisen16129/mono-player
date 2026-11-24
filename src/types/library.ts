@@ -1,31 +1,9 @@
 import type { LibraryCollection, LibraryFilter } from '../composables/useLibraryNavigation';
-import type { Track } from './music';
+import type { LibraryFolder } from '../../packages/plugin-contracts/src/library';
+export type {LibraryArtist as ArtistGroup,LibraryStatistics} from '../../packages/plugin-contracts/src/library';
 
-export interface LocalFolderItem {
-  path: string;
-  title: string;
-  count: number;
-  totalSeconds: number;
-  tracks: Track[];
-  filteredCount: number;
-  filteredTotalSeconds: number;
-  filteredTracks: Track[];
+export interface LocalFolderItem extends LibraryFolder {
   tone: 'desk' | 'night' | 'mist' | 'road';
-}
-
-export interface ArtistGroup {
-  name: string;
-  count: number;
-  totalSeconds: number;
-  tracks: Track[];
-}
-
-export interface LibraryStatistics {
-  artists: ArtistGroup[];
-  artistCount: number;
-  artistTrackCount: number;
-  folders: Omit<LocalFolderItem, 'tone'>[];
-  folderTrackCount: number;
 }
 
 export interface LibraryPanelProps {
@@ -48,6 +26,7 @@ export interface LibraryPanelEmits {
   openRecentPlayed: [];
   openDownloads: [];
   openArtists: [];
+  openAlbums: [];
   openScanDialog: [];
 }
 
@@ -58,6 +37,7 @@ export interface LibraryPanelListeners {
   onOpenRecentAdded: (...args: LibraryPanelEmits['openRecentAdded']) => void;
   onOpenRecentPlayed: (...args: LibraryPanelEmits['openRecentPlayed']) => void;
   onOpenDownloads: (...args: LibraryPanelEmits['openDownloads']) => void;
+  onOpenAlbums: () => void;
   onOpenArtists: (...args: LibraryPanelEmits['openArtists']) => void;
   onOpenScanDialog: (...args: LibraryPanelEmits['openScanDialog']) => void;
 }

@@ -1,7 +1,6 @@
-import { computed, ref, type Ref } from 'vue';
+import { computed, type Ref } from 'vue';
 import type { Track } from '../types/music';
-import { recoverTrackCover } from '../services/coverRecovery';
-import { trackArtworkSource, usableArtworkDisplaySrc } from '../utils/artwork';
+import { useArtworkResource } from './useArtworkResource';
 
 function coverCandidates(tracks: Track[]) {
   return tracks.length >= 4
@@ -9,26 +8,20 @@ function coverCandidates(tracks: Track[]) {
     : tracks.filter((track) => track.path).slice(0, 4);
 }
 
-export function useFolderCoverUrls(tracks: Ref<Track[]>) {
-  const failedArtworkUrls = ref(new Set<string>());
+export function useFolderCoverUrls(tracks: Ref<Track[]>, enabled: () => boolean = () => true, preferOriginal: () => boolean = () => false) {
+  const candidates = computed(() => coverCandidates(tracks.value));
+  const resources = [0,1,2,3].map(index => useArtworkResource(() => candidates.value[index]?.artwork, () => candidates.value[index]?.coverVersion, () => candidates.value[index]?.id, enabled, () => preferOriginal() && tracks.value.length < 4));
   const shouldUseGrid = computed(() => tracks.value.length >= 4);
   const visibleCovers = computed(() => {
-    const covers = coverCandidates(tracks.value).map((track) => (
-      usableArtworkDisplaySrc(trackArtworkSource(track), failedArtworkUrls.value, track.coverVersion) || null
-    ));
+    const covers = resources.map(resource => resource.url.value || null);
     return shouldUseGrid.value
       ? covers.slice(0, 4)
       : covers.filter((url): url is string => Boolean(url)).slice(0, 1);
   });
 
   function handleCoverError(index: number) {
-    const failedUrl = visibleCovers.value[index];
-    if (!failedUrl) return;
-    const nextFailedUrls = new Set(failedArtworkUrls.value);
-    nextFailedUrls.add(failedUrl);
-    failedArtworkUrls.value = nextFailedUrls;
-    const track = coverCandidates(tracks.value)[index];
-    if (track) void recoverTrackCover(track);
+    const selected = shouldUseGrid.value ? index : resources.findIndex(resource => resource.url.value);
+    resources[selected]?.fail();
   }
 
   return {

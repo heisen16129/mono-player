@@ -1,0 +1,457 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "lyricFontSize": {"type":"number","minimum":12,"maximum":72},
+    "lyricFontColor": {"type":"string","maxLength":32},
+    "lyricHighlightColor": {"type":"string","maxLength":32},
+    "lyricGlowColor": {"type":"string","maxLength":32},
+    "useThemeLyricColor": {"type":"boolean"},
+    "mediaByBackground": {"type":"object"},
+    "version": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "font": {
+      "type": "string",
+      "enum": [
+        "system",
+        "sans",
+        "serif",
+        "rounded",
+        "handwriting",
+        "mono",
+        "custom"
+      ]
+    },
+    "subtitleFont": {
+      "type": "string",
+      "enum": [
+        "system",
+        "sans",
+        "serif",
+        "rounded",
+        "handwriting",
+        "mono",
+        "custom"
+      ]
+    },
+    "customFont": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "subtitleCustomFont": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "fontWeight": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 100,
+      "maximum": 900
+    },
+    "subtitleWeight": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 100,
+      "maximum": 900
+    },
+    "fontScale": {
+      "type": "number",
+      "minimum": 0.85,
+      "maximum": 1.4
+    },
+    "subtitleScale": {
+      "type": "number",
+      "minimum": 0.85,
+      "maximum": 1.4
+    },
+    "opacity": {
+      "type": "number",
+      "minimum": 0.2,
+      "maximum": 1
+    },
+    "subtitleOpacity": {
+      "type": "number",
+      "minimum": 0.2,
+      "maximum": 1
+    },
+    "subtitleEnabled": {
+      "type": "boolean"
+    },
+    "subtitleBackground": {
+      "type": "boolean"
+    },
+    "subtitleBlur": {
+      "type": "boolean"
+    },
+    "subtitleInheritFont": {
+      "type": "boolean"
+    },
+    "vignette": {
+      "type": "boolean"
+    },
+    "geometric": {
+      "type": "boolean"
+    },
+    "coverColors": {
+      "type": "boolean"
+    },
+    "subtitleRows": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "type": "string",
+        "enum": [
+          "current",
+          "next",
+          "translation",
+          "romanization"
+        ]
+      }
+    },
+    "backgroundOptions": {"type":"object"},
+    "backgroundMode": {"type":"string","minLength":1,"maxLength":128},
+    "coverOpacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "backgrounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "latent": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "displayMode": {
+              "type": "string",
+              "enum": [
+                "both",
+                "mesh",
+                "dithering"
+              ]
+            },
+            "colorSource": {
+              "type": "string",
+              "enum": [
+                "cover-theme",
+                "cover-only"
+              ]
+            },
+            "dynamicOnlyInPlayer": {
+              "type": "boolean"
+            },
+            "enhancedBeatResponse": {
+              "type": "boolean"
+            },
+            "ditheringSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "ditheringAudioSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "ditheringSize": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 8
+            },
+            "ditheringOpacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "meshSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "meshAudioSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "meshDistortion": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "meshSwirl": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "overlayEnabled": {
+              "type": "boolean"
+            },
+            "overlayOpacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "monet": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "backgroundSource": {
+              "type": "string",
+              "enum": [
+                "cover-derived",
+                "uploaded-global",
+                "wallpaper",
+                "color"
+              ]
+            },
+            "backgroundLayout": {
+              "type": "string",
+              "enum": [
+                "full-overlay",
+                "half-pane-gradient"
+              ]
+            },
+            "backgroundBlurPx": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "backgroundOverlayOpacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "backgroundGrayscale": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "backgroundSaturation": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "backgroundWash": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "backgroundHalfPaneOffsetX": {
+              "type": "number",
+              "minimum": -40,
+              "maximum": 40
+            },
+            "backgroundWashColorMode": {
+              "type": "string",
+              "enum": [
+                "theme",
+                "custom",
+                "cover",
+                "none"
+              ]
+            },
+            "backgroundWashCustomColor": {
+              "type": "string",
+              "maxLength": 7
+            },
+            "backgroundDriftEnabled": {
+              "type": "boolean"
+            },
+            "backgroundDriftStrength": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "backgroundStreaksEnabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "nomand": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "imageSource": {
+              "type": "string",
+              "enum": [
+                "cover-derived",
+                "uploaded-global",
+                "wallpaper",
+                "color"
+              ]
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "dithering",
+                "fluted-glass",
+                "paper-texture",
+                "halftone-dots",
+                "lens-distortion"
+              ]
+            },
+            "ditheringType": {
+              "type": "string",
+              "enum": [
+                "2x2",
+                "4x4",
+                "8x8"
+              ]
+            },
+            "size": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 20
+            },
+            "colorSteps": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "originalColors": {
+              "type": "boolean"
+            },
+            "inverted": {
+              "type": "boolean"
+            },
+            "flutedGlassSize": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "flutedGlassDistortion": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "flutedGlassBlur": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "paperTextureContrast": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "paperTextureRoughness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "paperTextureFiber": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "halftoneDotsSize": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1
+            },
+            "halftoneDotsRadius": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 2
+            },
+            "halftoneDotsContrast": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "halftoneDotsOriginalColors": {
+              "type": "boolean"
+            },
+            "halftoneDotsInverted": {
+              "type": "boolean"
+            },
+            "lensDistortionSpread": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "lensDistortionBulge": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "lensDistortionDispersion": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "overlayEnabled": {
+              "type": "boolean"
+            },
+            "overlayOpacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "sora": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "backgroundSource": {
+              "type": "string",
+              "enum": ["default", "empty", "cover-derived", "uploaded-global", "color", "wallpaper"]
+            },
+            "blank": {
+              "type": "boolean"
+            }
+          }
+        },
+        "urls": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "url",
+              "note"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 120
+              }
+            }
+          }
+        },
+        "selectedUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        }
+      }
+    }
+  }
+}

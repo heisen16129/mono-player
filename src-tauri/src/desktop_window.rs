@@ -1,14 +1,7 @@
-use crate::api_response::ApiResponse;
-
-#[tauri::command]
-pub(crate) fn resize_desktop_lyrics(window: tauri::WebviewWindow, width: f64, height: f64, preserve_center: bool) -> ApiResponse<()> {
-    ApiResponse::from_empty_result((|| {
-        if !matches!(window.label(), "desktop-lyrics" | "desktop-playback-card") && !window.label().starts_with("plugin-desktop-") {
-            return Err("Not a desktop lyrics window".into());
-        }
-        if !width.is_finite() || !height.is_finite() || width < 100.0 || height < 50.0 || width > 2000.0 || height > 1200.0 {
-            return Err("Invalid desktop lyrics size".into());
-        }
+use crate::models::plugin_host::desktop_window::Resize;
+pub(crate) fn resize(window:&tauri::WebviewWindow,size:Resize,mut active:impl FnMut()->Result<(),String>)->Result<(),String>{
+        active()?;size.validate().map_err(|error|error.message)?;
+        let Resize{width,height,preserve_center}=size;
         let scale = window.scale_factor().map_err(|e| e.to_string())?;
         let size = window.outer_size().map_err(|e| e.to_string())?;
         let position = window.outer_position().map_err(|e| e.to_string())?;
@@ -20,14 +13,17 @@ pub(crate) fn resize_desktop_lyrics(window: tauri::WebviewWindow, width: f64, he
         {
             use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
             let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+            active()?;
             let ok = unsafe { SetWindowPos(hwnd.0 as _, std::ptr::null_mut(), x, y, w, h, SWP_NOACTIVATE | SWP_NOZORDER) };
             if ok == 0 { return Err(std::io::Error::last_os_error().to_string()); }
         }
         #[cfg(not(windows))]
         {
+            active()?;
             window.set_size(tauri::PhysicalSize::new(w as u32, h as u32)).map_err(|e| e.to_string())?;
             window.set_position(tauri::PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
         }
-        Ok(())
-    })())
+        active()?;Ok(())
 }
+
+

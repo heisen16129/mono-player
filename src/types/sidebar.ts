@@ -7,7 +7,6 @@ export interface PrimarySidebarProps {
   activePlaylistId: string | null;
   activeView: AppView;
   collapsed: boolean;
-  enablePlugins: boolean;
   hasMusicSourcePlugin: boolean;
   playlists: UserPlaylist[];
   showDownloads: boolean;
@@ -92,7 +91,6 @@ export interface SidebarMainNavLinksProps {
   activeLibraryFilter: LibraryFilter;
   activeView: AppView;
   collapsed: boolean;
-  enablePlugins: boolean;
   hasMusicSourcePlugin: boolean;
   locale: Locale;
   showDownloads: boolean;

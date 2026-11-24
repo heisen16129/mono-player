@@ -1,8 +1,5 @@
-import type { Ref } from 'vue';
+import { onScopeDispose, type Ref } from 'vue';
 import {
-  listenRustBackendAdvanced,
-  restoreRustBackendQueue,
-  startRustBackendQueue,
   type RustPlaybackAdvancedEvent,
   type RustQueueSnapshot,
 } from '../services/playerBackend';
@@ -16,7 +13,7 @@ interface UseRustPlaybackLifecycleOptions {
   player: ReturnType<typeof usePlayerStore>;
   crossfadeDurationMs: number;
   handleRustPlaybackAdvanced: (event: RustPlaybackAdvancedEvent) => void;
-  handleRustQueueSnapshot: (snapshot: RustQueueSnapshot) => void;
+  handleRustQueueSnapshot: (snapshot: RustQueueSnapshot, restoreCurrent?: boolean) => void;
 }
 
 export function useRustPlaybackLifecycle({
@@ -27,51 +24,73 @@ export function useRustPlaybackLifecycle({
   handleRustPlaybackAdvanced,
   handleRustQueueSnapshot,
 }: UseRustPlaybackLifecycleOptions) {
+  let active = true;
+  let restoreRevision = 0;
+  let startRevision = 0;
+  let stopRestoreListener: (() => void) | null = null;
+  onScopeDispose(() => {active=false;restoreRevision++;startRevision++;stopRestoreListener?.();stopRestoreListener=null;});
   async function startRustPlaybackQueue(tracks: Track[], requestedTrack: Track | null, startPosition = 0) {
-    playbackTime.value = startPosition;
+    if (!active) return false;
+    const service = player.requirePlayback(), revision = ++startRevision;
+    restoreRevision++;stopRestoreListener?.();stopRestoreListener=null;
+    const current = () => active && revision === startRevision && player.getPlaybackService() === service;
     const playbackTracks = tracks;
     try {
-      const snapshot = await startRustBackendQueue(
-        playbackTracks,
-        requestedTrack?.path ?? null,
-        player.playbackMode,
-        player.settings.seamlessPlayback,
-        player.settings.crossfadePlayback,
+      const snapshot = await service.startQueue({
+        tracks:playbackTracks,
+        requestedSource:requestedTrack?.path ?? null,
+        playbackMode:player.playbackMode,
+        seamlessPlayback:player.settings.seamlessPlayback,
+        crossfadePlayback:player.settings.crossfadePlayback,
         crossfadeDurationMs,
         startPosition,
-      );
+      });
+      if (!current()) return false;
       handleRustQueueSnapshot(snapshot);
+      playbackTime.value = startPosition;
       return true;
     } catch (error) {
-      if (isPlaybackRequestReplacedError(error)) return false;
+      if (!current() || isPlaybackRequestReplacedError(error)) return false;
       throw error;
     }
   }
 
   async function restoreRustPlaybackQueue(track: Track, currentTime: number) {
+    if (!active) return;
+    startRevision++;
+    const service = player.requirePlayback();
+    const revision = ++restoreRevision;
+    stopRestoreListener?.();
+    stopRestoreListener = null;
+    const current = () => active && revision === restoreRevision && player.getPlaybackService() === service;
     const playbackTracks = player.queue;
     if (playbackTracks.length === 0) return;
 
     let stopAdvancedListener: (() => void) | null = null;
     try {
-      stopAdvancedListener = await listenRustBackendAdvanced((event) => {
-        handleRustPlaybackAdvanced(event);
+      stopAdvancedListener = await service.on('advanced',(event) => {
+        if (current()) handleRustPlaybackAdvanced(event);
         stopAdvancedListener?.();
         stopAdvancedListener = null;
       });
-      await restoreRustBackendQueue(
-        playbackTracks,
-        track.path || null,
+      if (!current()) {stopAdvancedListener();return;}
+      stopRestoreListener = stopAdvancedListener;
+      const snapshot = await service.restoreQueue({
+        tracks:playbackTracks,
+        currentSource:track.path || null,
         currentTime,
-        player.playbackMode,
-        player.settings.seamlessPlayback,
-        player.settings.crossfadePlayback,
+        playbackMode:player.playbackMode,
+        seamlessPlayback:player.settings.seamlessPlayback,
+        crossfadePlayback:player.settings.crossfadePlayback,
         crossfadeDurationMs,
-      );
-      playbackTime.value = currentTime;
+      });
+      if (current()) {
+        handleRustQueueSnapshot(snapshot, true);
+        playbackTime.value = currentTime;
+      }
     } catch {
       stopAdvancedListener?.();
-      rustPlaybackQueue.value = playbackTracks;
+      if (current() && player.queue === playbackTracks) rustPlaybackQueue.value = playbackTracks;
     }
   }
 

@@ -13,7 +13,7 @@ pub(crate) struct CustomTheme {
     pub(crate) background_opacity: Option<f64>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize,Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ThemeSnapshot {
     pub(crate) themes: Vec<CustomTheme>,

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "id": "mono.storage-files-backend",
+  "name": "文件存储后端",
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "rust",
+      "entry": "compiled.rs",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.file-storage-access",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.file-operations-access",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

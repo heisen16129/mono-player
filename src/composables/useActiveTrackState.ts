@@ -4,10 +4,8 @@ import type { PluginSearchTrack } from '../types/plugin';
 
 export function useActiveTrackState({
   currentSource,
-  isRemoteTrack,
 }: {
   currentSource: ComputedRef<string>;
-  isRemoteTrack: (track: Track) => boolean;
 }) {
   const selectedTrack = ref<Track | null>(null);
   const currentPlaybackTrack = ref<Track | null>(null);
@@ -32,11 +30,7 @@ export function useActiveTrackState({
   });
 
   const shouldShowOnlineQuality = computed(() => {
-    return Boolean(
-      onlineActiveTrack.value
-      && onlineActivePluginTrack.value
-      && isRemoteTrack(onlineActiveTrack.value),
-    );
+    return Boolean(currentPlaybackTrack.value?.quality?.options.length);
   });
 
   const isPreparingActiveTrack = computed(() => Boolean(preparingTrack.value));

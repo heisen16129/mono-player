@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.timer",
+  "name": "定时任务",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [{
+    "id": "host",
+    "runtime": "trusted-web",
+    "entry": "index.ts",
+    "required": true,
+    "provides": [{ "serviceId": "mono.timer", "version": "1.0.0" }]
+  }]
+}

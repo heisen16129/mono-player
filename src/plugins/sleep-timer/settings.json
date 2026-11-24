@@ -1,0 +1,26 @@
+{
+  "namespace": "mono.sleep-timer",
+  "defaults": {
+    "sleepTimerAction": "stop",
+    "sleepTimerMinutes": 30
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "sleepTimerAction": {
+        "type": "string",
+        "enum": [
+          "stop",
+          "exit",
+          "finishTrack"
+        ]
+      },
+      "sleepTimerMinutes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 999
+      }
+    }
+  }
+}

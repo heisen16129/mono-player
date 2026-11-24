@@ -1,9 +1,10 @@
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { useTrackCoverService } from './useTrackCoverService';
 import { ref } from 'vue';
-import { readTrackCoverOriginal } from '../services/music';
+import { artworkDisplaySrc } from '../utils/artwork';
 import type { Track } from '../types/music';
 
 export function useTrackMetadataCoverPreview() {
+  const { readTrackCoverOriginal } = useTrackCoverService();
   const coverPreviewUrl = ref('');
   let loadRequestId = 0;
 
@@ -13,7 +14,8 @@ export function useTrackMetadataCoverPreview() {
     try {
       const originalPath = await readTrackCoverOriginal(track.path);
       if (requestId !== loadRequestId) return;
-      coverPreviewUrl.value = originalPath ? convertFileSrc(originalPath) : '';
+      if (!originalPath) return;
+      coverPreviewUrl.value = artworkDisplaySrc(originalPath);
     } catch {
       if (requestId === loadRequestId) coverPreviewUrl.value = '';
     }
@@ -25,6 +27,7 @@ export function useTrackMetadataCoverPreview() {
 
   function stopCoverPreviewLoading() {
     loadRequestId += 1;
+    coverPreviewUrl.value = '';
   }
 
   return {

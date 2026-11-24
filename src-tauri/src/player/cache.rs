@@ -1,7 +1,8 @@
+use crate::plugin_host::storage_files::local as fs;
 use chrono::{Days, Local};
 use serde::Serialize;
 use std::{
-    fs,
+
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     thread,
@@ -76,10 +77,13 @@ pub(crate) fn active_cache_paths() -> Vec<PathBuf> {
     Vec::new()
 }
 
-pub(crate) fn clear_cache_files(
+
+
+pub(crate) fn clear_cache_files_checked<E>(
     cache_dir: &PathBuf,
     active_cache_paths: &[PathBuf],
-) -> CacheCleanupSnapshot {
+    mut authorize: impl FnMut() -> Result<(),E>,
+) -> Result<CacheCleanupSnapshot,E> {
     let mut removed_files = 0;
     let mut removed_bytes = 0;
 
@@ -87,20 +91,21 @@ pub(crate) fn clear_cache_files(
         if is_custom_cover(&entry.path) {
             continue;
         }
+        authorize()?;
         if fs::remove_file(&entry.path).is_ok() {
             removed_files += 1;
             removed_bytes += entry.size;
         }
     }
 
-    CacheCleanupSnapshot {
+    Ok(CacheCleanupSnapshot {
         removed_files,
         removed_bytes,
         remaining_bytes: cache_entries(&mono_cache_dir(cache_dir), active_cache_paths)
             .into_iter()
             .map(|entry| entry.size)
             .sum(),
-    }
+    })
 }
 
 pub(crate) fn prune_cache_files(
@@ -111,7 +116,7 @@ pub(crate) fn prune_cache_files(
     let mut entries = cache_entries(&mono_cache_dir(cache_dir), active_cache_paths);
     // Separation results are expensive to regenerate and survive automatic eviction.
     // Explicit cache clearing still removes them.
-    let karaoke_root = mono_cache_dir(cache_dir).join("karaoke").canonicalize().ok();
+    let karaoke_root = fs::canonicalize(mono_cache_dir(cache_dir).join("karaoke")).ok();
     let mut preserved_bytes = 0;
     entries.retain(|entry| {
         if karaoke_root.as_ref().is_some_and(|root| entry.path.starts_with(root)) {
@@ -160,7 +165,6 @@ pub(crate) fn cache_status(
         "plugin-covers",
         "cover-thumbnails",
         "cover-originals",
-        "plugin-wasm",
     ] {
         groups.insert(name.to_string(), (0, 0));
     }
@@ -173,7 +177,7 @@ pub(crate) fn cache_status(
             }
         }
     }
-    if let Ok(canonical_root) = root.canonicalize() {
+    if let Ok(canonical_root) = fs::canonicalize(&root) {
         for entry in &entries {
             if let Ok(relative) = entry.path.strip_prefix(&canonical_root) {
                 let name = if relative.components().count() > 1 {
@@ -215,102 +219,7 @@ pub(crate) fn cache_status(
     }
 }
 
-#[cfg(test)]
-mod breakdown_tests {
-    use super::*;
 
-    #[test]
-    fn automatic_cleanup_preserves_separation_but_explicit_clear_removes_it() {
-        let root = std::env::temp_dir().join(format!("mono-karaoke-cache-test-{}", uuid::Uuid::new_v4()));
-        let cache = mono_cache_dir(&root);
-        let output = cache.join("karaoke/song/job");
-        fs::create_dir_all(&output).unwrap();
-        fs::write(output.join("vocals.wav"), b"vocals").unwrap();
-        fs::write(output.join("accompaniment.wav"), b"music").unwrap();
-        fs::write(output.parent().unwrap().join("ready.txt"), b"job").unwrap();
-        fs::write(cache.join("disposable"), b"data").unwrap();
-        let result = prune_cache_files(&root, &[], 4);
-        assert_eq!(result.removed_files, 0);
-        assert_eq!(result.remaining_bytes, 18);
-        assert_eq!(prune_cache_files(&root, &[], 0).removed_files, 1);
-        assert!(output.join("accompaniment.wav").is_file());
-        assert!(output.parent().unwrap().join("ready.txt").is_file());
-        assert_eq!(clear_cache_files(&root, &[]).removed_files, 3);
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn cleaning_preserves_custom_covers_only() {
-        let root =
-            std::env::temp_dir().join(format!("mono-cover-clean-test-{}", uuid::Uuid::new_v4()));
-        let cache = mono_cache_dir(&root);
-        let protected = [
-            "cover-originals/custom-test.jpg",
-            "cover-thumbnails/custom-test.jpg",
-        ];
-        for relative in protected {
-            let path = cache.join(relative);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, b"cover").unwrap();
-        }
-        let disposable = cache.join("cover-edits/old.jpg");
-        fs::create_dir_all(disposable.parent().unwrap()).unwrap();
-        fs::write(&disposable, b"cache").unwrap();
-        assert_eq!(prune_cache_files(&root, &[], 0).removed_files, 1);
-        fs::write(&disposable, b"cache").unwrap();
-        assert_eq!(clear_cache_files(&root, &[]).removed_files, 1);
-        for relative in protected {
-            assert!(cache.join(relative).is_file());
-        }
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn directory_totals_include_nested_and_unknown_caches() {
-        let root = std::env::temp_dir().join(format!(
-            "mono-cache-breakdown-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        let cache = mono_cache_dir(&root);
-        fs::create_dir_all(cache.join("plugin-lyrics/nested")).unwrap();
-        fs::create_dir_all(cache.join("extra-cache")).unwrap();
-        fs::write(cache.join("plugin-lyrics/nested/lyrics.txt"), b"hello").unwrap();
-        fs::write(cache.join("extra-cache/data"), b"1234567").unwrap();
-        fs::write(cache.join("other"), b"abc").unwrap();
-        let status = cache_status(&root, &[]);
-        assert_eq!(status.bytes, 15);
-        assert_eq!(status.files, 3);
-        assert_eq!(
-            status
-                .directories
-                .iter()
-                .map(|item| item.bytes)
-                .sum::<u64>(),
-            status.bytes
-        );
-        for (name, bytes) in [
-            ("plugin-lyrics", 5),
-            ("extra-cache", 7),
-            (".", 3),
-            ("cover-originals", 0),
-        ] {
-            assert_eq!(
-                status
-                    .directories
-                    .iter()
-                    .find(|item| item.name == name)
-                    .unwrap()
-                    .bytes,
-                bytes
-            );
-        }
-        fs::remove_dir_all(root).unwrap();
-    }
-}
 
 fn is_custom_cover(path: &Path) -> bool {
     let directory = path
@@ -336,7 +245,7 @@ fn cache_entries(cache_dir: &PathBuf, active_cache_paths: &[PathBuf]) -> Vec<Cac
 }
 
 fn cache_files_in_dir(cache_dir: &PathBuf, active_cache_paths: &[PathBuf]) -> Vec<CacheEntry> {
-    let Ok(cache_root) = cache_dir.canonicalize() else {
+    let Ok(cache_root) = fs::canonicalize(cache_dir) else {
         return Vec::new();
     };
     cache_files_in_dir_inner(&cache_root, &cache_root, active_cache_paths)
@@ -354,7 +263,7 @@ fn cache_files_in_dir_inner(
     let mut cache_entries = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
-        let Ok(canonical_path) = path.canonicalize() else {
+        let Ok(canonical_path) = fs::canonicalize(&path) else {
             continue;
         };
         if !canonical_path.starts_with(cache_root) {

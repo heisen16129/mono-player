@@ -14,7 +14,7 @@ export function formatMetadataDate(value: string | null | undefined, locale: str
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
 
-  return new Intl.DateTimeFormat(locale === 'en-US' ? 'en-US' : 'zh-CN', {
+  return new Intl.DateTimeFormat(locale, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -27,13 +27,6 @@ export function formatMetadataDate(value: string | null | undefined, locale: str
 export function formatSampleRate(value: number | null | undefined) {
   if (!value) return '未知';
   return `${(value / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 1 })} kHz`;
-}
-
-export function formatChannels(value: number | null | undefined) {
-  if (!value) return '未知';
-  if (value === 1) return '1 单声道';
-  if (value === 2) return '2 立体声';
-  return `${value} 声道`;
 }
 
 export function formatFileSize(value: number | null | undefined) {

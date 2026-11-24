@@ -1,0 +1,50 @@
+{
+  "serviceId": "mono.audio-output-service",
+  "version": "1.0.0",
+  "methods": {
+    "listDevices": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    },
+    "getState": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "selectDevice": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "deviceId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    }
+  },
+  "events": {
+    "changed": {
+      "type": "null"
+    }
+  }
+}

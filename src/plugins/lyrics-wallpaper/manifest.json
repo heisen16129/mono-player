@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.lyrics-wallpaper",
+  "name": "歌词壁纸",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "desktop.wallpaper.open",
+    "services.call",
+    "services.subscribe",
+    "desktop.window.read"
+  ],
+  "modules": [
+    {
+      "id": "settings",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.navigation",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.gateway",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.desktop-access",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

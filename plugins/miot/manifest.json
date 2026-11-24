@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.miot",
+  "name": "小爱音箱",
+  "version": "2.1.13",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "runtime.node.execute", "runtime.page.loopback", "services.call", "storage.read", "storage.write",
+    "library.read", "favorites.read", "favorites.write", "playlists.read", "playlists.write",
+    "sources.read", "sources.search", "sources.qualities", "source.use", "source.media.read",
+    "lyrics.local.read", "files.read"
+  ],
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "node",
+      "entry": "entry.mjs",
+      "required": true,
+      "serviceMode": "generic",
+      "privateServices": { "org.mono.miot.control": ["page"] },
+      "provides": [{ "serviceId": "org.mono.miot.control", "version": "1.0.0" }],
+      "requires": [
+        { "serviceId": "mono.library-data", "version": "^1.0.0" },
+        { "serviceId": "mono.music-source-service", "version": "^1.0.0" },
+        { "serviceId": "mono.artwork-service", "version": "^1.0.0", "optional": true },
+        { "serviceId": "mono.local-lyrics-access", "version": "^1.0.0", "optional": true }
+      ]
+    },
+    {
+      "id": "page",
+      "runtime": "isolated-web",
+      "entry": "ui/index.html",
+      "loopbackConnection": { "serviceId": "org.mono.miot.control", "port": 17844 },
+      "uiSlots": [{ "id": "speaker", "slot": "player.controls.extra", "kind": "list",
+        "label": "小爱音箱", "view": "page-dialog", "icon": "speaker",
+        "order": 15, "requiresBackground": true }],
+      "required": true,
+      "requires": [
+        { "serviceId": "org.mono.miot.control", "version": "^1.0.0" },
+        { "serviceId": "mono.local-lyrics-access", "version": "^1.0.0", "optional": true }
+      ]
+    }
+  ]
+}

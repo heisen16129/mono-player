@@ -1,0 +1,57 @@
+{
+  "serviceId": "mono.desktop-card",
+  "version": "1.0.0",
+  "methods": {
+    "publish": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "pluginId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "instanceId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "snapshot": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "pluginId",
+          "instanceId",
+          "snapshot"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "read": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {}
+    },
+    "action": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "action": {}
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    }
+  }
+}

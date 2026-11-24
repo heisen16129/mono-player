@@ -1,0 +1,1891 @@
+{
+  "serviceId": "mono.subprocess",
+  "version": "1.0.0",
+  "methods": {
+    "resolveExecutable": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          },
+          "envMode": {
+            "type": "string",
+            "enum": [
+              "inherit",
+              "empty"
+            ]
+          },
+          "env": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "command",
+          "envMode",
+          "env"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "executable": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "executable"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "spawn": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "startupTimeoutMs": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 10000
+          },
+          "spec": {
+            "type": "object",
+            "properties": {
+              "executable": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65536
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 256
+              },
+              "cwd": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65536
+              },
+              "envMode": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "empty"
+                ]
+              },
+              "env": {
+                "type": "object"
+              },
+              "stdin": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "pipe"
+                ]
+              },
+              "stdout": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "ignore",
+                      "inherit",
+                      "collect"
+                    ]
+                  },
+                  "maxRetainedBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4194304
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "additionalProperties": false
+              },
+              "stderr": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "ignore",
+                      "inherit",
+                      "collect"
+                    ]
+                  },
+                  "maxRetainedBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4194304
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "additionalProperties": false
+              },
+              "graceMs": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 10000
+              }
+            },
+            "required": [
+              "executable",
+              "args",
+              "cwd",
+              "envMode",
+              "env",
+              "stdin",
+              "stdout",
+              "stderr",
+              "graceMs"
+            ],
+            "additionalProperties": false
+          },
+          "restart": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "on-failure"
+                ]
+              },
+              "maxRetries": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "initialDelayMs": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 60000
+              },
+              "maxDelayMs": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 300000
+              },
+              "resetAfterMs": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 86400000
+              }
+            },
+            "required": [
+              "mode",
+              "maxRetries",
+              "initialDelayMs",
+              "maxDelayMs",
+              "resetAfterMs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "requestId",
+          "startupTimeoutMs",
+          "spec"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "running",
+              "terminating",
+              "exited"
+            ]
+          },
+          "startedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitCode": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "signal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terminationRequested": {
+            "type": "boolean"
+          },
+          "treeExited": {
+            "type": "boolean"
+          },
+          "treeStatus": {
+            "type": "string",
+            "enum": [
+              "active",
+              "exited",
+              "unknown"
+            ]
+          },
+          "stdout": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "stderr": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "restart": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "starting",
+                  "stopped",
+                  "exhausted"
+                ]
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "attempts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "retryInMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "status",
+              "generation",
+              "attempts",
+              "retryInMs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "processId",
+          "pid",
+          "phase",
+          "startedAt",
+          "exitedAt",
+          "elapsedMs",
+          "exitCode",
+          "signal",
+          "terminationRequested",
+          "treeExited",
+          "treeStatus",
+          "stdout",
+          "stderr"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "claim": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "processId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "running",
+              "terminating",
+              "exited"
+            ]
+          },
+          "startedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitCode": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "signal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terminationRequested": {
+            "type": "boolean"
+          },
+          "treeExited": {
+            "type": "boolean"
+          },
+          "treeStatus": {
+            "type": "string",
+            "enum": [
+              "active",
+              "exited",
+              "unknown"
+            ]
+          },
+          "stdout": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "stderr": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "restart": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "starting",
+                  "stopped",
+                  "exhausted"
+                ]
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "attempts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "retryInMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "status",
+              "generation",
+              "attempts",
+              "retryInMs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "processId",
+          "pid",
+          "phase",
+          "startedAt",
+          "exitedAt",
+          "elapsedMs",
+          "exitCode",
+          "signal",
+          "terminationRequested",
+          "treeExited",
+          "treeStatus",
+          "stdout",
+          "stderr"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "write": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "dataBase64": {
+            "type": "string",
+            "maxLength": 87384
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "processId",
+          "dataBase64"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "bytesWritten": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65536
+          }
+        },
+        "required": [
+          "bytesWritten"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "closeStdin": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "processId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "readOutput": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "stream": {
+            "type": "string",
+            "enum": [
+              "stdout",
+              "stderr"
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "maxReadBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65536
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "processId",
+          "stream",
+          "offset",
+          "maxReadBytes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "stream": {
+            "type": "string",
+            "enum": [
+              "stdout",
+              "stderr"
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "retainedFrom": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nextOffset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "totalBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lossy": {
+            "type": "boolean"
+          },
+          "eof": {
+            "type": "boolean"
+          },
+          "dataBase64": {
+            "type": "string",
+            "maxLength": 87384
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "stream",
+          "offset",
+          "retainedFrom",
+          "nextOffset",
+          "totalBytes",
+          "lossy",
+          "eof",
+          "dataBase64"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "getState": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "processId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "running",
+              "terminating",
+              "exited"
+            ]
+          },
+          "startedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitCode": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "signal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terminationRequested": {
+            "type": "boolean"
+          },
+          "treeExited": {
+            "type": "boolean"
+          },
+          "treeStatus": {
+            "type": "string",
+            "enum": [
+              "active",
+              "exited",
+              "unknown"
+            ]
+          },
+          "stdout": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "stderr": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "restart": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "starting",
+                  "stopped",
+                  "exhausted"
+                ]
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "attempts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "retryInMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "status",
+              "generation",
+              "attempts",
+              "retryInMs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "processId",
+          "pid",
+          "phase",
+          "startedAt",
+          "exitedAt",
+          "elapsedMs",
+          "exitCode",
+          "signal",
+          "terminationRequested",
+          "treeExited",
+          "treeStatus",
+          "stdout",
+          "stderr"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "wait": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "processId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "running",
+              "terminating",
+              "exited"
+            ]
+          },
+          "startedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitCode": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "signal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terminationRequested": {
+            "type": "boolean"
+          },
+          "treeExited": {
+            "type": "boolean"
+          },
+          "treeStatus": {
+            "type": "string",
+            "enum": [
+              "active",
+              "exited",
+              "unknown"
+            ]
+          },
+          "stdout": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "stderr": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "restart": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "starting",
+                  "stopped",
+                  "exhausted"
+                ]
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "attempts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "retryInMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "status",
+              "generation",
+              "attempts",
+              "retryInMs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "processId",
+          "pid",
+          "phase",
+          "startedAt",
+          "exitedAt",
+          "elapsedMs",
+          "exitCode",
+          "signal",
+          "terminationRequested",
+          "treeExited",
+          "treeStatus",
+          "stdout",
+          "stderr"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "waitForTree": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "processId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "running",
+              "terminating",
+              "exited"
+            ]
+          },
+          "startedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitCode": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "signal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terminationRequested": {
+            "type": "boolean"
+          },
+          "treeExited": {
+            "type": "boolean"
+          },
+          "treeStatus": {
+            "type": "string",
+            "enum": [
+              "active",
+              "exited",
+              "unknown"
+            ]
+          },
+          "stdout": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "stderr": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "restart": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "starting",
+                  "stopped",
+                  "exhausted"
+                ]
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "attempts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "retryInMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "status",
+              "generation",
+              "attempts",
+              "retryInMs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "processId",
+          "pid",
+          "phase",
+          "startedAt",
+          "exitedAt",
+          "elapsedMs",
+          "exitCode",
+          "signal",
+          "terminationRequested",
+          "treeExited",
+          "treeStatus",
+          "stdout",
+          "stderr"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "terminate": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "deadlineMs": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 10000
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "processId",
+          "deadlineMs"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "running",
+              "terminating",
+              "exited"
+            ]
+          },
+          "startedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitCode": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "signal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terminationRequested": {
+            "type": "boolean"
+          },
+          "treeExited": {
+            "type": "boolean"
+          },
+          "treeStatus": {
+            "type": "string",
+            "enum": [
+              "active",
+              "exited",
+              "unknown"
+            ]
+          },
+          "stdout": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "stderr": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ignore",
+                  "inherit",
+                  "collect"
+                ]
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "retainedFrom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "eof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "totalBytes",
+              "retainedFrom",
+              "eof"
+            ],
+            "additionalProperties": false
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "restart": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "starting",
+                  "stopped",
+                  "exhausted"
+                ]
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "attempts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "retryInMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "status",
+              "generation",
+              "attempts",
+              "retryInMs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "processId",
+          "pid",
+          "phase",
+          "startedAt",
+          "exitedAt",
+          "elapsedMs",
+          "exitCode",
+          "signal",
+          "terminationRequested",
+          "treeExited",
+          "treeStatus",
+          "stdout",
+          "stderr"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "release": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "processId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    }
+  },
+  "events": {
+    "stateChanged": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "pid": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "running",
+            "terminating",
+            "exited"
+          ]
+        },
+        "startedAt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "exitedAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "elapsedMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "exitCode": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "signal": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "terminationRequested": {
+          "type": "boolean"
+        },
+        "treeExited": {
+          "type": "boolean"
+        },
+        "treeStatus": {
+          "type": "string",
+          "enum": [
+            "active",
+            "exited",
+            "unknown"
+          ]
+        },
+        "stdout": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "ignore",
+                "inherit",
+                "collect"
+              ]
+            },
+            "totalBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "retainedFrom": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "eof": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "mode",
+            "totalBytes",
+            "retainedFrom",
+            "eof"
+          ],
+          "additionalProperties": false
+        },
+        "stderr": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "ignore",
+                "inherit",
+                "collect"
+              ]
+            },
+            "totalBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "retainedFrom": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "eof": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "mode",
+            "totalBytes",
+            "retainedFrom",
+            "eof"
+          ],
+          "additionalProperties": false
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "restart": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "running",
+                "waiting",
+                "starting",
+                "stopped",
+                "exhausted"
+              ]
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "attempts": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "retryInMs": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          "required": [
+            "status",
+            "generation",
+            "attempts",
+            "retryInMs"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "processId",
+        "pid",
+        "phase",
+        "startedAt",
+        "exitedAt",
+        "elapsedMs",
+        "exitCode",
+        "signal",
+        "terminationRequested",
+        "treeExited",
+        "treeStatus",
+        "stdout",
+        "stderr"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "stream": {
+          "type": "string",
+          "enum": [
+            "stdout",
+            "stderr"
+          ]
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "retainedFrom": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "nextOffset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "totalBytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "lossy": {
+          "type": "boolean"
+        },
+        "eof": {
+          "type": "boolean"
+        },
+        "dataBase64": {
+          "type": "string",
+          "maxLength": 87384
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "processId",
+        "stream",
+        "offset",
+        "retainedFrom",
+        "nextOffset",
+        "totalBytes",
+        "lossy",
+        "eof",
+        "dataBase64"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

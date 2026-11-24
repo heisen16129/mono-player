@@ -1,0 +1,363 @@
+{
+  "serviceId": "mono.sleep-timer-control",
+  "version": "1.0.0",
+  "methods": {
+    "get": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "endsAtMs",
+          "isActive",
+          "isPaused",
+          "remainingSeconds",
+          "totalSeconds"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "exit",
+              "finishTrack"
+            ]
+          },
+          "endsAtMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isPaused": {
+            "type": "boolean"
+          },
+          "remainingSeconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalSeconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "start": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "exit",
+              "finishTrack"
+            ]
+          }
+        },
+        "required": [
+          "minutes",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "endsAtMs",
+          "isActive",
+          "isPaused",
+          "remainingSeconds",
+          "totalSeconds"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "exit",
+              "finishTrack"
+            ]
+          },
+          "endsAtMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isPaused": {
+            "type": "boolean"
+          },
+          "remainingSeconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalSeconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "clear": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "endsAtMs",
+          "isActive",
+          "isPaused",
+          "remainingSeconds",
+          "totalSeconds"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "exit",
+              "finishTrack"
+            ]
+          },
+          "endsAtMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isPaused": {
+            "type": "boolean"
+          },
+          "remainingSeconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalSeconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "pause": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "endsAtMs",
+          "isActive",
+          "isPaused",
+          "remainingSeconds",
+          "totalSeconds"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "exit",
+              "finishTrack"
+            ]
+          },
+          "endsAtMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isPaused": {
+            "type": "boolean"
+          },
+          "remainingSeconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalSeconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "resume": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "endsAtMs",
+          "isActive",
+          "isPaused",
+          "remainingSeconds",
+          "totalSeconds"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "exit",
+              "finishTrack"
+            ]
+          },
+          "endsAtMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isPaused": {
+            "type": "boolean"
+          },
+          "remainingSeconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalSeconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  },
+  "events": {
+    "changed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "endsAtMs",
+        "isActive",
+        "isPaused",
+        "remainingSeconds",
+        "totalSeconds"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "stop",
+            "exit",
+            "finishTrack"
+          ]
+        },
+        "endsAtMs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "isPaused": {
+          "type": "boolean"
+        },
+        "remainingSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalSeconds": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "mcp": {
+    "tools": [
+      {
+        "name": "mono.sleep-timer-control__get",
+        "title": "查看定时关闭状态",
+        "description": "读取定时关闭状态。",
+        "method": "get"
+      },
+      {
+        "name": "mono.sleep-timer-control__start",
+        "title": "开启定时关闭",
+        "description": "设置定时关闭分钟数与结束动作。",
+        "method": "start"
+      },
+      {
+        "name": "mono.sleep-timer-control__clear",
+        "title": "取消定时关闭",
+        "description": "取消定时关闭。",
+        "method": "clear"
+      },
+      {
+        "name": "mono.sleep-timer-control__pause",
+        "title": "暂停定时关闭",
+        "description": "暂停定时关闭倒计时。",
+        "method": "pause"
+      },
+      {
+        "name": "mono.sleep-timer-control__resume",
+        "title": "继续定时关闭",
+        "description": "恢复定时关闭倒计时。",
+        "method": "resume"
+      }
+    ],
+    "resources": [
+      {
+        "uri": "mono-mcp://mono.sleep-timer-control/state",
+        "name": "定时关闭状态",
+        "description": "当前定时关闭状态。",
+        "mimeType": "application/json",
+        "method": "get",
+        "params": {}
+      }
+    ]
+  }
+}

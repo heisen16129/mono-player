@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.netease-music",
+  "name": "网易云音乐",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": ["runtime.host-js.execute", "config.read"],
+  "configSchema": {
+    "fields": {
+      "defaultQuality": {
+        "type": "string",
+        "title": "默认音质",
+        "default": "jymaster",
+        "maxLength": 16,
+        "enum": ["standard", "exhigh", "lossless", "hires", "jyeffect", "sky", "jymaster"]
+      }
+    }
+  },
+  "modules": [{
+    "id": "service",
+    "runtime": "host-js",
+    "entry": "entry.mjs",
+    "required": true,
+    "provides": [
+      {"serviceId": "org.mono.netease-music.music", "version": "3.0.0"},
+      {"serviceId": "org.mono.netease-music.lyrics", "version": "1.0.0"}
+    ],
+    "sourceContracts": {
+      "org.mono.netease-music.music": "music",
+      "org.mono.netease-music.lyrics": "lyrics"
+    }
+  }]
+}

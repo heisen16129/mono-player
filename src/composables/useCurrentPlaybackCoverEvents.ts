@@ -1,10 +1,10 @@
-import { onBeforeUnmount, onMounted, type Ref } from 'vue';
+import { onBeforeUnmount, onMounted,watch, type Ref } from 'vue';
 import {
-  listenRustBackendCoverChanged,
   type RustCoverChangedEvent,
 } from '../services/playerBackend';
 import type { usePlayerStore } from '../stores/player';
 import type { Track } from '../types/music';
+import type {CorePlayback} from '../../packages/plugin-contracts/src/playback';
 
 function normalizedPath(path: string) {
   return path.trim().replace(/\\/g, '/').toLocaleLowerCase();
@@ -21,15 +21,21 @@ function matchesPlaybackTrack(track: Track, event: RustCoverChangedEvent) {
 export function useCurrentPlaybackCoverEvents({
   currentPlaybackTrack,
   player,
+  playbackService,
 }: {
   currentPlaybackTrack: Ref<Track | null>;
   player: ReturnType<typeof usePlayerStore>;
+  playbackService:()=>Promise<CorePlayback>;
 }) {
   let unlisten: (() => void) | null = null;
-  let disposed = false;
+  let disposed = false,mounted=false,generation=0;
 
-  onMounted(async () => {
-    const stopListening = await listenRustBackendCoverChanged((event) => {
+  async function subscribe(){
+    const epoch=++generation,service=player.getPlaybackService()??await playbackService();
+    const current=()=>!disposed && epoch===generation && player.getPlaybackService()===service;
+    if(!current())return;
+    const stopListening = await service.on('coverChanged',(event) => {
+      if(!current())return;
       const currentTrack = currentPlaybackTrack.value;
       const patchTrack = (track: Track) => matchesLibraryTrack(track, event)
         ? {
@@ -50,15 +56,20 @@ export function useCurrentPlaybackCoverEvents({
       }
     });
 
-    if (disposed) {
+    if (!current()) {
       stopListening();
       return;
     }
     unlisten = stopListening;
-  });
+  }
+  const start=()=>subscribe().catch(()=>{if(!disposed)console.warn('Playback cover listener is unavailable');});
+  onMounted(()=>{mounted=true;return start();});
+  watch(()=>player.getPlaybackService(),()=>{
+    generation++;unlisten?.();unlisten=null;if(mounted && !disposed)void start();
+  },{flush:'sync'});
 
   onBeforeUnmount(() => {
-    disposed = true;
+    disposed = true;generation++;
     unlisten?.();
     unlisten = null;
   });

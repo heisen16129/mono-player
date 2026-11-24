@@ -1,21 +1,21 @@
 import { ref, watch, type Ref } from 'vue';
-import { isTauriRuntime, resolveLyricsSource } from '../services/music';
+import type { LyricsParser } from '../../packages/plugin-contracts/src/lyrics';
 import type { LyricLine, Track } from '../types/music';
-import { parseRawLyrics } from '../utils/lyrics';
 
 interface DesktopLyricsLoaderOptions {
+  parser: Readonly<Ref<LyricsParser | undefined>>;
   activeTrack: Ref<Track | null>;
   lyricContent: Ref<string | null>;
   lyricFormat: Ref<string | null>;
 }
 
-export function useDesktopLyricsLoader({ activeTrack, lyricContent, lyricFormat }: DesktopLyricsLoaderOptions) {
+export function useDesktopLyricsLoader({ parser, activeTrack, lyricContent, lyricFormat }: DesktopLyricsLoaderOptions) {
   const lyricLines = ref<LyricLine[]>([]);
   const isLoading = ref(false);
   let lyricsLoadRequestId = 0;
 
   watch(
-    () => [activeTrack.value?.path, lyricContent.value, lyricFormat.value] as const,
+    () => [activeTrack.value?.path, lyricContent.value, lyricFormat.value, parser.value] as const,
     async ([path, content, format]) => {
       const requestId = (lyricsLoadRequestId += 1);
       lyricLines.value = [];
@@ -26,11 +26,11 @@ export function useDesktopLyricsLoader({ activeTrack, lyricContent, lyricFormat 
 
       isLoading.value = true;
       try {
-        const lines = isTauriRuntime()
-          ? await resolveLyricsSource({ content, format })
-          : parseRawLyrics(content ?? '');
+        const document = await parser.value?.parse({content, format});
         if (requestId !== lyricsLoadRequestId) return;
-        lyricLines.value = lines;
+        lyricLines.value = document?.lines ?? [];
+      } catch {
+        if (requestId === lyricsLoadRequestId) console.warn('Desktop lyrics parsing failed');
       } finally {
         if (requestId === lyricsLoadRequestId) {
           isLoading.value = false;

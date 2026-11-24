@@ -10,8 +10,7 @@ import type {
   AppLibraryHomePageOutletProps,
   AppPageOutletEmits,
   AppPageOutletProps,
-  AppUtilityPageOutletListeners,
-  AppUtilityPageOutletProps,
+  AppPluginManagerPageOutletListeners,
   AppWorkspacePageOutletListeners,
   AppWorkspacePageOutletProps,
 } from '../types/appPageOutlet';
@@ -67,7 +66,6 @@ export function useAppPageOutletBindings(props: AppPageOutletProps, emit: AppPag
     isPlaying: props.isAudioPlaying,
     pendingDownloadTrackKeys: props.pendingDownloadTrackKeys,
     resolvingTrackKey: props.onlinePreparingTrackKey,
-    searchError: props.onlineSearchError,
   }));
 
   const discoverPageOutletListeners: AppDiscoverPageOutletListeners = {
@@ -76,9 +74,7 @@ export function useAppPageOutletBindings(props: AppPageOutletProps, emit: AppPag
     onNotify: (...args) => emit('notify', ...args),
     onOpenTrackMenu: (...args) => emit('openOnlineTrackContextMenu', ...args),
     onPlayTrack: (...args) => emit('playOnlineTrack', ...args),
-    onSearchReady: (...args) => emit('onlineSearchUpdated', ...args),
     onSearchStarted: () => emit('onlineSearchStarted'),
-    onSearchUpdated: (...args) => emit('onlineSearchUpdated', ...args),
     onToggleFavorite: (...args) => emit('toggleFavoriteForTrack', ...args),
   };
 
@@ -147,11 +143,7 @@ export function useAppPageOutletBindings(props: AppPageOutletProps, emit: AppPag
     onToggleFavorite: (...args) => emit('toggleFavoriteForTrack', ...args),
   };
 
-  const utilityPageOutletProps = computed<AppUtilityPageOutletProps>(() => ({
-    activeView: props.activeView,
-  }));
-
-  const utilityPageOutletListeners: AppUtilityPageOutletListeners = {
+  const pluginManagerPageOutletListeners: AppPluginManagerPageOutletListeners = {
     onNotify: (...args) => emit('notify', ...args),
   };
 
@@ -164,8 +156,7 @@ export function useAppPageOutletBindings(props: AppPageOutletProps, emit: AppPag
     downloadsPageOutletProps,
     libraryHomePageOutletListeners,
     libraryHomePageOutletProps,
-    utilityPageOutletListeners,
-    utilityPageOutletProps,
+    pluginManagerPageOutletListeners,
     workspacePageOutletListeners,
     workspacePageOutletProps,
   };

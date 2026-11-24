@@ -1,0 +1,14 @@
+{
+  "cameraIntensity": {"type":"number","title":"运镜强度","minimum":0,"maximum":2,"default":1},
+  "glyphMotion": {"type":"number","title":"文字动效","minimum":0,"maximum":2,"default":1},
+  "wholeLineLyrics": {"type":"boolean","title":"整句显示","default":false},
+  "showBlocks": {"type":"boolean","title":"显示色块","default":true},
+  "showDecor": {"type":"boolean","title":"显示装饰","default":true},
+  "showCornerMarks": {"type":"boolean","title":"显示角标","default":true},
+  "enableTransitions": {"type":"boolean","title":"转场动画","default":true},
+  "postProcessEnabled": {"type":"boolean","title":"后处理","default":true},
+  "postProcessGrain": {"type":"number","title":"纸面颗粒","minimum":0,"maximum":1,"default":0.2},
+  "textureResolution": {"type":"number","title":"纹理分辨率","minimum":0.5,"maximum":4,"default":1.5},
+  "renderScale": {"type":"string","title":"歌词画布分辨率","enum":["global","0.5","0.75","1","1.5","2"],"default":"global"},
+  "antialias": {"type":"string","title":"歌词画布抗锯齿","enum":["global","on","off"],"default":"global"}
+}

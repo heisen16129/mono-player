@@ -1,9 +1,11 @@
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { hostClient } from '../platform/host';
+import { startupState } from '../plugin-host/startup/state';
 
 export function traceStartup(stage: string) {
   const elapsedMs = performance.now();
+  startupState.record(stage, elapsedMs);
   console.info(`[startup] ${stage} frontend_ms=${Math.round(elapsedMs)}`);
-  if (isTauri()) {
-    void invoke('startup_trace', { stage, elapsedMs }).catch(() => {});
+  if (hostClient.capabilities.startupDiagnostics) {
+    void hostClient.traceStartup(stage, elapsedMs).catch(() => {});
   }
 }

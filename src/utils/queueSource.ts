@@ -15,3 +15,8 @@ export function normalizedQueueSourceKey(track: Track) {
 export function isSameQueueSource(left: Track, right: Track) {
   return normalizedQueueSourceKey(left) === normalizedQueueSourceKey(right);
 }
+
+export function queueTrackForSource(tracks: Track[], source: string) {
+  const key = normalizePath(source);
+  return tracks.find(track => normalizedQueueSourceKey(track) === key || normalizePath(track.path) === key);
+}

@@ -1,4 +1,7 @@
-import { ref } from 'vue';
+import {mergePluginSearchTracks} from '../utils/trackKey';
+import type {CoreSources} from '../../packages/plugin-contracts/src/sources';
+import { ref,watch,onScopeDispose } from 'vue';
+import {useSourcesService} from '../plugin-host/ui/context';
 import { listPluginSearchProviders, searchPluginMusic } from '../services/pluginSearch';
 import type { PluginSearchProvider, PluginSearchTrack } from '../types/plugin';
 
@@ -10,6 +13,7 @@ interface OnlineSearchOptions {
 }
 
 export function useOnlineSearch({ loadMoreErrorFallback, normalizeErrorMessage, onError, searchErrorFallback }: OnlineSearchOptions) {
+  const sources=useSourcesService();
   const isOnlineSearchOpen = ref(false);
   const isOnlineSearching = ref(false);
   const isOnlineLoadingMore = ref(false);
@@ -20,12 +24,22 @@ export function useOnlineSearch({ loadMoreErrorFallback, normalizeErrorMessage, 
   const onlineSearchResults = ref<PluginSearchTrack[]>([]);
   const activeOnlineProviderId = ref<string | null>(null);
   let requestGeneration = 0;
-  let sessionId: string | null = null;
+  let active = true;
+  let cursor: string | null = null;
+  let sessionOwner:CoreSources|undefined;
+  let searchAbort:AbortController|undefined;
+  function cancelCurrentSearch(){
+    searchAbort?.abort();searchAbort=undefined;
+    cursor=null;sessionOwner=undefined;
+  }
   const onlineSearchHasMore = ref(false);
+
+  watch(sources,()=>{closeOnlineSearchState();onlineSearchProviders.value=[];},{flush:'sync'});
+  onScopeDispose(()=>{active=false;closeOnlineSearchState();});
 
   function closeOnlineSearchState() {
     requestGeneration += 1;
-    sessionId = null;
+    cancelCurrentSearch();
     isOnlineSearching.value = false;
     isOnlineSearchOpen.value = false;
     onlineSearchError.value = null;
@@ -35,11 +49,12 @@ export function useOnlineSearch({ loadMoreErrorFallback, normalizeErrorMessage, 
   }
 
   async function runOnlineSearch(keyword: string, providerId?: string | null) {
+    if (!active) return;
     const query = keyword.trim();
     if (!query) return;
 
     const generation = ++requestGeneration;
-    sessionId = null;
+    cancelCurrentSearch();
     onlineSearchQuery.value = query;
     isOnlineSearchOpen.value = true;
     isOnlineSearching.value = true;
@@ -50,7 +65,7 @@ export function useOnlineSearch({ loadMoreErrorFallback, normalizeErrorMessage, 
     isOnlineLoadingMore.value = false;
 
     try {
-      const providers = await listPluginSearchProviders();
+      const providers = await listPluginSearchProviders(sources.value);
       if (generation !== requestGeneration) return;
       onlineSearchProviders.value = providers;
       const enabledProviderIds = new Set(onlineSearchProviders.value.filter((provider) => provider.enabled).map((provider) => provider.id));
@@ -60,9 +75,10 @@ export function useOnlineSearch({ loadMoreErrorFallback, normalizeErrorMessage, 
         : onlineSearchProviders.value.find((provider) => provider.enabled)?.id ?? null;
       activeOnlineProviderId.value = nextProviderId;
       if (!nextProviderId) throw new Error('没有启用支持音乐搜索的插件');
-      const result = await searchPluginMusic(query, nextProviderId);
+      sessionOwner=sources.value;searchAbort=new AbortController();
+      const result = await searchPluginMusic(sessionOwner,query,nextProviderId,null,searchAbort.signal);
       if (generation !== requestGeneration) return;
-      sessionId = result.sessionId;
+      cursor = result.nextCursor;
       onlineSearchResults.value = result.tracks;
       onlineSearchHasMore.value = !result.isEnd;
     } catch (error) {
@@ -76,12 +92,14 @@ export function useOnlineSearch({ loadMoreErrorFallback, normalizeErrorMessage, 
   }
 
   async function selectOnlineProvider(providerId: string) {
+    if (!active) return;
     if (activeOnlineProviderId.value === providerId || isOnlineSearching.value || isOnlineLoadingMore.value) return;
     activeOnlineProviderId.value = providerId;
     await runOnlineSearch(onlineSearchQuery.value, providerId);
   }
 
   async function loadMoreOnlineMusic(force = false) {
+    if (!active) return;
     if (isOnlineSearching.value || isOnlineLoadingMore.value || !onlineSearchHasMore.value) return;
     if (!force && onlineLoadMoreError.value) return;
     const query = onlineSearchQuery.value.trim();
@@ -92,10 +110,11 @@ export function useOnlineSearch({ loadMoreErrorFallback, normalizeErrorMessage, 
     const generation = requestGeneration;
 
     try {
-      if (!sessionId) return;
-      const result = await searchPluginMusic(query, activeOnlineProviderId.value, sessionId);
+      if (!cursor) return;
+      const result = await searchPluginMusic(sessionOwner,query,activeOnlineProviderId.value,cursor,searchAbort?.signal);
       if (generation !== requestGeneration) return;
-      onlineSearchResults.value = result.tracks;
+      onlineSearchResults.value = mergePluginSearchTracks(onlineSearchResults.value,result.tracks);
+      cursor = result.nextCursor;
       onlineSearchHasMore.value = !result.isEnd;
     } catch (error) {
       if (generation !== requestGeneration) return;

@@ -3,7 +3,7 @@ import { trackArtworkSource, usableArtworkDisplaySrc } from '../utils/artwork';
 
 export async function preloadStartupCovers(tracks: Track[]) {
   if (typeof Image === 'undefined') return;
-  const sources = new Set(tracks.map(track => usableArtworkDisplaySrc(trackArtworkSource(track), undefined, track.coverVersion)).filter(Boolean));
+  const sources = new Set(tracks.map(track => usableArtworkDisplaySrc(trackArtworkSource(track))).filter(Boolean));
   await Promise.all([...sources].map(source => new Promise<void>(resolve => {
     const image = new Image();
     const finish = () => { clearTimeout(timer); image.onload = null; image.onerror = null; resolve(); };

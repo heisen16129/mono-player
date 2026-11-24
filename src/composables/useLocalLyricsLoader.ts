@@ -1,5 +1,5 @@
-import { computed, watch } from 'vue';
-import { resolveLocalTrackLyrics } from '../services/music';
+import { computed, onScopeDispose, watch } from 'vue';
+import type { LocalLyricsSource } from '../../packages/plugin-contracts/src/lyrics';
 import type { Track, TrackLyrics } from '../types/music';
 import { normalizePath } from '../utils/path';
 import { normalizeTrackLyrics } from '../utils/trackLyrics';
@@ -11,6 +11,7 @@ interface ReadonlyRefValue<T> {
 }
 
 interface UseLocalLyricsLoaderOptions {
+  localLyricsSource: ReadonlyRefValue<LocalLyricsSource | undefined>;
   activeTrack: ReadonlyRefValue<Track | null>;
   onlineActiveTrack: ReadonlyRefValue<Track | null>;
   isRemoteTrack: (track: Track) => boolean;
@@ -19,6 +20,7 @@ interface UseLocalLyricsLoaderOptions {
 }
 
 export function useLocalLyricsLoader({
+  localLyricsSource,
   activeTrack,
   onlineActiveTrack,
   isRemoteTrack,
@@ -27,11 +29,15 @@ export function useLocalLyricsLoader({
 }: UseLocalLyricsLoaderOptions) {
   const localLyricsRequests = new Map<string, Promise<TrackLyrics | null>>();
   let requestId = 0;
+  onScopeDispose(() => {
+    requestId += 1;
+    localLyricsRequests.clear();
+  });
 
   const playbackLyricMetadata = computed(() => normalizeTrackLyrics(activeTrack.value));
 
   function localLyricsRequestKey(track: Track) {
-    return normalizePath(track.path);
+    return JSON.stringify([normalizePath(track.path), track.title, track.artist]);
   }
 
   function requestLocalTrackLyrics(track: Track) {
@@ -39,7 +45,9 @@ export function useLocalLyricsLoader({
     const existing = localLyricsRequests.get(key);
     if (existing) return existing;
 
-    const request = resolveLocalTrackLyrics(track)
+    const source = localLyricsSource.value;
+    if (!source) return Promise.resolve(null);
+    const request = source.resolve(track)
       .finally(() => {
         if (localLyricsRequests.get(key) === request) localLyricsRequests.delete(key);
       });
@@ -74,7 +82,10 @@ export function useLocalLyricsLoader({
   }
 
   watch(
-    () => `${activeTrack.value?.id}:${activeTrack.value?.path}:${Boolean(onlineActiveTrack.value)}`,
+    [() => JSON.stringify([activeTrack.value?.id,
+      activeTrack.value ? localLyricsRequestKey(activeTrack.value) : null,
+      Boolean(onlineActiveTrack.value)]),
+      () => localLyricsSource.value],
     () => {
       requestId += 1;
       localLyricsRequests.clear();

@@ -55,7 +55,7 @@ export function useTrackLyricsMutation({
       [target]: nextLyrics,
       ...(target === 'associatedLyrics'
         ? { associatedArtwork: nextArtwork ?? track.associatedArtwork ?? null }
-        : { artwork: nextArtwork ?? track.artwork ?? null }),
+        : {}),
     };
   }
 
@@ -71,7 +71,9 @@ export function useTrackLyricsMutation({
     const active = activeTrack.value;
     if (!active) return;
 
-    const nextTrack = withTrackLyrics(active, target, lyrics, artwork, sourceName, lyricsProviderId, lyricsTrackId, lyricsTrackRaw);
+    const current=currentPlaybackTrack.value;
+    const base=isSameTrackForMetadata(current,active) ? {...active,...current} : active;
+    const nextTrack = withTrackLyrics(base, target, lyrics, artwork, sourceName, lyricsProviderId, lyricsTrackId, lyricsTrackRaw);
     if (isSameTrackForMetadata(onlineActiveTrack.value, active)) {
       onlineActiveTrack.value = nextTrack;
     }
@@ -89,13 +91,12 @@ export function useTrackLyricsMutation({
 
   function updateActiveTrackSourceLyrics(
     lyrics: TrackLyrics,
-    artwork?: string | null,
     sourceName?: string | null,
     lyricsProviderId?: string | null,
     lyricsTrackId?: string | null,
     lyricsTrackRaw?: unknown,
   ) {
-    updateTrackLyricsState('lyrics', lyrics, artwork, sourceName, lyricsProviderId, lyricsTrackId, lyricsTrackRaw);
+    updateTrackLyricsState('lyrics', lyrics, undefined, sourceName, lyricsProviderId, lyricsTrackId, lyricsTrackRaw);
   }
 
   function updateActiveTrackLyrics(

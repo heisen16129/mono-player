@@ -69,7 +69,6 @@
 
 ```powershell
 node plugin/betterlyrics/ui/build.mjs
-node --test plugins/betterlyrics/tests/state.test.mjs plugins/betterlyrics/tests/effects.test.mjs plugins/betterlyrics/tests/configEdits.test.mjs plugins/betterlyrics/tests/stylePresets.test.mjs
 ```
 
 构建将职责拆分的源码打包为一个 `renderer.mjs`，不依赖 CDN 或相对运行时导入。

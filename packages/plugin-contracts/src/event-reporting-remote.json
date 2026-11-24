@@ -1,0 +1,216 @@
+{
+  "serviceId": "mono.event-recording",
+  "version": "1.0.0",
+  "methods": {
+    "record": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "attributes": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "attributes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "recordId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 36
+          },
+          "local": {
+            "type": "string",
+            "enum": [
+              "written",
+              "synced",
+              "filtered",
+              "disabled"
+            ]
+          },
+          "reporting": {
+            "type": "string",
+            "enum": [
+              "disabled",
+              "queued",
+              "dropped"
+            ]
+          }
+        },
+        "required": [
+          "recordId",
+          "local",
+          "reporting"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "status": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "configurationError": {
+            "type": "boolean"
+          },
+          "recordingEnabled": {
+            "type": "boolean"
+          },
+          "reportingEnabled": {
+            "type": "boolean"
+          },
+          "pipeline": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "recording": {
+                "type": "object",
+                "properties": {
+                  "recorded": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "filtered": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "writeFailures": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "processing": {
+                    "type": "boolean"
+                  },
+                  "closed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "recorded",
+                  "filtered",
+                  "writeFailures",
+                  "pending",
+                  "processing",
+                  "closed"
+                ],
+                "additionalProperties": false
+              },
+              "reporter": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "accepted": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "exported": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "dropped": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "failures": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "queuedRecords": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "queuedBytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "closed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "accepted",
+                  "exported",
+                  "dropped",
+                  "failures",
+                  "queuedRecords",
+                  "queuedBytes",
+                  "closed"
+                ],
+                "additionalProperties": false
+              },
+              "reportingEnabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "recording",
+              "reporter",
+              "reportingEnabled"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "available",
+          "configurationError",
+          "recordingEnabled",
+          "reportingEnabled",
+          "pipeline"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flush": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "synced": {
+            "type": "boolean"
+          },
+          "networkDrained": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "synced",
+          "networkDrained"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

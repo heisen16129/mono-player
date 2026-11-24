@@ -1,0 +1,30 @@
+{
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "permissions": [],
+  "modules": [
+    {
+      "provides": [
+        {
+          "version": "1.0.0",
+          "serviceId": "mono.ui-renderer"
+        }
+      ],
+      "runtime": "trusted-web",
+      "requires": [
+        {
+          "version": "^1.0.0",
+          "serviceId": "mono.slots"
+        }
+      ],
+      "entry": "index.ts",
+      "required": true,
+      "id": "host"
+    }
+  ],
+  "name": "界面渲染",
+  "minHostVersion": "0.1.0",
+  "schemaVersion": 1,
+  "dataVersion": 1,
+  "id": "mono.ui-renderer"
+}

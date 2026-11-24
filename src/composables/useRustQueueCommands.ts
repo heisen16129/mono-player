@@ -1,4 +1,4 @@
-import { removeRustBackendQueueSource, setRustBackendPlaybackMode, type RustQueueSnapshot } from '../services/playerBackend';
+import type {RustQueueSnapshot} from '../services/playerBackend';
 import type { usePlayerStore } from '../stores/player';
 import type { Track } from '../types/music';
 import { getErrorMessage } from '../utils/error';
@@ -17,7 +17,7 @@ export function useRustQueueCommands({
 }: UseRustQueueCommandsOptions) {
   async function syncRustPlaybackMode() {
     try {
-      await setRustBackendPlaybackMode(player.playbackMode);
+      await player.requirePlayback().setPlaybackMode(player.playbackMode);
     } catch (error) {
       showToast(getErrorMessage(error), 'error');
     }
@@ -30,7 +30,7 @@ export function useRustQueueCommands({
 
   async function removeTrackFromRustQueue(track: Track) {
     try {
-      handleRustQueueSnapshot(await removeRustBackendQueueSource(queueSourceKey(track)));
+      handleRustQueueSnapshot(await player.requirePlayback().remove(queueSourceKey(track)));
     } catch (error) {
       showToast(getErrorMessage(error));
     }

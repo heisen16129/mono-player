@@ -1,0 +1,331 @@
+{
+  "serviceId": "mono.download-tasks",
+  "version": "1.0.0",
+  "methods": {
+    "snapshot": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "pause": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "resume": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "retry": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "clearRecord": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "reveal": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "deleteFiles": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "saveLyrics": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "downloadDir": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lyrics": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "downloadDir",
+          "title",
+          "artist",
+          "lyrics",
+          "format"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "saveCover": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "downloadDir": {
+            "type": "string"
+          },
+          "trackId": {
+            "type": "integer"
+          },
+          "trackPath": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "artworkUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mimeType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dataBase64": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "downloadDir",
+          "trackId",
+          "title",
+          "artist"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    }
+  },
+  "events": {
+    "event": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "downloading",
+            "downloaded",
+            "failed",
+            "paused",
+            "removed"
+          ]
+        },
+        "progress": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "filePath": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lyricsPath": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "taskId",
+        "status",
+        "progress",
+        "filePath",
+        "lyricsPath",
+        "error"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "mcp": {
+    "tools": [
+      {
+        "name": "mono.download-tasks__snapshot",
+        "title": "查看下载任务",
+        "method": "snapshot",
+        "description": "读取下载任务及结果。"
+      },
+      {
+        "name": "mono.download-tasks__pause",
+        "title": "暂停下载",
+        "method": "pause",
+        "description": "暂停下载任务。"
+      },
+      {
+        "name": "mono.download-tasks__resume",
+        "title": "继续下载",
+        "method": "resume",
+        "description": "恢复下载任务。"
+      },
+      {
+        "name": "mono.download-tasks__retry",
+        "title": "重试下载",
+        "method": "retry",
+        "description": "重试下载任务。"
+      },
+      {
+        "name": "mono.download-tasks__clearRecord",
+        "title": "清除下载记录",
+        "method": "clearRecord",
+        "description": "清除下载任务记录。"
+      },
+      {
+        "name": "mono.download-tasks__saveLyrics",
+        "title": "保存歌词文件",
+        "method": "saveLyrics",
+        "description": "保存歌词文件。"
+      },
+      {
+        "name": "mono.download-tasks__saveCover",
+        "title": "保存封面文件",
+        "method": "saveCover",
+        "description": "保存封面文件。"
+      }
+    ],
+    "resources": [
+      {
+        "uri": "mono-mcp://mono.download-tasks/tasks",
+        "name": "下载任务",
+        "description": "当前下载任务及结果。",
+        "mimeType": "application/json",
+        "method": "snapshot",
+        "params": {}
+      }
+    ]
+  }
+}

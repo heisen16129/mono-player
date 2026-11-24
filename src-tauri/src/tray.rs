@@ -1,9 +1,8 @@
 use crate::api_response::ApiResponse;
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
-#[tauri::command]
 pub(crate) fn hide_main_window_to_tray(app: AppHandle) -> ApiResponse<()> {
     ApiResponse::from_empty_result(hide_main_window_to_tray_inner(app))
 }
@@ -16,12 +15,15 @@ fn hide_main_window_to_tray_inner(app: AppHandle) -> Result<(), String> {
     window.hide().map_err(|err| err.to_string())
 }
 
-#[tauri::command]
 pub(crate) fn exit_app(app: AppHandle) {
     app.exit(0);
 }
 
 pub(crate) fn show_main_window(app: &AppHandle) {
+    if let Err(error) = crate::plugin_host::desktop_wallpaper::restore_main(app) {
+        eprintln!("[lyrics-wallpaper] {:?}", error);
+        return;
+    }
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -30,21 +32,21 @@ pub(crate) fn show_main_window(app: &AppHandle) {
 }
 
 fn emit_tray_action(app: &AppHandle, action: &str) {
-    let _ = app.emit("tray-menu-action", action);
+    crate::plugin_host::desktop_remote::emit_tray_action(app,action);
 }
 
 pub(crate) fn show_tray_menu_window(app: &AppHandle, x: f64, y: f64) -> Result<(), String> {
     const WIDTH: f64 = 228.0;
-    const HEIGHT: f64 = 304.0;
+    let height = 304.0 + 33.0 * crate::plugin_host::desktop_wallpaper::tray_items(app).len() as f64;
 
     let position = PhysicalPosition::new(
         (x - WIDTH - 10.0).max(8.0) as i32,
-        (y - HEIGHT - 10.0).max(8.0) as i32,
+        (y - height - 10.0).max(8.0) as i32,
     );
 
     if let Some(window) = app.get_webview_window("tray-menu") {
         window
-            .set_size(tauri::LogicalSize::new(WIDTH, HEIGHT))
+            .set_size(tauri::LogicalSize::new(WIDTH, height))
             .map_err(|err| err.to_string())?;
         window
             .set_position(position)
@@ -60,7 +62,7 @@ pub(crate) fn show_tray_menu_window(app: &AppHandle, x: f64, y: f64) -> Result<(
         WebviewUrl::App("index.html?tray=1".into()),
     )
     .title("Mono Player")
-    .inner_size(WIDTH, HEIGHT)
+    .inner_size(WIDTH, height)
     .position(position.x as f64, position.y as f64)
     .resizable(false)
     .maximizable(false)
@@ -86,40 +88,32 @@ pub(crate) fn show_tray_menu_window(app: &AppHandle, x: f64, y: f64) -> Result<(
     Ok(())
 }
 
-#[tauri::command]
-pub(crate) async fn tray_popup_action(app: AppHandle, action: String) -> ApiResponse<()> {
-    if let Some(window) = app.get_webview_window("tray-menu") {
-        let _ = window.hide();
+pub(crate) fn popup_action(app:&AppHandle,action:&str,plugin_id:Option<&str>)->Result<(),String>{
+    if let Some(window)=app.get_webview_window("tray-menu"){let _=window.hide();}
+    match action {
+        "show"=>show_main_window(app),
+        "open-wallpaper"|"exit-wallpaper"=>{
+            let plugin = plugin_id.ok_or("Missing tray contribution owner")?;
+            crate::plugin_host::desktop_wallpaper::tray_action(app,plugin,action).map_err(|error|error.message)?;
+            if action == "exit-wallpaper" { show_main_window(app); }
+        },
+        "settings"=>{show_main_window(app);emit_tray_action(app,"settings");},
+        "exit"=>app.exit(0),
+        "toggle-play"=>{if crate::player::player_snapshot(app)?.is_playing{crate::player::pause_playback(app)?;}else{crate::player::resume_playback(app)?;}},
+        "next"=>{crate::player::next_playback(app)?;},
+        "previous"=>{crate::player::previous_playback(app)?;},
+        "mode-shuffle"|"mode-repeat"|"mode-fixed"=>{crate::player::queue_commands::set_mode(app,action.trim_start_matches("mode-").into())?;},
+        _=>return Err("未知托盘操作".into()),
     }
-
-    let result = tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
-        match action.as_str() {
-            "show" => show_main_window(&app),
-            "settings" => { show_main_window(&app); emit_tray_action(&app, "settings"); }
-            "exit" => app.exit(0),
-            "toggle-play" => {
-                if crate::player::mcp_player_state(&app)?.is_playing { crate::player::mcp_pause(&app)?; }
-                else { crate::player::mcp_resume(&app)?; }
-            }
-            "next" => { crate::player::mcp_next(&app)?; }
-            "previous" => { crate::player::mcp_previous(&app)?; }
-            "mode-shuffle" | "mode-repeat" | "mode-fixed" => {
-                let response = crate::player::player_set_playback_mode(app.clone(), app.state::<crate::player::PlayerState>(), action.trim_start_matches("mode-").into());
-                if response.code != 1 { return Err(response.message); }
-            }
-            _ => return Err("未知托盘操作".into()),
-        }
-        Ok(())
-    }).await.map_err(|e| e.to_string()).and_then(|r| r);
-    ApiResponse::from_empty_result(result)
+    Ok(())
 }
 
-#[tauri::command]
 pub(crate) fn tray_snapshot(app: AppHandle) -> ApiResponse<serde_json::Value> {
     ApiResponse::from_result((|| {
         let (title, artist) = crate::player::current_track_labels(&app)?;
-        let audio = crate::player::mcp_player_state(&app)?;
-        Ok(serde_json::json!({"title":title,"artist":artist,"isPlaying":audio.is_playing}))
+        let audio = crate::player::player_snapshot(&app)?;
+        Ok(serde_json::json!({"title":title,"artist":artist,"isPlaying":audio.is_playing,
+            "menuItems":crate::plugin_host::desktop_wallpaper::tray_items(&app)}))
     })())
 }
 

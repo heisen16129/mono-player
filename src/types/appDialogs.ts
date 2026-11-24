@@ -1,5 +1,10 @@
 import type { TrackMetadataFormValue } from '../composables/useTrackMetadataForm';
 import type { Locale, Track, UserPlaylist } from './music';
+import type { PlaylistDialogsService } from '../../packages/plugin-contracts/src/playlist-dialogs';
+import type { TrackDialogsService } from '../../packages/plugin-contracts/src/track-dialogs';
+
+export type AppPlaylistDialogsService = PlaylistDialogsService<Track>;
+export type AppTrackDialogsService = TrackDialogsService<Track>;
 
 export interface ScanFolderSelection {
   path: string;
@@ -29,6 +34,12 @@ export interface AppDialogsProps {
   trackMetadataError: string | null;
   tracksForPlaylist: (playlist: UserPlaylist) => Track[];
 }
+
+export type AppDialogsHostProps = Pick<AppDialogsProps, 'locale' | 'playlists' | 'tracksForPlaylist'>;
+export type AppDialogsHostListeners = Omit<AppDialogsListeners,
+  'onChangePlaylistName' | 'onClearPlaylistCover' | 'onOpenCreatePlaylistFromAddDialog' | 'onCloseAddToPlaylistDialog'
+  | 'onCloseCreatePlaylistDialog' | 'onClosePlaylistCoverCropDialog' | 'onCloseTrackMetadataDialog' | 'onCloseCoverCropDialog'
+  | 'onCloseScanDialog' | 'onUpdateScanFolderChecked'>;
 
 export interface AppDialogsEmits {
   addScanFolder: [];

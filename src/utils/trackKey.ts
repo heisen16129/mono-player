@@ -35,3 +35,7 @@ export function trackIdentityKey(track?: Track | null) {
   if (!track) return '';
   return `${track.id}:${track.path}`;
 }
+
+export function mergePluginSearchTracks(previous:PluginSearchTrack[],page:PluginSearchTrack[]):PluginSearchTrack[]{
+ return [...new Map([...previous,...page].map(track=>[pluginSearchTrackKey(track),track])).values()];
+}

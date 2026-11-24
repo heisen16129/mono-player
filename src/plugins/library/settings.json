@@ -1,0 +1,22 @@
+{
+  "namespace": "mono.library",
+  "defaults": {
+    "musicDir": "",
+    "musicDirs": []
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "musicDir": {
+        "type": "string"
+      },
+      "musicDirs": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -22,7 +22,6 @@ export function usePlayerDockBindings({ listeners, props }: UsePlayerDockBinding
     lyricFormats: props.lyricFormats(),
     playbackMode: props.playbackMode(),
     playbackModeLabel: props.playbackModeLabel(),
-    queue: props.queue(),
     restoreRequestId: props.restoreRequestId(),
     restoreTime: props.restoreTime(),
     seekRequestId: props.seekRequestId(),

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.gdstudio",
+  "name": "GD音乐台",
+  "version": "2.3.2",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "runtime.host-js.execute",
+    "config.read"
+  ],
+  "configSchema": {
+    "fields": {
+      "defaultQuality": {
+        "type": "string",
+        "title": "默认音质",
+        "default": "320",
+        "maxLength": 3,
+        "enum": [
+          "128",
+          "192",
+          "320",
+          "740",
+          "999"
+        ]
+      }
+    }
+  },
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "host-js",
+      "entry": "entry.mjs",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "org.mono.gdstudio.music",
+          "version": "3.0.0"
+        },
+        {
+          "serviceId": "org.mono.gdstudio.lyrics",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "org.mono.gdstudio.covers",
+          "version": "1.0.0"
+        }
+      ],
+      "sourceContracts": {
+        "org.mono.gdstudio.music": "music",
+        "org.mono.gdstudio.lyrics": "lyrics-companion",
+        "org.mono.gdstudio.covers": "covers"
+      }
+    }
+  ]
+}

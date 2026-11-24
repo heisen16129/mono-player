@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.tray-menu",
+  "name": "托盘菜单",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call",
+    "services.subscribe",
+    "system.tray.read",
+    "system.tray.control",
+    "system.exit",
+    "themes.read"
+  ],
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.tray-menu",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "mono.tray-menu.page",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.desktop-access",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.ui-theme-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

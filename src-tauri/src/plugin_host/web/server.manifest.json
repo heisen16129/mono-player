@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.webserver",
+  "name": "Web 服务",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [
+    {
+      "id": "host",
+      "runtime": "rust",
+      "entry": "web/server.rs",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.web-startup",
+          "version": "^1.0.0"
+        }
+      ],
+      "provides": [
+        {
+          "serviceId": "mono.webserver",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}

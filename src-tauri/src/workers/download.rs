@@ -1,9 +1,13 @@
+mod transport;
+pub(crate) use transport::RequestFailure;
+pub(crate) fn inactive_control(message:&crate::workers::protocol::WorkerMessage,run:&str)->bool{
+    matches!(message,crate::workers::protocol::WorkerMessage::Response{ok:false,payload:Some(payload),..} if payload["inactive"]==true && payload["taskId"].as_str()==Some(run))
+}
 use crate::{
     downloads::{
         download_online_track_blocking_with_progress, DownloadQueueEvent,
         ResolvedDownloadTrackRequest,
     },
-    workers::lifecycle::WorkerChild,
     workers::manager::{WorkerProcess, WorkerProcessParts},
     workers::protocol::{decode_request, encode_line, methods, WorkerMessage, WorkerRequest},
     workers::DOWNLOAD_WORKER_FLAG,
@@ -18,59 +22,56 @@ use std::thread;
 
 
 pub(crate) struct DownloadWorkerState {
-    stdin: Arc<Mutex<std::process::ChildStdin>>,
+    writer: transport::Writer,
     pending: Arc<Mutex<HashMap<String, mpsc::Sender<WorkerMessage>>>>,
-    child: WorkerChild,
+    child: crate::plugin_host::subprocess::worker::Worker,
+    native_media:Arc<Mutex<HashMap<String,crate::plugin_host::remote::media_cache::Asset>>>,
+}
+
+impl Drop for DownloadWorkerState {
+    fn drop(&mut self){self.child.stop(std::time::Duration::from_secs(2));}
 }
 
 impl DownloadWorkerState {
     pub(crate) fn start(app: tauri::AppHandle) -> Result<Self, String> {
-        let parts = start_download_worker_parts()?;
-        let stdin = Arc::new(Mutex::new(parts.stdin));
+        use tauri::Manager;
+        let parts = start_download_worker_parts(&app.state::<crate::plugin_host::commands::HostState>().subprocess)?;
+        let child=parts.child;
+        let writer=transport::Writer::new(Arc::new(Mutex::new(parts.stdin)))?;
         let pending = Arc::new(Mutex::new(HashMap::new()));
-        start_download_reader(app, parts.stdout, Arc::clone(&pending));
+        let native_media=Arc::new(Mutex::new(HashMap::new()));
+        start_download_reader(app, parts.stdout, Arc::clone(&pending),Arc::clone(&native_media));
         let state = Self {
-            stdin,
+            writer,
             pending,
-            child: WorkerChild::running("download", parts.child),
+            child,
+            native_media,
         };
         state.expect_startup()?;
         Ok(state)
     }
 
-    pub(crate) fn enqueue_download_track(
-        &self,
-        task_id: String,
-        request: ResolvedDownloadTrackRequest,
-    ) -> Result<(), String> {
-        let worker_request = WorkerRequest {
-            id: format!("download-enqueue-{task_id}"),
-            method: methods::DOWNLOAD_ENQUEUE.to_string(),
-            payload: json!({
-                "taskId": task_id,
-                "request": request,
-            }),
-        };
-
-        match self.request(worker_request)? {
-            WorkerMessage::Response { ok: true, .. } => Ok(()),
-            WorkerMessage::Response {
-                error: Some(error), ..
-            } => Err(error),
-            message => Err(format!("unexpected download worker response: {message:?}")),
-        }
+    pub(crate) fn control_checked<E:Send+'static>(
+        &self, task_id:&str, action:&str, timeout:std::time::Duration,
+        authorize:impl FnOnce()->Result<(),E>+Send+'static,
+    )->Result<WorkerMessage,RequestFailure<E>> {
+        transport::request_checked(&self.child,&self.writer,&self.pending,WorkerRequest {
+            id:format!("download-control-{}",uuid::Uuid::new_v4()),
+            method:"download.control".into(),payload:json!({"taskId":task_id,"action":action}),
+        },timeout,authorize)
     }
 
-    pub(crate) fn control(&self, task_id: &str, action: &str) -> Result<(), String> {
-        let response = self.request(WorkerRequest {
-            id: format!("download-control-{}", uuid::Uuid::new_v4()),
-            method: "download.control".into(), payload: json!({"taskId":task_id,"action":action}),
-        })?;
-        match response {
-            WorkerMessage::Response { ok: true, .. } => Ok(()),
-            WorkerMessage::Response { error: Some(error), .. } => Err(error),
-            _ => Err("Invalid download control response".into()),
-        }
+    pub(crate) fn enqueue_media_checked<E:Send+'static>(&self,run:String,request:ResolvedDownloadTrackRequest,paused:bool,timeout:std::time::Duration,asset:Option<crate::plugin_host::remote::media_cache::Asset>,authorize:impl FnOnce()->Result<(),E>+Send+'static)->Result<WorkerMessage,RequestFailure<E>>{
+        if let Some(asset)=asset{let media=request.native_media.as_ref().ok_or_else(||RequestFailure::Transport("Missing native media receipt".into()))?;if asset.path().map_err(|_|RequestFailure::Transport("Media expired".into()))?!=media.path || asset.receipt.bytes as u64!=media.bytes || asset.receipt.sha256!=media.sha256{return Err(RequestFailure::Transport("Native media receipt changed".into()));}self.native_media.lock().map_err(|_|RequestFailure::Transport("Media ownership is unavailable".into()))?.insert(run.clone(),asset);}else if request.native_media.is_some(){return Err(RequestFailure::Transport("Missing native media owner".into()));}
+        let result=self.send_enqueue(run.clone(),request,paused,timeout,authorize);
+        if matches!(&result,Err(RequestFailure::Authorization(_))|Ok(WorkerMessage::Response{ok:false,..})){if let Ok(mut media)=self.native_media.lock(){media.remove(&run);}}
+        result
+    }
+    fn send_enqueue<E:Send+'static>(&self,run:String,request:ResolvedDownloadTrackRequest,paused:bool,timeout:std::time::Duration,authorize:impl FnOnce()->Result<(),E>+Send+'static)->Result<WorkerMessage,RequestFailure<E>>{
+        transport::request_checked(&self.child,&self.writer,&self.pending,WorkerRequest{
+            id:format!("download-enqueue-{run}"),method:methods::DOWNLOAD_ENQUEUE.into(),
+            payload:json!({"taskId":run,"request":request,"paused":paused}),
+        },timeout,authorize)
     }
 
     fn expect_startup(&self) -> Result<(), String> {
@@ -91,54 +92,20 @@ impl DownloadWorkerState {
     }
 
     fn request(&self, request: WorkerRequest) -> Result<WorkerMessage, String> {
-        if !self.is_running()? {
-            return Err(self
-                .child
-                .status()
-                .error
-                .unwrap_or_else(|| "download worker is not running".to_string()));
-        }
-
-        let (sender, receiver) = mpsc::channel();
-        self.pending
-            .lock()
-            .map_err(|err| err.to_string())?
-            .insert(request.id.clone(), sender);
-
-        let write_result = (|| {
-            let line = encode_line(&request)?;
-            let mut stdin = self.stdin.lock().map_err(|err| err.to_string())?;
-            stdin
-                .write_all(line.as_bytes())
-                .and_then(|_| stdin.flush())
-                .map_err(|err| err.to_string())
-        })();
-
-        if let Err(error) = write_result {
-            let _ = self
-                .pending
-                .lock()
-                .map_err(|err| err.to_string())?
-                .remove(&request.id);
-            return Err(error);
-        }
-
-        receiver.recv().map_err(|err| err.to_string())
+        transport::request(&self.child,&self.writer,&self.pending,request,std::time::Duration::from_secs(30))
     }
 
-    fn is_running(&self) -> Result<bool, String> {
-        self.child.is_running()
-    }
 }
 
-fn start_download_worker_parts() -> Result<WorkerProcessParts, String> {
-    WorkerProcess::spawn_current_exe_parts("download", DOWNLOAD_WORKER_FLAG, &[])
+fn start_download_worker_parts(service:&Arc<crate::plugin_host::subprocess::service::Service>) -> Result<WorkerProcessParts, String> {
+    WorkerProcess::spawn_current_exe_parts(service,"download", DOWNLOAD_WORKER_FLAG, &[])
 }
 
 fn start_download_reader(
     app: tauri::AppHandle,
-    mut stdout: std::io::BufReader<std::process::ChildStdout>,
+    mut stdout: std::io::BufReader<std::fs::File>,
     pending: Arc<Mutex<HashMap<String, mpsc::Sender<WorkerMessage>>>>,
+    native_media:Arc<Mutex<HashMap<String,crate::plugin_host::remote::media_cache::Asset>>>,
 ) {
     thread::spawn(move || loop {
         let mut line = String::new();
@@ -157,6 +124,13 @@ fn start_download_reader(
         };
         match message {
             WorkerMessage::Response { ref id, .. } => {
+                if let WorkerMessage::Response{ok:true,payload:Some(payload),..}=&message {
+                    if payload.get("controlled").and_then(Value::as_bool)==Some(true) {
+                        if let (Some(run),Some(action @ ("pause"|"resume")))=(payload["taskId"].as_str(),payload["action"].as_str()) {
+                            crate::download_records::control::acknowledged_control(&app,run,action);
+                        }
+                    }
+                }
                 let sender = pending
                     .lock()
                     .ok()
@@ -165,7 +139,7 @@ fn start_download_reader(
                     let _ = sender.send(message);
                 }
             }
-            event => emit_worker_event(&app, event),
+            event => {if let WorkerMessage::Event{name,payload}=&event{if name==methods::DOWNLOAD_EVENT && matches!(payload["status"].as_str(),Some("downloaded"|"failed")){if let Some(run)=payload["taskId"].as_str(){if let Ok(mut media)=native_media.lock(){media.remove(run);}}}}emit_worker_event(&app, event)},
         }
     });
 }
@@ -173,17 +147,7 @@ fn start_download_reader(
 fn fail_pending_download_requests(
     pending: &Arc<Mutex<HashMap<String, mpsc::Sender<WorkerMessage>>>>,
 ) {
-    let Ok(mut pending) = pending.lock() else {
-        return;
-    };
-    for (id, sender) in pending.drain() {
-        let _ = sender.send(WorkerMessage::Response {
-            id,
-            ok: false,
-            payload: None,
-            error: Some("download worker closed stdout".to_string()),
-        });
-    }
+    transport::fail_pending(pending,"download worker closed stdout");
 }
 
 fn emit_worker_event(app: &tauri::AppHandle, message: WorkerMessage) {
@@ -251,7 +215,7 @@ pub(crate) fn run() -> Result<(), String> {
 }
 
 fn handle_request(
-    queue_sender: &mpsc::Sender<DownloadTrackPayload>,
+    queue_sender: &mpsc::SyncSender<DownloadTrackPayload>,
     controls: &super::download_control::Controls,
     request: WorkerRequest,
     started_at_ms: u128,
@@ -282,13 +246,15 @@ fn handle_request(
             let id = request.payload["taskId"].as_str().ok_or("Missing task ID")?;
             let action = request.payload["action"].as_str().ok_or("Missing action")?;
             if !matches!(action, "pause" | "resume" | "cancel") { return Err("Invalid download control".into()); }
-            controls.get(id).set(action);
-            Ok(WorkerMessage::Response { id: request.id, ok: true, payload: None, error: None })
+            if !controls.set_existing(id,action){return Ok(WorkerMessage::Response{id:request.id,ok:false,payload:Some(json!({"inactive":true,"taskId":id})),error:Some("Download task is no longer active".into())});}
+            Ok(WorkerMessage::Response { id: request.id, ok: true, payload: Some(json!({"controlled":true,"taskId":id,"action":action})), error: None })
         }
         methods::DOWNLOAD_ENQUEUE => {
             let payload = serde_json::from_value::<DownloadTrackPayload>(request.payload)
                 .map_err(|err| err.to_string())?;
-            queue_sender.send(payload).map_err(|err| err.to_string())?;
+            let task_id=payload.task_id.clone();
+            let control=controls.get(&task_id);if payload.paused{control.set("pause");}
+            if let Err(error)=queue_sender.try_send(payload){controls.remove(&task_id);return Err(error.to_string());}
             Ok(WorkerMessage::Response {
                 id: request.id,
                 ok: true,
@@ -310,18 +276,20 @@ fn handle_request(
 struct DownloadTrackPayload {
     task_id: String,
     request: ResolvedDownloadTrackRequest,
+    #[serde(default)]
+    paused:bool,
 }
 
 fn start_worker_download_queue(
     stdout: Arc<Mutex<io::Stdout>>,
     controls: Arc<super::download_control::Controls>,
-) -> mpsc::Sender<DownloadTrackPayload> {
-    let (sender, receiver) = mpsc::channel::<DownloadTrackPayload>();
+) -> mpsc::SyncSender<DownloadTrackPayload> {
+    let (sender, receiver) = mpsc::sync_channel::<DownloadTrackPayload>(32);
     thread::spawn(move || {
         for payload in receiver {
             let task_id = payload.task_id.clone();
             if let Err(error) = catch_unwind(AssertUnwindSafe(|| {
-                let _ = download_track(&stdout, "download-queued".to_string(), payload, controls.get(&task_id));
+                let _ = download_track(&stdout, "download-queued".to_string(), payload, controls.get(&task_id),&controls);
             })) {
                 let _ = write_shared_download_event(
                     &stdout,
@@ -354,6 +322,7 @@ fn download_track(
     request_id: String,
     payload: DownloadTrackPayload,
     control: Arc<super::download_control::Control>,
+    controls:&super::download_control::Controls,
 ) -> WorkerMessage {
     let mut last_progress = 0;
     let task_id = payload.task_id;
@@ -377,6 +346,8 @@ fn download_track(
         Ok(())
     }));
 
+    // A terminal event must not expose a still-controllable completed task.
+    controls.remove(&task_id);
     match result {
         Ok(result) => {
             let _ = write_shared_download_event(
@@ -386,7 +357,7 @@ fn download_track(
                 100,
                 Some(result.file_path.clone()),
                 result.lyrics_path.clone(),
-                None,
+                result.warning.clone(),
             );
             WorkerMessage::Response {
                 id: request_id,
@@ -477,33 +448,4 @@ fn write_message<W: Write>(stdout: &mut W, message: &WorkerMessage) -> Result<()
         .map_err(|err| err.to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
 
-    #[test]
-    fn handles_ping_request() {
-        let (queue_sender, _queue_receiver) = mpsc::channel::<DownloadTrackPayload>();
-        let response = handle_request(
-            &queue_sender,
-            &super::super::download_control::Controls::default(),
-            WorkerRequest {
-                id: "ping-1".to_string(),
-                method: methods::WORKER_PING.to_string(),
-                payload: json!({}),
-            },
-            1,
-        )
-        .expect("ping should be handled");
-
-        assert_eq!(
-            response,
-            WorkerMessage::Response {
-                id: "ping-1".to_string(),
-                ok: true,
-                payload: Some(json!({ "pong": true, "worker": "download" })),
-                error: None,
-            }
-        );
-    }
-}

@@ -1,5 +1,37 @@
 # 统一返回结构改造计划
 
+## 当前业务状态码
+
+业务响应为一层 `{ code, message, data }`。`code` 供调用方判断结果，`message` 提供成功提示或错误说明，`data` 直接放业务数据或错误详情，无数据时为 `null`。
+
+| `code` | 含义 | 适用场景 |
+| --- | --- | --- |
+| `0` | 通用失败 | Rust `ApiResponse::error()` 返回的默认失败码 |
+| `1` | 成功 | 操作已完成，`data` 为结果或 `null` |
+| `2` | `CANCELLED` | 请求已取消 |
+| `3` | `INVALID_ARGUMENT` | 入参缺失、类型不符或值无效 |
+| `4` | `UNSUPPORTED` | 当前环境或服务不支持该操作 |
+| `5` | `PERMISSION_DENIED` | 调用方缺少所需权限 |
+| `6` | `NOT_FOUND` | 指定资源不存在，例如指定歌单已删除 |
+| `7` | `CONFLICT` | 请求与当前状态冲突，例如待处理请求过多 |
+| `8` | `PLUGIN_DISABLED` | 插件已禁用，或对应的服务句柄已关闭 |
+| `9` | `SERVICE_UNAVAILABLE` | 服务暂不可用，例如服务请求超过期限 |
+| `10` | `INTERNAL` | 宿主内部错误，例如后台服务任务异常 |
+
+插件 Remote 在 Tauri、隔离页面和 Node 的业务响应中使用 `1` 和 `2–10`。客户端根据数字 `code` 判断错误类型，从 `message` 读取错误说明。下文保留早期改造记录，其中的 `0` 和 `1` 是当时的约定。
+
+```json
+{
+  "code": 1,
+  "message": "操作成功",
+  "data": null
+}
+```
+
+歌词查询成功但没有歌词时返回上述空结果，页面显示「暂无歌词」。
+
+源码见 [Rust 响应定义](../src-tauri/src/api_response.rs)、[Rust 插件状态码](../src-tauri/src/models/plugin_host.rs) 和 [前端插件状态码](../packages/plugin-contracts/src/index.ts)。
+
 ## 目标
 
 为项目增加统一返回结构：
@@ -536,7 +568,7 @@ UI 层
 
 完成记录：
 - 完成时间：2026-07-17
-- 实际改动文件：`src/utils/error.ts`、`src/App.vue`、`src/components/LyricsView.vue`、`src/components/SettingsView.vue`、`src/components/PlayerDock.vue`、`src/stores/player.ts`、`src/composables/useScanFolders.ts`、`src/composables/usePlaylistActions.ts`、`src/components/ThemeView.vue`、`src/components/PluginManagerView.vue`
+- 实际改动文件：`src/utils/error.ts`、`src/App.vue`、`src/plugins/lyrics-page/LyricsView.vue`、`src/plugins/settings/SettingsView.vue`、`src/plugins/playback-bar/PlayerDock.vue`、`src/stores/player.ts`、`src/composables/useScanFolders.ts`、`src/composables/usePlaylistActions.ts`、`src/components/ThemeView.vue`、`src/components/PluginManagerView.vue`
 - 验证结果：已复用 `src/App.vue` 的 `showOnlineToast(...)` 和现有 `online-toast` UI；新增 `getErrorMessage(error, fallback)` 统一错误文本提取；`npm run build` 通过
 - 备注：现有入口位于 `src/App.vue` 的 `showOnlineToast(...)`；本步骤没有新建 toast 入口。
 
@@ -560,7 +592,7 @@ UI 层
 
 完成记录：
 - 完成时间：2026-07-17
-- 实际改动文件：`src/utils/error.ts`、`src/App.vue`、`src/components/LyricsView.vue`、`src/components/SettingsView.vue`、`src/components/PlayerDock.vue`、`src/stores/player.ts`、`src/composables/useScanFolders.ts`、`src/composables/usePlaylistActions.ts`、`src/components/ThemeView.vue`、`src/components/PluginManagerView.vue`
+- 实际改动文件：`src/utils/error.ts`、`src/App.vue`、`src/plugins/lyrics-page/LyricsView.vue`、`src/plugins/settings/SettingsView.vue`、`src/plugins/playback-bar/PlayerDock.vue`、`src/stores/player.ts`、`src/composables/useScanFolders.ts`、`src/composables/usePlaylistActions.ts`、`src/components/ThemeView.vue`、`src/components/PluginManagerView.vue`
 - 验证结果：已将分散的 `error instanceof Error ? error.message : String(...)` 迁移到 `getErrorMessage(...)`；复扫后旧写法仅存在于 `src/utils/error.ts` 工具内部；`npm run build` 通过
 - 备注：保留局部错误状态和现有 toast 行为，仅收敛错误文本提取方式。
 

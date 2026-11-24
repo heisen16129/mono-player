@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.local-lyric-priority",
+  "name": "本地歌词格式优先级",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call",
+    "settings.read",
+    "settings.write"
+  ],
+  "modules": [
+    {
+      "id": "tab",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.settings",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

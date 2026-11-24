@@ -1,0 +1,125 @@
+{
+  "namespace": "mono.background-media",
+  "defaults": {
+    "lyricsBackground": {
+      "source": "cover",
+      "color": "#000000",
+      "colorMode": "custom",
+      "coverColor": "",
+      "mediaPath": "",
+      "mediaKind": "image",
+      "wallpaperRoot": "",
+      "wallpaperProjectId": "",
+      "wallpaperTitle": "",
+      "wallpaperProjectType": "unknown",
+      "wallpaperMediaPath": "",
+      "wallpaperPreviewPath": "",
+      "opacity": 0.72,
+      "blur": 0,
+      "windowOpacity": 1,
+      "positionX": 50,
+      "positionY": 50,
+      "scale": 1
+    }
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "lyricsBackground": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "cover",
+              "color",
+              "media",
+              "wallpaper"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "colorMode": {
+            "type": "string",
+            "enum": [
+              "custom",
+              "cover"
+            ]
+          },
+          "coverColor": {
+            "type": "string"
+          },
+          "mediaPath": {
+            "type": "string"
+          },
+          "mediaKind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ]
+          },
+          "wallpaperRoot": {
+            "type": "string"
+          },
+          "wallpaperProjectId": {
+            "type": "string"
+          },
+          "wallpaperTitle": {
+            "type": "string"
+          },
+          "wallpaperProjectType": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video",
+              "scene",
+              "web",
+              "application",
+              "unknown"
+            ]
+          },
+          "wallpaperMediaPath": {
+            "type": "string"
+          },
+          "wallpaperPreviewPath": {
+            "type": "string"
+          },
+          "opacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "blur": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          },
+          "windowOpacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "positionX": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "positionY": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2.8
+          }
+        }
+      }
+    }
+  }
+}

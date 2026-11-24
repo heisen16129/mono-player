@@ -1,0 +1,21 @@
+import type { usePlayerStore } from '../../stores/player';
+import type { InAppShortcutActions } from './runtime';
+import { closeDesktopLyrics, isDesktopLyricsVisible, openSelectedDesktopLyrics } from '../../services/desktopLyricsOptions';
+export function shortcutActions(player: ReturnType<typeof usePlayerStore>): InAppShortcutActions {
+  let lastPrevious=0;
+  const run=(operation:()=>void|Promise<unknown>)=>{Promise.resolve().then(operation).catch(error=>{player.error=error instanceof Error?error.message:String(error);});};
+  const volume=(delta:number)=>run(async()=>{
+    const playback=player.requirePlayback(), state=await playback.readState();
+    const value=Math.max(0,Math.min(1,state.volume+delta));
+    await playback.setMuted(value===0);await playback.setVolume(value);
+  });
+  return {
+    nextTrack:()=>run(()=>player.requirePlayback().next()),
+    previousTrack:()=>{const now=performance.now();if(now-lastPrevious<120)return;lastPrevious=now;run(()=>player.requirePlayback().previous());},
+    togglePlayback:()=>run(async()=>{if(!player.currentTrack)return;const playback=player.requirePlayback();if(await playback.isPlaying())await playback.pause(player.settings.fadePlayback);else await playback.resume();}),
+    toggleDesktopLyrics:()=>run(async()=>{const playback=player.requirePlayback();if(await isDesktopLyricsVisible(playback))await closeDesktopLyrics(playback);else await openSelectedDesktopLyrics(playback);}),
+    toggleFavorite:()=>run(()=>player.toggleFavorite(player.currentTrack)),
+    togglePlaybackMode:()=>run(()=>{player.togglePlaybackMode();}),
+    volumeDown:()=>volume(-0.05),volumeUp:()=>volume(0.05),
+  };
+}

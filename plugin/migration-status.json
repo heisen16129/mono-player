@@ -14,15 +14,14 @@
       "wasmMetadataVerified": null
     },
     {
-      "directory": "aq-lyrics",
+      "directory": "../plugins/aq-lyrics",
       "sourceFiles": 5,
-      "status": "migrated",
+      "status": "api2-node",
       "buildVerified": true,
       "packageValidated": true,
       "runtimeVerified": false,
-      "package": "aq-lyrics/mono-wasm-aq-lyrics.monoplugin.zip",
-      "sourceMigrationComplete": true,
-      "wasmMetadataVerified": true
+      "package": "../plugins/aq-lyrics/org.mono.aq-lyrics-2.0.0.mono-plugin",
+      "sourceMigrationComplete": true
     },
     {
       "directory": "ayun-lyrics",
@@ -80,15 +79,14 @@
       "wasmMetadataVerified": true
     },
     {
-      "directory": "huyao-kuwo",
-      "sourceFiles": 5,
-      "status": "migrated",
+      "directory": "../plugins/huyao-kuwo",
+      "sourceFiles": 6,
+      "status": "api2-node",
       "buildVerified": true,
       "packageValidated": true,
       "runtimeVerified": false,
-      "package": "huyao-kuwo/mono-native-wasm-huyao-kuwo.monoplugin.zip",
-      "sourceMigrationComplete": true,
-      "wasmMetadataVerified": true
+      "package": "../plugins/huyao-kuwo/org.mono.huyao-kuwo-2.0.0.mono-plugin",
+      "sourceMigrationComplete": true
     },
     {
       "directory": "mineradio-original-lyrics",

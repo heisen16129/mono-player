@@ -1,7 +1,6 @@
-import { convertFileSrc } from '@tauri-apps/api/core';
 import { computed, onBeforeUnmount, shallowRef, watch, type ComputedRef } from 'vue';
-import { getWallpaperEngineSceneStatus, listWallpaperEngineProjects, startWallpaperEngineScene, stopWallpaperEngineScene } from '../services/wallpaperEngine';
-import { isTauriRuntime } from '../services/music';
+import { usePluginContext } from '../plugins/remote-client/vue';
+import type { WallpaperEngineSceneStatus } from '../services/wallpaperEngine';
 import type { LyricsBackgroundSettings } from '../types/music';
 
 export const wallpaperEngineRuntime = shallowRef({
@@ -15,15 +14,16 @@ export function useWallpaperEngineBackground(
   background: ComputedRef<LyricsBackgroundSettings>,
   isLyricsOpen: ComputedRef<boolean>,
 ) {
+  const ctx = usePluginContext();
   let generation = 0;
   let disposed = false;
   let healthTimer = 0;
   let transition = Promise.resolve();
 
-  function publish(phase: typeof wallpaperEngineRuntime.value.phase, projectId = '', sessionId = '', error = '') {
+  function publish(phase: typeof wallpaperEngineRuntime.value.phase, projectId = '', sessionId = '', error = '', frameUrl = '') {
     wallpaperEngineRuntime.value = {
       phase, projectId, sessionId, error,
-      frameUrl: phase === 'active' ? convertFileSrc(sessionId, 'wallpaper-frame') : '',
+      frameUrl: phase === 'active' ? frameUrl : '',
     };
     document.documentElement.classList.toggle('wallpaper-engine-scene-active', phase === 'active');
   }
@@ -32,14 +32,14 @@ export function useWallpaperEngineBackground(
     window.clearTimeout(healthTimer);
     healthTimer = window.setTimeout(async () => {
       try {
-        const status = await getWallpaperEngineSceneStatus();
+        const status = await ctx.remote['mono.wallpaper-engine-access'].getWallpaperEngineSceneStatus<WallpaperEngineSceneStatus>({}, {timeoutMs:30000});
         if (request !== generation || disposed) return;
         if (!status.active || status.sessionId !== sessionId) throw new Error('Wallpaper Engine 背景连接已断开');
         pollHealth(request, sessionId, projectId);
       } catch (error) {
         if (request !== generation || disposed) return;
         publish('error', projectId, '', String(error));
-        void stopWallpaperEngineScene(sessionId).catch(console.warn);
+        void ctx.remote['mono.wallpaper-engine-access'].stopWallpaperEngineScene({sessionId}, {timeoutMs:30000}).catch(console.warn);
       }
     }, 1200);
   }
@@ -52,26 +52,22 @@ export function useWallpaperEngineBackground(
       window.clearTimeout(healthTimer);
       const selected = open && source === 'wallpaper' && type === 'scene' && !!projectId;
       publish(selected ? 'loading' : 'idle', selected ? projectId : '');
-      if (!isTauriRuntime()) {
-        if (selected) publish('error', projectId, '', 'Wallpaper Engine 场景需要在桌面程序中运行');
-        return;
-      }
       // Cancel pending native work immediately when closing or switching.
-      const stopped = stopWallpaperEngineScene().catch((error) => console.warn('[Wallpaper Engine] 停止失败', error));
+      const stopped = ctx.remote['mono.wallpaper-engine-access'].stopWallpaperEngineScene({sessionId:null}, {timeoutMs:30000}).catch((error) => console.warn('[Wallpaper Engine] 停止失败', error));
       transition = transition.then(async () => {
         await stopped;
         if (disposed || request !== generation || !selected) return;
         try {
           // The project index is process-local; restore it after app restart.
-          await listWallpaperEngineProjects(background.value.wallpaperRoot);
+          await ctx.remote['mono.wallpaper-engine-access'].listWallpaperEngineProjects({manualRoot:background.value.wallpaperRoot||null}, {timeoutMs:30000});
           if (disposed || request !== generation) return;
-          const status = await startWallpaperEngineScene(projectId);
+          const status = await ctx.remote['mono.wallpaper-engine-access'].startWallpaperEngineScene<WallpaperEngineSceneStatus>({projectId}, {timeoutMs:30000});
           if (disposed || request !== generation) {
-            await stopWallpaperEngineScene(status.sessionId);
+            await ctx.remote['mono.wallpaper-engine-access'].stopWallpaperEngineScene({sessionId:status.sessionId}, {timeoutMs:30000});
             return;
           }
           if (!status.active) throw new Error('Wallpaper Engine 背景窗口未就绪');
-          publish('active', projectId, status.sessionId);
+          publish('active', projectId, status.sessionId, '', status.frameUrl);
           pollHealth(request, status.sessionId, projectId);
         } catch (error) {
           if (disposed || request !== generation) return;
@@ -87,7 +83,7 @@ export function useWallpaperEngineBackground(
     generation += 1;
     window.clearTimeout(healthTimer);
     publish('idle');
-    if (isTauriRuntime()) void stopWallpaperEngineScene().catch(console.warn);
+    void ctx.remote['mono.wallpaper-engine-access'].stopWallpaperEngineScene({sessionId:null}, {timeoutMs:30000}).catch(console.warn);
   });
 
   return {

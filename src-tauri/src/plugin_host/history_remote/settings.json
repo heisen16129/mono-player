@@ -1,0 +1,17 @@
+{
+  "namespace": "mono.search-history",
+  "defaults": {
+    "searchHistoryLimit": 10
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "searchHistoryLimit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 25
+      }
+    }
+  }
+}

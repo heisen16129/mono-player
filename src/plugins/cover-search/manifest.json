@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.cover-search",
+  "name": "封面搜索",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "files.read",
+    "services.call"
+  ],
+  "modules": [
+    {
+      "id": "ui",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.source-search-ui",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.sources",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.artwork-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

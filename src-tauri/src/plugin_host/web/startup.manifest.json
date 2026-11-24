@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.web-startup",
+  "name": "Web 启动配置",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [
+    {
+      "id": "host",
+      "runtime": "rust",
+      "entry": "web/startup.rs",
+      "required": true,
+      "requires": [],
+      "provides": [
+        {
+          "serviceId": "mono.web-startup",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}

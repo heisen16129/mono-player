@@ -1,0 +1,80 @@
+{
+  "bootstrap": {
+    "required": {
+      "scope": "string"
+    }
+  },
+  "page/start": {
+    "required": {
+      "pluginId": "string"
+    },
+    "optional": {
+      "mode": "string"
+    }
+  },
+  "ready": {
+    "required": {
+      "pluginId": "string",
+      "instanceId": "string"
+    }
+  },
+  "waiting": {
+    "required": {
+      "pluginId": "string",
+      "instanceId": "string"
+    }
+  },
+  "stop": {
+    "required": {
+      "pluginId": "string",
+      "instanceId": "string"
+    }
+  },
+  "stopped": {
+    "required": {
+      "pluginId": "string",
+      "instanceId": "string"
+    }
+  },
+  "request": {
+    "required": {
+      "pluginId": "string",
+      "instanceId": "string",
+      "request": "object"
+    }
+  },
+  "cancel": {
+    "required": {
+      "pluginId": "string",
+      "instanceId": "string",
+      "requestId": "string"
+    }
+  },
+  "reload/begin": {
+    "required": {
+      "instances": "array"
+    }
+  },
+  "reload/commit": {
+    "required": {
+      "token": "string"
+    }
+  },
+  "reload/cancel": {
+    "required": {
+      "token": "string"
+    }
+  },
+  "profile/read": {
+    "optional": {
+      "name": "string"
+    }
+  },
+  "configuration/restore": {},
+  "trace": {
+    "required": {
+      "stage": "string",
+      "elapsedMs": "number"
+    }
+  }
+}

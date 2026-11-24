@@ -1,0 +1,622 @@
+# Mono 内置 Remote 服务接口手册
+
+当前源码共声明 **26 个 Remote 服务、175 个方法、28 个事件**。本手册逐项列出 Remote 契约。各节链接到对应 JSON，完整类型、嵌套结构、取值范围和返回约束以该契约为准。
+
+## 如何调用和订阅
+
+在消费插件的清单中声明服务依赖，按方法和事件申请宿主要求的权限。插件激活时通过 `ctx.remote.$mount` 选择要使用的方法和事件。调用参数使用对象传递，无参方法传 `{}`。方法表中 `?` 表示字段可省略。
+
+以曲库为例，在收到曲库变化通知时重新读取统计。该事件载荷为 `null`，统计结果由 `statistics` 返回。
+
+```ts
+const library = await ctx.remote.$mount({
+  namespace: 'mono.library-data',
+  methods: ['statistics'],
+  events: ['changed'],
+})
+
+async function refreshStatistics() {
+  const statistics = await library.statistics({
+    directories: musicDirectories,
+    query: '',
+    unknownArtist: '未知艺术家',
+  })
+  renderStatistics(statistics)
+}
+
+const subscription = await library.$subscribe('changed', refreshStatistics)
+ctx.effect(() => () => subscription.close())
+await refreshStatistics()
+```
+
+各事件使用同一订阅方式。把事件名加入挂载时的 `events`，再调用 `await remote.$subscribe('事件名', listener)`。回调收到事件载荷。对于 `null` 通知，按事件表读取最新快照。订阅返回的 `close()` 用于解除订阅，`done` 可用于观察订阅结束或异常。
+
+业务插件使用自己的上下文建立订阅。同一个前端运行环境内，插件内部通过 `ctx.emit` 发布的事件由 `ctx.on` 监听。下文的 28 项是跨运行边界的 Remote 事件，使用 `$subscribe`。
+
+`ctx.remote` 的客户端方法和传输细节见 [Remote 客户端契约](../packages/plugin-contracts/src/remote-client.ts)。默认启用和授权情况由宿主决定。`mono.subprocess` 的内置提供者面向 Windows、Linux 和 macOS。
+
+## 服务索引
+
+| Remote 服务 | 中文名称 | 方法数 | 事件数 |
+| --- | --- | ---: | ---: |
+| `mono.artwork-service` | 封面资源 | 4 | 0 |
+| `mono.audio-effects-host-service` | 音效处理宿主 | 8 | 1 |
+| `mono.audio-effects-service` | 均衡器和音效 | 4 | 0 |
+| `mono.audio-output-service` | 音频输出设备 | 3 | 1 |
+| `mono.background-media-access` | 背景媒体资源 | 4 | 0 |
+| `mono.desktop-card` | 桌面歌词卡片 | 3 | 0 |
+| `mono.desktop-access` | 桌面窗口与托盘 | 11 | 1 |
+| `mono.download-tasks` | 下载任务 | 9 | 1 |
+| `mono.event-recording` | 事件记录 | 3 | 0 |
+| `mono.file-operations-access` | 文件和目录操作 | 14 | 0 |
+| `mono.search-history-access` | 搜索历史 | 1 | 0 |
+| `mono.library-data` | 本地曲库 | 20 | 5 |
+| `mono.local-lyrics-access` | 本地歌词 | 2 | 0 |
+| `mono.log-recording` | 日志记录 | 3 | 0 |
+| `mono.playback-behavior-service` | 播放行为设置 | 2 | 1 |
+| `mono.playback-control` | 播放控制 | 28 | 10 |
+| `mono.plugin-manager-service` | 插件管理 | 1 | 1 |
+| `mono.settings` | 插件设置 | 5 | 1 |
+| `mono.sleep-timer-control` | 定时关闭 | 5 | 1 |
+| `mono.music-source-service` | 统一音源服务 | 7 | 1 |
+| `mono.file-storage-access` | 文件存储 | 10 | 0 |
+| `mono.subprocess` | 本地子进程 | 11 | 2 |
+| `mono.track-info-access` | 曲目信息与封面编辑 | 6 | 0 |
+| `mono.ui-language-service` | 界面语言 | 2 | 1 |
+| `mono.ui-theme-service` | 界面主题 | 5 | 1 |
+| `mono.wallpaper-engine-access` | Wallpaper Engine | 4 | 0 |
+
+## 1. 封面资源 · `mono.artwork-service`
+
+[artwork-remote.json](../packages/plugin-contracts/src/artwork-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `open` | 打开封面资源 | `artwork`、`original`、`trackId?` | 根据封面引用或歌曲 ID 获取可显示的封面资源，original 用于请求原图 |
+| `close` | 关闭封面资源 | `id` | 按资源 ID 释放已打开的资源 |
+| `palette` | 提取封面配色 | `pixels` | 从传入的像素数据提取颜色 |
+| `readRemote` | 读取在线封面 | `url` | 按 URL 读取远程图片，供封面处理使用 |
+
+### 事件
+
+此服务未声明 Remote 事件。
+
+## 2. 音效处理宿主 · `mono.audio-effects-host-service`
+
+[audio-effects-host-remote.json](../packages/plugin-contracts/src/audio-effects-host-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `activate` | 启用处理宿主 | `{}` | 启动音效处理链 |
+| `suspend` | 暂停处理宿主 | `{}` | 暂停音效处理链 |
+| `getState` | 读取处理宿主状态 | `{}` | 查询启用状态和当前处理器 |
+| `selectProcessor` | 选择处理器 | `id` | 按 ID 切换音效处理器 |
+| `setEnabled` | 设置处理开关 | `enabled` | 设置音效处理是否开启 |
+| `registerProcessor` | 注册处理器 | `name` | 由调用方登记自己的音频处理器 |
+| `unregisterProcessor` | 注销处理器 | `{}` | 撤销调用方登记的处理器 |
+| `listProcessors` | 列出处理器 | `{}` | 获取已注册的处理器选项 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `changed` | 音效宿主状态变化 | `null` | 处理器或启用状态变化后，重新调用 getState 或 listProcessors |
+
+## 3. 均衡器和音效 · `mono.audio-effects-service`
+
+[audio-effects-remote.json](../packages/plugin-contracts/src/audio-effects-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `read` | 读取音效设置 | `{}` | 读取均衡增益、模式和效果链配置 |
+| `update` | 更新音效设置 | `enabled`、`gains`、`mode?`、`effects` | 更新音效开关、频段增益、模式或效果参数 |
+| `activate` | 激活均衡器 | `{}` | 激活内置音效处理 |
+| `suspend` | 暂停均衡器 | `{}` | 暂停内置音效处理 |
+
+### 事件
+
+此服务未声明 Remote 事件。
+
+## 4. 音频输出设备 · `mono.audio-output-service`
+
+[audio-output-remote.json](../packages/plugin-contracts/src/audio-output-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `listDevices` | 列出输出设备 | `{}` | 枚举可用的系统音频输出设备 |
+| `getState` | 读取输出状态 | `{}` | 读取当前输出选择和运行状态 |
+| `selectDevice` | 切换输出设备 | `deviceId` | 选择设备或恢复系统默认输出 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `changed` | 输出设备状态变化 | `null` | 收到通知后读取 getState，需要刷新选项时调用 listDevices |
+
+## 5. 背景媒体资源 · `mono.background-media-access`
+
+[background-media-remote.json](../packages/plugin-contracts/src/background-media-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `openTheme` | 打开主题背景 | `themeId`、`slot` | 读取指定主题及背景槽位的媒体资源 |
+| `openConfigured` | 打开当前背景 | `slot` | 读取用户已配置的背景媒体资源 |
+| `openWallpaperPreview` | 打开壁纸预览 | `projectId` | 取得 Wallpaper Engine 项目的预览资源 |
+| `closeResource` | 关闭背景资源 | `id` | 释放已打开的背景资源 |
+
+### 事件
+
+此服务未声明 Remote 事件。
+
+## 6. 桌面歌词卡片 · `mono.desktop-card`
+
+[desktop-card-remote.json](../packages/plugin-contracts/src/desktop-card-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `publish` | 发布卡片状态 | `pluginId`、`instanceId`、`snapshot` | 更新指定卡片插件实例的歌词卡片快照 |
+| `read` | 读取卡片状态 | `{}` | 获取当前桌面歌词卡片快照 |
+| `action` | 执行卡片操作 | `action` | 把用户操作交给桌面卡片处理 |
+
+### 事件
+
+此服务未声明 Remote 事件。
+
+## 7. 桌面窗口与托盘 · `mono.desktop-access`
+
+[desktop-remote.json](../packages/plugin-contracts/src/desktop-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `readPresentation` | 读取桌面歌词快照 | `afterVersion?` | 按可选版本读取桌面歌词展示数据 |
+| `sendAction` | 发送桌面歌词操作 | `action` | 把桌面歌词窗口的操作送给宿主 |
+| `resize` | 调整桌面歌词窗口尺寸 | `width`、`height`、`preserveCenter` | 设置窗口宽高，可指定保持中心位置 |
+| `parseLyrics` | 解析桌面歌词 | `content`、`format` | 将歌词内容转换成桌面展示可用的数据 |
+| `openWindow` | 打开桌面歌词窗口 | `{}` | 创建或打开桌面歌词窗口 |
+| `hideToTray` | 隐藏到托盘 | `{}` | 隐藏主窗口并保留应用运行 |
+| `exitApp` | 退出应用 | `{}` | 请求退出 Mono |
+| `trayAction` | 执行托盘操作 | `action` | 提交托盘菜单动作 |
+| `trayState` | 读取托盘状态 | `{}` | 获取托盘菜单使用的播放状态 |
+| `closeWindow` | 关闭桌面歌词窗口 | `{}` | 关闭桌面歌词窗口 |
+| `windowVisible` | 查询窗口是否可见 | `{}` | 查询桌面歌词窗口可见性 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `trayChanged` | 托盘状态变化 | `null` | 播放或托盘展示状态更新后，调用 trayState 刷新菜单 |
+
+## 8. 下载任务 · `mono.download-tasks`
+
+[downloads-remote.json](../packages/plugin-contracts/src/downloads-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `snapshot` | 读取下载列表 | `{}` | 获取下载任务和记录的当前快照 |
+| `pause` | 暂停下载 | `id` | 按任务 ID 暂停下载 |
+| `resume` | 继续下载 | `id` | 按任务 ID 恢复下载 |
+| `retry` | 重试下载 | `id` | 重新执行失败的下载任务 |
+| `clearRecord` | 清除下载记录 | `id` | 清理下载列表里的指定记录 |
+| `reveal` | 定位下载文件 | `id` | 在系统文件管理器中定位下载文件 |
+| `deleteFiles` | 删除下载文件 | `id` | 删除指定下载记录关联的文件 |
+| `saveLyrics` | 保存歌词文件 | `downloadDir`、`title`、`artist`、`lyrics`、`format` | 按标题、艺术家和指定格式保存歌词 |
+| `saveCover` | 保存封面文件 | `downloadDir`、`trackId`、`trackPath?`、`title`、`artist`、`artworkUrl?`、`mimeType?`、`dataBase64?` | 按歌曲信息与封面来源将封面写入下载目录 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `event` | 下载任务更新 | `taskId`、`status`、`progress`、`filePath`、`lyricsPath`、`error` | 根据 taskId 更新列表中的进度、状态、文件路径或错误 |
+
+## 9. 事件记录 · `mono.event-recording`
+
+[event-reporting-remote.json](../packages/plugin-contracts/src/event-reporting-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `record` | 记录事件 | `name`、`attributes` | 提交事件名和结构化属性 |
+| `status` | 读取事件记录状态 | `{}` | 查看本地记录与上报通道的状态 |
+| `flush` | 排空事件队列 | `{}` | 请求将待处理的事件尽快写入或发送 |
+
+### 事件
+
+此服务未声明 Remote 事件。
+
+## 10. 文件和目录操作 · `mono.file-operations-access`
+
+[file-operations-remote.json](../packages/plugin-contracts/src/file-operations-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `openDirectory` | 打开目录 | `path` | 在系统文件管理器中打开指定目录 |
+| `beginSelection` | 开始文件选择 | `kind`、`multiple`、`title?`、`filters?` | 打开系统文件或目录选择器，返回选择任务标识 |
+| `readSelection` | 读取选择结果 | `selectionId` | 查询选择任务的当前状态和所选条目 |
+| `cancelSelection` | 取消文件选择 | `selectionId` | 按任务标识取消选择 |
+| `stat` | 读取文件属性 | `id` | 查询指定条目的类型与元数据 |
+| `listDirectory` | 列出目录内容 | `id`、`offset`、`limit` | 按偏移和数量分页读取目录条目 |
+| `readChunk` | 分块读取文件 | `id`、`offset`、`maxBytes` | 从指定字节偏移读取文件 |
+| `writeChunk` | 分块写入文件 | `id`、`offset`、`dataBase64`、`truncate` | 从指定字节偏移写入 Base64 数据，可指定截断 |
+| `createFile` | 创建文件 | `id`、`name` | 在目录句柄下以指定名称创建文件 |
+| `createDirectory` | 创建子目录 | `id`、`name` | 在目录句柄下以指定名称创建子目录 |
+| `rename` | 重命名条目 | `id`、`name` | 修改文件或目录名称 |
+| `remove` | 删除条目 | `id`、`recursive` | 删除文件或目录，按需递归 |
+| `releaseEntry` | 释放条目句柄 | `id` | 回收文件或目录访问句柄 |
+| `revealFile` | 定位文件 | `path` | 在系统文件管理器中显示指定文件 |
+
+### 事件
+
+此服务未声明 Remote 事件。
+
+## 11. 搜索历史 · `mono.search-history-access`
+
+[history-remote.json](../packages/plugin-contracts/src/history-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `updateSearchHistory` | 更新搜索历史 | `action`、`limit`、`keyword` | 按 action 操作搜索历史，并应用保存数量限制 |
+
+### 事件
+
+此服务未声明 Remote 事件。
+
+## 12. 本地曲库 · `mono.library-data`
+
+[library-remote.json](../packages/plugin-contracts/src/library-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `list` | 列出全部歌曲 | `{}` | 读取曲库歌曲 |
+| `latest` | 列出最近添加 | `{}` | 读取最近入库的歌曲 |
+| `recent` | 列出最近播放 | `{}` | 读取最近播放的歌曲 |
+| `favorites` | 列出收藏 | `{}` | 读取已收藏的歌曲 |
+| `playlists` | 列出歌单 | `{}` | 读取歌单及其数据 |
+| `addFavorite` | 收藏歌曲 | `track` | 把歌曲加入收藏 |
+| `removeFavorite` | 取消收藏 | `id` | 按歌曲 ID 从收藏中移除 |
+| `createPlaylist` | 创建歌单 | `name`、`tracks`、`cover` | 按名称及可选歌曲、封面创建歌单 |
+| `renamePlaylist` | 重命名歌单 | `id`、`name` | 按歌单 ID 更新名称 |
+| `updatePlaylistCover` | 更新歌单封面 | `id`、`cover` | 设置指定歌单的封面 |
+| `deletePlaylist` | 删除歌单 | `id` | 按 ID 删除歌单 |
+| `editPlaylistTracks` | 编辑歌单歌曲 | `id`、`tracks`、`add` | 通过 add 指定把歌曲加入或移出歌单 |
+| `search` | 搜索本地歌曲 | `query` | 按关键词返回匹配歌曲、最近记录及统计 |
+| `statistics` | 读取曲库分组统计 | `directories`、`query`、`unknownArtist` | 返回专辑、艺术家和文件夹分组及其歌曲数据 |
+| `directories` | 读取扫描目录 | `{}` | 获取已配置的本地音乐文件夹 |
+| `setDirectories` | 保存扫描目录 | `paths` | 更新曲库的目录配置 |
+| `startScan` | 启动扫描 | `paths` | 扫描指定目录并返回扫描任务标识 |
+| `scanResult` | 读取扫描结果 | `jobId` | 按任务 ID 查询扫描结果 |
+| `cancelScan` | 取消扫描 | `jobId` | 按任务 ID 请求取消扫描 |
+| `scanState` | 读取扫描状态 | `{}` | 查询曲库当前的扫描状态 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `changed` | 曲库变化 | `null` | 扫描或曲库写入后刷新 list、search 或 statistics |
+| `recentChanged` | 最近播放变化 | `null` | 播放历史变化后重新读取 recent |
+| `favoritesChanged` | 收藏变化 | `null` | 收藏增删后重新读取 favorites |
+| `playlistsChanged` | 歌单变化 | `null` | 歌单或成员变更后重新读取 playlists |
+| `scanProgress` | 扫描进度变化 | `null` | 收到通知后调用 scanState 或按任务 ID 查询 scanResult |
+
+## 13. 本地歌词 · `mono.local-lyrics-access`
+
+[local-lyrics-remote.json](../packages/plugin-contracts/src/local-lyrics-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `resolve` | 查找本地歌词 | `track` | 按曲目查找并读取本地歌词来源 |
+| `parseLyrics` | 解析本地歌词 | `content`、`format` | 按内容和格式解析歌词 |
+
+### 事件
+
+此服务未声明 Remote 事件。
+
+## 14. 日志记录 · `mono.log-recording`
+
+[log-reporting-remote.json](../packages/plugin-contracts/src/log-reporting-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `record` | 记录日志 | `severity`、`message`、`attributes` | 提交级别、正文和结构化属性 |
+| `status` | 读取日志记录状态 | `{}` | 查看本地记录与上报通道状态 |
+| `flush` | 排空日志队列 | `{}` | 请求尽快处理待写入或待发送的日志 |
+
+### 事件
+
+此服务未声明 Remote 事件。
+
+## 15. 播放行为设置 · `mono.playback-behavior-service`
+
+[playback-behavior-remote.json](../packages/plugin-contracts/src/playback-behavior-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `read` | 读取播放行为 | `{}` | 获取过渡、音质回退和播放失败策略 |
+| `update` | 更新播放行为 | `seamlessPlayback?`、`fadePlayback?`、`crossfadePlayback?`、`qualityFallback?`、`onlinePlaybackFailureAction?` | 保存指定的播放行为设置 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `changed` | 播放行为变化 | `seamlessPlayback`、`fadePlayback`、`crossfadePlayback`、`qualityFallback`、`onlinePlaybackFailureAction` | 收到完整设置后同步播放行为面板或播放策略 |
+
+## 16. 播放控制 · `mono.playback-control`
+
+[playback-remote.json](../packages/plugin-contracts/src/playback-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `readQueue` | 读取播放队列 | `{}` | 获取当前队列及当前项 |
+| `isPlaying` | 查询播放状态 | `{}` | 判断音频是否正在播放 |
+| `pause` | 暂停播放 | `fade` | 暂停当前歌曲，可指定淡出行为 |
+| `stop` | 停止播放 | `fade` | 停止当前播放，可指定淡出行为 |
+| `seek` | 跳转进度 | `seconds` | 跳转到指定秒数 |
+| `setVolume` | 设置音量 | `volume` | 更新播放器音量 |
+| `setSpeed` | 设置倍速 | `speed` | 更新播放速度 |
+| `insertNext` | 插入为下一首 | `track` | 将曲目插入队列的下一播放位置 |
+| `append` | 追加到队列 | `track` | 把曲目加到队列末尾 |
+| `remove` | 移出队列 | `source` | 按播放来源标识移除队列项 |
+| `setPlaybackMode` | 设置播放模式 | `playbackMode` | 更新循环、顺序或随机等模式 |
+| `restoreQueue` | 恢复播放队列 | `onlyIfEmpty?`、`tracks`、`playbackMode`、`seamlessPlayback`、`crossfadePlayback`、`crossfadeDurationMs`、`currentSource`、`currentTime` | 恢复队列、歌曲位置和进度，可限定空队列时执行 |
+| `resume` | 继续播放 | `{}` | 恢复已暂停的歌曲 |
+| `startQueue` | 开始播放队列 | `tracks`、`playbackMode`、`seamlessPlayback`、`crossfadePlayback`、`crossfadeDurationMs`、`requestedSource`、`startPosition` | 提交队列及播放参数，开始播放指定歌曲 |
+| `next` | 播放下一首 | `{}` | 按队列和播放模式切到下一首 |
+| `previous` | 播放上一首 | `{}` | 按队列和播放模式切到上一首 |
+| `changeQuality` | 切换在线音质 | `quality`、`startPosition`、`providerId?`、`sourceId?`、`track?` | 按音源、曲目和音质 ID 切换资源，可指定起播位置 |
+| `readSession` | 读取播放会话 | `{}` | 获取上次保存的播放会话 |
+| `defaultCacheDir` | 读取默认缓存目录 | `{}` | 返回应用默认的缓存目录 |
+| `systemTempCacheDir` | 读取临时缓存目录 | `{}` | 返回系统临时位置对应的缓存目录 |
+| `cacheStatus` | 读取缓存用量 | `{}` | 查询播放相关缓存的占用情况 |
+| `clearCache` | 清理缓存 | `{}` | 清理播放服务管理的缓存 |
+| `setDesktopContent` | 更新桌面歌词内容 | `track`、`lyricContent`、`lyricFormat`、`lyricColor`、`lyricGlowColor?` | 提交曲目、歌词、格式和颜色供桌面歌词使用 |
+| `setDesktopClock` | 同步桌面歌词时钟 | `version`、`sequence`、`currentTime`、`isPlaying` | 提交版本、序号、时间和播放状态 |
+| `takeDesktopAction` | 取出桌面歌词操作 | `{}` | 消费桌面歌词窗口发来的待处理操作 |
+| `readState` | 读取播放器状态 | `{}` | 查询当前音频、进度、时长和控制状态 |
+| `setMuted` | 设置静音 | `muted` | 切换播放器静音状态 |
+| `playLibraryTrack` | 按曲库 ID 播放 | `trackId` | 按本地曲库曲目 ID 启动播放 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `ended` | 曲目播放结束 | `null` | 收到通知后更新结束状态，必要时读取队列和播放状态 |
+| `error` | 播放错误 | `string` | 读取字符串载荷，用于错误提示或诊断 |
+| `cacheChanged` | 缓存变化 | `null` | 收到通知后调用 cacheStatus 刷新用量 |
+| `outputDeviceFallback` | 输出设备回退 | `previousDeviceId` | 根据 previousDeviceId 提示设备回退并刷新输出状态 |
+| `queue` | 播放队列变化 | `null` | 收到通知后调用 readQueue 刷新队列 |
+| `advanced` | 播放已切歌 | `source`、`track`、`position` | 使用 source、track 和 position 同步当前曲目 |
+| `coverChanged` | 歌曲封面变化 | `id`、`path`、`artwork`、`associatedArtwork`、`coverVersion` | 根据歌曲 ID 和封面版本刷新对应封面 |
+| `state` | 播放器状态更新 | `currentPath`、`position`、`isPlaying`、`duration`、`volume`、`speed`、`spectrumLevels`、`isMuted`、`sourceType`、`activeCachePath`、`isBuffering`、`isCrossfading`、`lastError` | 使用进度、播放状态、音量等载荷更新播放栏 |
+| `audioFrame` | 音频采样帧 | `sequence`、`sampleRate`、`channels`、`samplesF32Le` | 按序号、采样率和声道解码 samplesF32Le，用于音频可视化 |
+| `desktopAction` | 桌面歌词操作待处理 | `null` | 收到通知后调用 takeDesktopAction 获取操作 |
+
+## 17. 插件管理 · `mono.plugin-manager-service`
+
+[plugin-manager-remote.json](../packages/plugin-contracts/src/plugin-manager-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `snapshot` | 读取插件条目快照 | `{}` | 读取宿主插件条目及其运行状态 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `changed` | 插件条目变化 | `null` | 插件安装或运行状态变化后重新调用 snapshot |
+
+## 18. 插件设置 · `mono.settings`
+
+[settings-remote.json](../packages/plugin-contracts/src/settings-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `register` | 注册设置命名空间 | `namespace`、`defaults`、`schema` | 由所属插件声明默认值与字段校验规则 |
+| `unregister` | 注销设置命名空间 | `namespace` | 撤销调用方注册的设置声明 |
+| `read` | 读取设置 | `namespace` | 读取指定命名空间的有效设置 |
+| `update` | 更新设置 | `namespace`、`patch` | 将 patch 写入指定命名空间 |
+| `reset` | 重置设置 | `namespace` | 把指定命名空间恢复到默认设置 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `changed` | 设置变化 | `namespace` | 通过 namespace 判断受影响的设置，再调用 read |
+
+## 19. 定时关闭 · `mono.sleep-timer-control`
+
+[sleep-timer-remote.json](../packages/plugin-contracts/src/sleep-timer-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `get` | 读取定时任务 | `{}` | 获取倒计时与结束动作 |
+| `start` | 启动定时任务 | `minutes`、`action` | 按分钟和结束动作启动倒计时 |
+| `clear` | 清除定时任务 | `{}` | 取消当前倒计时 |
+| `pause` | 暂停定时任务 | `{}` | 冻结当前剩余时间 |
+| `resume` | 恢复定时任务 | `{}` | 继续暂停的倒计时 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `changed` | 定时状态变化 | `action`、`endsAtMs`、`isActive`、`isPaused`、`remainingSeconds`、`totalSeconds` | 使用载荷同步倒计时、暂停状态和结束动作 |
+
+## 20. 统一音源服务 · `mono.music-source-service`
+
+[sources-remote.json](../packages/plugin-contracts/src/sources-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `qualities` | 查询音质选项 | `sourceRaw?`、`sourceId`、`trackId` | 按音源和曲目信息取得音质列表 |
+| `resolveCover` | 解析封面 | `sourceRaw?`、`sourceId`、`trackId` | 按音源和曲目信息获取封面资源 |
+| `listSources` | 列出来源 | `capability` | 按音乐、歌词或封面能力筛选可用来源 |
+| `resolveLyrics` | 解析在线歌词 | `playbackGuard?`、`sourceId`、`trackId`、`detail?`、`sourceRaw?` | 按音源和曲目信息请求歌词，可用 playbackGuard 约束当前播放归属 |
+| `search` | 搜索候选曲目 | `keyword`、`capability`、`sourceId`、`cursor?`、`limit?` | 按关键词、能力和音源搜索候选列表，支持游标 |
+| `resolveMusic` | 解析播放资源 | `sourceRaw?`、`sourceId`、`trackId`、`qualityId`、`detail?` | 按音源、曲目和音质请求播放 URL 及资源信息 |
+| `downloadMusic` | 提交歌曲下载 | `sourceId?`、`trackId?`、`downloadDir`、`track?`、`qualityId?`、`lyricFormat?`、`trackLyrics?`、`qualityFallback?`、`url?`、`title?` | 按音源曲目或直接 URL 提交下载 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `sourcesChanged` | 可用来源变化 | `null` | 音源可用性变化后按所需能力重新调用 listSources |
+
+## 21. 文件存储 · `mono.file-storage-access`
+
+[storage-files-remote.json](../packages/plugin-contracts/src/storage-files-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `openResource` | 打开存储资源 | `id` | 按文件 ID 获取可访问的资源 |
+| `closeResource` | 释放存储资源 | `id` | 释放已打开的资源 |
+| `begin` | 开始文件写入 | `area`、`name`、`size` | 在指定存储区域开始上传 |
+| `writeChunk` | 写入上传分块 | `uploadId`、`offset`、`dataBase64` | 将 Base64 分块写入指定上传任务 |
+| `commit` | 提交文件写入 | `uploadId` | 完成上传并发布文件 |
+| `abort` | 取消文件写入 | `uploadId` | 取消未完成的上传 |
+| `stat` | 读取存储文件属性 | `area`、`id` | 按区域和文件 ID 查询属性 |
+| `readChunk` | 分块读取存储文件 | `area`、`id`、`offset`、`maxBytes` | 按区域、文件 ID 和字节偏移读取内容 |
+| `list` | 列出存储文件 | `area`、`offset`、`limit` | 分页列出区域内的文件 |
+| `delete` | 删除存储文件 | `area`、`id` | 删除区域内指定文件 |
+
+### 事件
+
+此服务未声明 Remote 事件。
+
+## 22. 本地子进程 · `mono.subprocess`
+
+[subprocess-remote.json](../packages/plugin-contracts/src/subprocess-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `resolveExecutable` | 解析可执行文件 | `command`、`envMode`、`env` | 按命令和环境查找程序路径 |
+| `spawn` | 启动子进程 | `requestId`、`startupTimeoutMs`、`spec`、`restart?` | 按请求 ID 和启动规格创建受管进程，可配置重启 |
+| `claim` | 领取进程句柄 | `processId`、`generation?` | 确认已接收启动结果并接管进程引用 |
+| `write` | 写入标准输入 | `processId`、`dataBase64`、`generation?` | 将 Base64 数据写入子进程 stdin |
+| `closeStdin` | 关闭标准输入 | `processId`、`generation?` | 关闭 stdin，向子进程传递输入结束 |
+| `readOutput` | 读取进程输出 | `processId`、`stream`、`offset`、`maxReadBytes`、`generation?` | 按流和字节偏移读取保留输出，用于补读 |
+| `getState` | 查询进程状态 | `processId`、`generation?` | 读取进程阶段、退出状态和流统计 |
+| `wait` | 等待直接子进程退出 | `processId`、`generation?` | 等待直接子进程结束并读取状态 |
+| `waitForTree` | 等待受管进程树退出 | `processId`、`generation?` | 非破坏性等待受管范围结束 |
+| `terminate` | 终止受管进程 | `processId`、`deadlineMs`、`generation?` | 在指定期限内请求终止并清理进程树 |
+| `release` | 释放进程记录 | `processId`、`generation?` | 回收已结束进程的句柄和输出记录 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `stateChanged` | 子进程状态变化 | `processId`、`pid`、`phase`、`startedAt`、`exitedAt`、`elapsedMs`、`exitCode`、`signal`、`terminationRequested`、`treeExited`、`treeStatus`、`stdout`、`stderr`、`generation`、`restart` | 按 processId 和 generation 更新状态，结合流统计判断是否需要补读 |
+| `output` | 子进程输出 | `processId`、`stream`、`offset`、`retainedFrom`、`nextOffset`、`totalBytes`、`lossy`、`eof`、`dataBase64`、`generation` | 按 stdout 或 stderr 和偏移处理分块，发生缺口时调用 readOutput |
+
+## 23. 曲目信息与封面编辑 · `mono.track-info-access`
+
+[track-info-remote.json](../packages/plugin-contracts/src/track-info-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `readAudioInfo` | 读取音频属性 | `request` | 获取指定歌曲的编码、码率、采样率等信息 |
+| `updateMetadata` | 修改歌曲元数据 | `request` | 保存标题、艺术家、专辑等曲目标签 |
+| `refreshDuration` | 重新读取歌曲时长 | `request` | 从音频文件刷新曲目时长 |
+| `updateCover` | 更新歌曲封面 | `request` | 保存指定歌曲的新封面 |
+| `cropCover` | 裁剪歌曲封面 | `request` | 按请求参数裁剪封面 |
+| `readCoverOriginal` | 读取原始封面 | `request` | 取得供编辑或展示使用的原封面 |
+
+### 事件
+
+此服务未声明 Remote 事件。
+
+## 24. 界面语言 · `mono.ui-language-service`
+
+[ui-language-remote.json](../packages/plugin-contracts/src/ui-language-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `snapshot` | 读取语言快照 | `{}` | 获取当前语言和可用翻译数据 |
+| `publish` | 发布语言快照 | 语言快照对象，例如 `{ locale, packs }` | 由 `mono.ui-language` 发布当前语言运行时状态 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `changed` | 界面语言变化 | 语言快照对象 | 接收新语言快照并重新渲染界面文字 |
+
+## 25. 界面主题 · `mono.ui-theme-service`
+
+[ui-theme-service-remote.json](../packages/plugin-contracts/src/ui-theme-service-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `listThemes` | 列出主题 | `{}` | 读取内置、自定义主题及当前选择 |
+| `saveCustomTheme` | 保存自定义主题 | `theme`、`activate` | 保存主题，可同时激活 |
+| `deleteCustomTheme` | 删除自定义主题 | `id` | 按 ID 移除自定义主题 |
+| `selectTheme` | 选择界面主题 | `id` | 按主题 ID 切换主题 |
+| `writeStartupBackground` | 保存启动背景 | `value` | 写入启动界面使用的背景值 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `changed` | 主题变化 | `null` | 主题列表或选中项变化后重新调用 listThemes |
+
+## 26. Wallpaper Engine · `mono.wallpaper-engine-access`
+
+[wallpaper-remote.json](../packages/plugin-contracts/src/wallpaper-remote.json)
+
+### 方法
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `listWallpaperEngineProjects` | 列出壁纸项目 | `manualRoot` | 扫描并读取 Wallpaper Engine 项目，可指定目录 |
+| `startWallpaperEngineScene` | 启动场景壁纸 | `projectId` | 按项目 ID 启动场景 |
+| `getWallpaperEngineSceneStatus` | 读取场景状态 | `{}` | 查询壁纸场景运行情况 |
+| `stopWallpaperEngineScene` | 停止场景壁纸 | `sessionId` | 按会话 ID 停止场景 |
+
+### 事件
+
+此服务未声明 Remote 事件。

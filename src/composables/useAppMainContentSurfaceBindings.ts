@@ -1,4 +1,4 @@
-import type { Ref, StyleValue } from 'vue';
+import type { Ref } from 'vue';
 import type { usePlayerStore } from '../stores/player';
 import type { AppMainContentListeners, AppMainContentProps } from '../types/appMainContent';
 import type { ArtistGroup, LocalFolderItem } from '../types/library';
@@ -11,6 +11,7 @@ interface ReadonlyRefValue<T> {
 }
 
 interface UseAppMainContentSurfaceBindingsState {
+  sourcesEnabled:ReadonlyRefValue<boolean>;
   activeArtistName: ReadonlyRefValue<string | null>;
   activeCollection: ReadonlyRefValue<LibraryCollection>;
   activeFolderPath: ReadonlyRefValue<string | null>;
@@ -18,7 +19,6 @@ interface UseAppMainContentSurfaceBindingsState {
   activePlaylistId: ReadonlyRefValue<string | null>;
   activeTrack: ReadonlyRefValue<Track | null>;
   activeView: ReadonlyRefValue<AppView>;
-  appGridStyle: ReadonlyRefValue<StyleValue>;
   artistGroups: ReadonlyRefValue<ArtistGroup[]>;
   downloadedTrackKeys: ReadonlyRefValue<string[]>;
   isAudioPlaying: ReadonlyRefValue<boolean>;
@@ -26,7 +26,6 @@ interface UseAppMainContentSurfaceBindingsState {
   isLibraryVisible: ReadonlyRefValue<boolean>;
   isOnlineSearchOpen: ReadonlyRefValue<boolean>;
   isPreparingActiveTrack: ReadonlyRefValue<boolean>;
-  isResizingLibraryPanel: ReadonlyRefValue<boolean>;
   isSidebarCollapsed: Ref<boolean>;
   libraryMeta: ReadonlyRefValue<AppMainContentProps['libraryMeta']>;
   libraryTitle: ReadonlyRefValue<string>;
@@ -34,7 +33,6 @@ interface UseAppMainContentSurfaceBindingsState {
   localFolders: ReadonlyRefValue<LocalFolderItem[]>;
   onlineActiveTrackKey: ReadonlyRefValue<string | null>;
   onlinePreparingTrackKey: ReadonlyRefValue<string | null>;
-  onlineSearchError: ReadonlyRefValue<string | null>;
   pendingDownloadTrackKeys: ReadonlyRefValue<string[]>;
   recentAddedTrackCount: ReadonlyRefValue<number>;
   shouldShowDownloadsMenu: ReadonlyRefValue<boolean>;
@@ -82,9 +80,7 @@ interface UseAppMainContentSurfaceBindingsActions {
   selectArtist: AppMainContentListeners['onSelectArtist'];
   selectTrack: AppMainContentListeners['onSelectTrack'];
   showOnlineToast: AppMainContentListeners['onNotify'];
-  startLibraryPanelResize: AppMainContentListeners['onStartLibraryPanelResize'];
   toggleFavoriteForTrack: AppMainContentListeners['onToggleFavoriteForTrack'];
-  updateOnlineSearchSnapshot: AppMainContentListeners['onOnlineSearchUpdated'];
 }
 
 interface UseAppMainContentSurfaceBindingsOptions {
@@ -107,17 +103,14 @@ export function useAppMainContentSurfaceBindings({
       activePlaylistId: () => state.activePlaylistId.value,
       activeTrack: () => state.activeTrack.value,
       activeView: () => state.activeView.value,
-      appGridStyle: () => state.appGridStyle.value,
       artistGroups: () => state.artistGroups.value,
       downloadedTrackKeys: () => state.downloadedTrackKeys.value,
-      enablePlugins: () => player.settings.enablePlugins,
       favoriteTrackIds: () => player.favoriteTrackIds,
       isAudioPlaying: () => state.isAudioPlaying.value,
       isLibraryPanelMode: () => state.isLibraryPanelMode.value,
       isLibraryVisible: () => state.isLibraryVisible.value,
       isOnlineSearchOpen: () => state.isOnlineSearchOpen.value,
       isPreparingActiveTrack: () => state.isPreparingActiveTrack.value,
-      isResizingLibraryPanel: () => state.isResizingLibraryPanel.value,
       isSidebarCollapsed: () => state.isSidebarCollapsed.value,
       libraryMeta: () => state.libraryMeta.value,
       libraryTitle: () => state.libraryTitle.value,
@@ -125,7 +118,6 @@ export function useAppMainContentSurfaceBindings({
       localFolders: () => state.localFolders.value,
       onlineActiveTrackKey: () => state.onlineActiveTrackKey.value,
       onlinePreparingTrackKey: () => state.onlinePreparingTrackKey.value,
-      onlineSearchError: () => state.onlineSearchError.value,
       pendingDownloadTrackKeys: () => state.pendingDownloadTrackKeys.value,
       playerError: () => player.error,
       playerQuery: () => player.query,
@@ -174,10 +166,8 @@ export function useAppMainContentSurfaceBindings({
       onResumeDownloadItem: actions.resumeDownloadItem,
       onReturnToLocalLibrary: actions.returnToLocalLibrary,
       onOnlineSearchStarted: actions.handleOnlineSearchStarted,
-      onOnlineSearchUpdated: actions.updateOnlineSearchSnapshot,
       onSelectArtist: actions.selectArtist,
       onSelectTrack: actions.selectTrack,
-      onStartLibraryPanelResize: actions.startLibraryPanelResize,
       onToggleFavoriteForTrack: actions.toggleFavoriteForTrack,
       onToggleSidebarCollapsed: () => {
         state.isSidebarCollapsed.value = !state.isSidebarCollapsed.value;

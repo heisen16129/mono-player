@@ -1,0 +1,15 @@
+{
+  "namespace": "mono.download-service",
+  "defaults": {
+    "downloadDir": ""
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "downloadDir": {
+        "type": "string"
+      }
+    }
+  }
+}

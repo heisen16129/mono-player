@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.connection",
+  "name": "通信连接",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [{
+    "id": "service", "runtime": "trusted-web", "entry": "index.ts", "required": true,
+    "provides": [{ "serviceId": "mono.connection", "version": "1.0.0" }]
+  }]
+}

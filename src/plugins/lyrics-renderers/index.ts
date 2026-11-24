@@ -1,0 +1,38 @@
+import { withEmptyState } from '../empty-state/vue';
+import { withDefaultCover } from '../default-cover/vue';
+import type { Context } from '@deepseek-ai/cordis';
+import ClassicLyricsPreview from './components/ClassicLyricsPreview.vue';
+import ClassicLyricsRenderer from './ClassicRenderer.vue';
+import type { LyricsRendererPlugin } from '../../types/lyricsRenderer';
+import { observeExternalLyricsRenderers } from './externalPackages';
+import type {} from '../ui-slots';
+import { DEFAULT_LYRICS_RENDERER_ID, getLyricsRenderer, listLyricsRenderers, registerLyricsRenderer } from '../../lyrics-renderers/registry';
+
+const classicLyricsRenderer: LyricsRendererPlugin = {
+  id: DEFAULT_LYRICS_RENDERER_ID,
+  name: '经典歌词',
+  nameEn: 'Classic lyrics',
+  description: '保留播放器当前的双栏歌词布局和同步滚动。',
+  component: ClassicLyricsRenderer,
+  previewComponent: ClassicLyricsPreview,
+  ownsSurface: true,
+  defaultConfig: {animation:true},
+  configSchema: {fields:[
+    {key:'animation',label:'歌词过渡动画',type:'switch',defaultValue:true},
+  ]},
+};
+
+export const name = 'mono.lyrics-renderers';
+export const inject = ['mono.gateway', 'mono.empty-state', 'mono.default-cover', 'mono.slots'];
+export function apply(ctx: Context) {
+
+  ctx.effect(() => registerLyricsRenderer({ ...classicLyricsRenderer, component: withEmptyState(withDefaultCover(classicLyricsRenderer.component, ctx, ['lyricsAnchorOffset']), ctx, ['lyricsAnchorOffset']) }, true));
+  ctx.provide('mono.lyrics.renderers', { get: getLyricsRenderer, list: listLyricsRenderers });
+  ctx.effect(() => observeExternalLyricsRenderers(ctx));
+}
+
+declare module '@deepseek-ai/cordis/lib/types/context' {
+  interface Context {
+    'mono.lyrics.renderers': { get: typeof getLyricsRenderer; list: typeof listLyricsRenderers };
+  }
+}

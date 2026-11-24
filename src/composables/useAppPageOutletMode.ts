@@ -15,7 +15,3 @@ export function isWorkspaceOutlet(
 ): boolean {
   return activeView === 'library' && !isLibraryHomeOutlet(activeView, activeCollection, isLibraryPanelMode);
 }
-
-export function isUtilityOutlet(activeView: AppView): boolean {
-  return activeView === 'themes' || activeView === 'plugins' || activeView === 'settings';
-}

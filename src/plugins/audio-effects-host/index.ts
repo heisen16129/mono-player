@@ -1,0 +1,18 @@
+import { defineComponent, h } from 'vue';
+import type {} from '../ui-slots';
+import Settings from './Settings.vue';
+import type { Context } from '@deepseek-ai/cordis';
+import type { RemoteContext } from '../remote-client/service';
+import * as contract from '../../../packages/plugin-contracts/src/audio-effects-host-remote.json';
+export const name = 'mono.audio-effects-host';
+export const inject = ['mono.remote-client', 'mono.slots'];
+export async function apply(ctx: Context) {
+  const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods: ['activate', 'suspend', 'getState', 'selectProcessor', 'setEnabled'], events: ['changed'] });
+  ctx.effect(() => () => remote.$close());
+  await remote.activate({});
+  ctx.provide('mono.audio-effects-host', true);
+  const component=defineComponent({setup(){return()=>h(Settings,{remote});}});
+  ctx.effect(()=>ctx['mono.slots'].whenDeclared('settings.playback.effects',slot=>slot.register({
+    kind:'single',component,children:{'audio-effects.panels':{kind:'keyed'}},
+  })));
+}

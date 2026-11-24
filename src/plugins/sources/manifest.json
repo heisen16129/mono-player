@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.sources",
+  "name": "核心音源目录服务",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "sources.read",
+    "sources.search",
+    "sources.qualities",
+    "sources.lyrics",
+    "sources.covers.read",
+    "services.call",
+    "services.subscribe"
+  ],
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.sources",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "version": "^1.0.0",
+          "serviceId": "mono.remote-client"
+        },
+        {
+          "version": "^1.0.0",
+          "serviceId": "mono.music-source-service"
+        }
+      ]
+    }
+  ]
+}

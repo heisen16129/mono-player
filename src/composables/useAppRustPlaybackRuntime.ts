@@ -52,8 +52,8 @@ export function useAppRustPlaybackRuntime({
 }: UseAppRustPlaybackRuntimeOptions) {
   let rustPlaybackQueueBridge: ReturnType<typeof useRustPlaybackQueueBridge>;
 
-  function handleRustQueueSnapshot(snapshot: RustQueueSnapshot) {
-    rustPlaybackQueueBridge.handleRustQueueSnapshot(snapshot);
+  function handleRustQueueSnapshot(snapshot: RustQueueSnapshot,restoreCurrent=false) {
+    rustPlaybackQueueBridge.handleRustQueueSnapshot(snapshot,restoreCurrent);
   }
 
   async function startRustPlaybackQueue(tracks: Track[], requestedTrack: Track | null, startPosition = 0) {
@@ -118,7 +118,6 @@ export function useAppRustPlaybackRuntime({
     playNextTrack,
     playPreviousTrack,
   } = useRustPlaybackTransport({
-    isAudioPlaying,
     player,
     clearPreparingPlaybackState,
     handleRustQueueSnapshot,

@@ -1,13 +1,10 @@
-use crate::api_response::ApiResponse;
 use serde::{Deserialize, Serialize};
 use std::{
     sync::Mutex,
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{AppHandle, Emitter, Manager, State};
-
-const SLEEP_TIMER_STATUS_EVENT: &str = "sleep-timer://status";
+use tauri::{AppHandle, Manager};
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -90,7 +87,7 @@ fn snapshot_from_inner(inner: &SleepTimerInner) -> SleepTimerSnapshot {
 }
 
 fn emit_status(app: &AppHandle, snapshot: &SleepTimerSnapshot) {
-    let _ = app.emit(SLEEP_TIMER_STATUS_EVENT, snapshot);
+    if let Ok(value)=serde_json::to_value(snapshot){crate::plugin_host::sleep_timer_remote::emit(app,&value);}
 }
 
 impl SleepTimerState {
@@ -214,10 +211,10 @@ fn spawn_timer_runner(app: AppHandle, generation: u64) {
 
         match action {
             SleepTimerAction::Stop => {
-                let _ = crate::player::mcp_stop(&app);
+                let _ = crate::player::stop_playback(&app);
             }
             SleepTimerAction::Exit => {
-                let _ = crate::player::mcp_stop(&app);
+                let _ = crate::player::stop_playback(&app);
                 app.exit(0);
             }
             SleepTimerAction::FinishTrack => {}
@@ -232,65 +229,40 @@ pub(crate) fn consume_finish_track_pending(app: &AppHandle) -> bool {
         .unwrap_or(false)
 }
 
-pub(crate) fn start_sleep_timer_backend(
-    app: AppHandle,
-    minutes: u64,
-    action: SleepTimerAction,
-) -> Result<SleepTimerSnapshot, String> {
-    let state = app.state::<SleepTimerState>();
-    let snapshot = state.start(app.clone(), minutes, action)?;
-    emit_status(&app, &snapshot);
-    Ok(snapshot)
+
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Start {minutes:u64,action:SleepTimerAction}
+
+pub(crate) fn dispatch_remote(app:&AppHandle,request:&crate::models::plugin_host::Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->crate::models::plugin_host::Result<serde_json::Value>{
+    use crate::{models::plugin_host::{ErrorCode,HostError},plugin_host::{commands::HostState,requests::authorized_all}};
+    let host=app.state::<HostState>();let state=app.state::<SleepTimerState>();
+    let permission=if request.method=="get"{"sleep-timer.read"}else{"sleep-timer.control"};
+    let snapshot=authorized_all(&host.lifecycle,&context.access.consumer_binding,&["services.call",permission],||{
+        context.check()?;
+        if request.method!="start" && !request.params.as_object().is_some_and(|object|object.is_empty()){return Err(HostError::invalid("Sleep timer method accepts no parameters"));}
+        let result=match request.method.as_str(){
+            "get"=>state.snapshot(),
+            "clear"=>state.clear(),
+            "pause"=>state.pause(),
+            "resume"=>state.resume(app.clone()),
+            "start"=>{
+                let input:Start=serde_json::from_value(request.params.clone()).map_err(|_|HostError::invalid("Invalid sleep timer parameters"))?;
+                if !(1..=999).contains(&input.minutes){return Err(HostError::invalid("Sleep timer duration must be 1 to 999 minutes"));}
+                state.start(app.clone(),input.minutes,input.action)
+            },
+            _=>return Err(HostError::invalid("Unknown sleep timer method")),
+        };
+        result.map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Sleep timer is unavailable"))
+    })?;
+    if request.method!="get"{emit_status(app,&snapshot);}
+    context.check()?;
+    serde_json::to_value(snapshot).map_err(|_|HostError::new(ErrorCode::Internal,"Cannot encode sleep timer status"))
 }
 
-#[tauri::command]
-pub(crate) fn sleep_timer_status(
-    state: State<'_, SleepTimerState>,
-) -> ApiResponse<SleepTimerSnapshot> {
-    ApiResponse::from_result(state.snapshot())
-}
 
-#[tauri::command]
-pub(crate) fn sleep_timer_start(
-    app: AppHandle,
-    minutes: u64,
-    action: SleepTimerAction,
-) -> ApiResponse<SleepTimerSnapshot> {
-    ApiResponse::from_result(start_sleep_timer_backend(app, minutes, action))
-}
 
-#[tauri::command]
-pub(crate) fn sleep_timer_clear(
-    app: AppHandle,
-    state: State<'_, SleepTimerState>,
-) -> ApiResponse<SleepTimerSnapshot> {
-    ApiResponse::from_result((|| {
-        let snapshot = state.clear()?;
-        emit_status(&app, &snapshot);
-        Ok(snapshot)
-    })())
-}
-
-#[tauri::command]
-pub(crate) fn sleep_timer_pause(
-    app: AppHandle,
-    state: State<'_, SleepTimerState>,
-) -> ApiResponse<SleepTimerSnapshot> {
-    ApiResponse::from_result((|| {
-        let snapshot = state.pause()?;
-        emit_status(&app, &snapshot);
-        Ok(snapshot)
-    })())
-}
-
-#[tauri::command]
-pub(crate) fn sleep_timer_resume(
-    app: AppHandle,
-    state: State<'_, SleepTimerState>,
-) -> ApiResponse<SleepTimerSnapshot> {
-    ApiResponse::from_result((|| {
-        let snapshot = state.resume(app.clone())?;
-        emit_status(&app, &snapshot);
-        Ok(snapshot)
-    })())
+pub(crate) fn finish_track_pending(app:&AppHandle)->bool{
+    app.state::<SleepTimerState>().inner.lock().map(|inner|inner.pending_finish_track).unwrap_or(true)
 }

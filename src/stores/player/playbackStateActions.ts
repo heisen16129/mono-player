@@ -1,6 +1,5 @@
 import { computed, type Ref } from 'vue';
 import { resolveLocale } from '../../i18n';
-import { toAudioSource } from '../../services/music';
 import type { PlaybackMode, PlayerSettings, Track } from '../../types/music';
 
 interface PlayerPlaybackStateActionsOptions {
@@ -15,7 +14,7 @@ export function createPlayerPlaybackStateActions({
   settings,
 }: PlayerPlaybackStateActionsOptions) {
   const currentSource = computed(() => {
-    return currentTrack.value?.path ? toAudioSource(currentTrack.value.path) : '';
+    return currentTrack.value?.path ?? '';
   });
 
   const playbackModeLabel = computed(() => {

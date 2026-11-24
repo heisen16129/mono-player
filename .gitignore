@@ -73,3 +73,6 @@ plugin/dist/*
 !plugin/dist/packages.json
 !packages/plugin-sdk/dist/
 !packages/plugin-sdk/dist/*.mjs
+
+# Generated from the native command registry by build.rs.
+/src-tauri/permissions/app-commands.toml

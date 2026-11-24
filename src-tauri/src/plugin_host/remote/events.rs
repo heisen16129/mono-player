@@ -1,0 +1,76 @@
+use super::access::Access;
+use crate::{models::plugin_host::{ErrorCode,HostError,Result},plugin_host::gateway::Binding};
+use serde_json::{json,Value};
+use std::collections::{BTreeMap,VecDeque};
+
+type Sink=std::sync::Arc<dyn Fn(Value)+Send+Sync>;
+const MAX_SUBSCRIPTIONS:usize=128;
+struct Subscription{push_id:String,consumer:Binding,module:String,handle:String,topic:String,access:Access,sequence:u64,acknowledged:u64,queue:VecDeque<Value>,sink:Option<Sink>,activated:bool,sent:bool}
+impl Drop for Subscription{fn drop(&mut self){if self.activated{if let Some(sink)=&self.sink{sink(json!({"type":"mono.remote.event-end","session":self.consumer.instance_id,"subscriptionId":self.push_id,"error":{"code":"PLUGIN_DISABLED","message":"Remote event subscription ended"}}));}}}}
+#[derive(Default)]pub(crate) struct Events{subscriptions:BTreeMap<String,Subscription>,sinks:BTreeMap<(String,String),Sink>}
+fn denied()->HostError{HostError::new(ErrorCode::PermissionDenied,"Remote event subscription is not authorized")}
+fn full()->HostError{HostError::new(ErrorCode::Conflict,"Remote event capacity is exhausted")}
+fn same(a:&Binding,b:&Binding)->bool{a.plugin_id==b.plugin_id && a.instance_id==b.instance_id && a.revision==b.revision}
+fn acknowledge(s:&mut Subscription,ack:Option<u64>)->Result<()>{
+ if let Some(ack)=ack{if ack>s.acknowledged{if s.queue.front().and_then(|v|v["sequence"].as_u64())!=Some(ack){return Err(HostError::invalid("Invalid remote event acknowledgement"));}s.queue.pop_front();s.acknowledged=ack;}}
+ Ok(())
+}
+fn deliver(id:&str,s:&mut Subscription){if !s.activated || s.sent || s.access.check().is_err(){return;}if let (Some(sink),Some(event))=(&s.sink,s.queue.front()){s.sent=true;sink(json!({"type":"mono.remote.event","session":s.consumer.instance_id,"subscriptionId":id,"sequence":event["sequence"],"data":event["data"]}));}}
+impl Events{
+ pub(crate) fn bind_sink(&mut self,consumer:&Binding,module:&str,sink:Sink){self.sinks.insert((consumer.instance_id.clone(),module.into()),sink);}
+ pub(crate) fn activate(&mut self,consumer:&Binding,module:&str,id:&str)->Result<()>{let s=self.subscriptions.get_mut(id).filter(|s|same(&s.consumer,consumer)&&s.module==module).ok_or_else(denied)?;s.access.check()?;if s.sink.is_none(){return Err(HostError::new(ErrorCode::Unsupported,"Push transport unavailable"));}s.activated=true;deliver(id,s);Ok(())}
+
+ pub(crate) fn prune(&mut self){self.subscriptions.retain(|_,s|s.access.check().is_ok());}
+ pub(crate) fn release(&mut self,handle:&str){self.subscriptions.retain(|_,s|s.handle!=handle);}
+ pub(crate) fn subscribe(&mut self,consumer:&Binding,module:&str,handle:&str,topic:&str,access:Access)->Result<Value>{
+  self.prune();access.check()?;
+  if self.subscriptions.len()>=MAX_SUBSCRIPTIONS || self.subscriptions.values().filter(|s|same(&s.consumer,consumer)).count()>=16{return Err(full());}
+  let id=uuid::Uuid::new_v4().to_string();self.subscriptions.insert(id.clone(),Subscription{push_id:id.clone(),consumer:consumer.clone(),module:module.into(),handle:handle.into(),topic:topic.into(),access,sequence:0,acknowledged:0,queue:VecDeque::new(),sink:self.sinks.remove(&(consumer.instance_id.clone(),module.into())),activated:false,sent:false});Ok(json!({"subscriptionId":id}))
+ }
+ pub(crate) fn acknowledge(&mut self,consumer:&Binding,module:&str,id:&str,sequence:u64)->Result<()>{
+  let s=self.subscriptions.get_mut(id).filter(|s|same(&s.consumer,consumer) && s.module==module).ok_or_else(denied)?;
+  s.access.check()?;if sequence<=s.acknowledged{return Ok(());}acknowledge(s,Some(sequence))?;s.sent=false;deliver(id,s);Ok(())
+ }
+ pub(crate) fn unsubscribe(&mut self,consumer:&Binding,module:&str,id:&str)->Result<()>{
+  if !self.subscriptions.get(id).is_some_and(|s|same(&s.consumer,consumer) && s.module==module){return Err(denied());}self.subscriptions.remove(id);Ok(())
+ }
+ pub(crate) fn emit(&mut self,provider:&Binding,service:&str,topic:&str,data:&Value)->Result<Value>{
+  self.publish(provider,service,topic,data,false)
+ }
+ pub(crate) fn emit_latest(&mut self,provider:&Binding,service:&str,topic:&str,data:&Value)->Result<Value>{
+  self.publish(provider,service,topic,data,true)
+ }
+ /// Process events are scoped by authenticated owner, not a payload filter.
+ pub(crate) fn clear_owned_process(&mut self,provider:&Binding,consumer:&Binding,service:&str,process:&str){
+  for s in self.subscriptions.values_mut().filter(|s|same(&s.access.binding,provider) && same(&s.consumer,consumer) && s.access.service==service){
+   let mut index=if s.sent{1}else{0};
+   while index<s.queue.len(){if s.queue[index]["data"]["processId"]==process{s.queue.remove(index);}else{index+=1;}}
+  }
+ }
+ pub(crate) fn emit_owned(&mut self,provider:&Binding,consumer:&Binding,service:&str,topic:&str,data:&Value)->Result<Value>{
+  self.prune();let mut delivered=0;
+  for (id,s) in self.subscriptions.iter_mut().filter(|(_,s)|same(&s.access.binding,provider) && same(&s.consumer,consumer) && s.access.service==service && s.topic==topic){
+   if s.sequence>=9_007_199_254_740_991{return Err(full());}
+   if topic=="stateChanged" {
+    let mut index=1;while index<s.queue.len(){if s.queue[index]["data"]["processId"]==data["processId"]{s.queue.remove(index);}else{index+=1;}}
+   }
+   // Preserve the in-flight head so acknowledgements still refer to its sequence.
+   while s.queue.len()>1 && (s.queue.len()>=64 || s.queue.iter().map(|frame|frame.to_string().len()).sum::<usize>()+data.to_string().len()>262_144){s.queue.remove(1);}
+   s.sequence+=1;s.queue.push_back(json!({"sequence":s.sequence,"data":data}));deliver(id,s);delivered+=1;
+  }
+  Ok(json!({"delivered":delivered}))
+ }
+ fn publish(&mut self,provider:&Binding,service:&str,topic:&str,data:&Value,latest:bool)->Result<Value>{
+  self.prune();
+  let matches=|s:&&mut Subscription|same(&s.access.binding,provider) && s.access.service==service && s.topic==topic;
+  // Preflight every recipient: overflow must never partially publish an event.
+  if self.subscriptions.values_mut().filter(matches).any(|s|(!latest && s.queue.len()>=16) || s.sequence>=9_007_199_254_740_991){return Err(full());}
+  let mut delivered=0;
+  for (id,s) in self.subscriptions.iter_mut().filter(|(_,s)|same(&s.access.binding,provider) && s.access.service==service && s.topic==topic){
+   // Never replace the unacknowledged head: the consumer may already have it.
+   if latest{while s.queue.len()>1{s.queue.pop_back();}}
+   s.sequence+=1;s.queue.push_back(json!({"sequence":s.sequence,"data":data}));deliver(id,s);delivered+=1;
+  }
+  Ok(json!({"delivered":delivered}))
+ }
+}

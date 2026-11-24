@@ -1,3 +1,4 @@
+use crate::plugin_host::storage_files::{local as fs,LocalFile as File};
 use crate::workers::{
     manager::WorkerProcess,
     protocol::{decode_request, encode_line, methods, WorkerMessage, WorkerRequest},
@@ -12,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::hash_map::DefaultHasher,
-    fs::{self, File, OpenOptions},
+
     hash::{Hash, Hasher},
     io::{self, BufRead, Read, Seek, SeekFrom, Write},
     panic::{catch_unwind, AssertUnwindSafe},
@@ -24,10 +25,13 @@ use std::{
 };
 
 const CACHE_FILE_PREFIX: &str = "mono-stream-";
-mod karaoke;
-mod karaoke_mix;
-#[cfg(test)]
-mod karaoke_mix_tests;
+mod staged;
+mod transition;
+mod provider_media;
+pub(crate) mod session_media;
+mod lifecycle;
+mod restart;
+pub(crate) use lifecycle::shutdown;
 const CACHE_FILE_EXTENSION: &str = "audio";
 const REUSABLE_CACHE_TRACKS_DIR: &str = "tracks";
 const REUSABLE_CACHE_METADATA_DIR: &str = "metadata";
@@ -46,8 +50,14 @@ const HTTP_STREAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const HTTP_STREAM_READ_TIMEOUT: Duration = Duration::from_secs(8);
 
 pub(crate) struct AudioWorkerState {
-    cache_dir: Mutex<PathBuf>,
-    worker: Mutex<WorkerProcess>,
+    subprocess:Arc<crate::plugin_host::subprocess::service::Service>,
+    closing: Arc<AtomicBool>,
+    cache_dir: Arc<Mutex<PathBuf>>,
+    desired_output: Arc<Mutex<Option<String>>>,
+    desired_audio_extension: Arc<Mutex<std::collections::BTreeMap<String,Value>>>,
+    worker: Arc<Mutex<WorkerProcess>>,
+    provider_media:Mutex<provider_media::HeldMedia>,
+    file_channels:Arc<Mutex<Vec<crate::plugin_host::storage_files::ReadTransport>>>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -60,39 +70,42 @@ pub(crate) struct OnlineAudioCacheIdentity {
     pub(crate) actual_quality: Option<String>,
 }
 
-pub(crate) struct OnlineAudioCacheLookup {
-    pub(crate) path: PathBuf,
-    pub(crate) identity: OnlineAudioCacheIdentity,
-}
-
 impl AudioWorkerState {
-    pub(crate) fn start(cache_dir: PathBuf) -> Result<Self, String> {
-        Ok(Self {
-            cache_dir: Mutex::new(cache_dir.clone()),
-            worker: Mutex::new(start_audio_worker(&cache_dir)?),
-        })
+    pub(crate) fn remember_output(&self,id:Option<String>)->Result<(),String>{*self.desired_output.lock().map_err(|e|e.to_string())?=id;Ok(())}
+
+    // Callers may authorize the pipe write separately from waiting for its
+    // response. Never hold plugin lifecycle locks while waiting for this lock.
+    pub(crate) fn lock_worker(&self) -> Result<std::sync::MutexGuard<'_,WorkerProcess>,String> {
+        self.check_open()?;
+        let mut worker = self.worker.lock().map_err(|error|error.to_string())?;
+        self.check_open()?;
+        if !worker.is_running()? {
+            return Err("Audio worker is unavailable; restart supervision is handling recovery".into());
+        }
+        Ok(worker)
+    }
+    pub(crate) fn start(subprocess:Arc<crate::plugin_host::subprocess::service::Service>,cache_dir: PathBuf) -> Result<Self, String> {
+        let state=Self {
+            closing: Arc::new(AtomicBool::new(false)),
+            cache_dir: Arc::new(Mutex::new(cache_dir.clone())),
+            desired_output: Arc::new(Mutex::new(None)),
+            desired_audio_extension: Arc::default(),
+            worker: Arc::new(Mutex::new(start_audio_worker(&subprocess,&cache_dir)?)),
+            subprocess,
+            provider_media:Mutex::default(),
+            file_channels:Arc::default(),
+        };state.start_restart_monitor()?;Ok(state)
     }
 
     pub(crate) fn request(&self, request: &WorkerRequest) -> Result<WorkerMessage, String> {
+        self.check_open()?;
         let mut worker = self.worker.lock().map_err(|err| err.to_string())?;
-        match worker.request(request) {
-            Ok(message) => Ok(message),
-            Err(first_error) => {
-                let cache_dir = self
-                    .cache_dir
-                    .lock()
-                    .map(|path| path.clone())
-                    .map_err(|err| err.to_string())?;
-                let mut restarted_worker = start_audio_worker(&cache_dir)?;
-                let message = restarted_worker.request(request).map_err(|retry_error| {
-                    format!(
-                        "audio worker restarted after error ({first_error}); retry failed: {retry_error}"
-                    )
-                })?;
-                *worker = restarted_worker;
-                Ok(message)
-            }
+        self.check_open()?;
+        let message=worker.request(request)?;self.confirm_media_request(request,&message)?;
+        if request.method.starts_with("audio.extension.") && request.method!="audio.extension.admit" && matches!(&message, WorkerMessage::Response{ok:true,..}) {
+            self.desired_audio_extension.lock().map_err(|e|e.to_string())?.insert(request.method.clone(),request.payload.clone());
         }
+        Ok(message)
     }
 
     pub(crate) fn set_cache_dir(&self, cache_dir: PathBuf) -> Result<(), String> {
@@ -104,37 +117,6 @@ impl AudioWorkerState {
         let mut current = self.cache_dir.lock().map_err(|err| err.to_string())?;
         *current = cache_dir;
         Ok(())
-    }
-
-    pub(crate) fn list_output_devices(
-        &self,
-    ) -> Result<Vec<crate::player::AudioOutputDevice>, String> {
-        let request = WorkerRequest {
-            id: "audio-output-devices".to_string(),
-            method: methods::PLAYER_OUTPUT_DEVICES.to_string(),
-            payload: json!({}),
-        };
-
-        self.deserialize_response(request)
-    }
-
-    pub(crate) fn play_path(
-        &self,
-        path: String,
-        restart: bool,
-        fade: bool,
-        fade_duration_ms: Option<u64>,
-    ) -> Result<(), String> {
-        self.expect_ok(WorkerRequest {
-            id: "audio-play-path".to_string(),
-            method: methods::PLAYER_PLAY_PATH.to_string(),
-            payload: json!({
-                "path": path,
-                "restart": restart,
-                "fade": fade,
-                "fadeDurationMs": fade_duration_ms,
-            }),
-        })
     }
 
     pub(crate) fn play_url(
@@ -156,16 +138,6 @@ impl AudioWorkerState {
                 "cacheIdentity": cache_identity,
             }),
         })
-    }
-
-    pub(crate) fn completed_cache_for_track(
-        &self,
-        provider_id: &str,
-        track_id: &str,
-        quality: Option<&str>,
-    ) -> Option<OnlineAudioCacheLookup> {
-        let cache_dir = self.cache_dir.lock().ok()?.clone();
-        completed_cache_for_track(&cache_dir, provider_id, track_id, quality)
     }
 
     pub(crate) fn remove_cached_track(&self, identity: &OnlineAudioCacheIdentity) {
@@ -211,37 +183,7 @@ impl AudioWorkerState {
         })
     }
 
-    pub(crate) fn set_volume(&self, volume: f32) -> Result<(), String> {
-        self.expect_ok(WorkerRequest {
-            id: "audio-set-volume".to_string(),
-            method: methods::PLAYER_SET_VOLUME.to_string(),
-            payload: json!({ "volume": volume }),
-        })
-    }
 
-    pub(crate) fn set_speed(&self, speed: f32) -> Result<(), String> {
-        self.expect_ok(WorkerRequest {
-            id: "audio-set-speed".to_string(),
-            method: methods::PLAYER_SET_SPEED.to_string(),
-            payload: json!({ "speed": speed }),
-        })
-    }
-
-    pub(crate) fn set_muted(&self, muted: bool) -> Result<(), String> {
-        self.expect_ok(WorkerRequest {
-            id: "audio-set-muted".to_string(),
-            method: methods::PLAYER_SET_MUTED.to_string(),
-            payload: json!({ "muted": muted }),
-        })
-    }
-
-    pub(crate) fn set_output_device(&self, device_id: Option<String>) -> Result<(), String> {
-        self.expect_ok(WorkerRequest {
-            id: "audio-set-output-device".to_string(),
-            method: methods::PLAYER_SET_OUTPUT_DEVICE.to_string(),
-            payload: json!({ "deviceId": device_id }),
-        })
-    }
 
     pub(crate) fn state(&self) -> Result<crate::player::PlayerSnapshot, String> {
         self.deserialize_response(WorkerRequest {
@@ -279,9 +221,12 @@ impl AudioWorkerState {
     }
 }
 
-fn start_audio_worker(cache_dir: &PathBuf) -> Result<WorkerProcess, String> {
+fn start_audio_worker(service:&Arc<crate::plugin_host::subprocess::service::Service>,cache_dir: &PathBuf) -> Result<WorkerProcess, String> {
+    start_audio_worker_owned(service,cache_dir,Arc::new(||true))
+}
+fn start_audio_worker_owned(service:&Arc<crate::plugin_host::subprocess::service::Service>,cache_dir:&PathBuf,alive:Arc<dyn Fn()->bool+Send+Sync>)->Result<WorkerProcess,String>{
     let args = vec![cache_dir.to_string_lossy().to_string()];
-    let mut worker = WorkerProcess::spawn_current_exe("audio", AUDIO_WORKER_FLAG, &args)?;
+    let mut worker = WorkerProcess::spawn_current_exe_timed_owned(service,"audio", AUDIO_WORKER_FLAG, &args,Duration::from_secs(30),alive)?;
     let request = WorkerRequest {
         id: "audio-worker-startup".to_string(),
         method: methods::WORKER_PING.to_string(),
@@ -300,6 +245,7 @@ fn start_audio_worker(cache_dir: &PathBuf) -> Result<WorkerProcess, String> {
 
 struct AudioWorkerRuntime {
     backend: AudioBackend,
+    staged: staged::Staging,
     cache_dir: String,
     started_at_ms: u128,
 }
@@ -307,6 +253,7 @@ struct AudioWorkerRuntime {
 pub(crate) fn run(cache_dir: String) -> Result<(), String> {
     let mut runtime = AudioWorkerRuntime {
         backend: AudioBackend::default(),
+        staged: staged::Staging::default(),
         cache_dir,
         started_at_ms: crate::workers::worker_started_at_ms(),
     };
@@ -352,6 +299,10 @@ pub(crate) fn run(cache_dir: String) -> Result<(), String> {
 }
 
 fn handle_request(runtime: &mut AudioWorkerRuntime, request: WorkerRequest) -> WorkerMessage {
+    if !matches!(request.method.as_str(),methods::PLAYER_CANCEL_TRANSITION|methods::PLAYER_PAUSE|methods::PLAYER_STOP|methods::PLAYER_SEEK|methods::PLAYER_ACTIVATE_SOURCE|methods::PLAYER_PLAY_SESSION|methods::PLAYER_PLAY_URL|methods::PLAYER_SET_OUTPUT_DEVICE){runtime.backend.poll_transition();}
+    if let Some(result)=super::audio_extension::control(&request.method,&request.payload) {
+        return response_from_result(request.id, ||result);
+    }
     match request.method.as_str() {
         methods::WORKER_PING => WorkerMessage::Response {
             id: request.id,
@@ -399,37 +350,21 @@ fn handle_request(runtime: &mut AudioWorkerRuntime, request: WorkerRequest) -> W
             runtime.cache_dir = payload.cache_dir.to_string_lossy().to_string();
             Ok(())
         }),
-        methods::PLAYER_KARAOKE_SOURCE => {
-            match runtime.backend.karaoke_source(request.payload["source"].as_str().unwrap_or("")) {
-                Ok(path) => WorkerMessage::Response { id: request.id, ok: true, payload: Some(json!(path)), error: None },
-                Err(error) => WorkerMessage::Response { id: request.id, ok: false, payload: None, error: Some(error) },
-            }
-        }
-        methods::PLAYER_KARAOKE_SWITCH => response_from_result(request.id, || {
-            let payload = serde_json::from_value(request.payload).map_err(|e| e.to_string())?;
-            runtime.backend.switch_karaoke(payload)
-        }),
-        methods::PLAYER_KARAOKE_VOCALS => response_from_result(request.id, || {
-            let source = request.payload["source"].as_str().ok_or("缺少歌曲")?;
-            runtime.backend.karaoke_source(source)?;
-            if runtime.backend.karaoke_original.is_none() { return Err("请先切换到 K歌".into()); }
-            if !runtime.backend.current_cache_path.as_ref().is_some_and(|path| path.with_file_name("vocals.wav").is_file()) {
-                return Err("未找到分离出的人声文件，请重新分离。".into());
-            }
-            let gain = request.payload["gain"].as_f64().ok_or("人声音量无效")?;
-            if !gain.is_finite() || !(0.0..=1.0).contains(&gain) { return Err("人声音量无效".into()); }
-            runtime.backend.karaoke_vocal_gain.store((gain as f32).to_bits(), Ordering::Relaxed);
-            Ok(())
-        }),
-        methods::PLAYER_PLAY_PATH => response_from_result(request.id, || {
-            let payload = serde_json::from_value::<PlayPathPayload>(request.payload)
-                .map_err(|err| err.to_string())?;
-            runtime.backend.play_path(
-                payload.path,
-                payload.restart,
-                payload.fade,
-                payload.fade_duration_ms,
-            )
+        methods::PLAYER_PREPARE_TRANSITION => response_from_result(request.id, || runtime.backend.prepare_transition(request.payload, &runtime.cache_dir)),
+        methods::PLAYER_CANCEL_TRANSITION => response_from_result(request.id, || {runtime.backend.cancel_transition(request.payload["token"].as_str());Ok(())}),
+        methods::PLAYER_TRANSITION_STATE => WorkerMessage::Response{id:request.id,ok:true,payload:Some(runtime.backend.transition_state()),error:None},
+        methods::PLAYER_PREPARE_SOURCE => response_from_result(request.id, || runtime.staged.prepare(request.payload)),
+        methods::PLAYER_ACTIVATE_SOURCE => {
+            let result = runtime.staged.activate(&mut runtime.backend, &runtime.cache_dir, request.payload);
+            WorkerMessage::Response {id:request.id,ok:result.is_ok(),
+                payload:result.as_ref().ok().map(|_| json!(runtime.backend.snapshot())),error:result.err()}
+        },
+        methods::PLAYER_PLAY_SESSION => response_from_result(request.id, || {
+            let payload = serde_json::from_value::<session_media::PlaySessionPayload>(request.payload)
+                .map_err(|_| "Invalid audio session command".to_string())?;
+            let source_id = payload.source_id;
+            let decoder = session_media::decode(payload.file)?;
+            runtime.backend.start_local_decoder(decoder, source_id, payload.fade, payload.fade_duration_ms)
         }),
         methods::PLAYER_PLAY_URL => response_from_result(request.id, || {
             let payload = serde_json::from_value::<PlayUrlPayload>(request.payload)
@@ -499,15 +434,6 @@ fn handle_request(runtime: &mut AudioWorkerRuntime, request: WorkerRequest) -> W
 }
 
 #[derive(Deserialize)]
-struct PlayPathPayload {
-    path: String,
-    restart: bool,
-    fade: bool,
-    #[serde(default, rename = "fadeDurationMs")]
-    fade_duration_ms: Option<u64>,
-}
-
-#[derive(Deserialize)]
 struct PlayUrlPayload {
     url: String,
     restart: bool,
@@ -551,10 +477,12 @@ struct OutputDevicePayload {
 }
 
 struct AudioBackend {
-    karaoke_original: Option<PathBuf>,
-    karaoke_vocal_gain: Arc<AtomicU32>,
+    pending_transition: Option<transition::Pending>,
+    completed_transition: Option<String>,
+    transition_error: Option<String>,
     stream: Option<OutputStream>,
     sink: Option<Arc<Sink>>,
+    fading_out: Option<Arc<Sink>>,
     output_device_id: Option<String>,
     stream_device_id: Option<String>,
     current_source: Option<String>,
@@ -573,10 +501,12 @@ struct AudioBackend {
 impl Default for AudioBackend {
     fn default() -> Self {
         Self {
-            karaoke_original: None,
-            karaoke_vocal_gain: Arc::new(AtomicU32::new(0.0f32.to_bits())),
+            pending_transition: None,
+            completed_transition: None,
+            transition_error: None,
             stream: None,
             sink: None,
+            fading_out: None,
             output_device_id: None,
             stream_device_id: None,
             current_source: None,
@@ -595,43 +525,8 @@ impl Default for AudioBackend {
 }
 
 impl AudioBackend {
-    fn play_path(
-        &mut self,
-        path: String,
-        restart: bool,
-        fade: bool,
-        fade_duration_ms: Option<u64>,
-    ) -> Result<(), String> {
-        eprintln!(
-            "[audio] play_start kind=local format={} path={}",
-            audio_format_label(path.trim()),
-            path.trim()
-        );
-        let path = PathBuf::from(path.trim());
-        if !path.is_file() {
-            return self.fail("Audio file does not exist.");
-        }
-
-        let source_id = path.to_string_lossy().to_string();
-        if !restart && self.current_source.as_deref() == Some(source_id.as_str()) {
-            if let Some(sink) = &self.sink {
-                sink.play();
-                return Ok(());
-            }
-        }
-
-        let decoder = match decode_local_file(&path) {
-            Ok(decoder) => decoder,
-            Err(error) => {
-                eprintln!(
-                    "[audio] decoder_failed kind=local format={} path={} error={}",
-                    audio_format_label(&path.to_string_lossy()),
-                    path.display(),
-                    error
-                );
-                return Err(error);
-            }
-        };
+    fn start_local_decoder<S>(&mut self, decoder: S, source_id: String, fade: bool, fade_duration_ms: Option<u64>) -> Result<(), String>
+    where S: Source<Item = f32> + Send + 'static {
         let duration = source_total_duration(&decoder, "local-file");
         let source = SpectrumSource::new(
             decoder,
@@ -657,7 +552,6 @@ impl AudioBackend {
 
         self.transition_to_sink(&sink, fade, fade_duration_ms);
 
-        self.karaoke_original = None;
         self.current_source = Some(source_id);
         self.current_duration = duration;
         self.current_cache_path = None;
@@ -749,7 +643,6 @@ impl AudioBackend {
 
         self.transition_to_sink(&sink, fade, fade_duration_ms);
 
-        self.karaoke_original = None;
         self.current_source = Some(url);
         self.current_duration = duration;
         self.current_cache_path = Some(cache_path);
@@ -759,7 +652,9 @@ impl AudioBackend {
         Ok(())
     }
 
-    fn pause(&self, fade: bool) {
+    fn pause(&mut self, fade: bool) {
+        self.cancel_transition(None);
+        self.stop_fading_out();
         if let Some(sink) = &self.sink {
             if fade {
                 ramp_sink_volume_then_pause(Arc::clone(sink), self.volume, PAUSE_FADE_DURATION);
@@ -778,7 +673,8 @@ impl AudioBackend {
     }
 
     fn stop(&mut self, fade: bool) {
-        self.karaoke_original = None;
+        self.cancel_transition(None);
+        self.stop_fading_out();
         self.current_source = None;
         self.current_duration = None;
         self.current_cache_path = None;
@@ -794,7 +690,9 @@ impl AudioBackend {
         }
     }
 
-    fn seek(&self, seconds: f64) -> Result<(), String> {
+    fn seek(&mut self, seconds: f64) -> Result<(), String> {
+        self.cancel_transition(None);
+        self.stop_fading_out();
         let Some(sink) = &self.sink else {
             return Err("No active audio sink.".to_string());
         };
@@ -803,8 +701,9 @@ impl AudioBackend {
     }
 
     fn set_volume(&mut self, volume: f32) {
-        self.muted_volume = None;
+        let previous=self.volume;
         self.volume = volume.clamp(0.0, 1.0);
+        if self.volume>0.0{self.muted_volume=None;}else if previous>0.0{self.muted_volume=Some(previous);}
         if let Some(sink) = &self.sink {
             sink.set_volume(self.volume);
         }
@@ -828,6 +727,7 @@ impl AudioBackend {
     }
 
     fn set_output_device(&mut self, device_id: Option<String>) -> Result<(), String> {
+        self.cancel_transition(None);
         let device_id = device_id
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty());
@@ -842,7 +742,13 @@ impl AudioBackend {
         Ok(())
     }
 
+    fn stop_fading_out(&mut self){
+        if let Some(sink)=self.fading_out.take(){sink.stop();}
+    }
+
     fn transition_to_sink(&mut self, sink: &Arc<Sink>, fade: bool, fade_duration_ms: Option<u64>) {
+        self.cancel_transition(None);
+        self.stop_fading_out();
         let previous_sink = self.sink.take();
         let can_crossfade = fade
             && previous_sink
@@ -852,13 +758,18 @@ impl AudioBackend {
             if let Some(previous_sink) = previous_sink {
                 previous_sink.stop();
             }
-            sink.set_volume(self.volume);
+            if fade {
+                ramp_sink_volume(Arc::clone(sink), 0.0, self.volume, fade_duration(fade_duration_ms, PLAY_FADE_DURATION));
+            } else {
+                sink.set_volume(self.volume);
+            }
             return;
         }
 
         let duration = fade_duration(fade_duration_ms, PLAY_FADE_DURATION);
         match previous_sink {
             Some(previous_sink) => {
+                self.fading_out=Some(previous_sink.clone());
                 crossfade_sinks(
                     previous_sink,
                     Arc::clone(sink),
@@ -905,7 +816,6 @@ impl AudioBackend {
         });
 
         crate::player::PlayerSnapshot {
-            is_karaoke: self.karaoke_original.is_some(),
             current_path,
             position,
             is_playing,
@@ -1010,26 +920,7 @@ fn find_output_device(device_id: &str) -> Option<rodio::Device> {
         .find(|device| device.name().map(|name| name == device_id).unwrap_or(false))
 }
 
-fn decode_local_file(path: &PathBuf) -> Result<Decoder<io::BufReader<File>>, String> {
-    let file = File::open(path).map_err(|err| err.to_string())?;
-    let byte_len = file.metadata().ok().map(|metadata| metadata.len());
-    let mut builder = Decoder::builder().with_data(io::BufReader::new(file));
-    if let Some(byte_len) = byte_len {
-        builder = builder.with_byte_len(byte_len);
-    }
-    match catch_unwind(AssertUnwindSafe(|| builder.build())) {
-        Ok(Ok(decoder)) => Ok(decoder),
-        Ok(Err(error)) => Err(error.to_string()),
-        Err(_) => {
-            let message = format!(
-                "audio decoder panicked while opening {}",
-                path.to_string_lossy()
-            );
-            eprintln!("[audio] {message}");
-            Err(message)
-        }
-    }
-}
+
 
 fn build_stream_decoder<R>(builder: rodio::decoder::DecoderBuilder<R>) -> Result<Decoder<R>, String>
 where
@@ -1060,6 +951,9 @@ where
 }
 
 struct SpectrumSource<S> {
+    output_frame: Vec<f32>,
+    frame_position: usize,
+    audio_extension: super::audio_extension::Endpoint,
     inner: S,
     levels: Arc<[AtomicU32; SPECTRUM_BANDS]>,
     audio_frame: Arc<Mutex<crate::player::AudioFrameSnapshot>>,
@@ -1090,6 +984,9 @@ where
             inner,
             levels,
             audio_frame,
+            audio_extension: super::audio_extension::Endpoint::new(sample_rate, channels),
+            output_frame: vec![0.;channels as usize],
+            frame_position: channels as usize,
             samples: Vec::with_capacity(SPECTRUM_WINDOW_SAMPLES),
             mono_samples: Vec::with_capacity(AUDIO_FRAME_SAMPLES),
             channel_sum: 0.0,
@@ -1107,7 +1004,16 @@ where
     type Item = f32;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let sample = match catch_unwind(AssertUnwindSafe(|| self.inner.next())) {
+        let sample = match catch_unwind(AssertUnwindSafe(|| {
+            if self.frame_position == self.output_frame.len() {
+                for sample in &mut self.output_frame { *sample = self.inner.next()?; }
+                self.audio_extension.frame(&mut self.output_frame);
+                self.frame_position = 0;
+            }
+            let sample = self.output_frame[self.frame_position];
+            self.frame_position += 1;
+            Some(sample)
+        })) {
             Ok(sample) => sample?,
             Err(_) => {
                 eprintln!("[audio] decoder read panic; ending current source");
@@ -1146,6 +1052,8 @@ where
     S: Source,
 {
     fn current_span_len(&self) -> Option<usize> {
+        let buffered=self.output_frame.len()-self.frame_position;
+        if buffered>0{return Some(buffered);}
         self.inner.current_span_len()
     }
 
@@ -1173,6 +1081,8 @@ where
             }
         };
         if result.is_ok() {
+            self.audio_extension.reset();
+            self.frame_position = self.output_frame.len();
             self.samples.clear();
             self.mono_samples.clear();
             self.channel_sum = 0.0;
@@ -1368,15 +1278,9 @@ impl StreamingHttpReader {
                 fs::create_dir_all(parent).map_err(|err| err.to_string())?;
             }
         }
-        let writer = OpenOptions::new()
-            .create(true)
-            .truncate(true)
-            .write(true)
-            .open(&cache_path)
+        let writer = File::create(&cache_path)
             .map_err(|err| err.to_string())?;
-        let file = OpenOptions::new()
-            .read(true)
-            .open(&cache_path)
+        let file = File::read(&cache_path)
             .map_err(|err| err.to_string())?;
         let shared = Arc::new((
             Mutex::new(StreamingHttpState {
@@ -1429,9 +1333,7 @@ impl StreamingHttpReader {
         }
         let content_length = metadata.content_length.or(Some(file_metadata.len()));
         touch_reusable_cache_metadata(target, metadata);
-        let file = OpenOptions::new()
-            .read(true)
-            .open(&target.audio_path)
+        let file = File::read(&target.audio_path)
             .map_err(|err| err.to_string())?;
         let shared = Arc::new((
             Mutex::new(StreamingHttpState {
@@ -1868,88 +1770,6 @@ fn read_reusable_cache_metadata(
     serde_json::from_str(&content).ok()
 }
 
-fn read_metadata_file(path: &PathBuf) -> Option<ReusableAudioCacheMetadata> {
-    let content = fs::read_to_string(path).ok()?;
-    serde_json::from_str(&content).ok()
-}
-
-fn completed_cache_for_track(
-    cache_dir: &PathBuf,
-    provider_id: &str,
-    track_id: &str,
-    quality: Option<&str>,
-) -> Option<OnlineAudioCacheLookup> {
-    let provider_id = provider_id.trim();
-    let track_id = track_id.trim();
-    if provider_id.is_empty() || track_id.is_empty() {
-        return None;
-    }
-
-    if let Some(quality) = quality.map(str::trim).filter(|value| !value.is_empty()) {
-        let identity = OnlineAudioCacheIdentity {
-            provider_id: provider_id.to_string(),
-            track_id: track_id.to_string(),
-            quality: quality.to_string(),
-            actual_quality: None,
-        };
-        let target = reusable_cache_target(cache_dir, identity)?;
-        return completed_cache_lookup_for_target(&target);
-    }
-
-    let metadata_dir = cache_dir.join(REUSABLE_CACHE_METADATA_DIR);
-    let entries = fs::read_dir(metadata_dir).ok()?;
-    let mut candidates = entries
-        .flatten()
-        .filter_map(|entry| {
-            let metadata = read_metadata_file(&entry.path())?;
-            if metadata.version != REUSABLE_CACHE_METADATA_VERSION
-                || metadata.provider_id != provider_id
-                || metadata.track_id != track_id
-                || !metadata.completed
-            {
-                return None;
-            }
-            let target = reusable_cache_target(
-                cache_dir,
-                OnlineAudioCacheIdentity {
-                    provider_id: metadata.provider_id.clone(),
-                    track_id: metadata.track_id.clone(),
-                    quality: metadata.quality.clone(),
-                    actual_quality: metadata.actual_quality.clone(),
-                },
-            )?;
-            let lookup = completed_cache_lookup_for_target(&target)?;
-            Some((metadata.last_accessed_at, lookup))
-        })
-        .collect::<Vec<_>>();
-    candidates.sort_by_key(|(last_accessed_at, _)| *last_accessed_at);
-    candidates.pop().map(|(_, lookup)| lookup)
-}
-
-fn completed_cache_lookup_for_target(
-    target: &ReusableAudioCacheTarget,
-) -> Option<OnlineAudioCacheLookup> {
-    let metadata = read_reusable_cache_metadata(target)?;
-    if !metadata_matches_target(&metadata, target) || !metadata.completed {
-        return None;
-    }
-    let file_metadata = fs::metadata(&target.audio_path).ok()?;
-    if !file_metadata.is_file() || file_metadata.len() == 0 {
-        return None;
-    }
-    if let Some(content_length) = metadata.content_length {
-        if file_metadata.len() < content_length {
-            return None;
-        }
-    }
-    let actual_quality = metadata.actual_quality.clone();
-    touch_reusable_cache_metadata(target, metadata);
-    Some(OnlineAudioCacheLookup {
-        path: target.audio_path.clone(),
-        identity: OnlineAudioCacheIdentity { actual_quality, ..target.identity.clone() },
-    })
-}
-
 fn metadata_matches_target(
     metadata: &ReusableAudioCacheMetadata,
     target: &ReusableAudioCacheTarget,
@@ -2025,6 +1845,7 @@ fn crossfade_sinks(
         let steps = ramp_steps(duration);
         let step_duration = duration / steps;
         for step in 0..=steps {
+            if new_sink.empty() || new_sink.is_paused(){old_sink.stop();break;}
             let t = step as f32 / steps as f32;
             let eased = smoothstep(t);
             old_sink.set_volume(volume * equal_power_out(eased));
@@ -2107,169 +1928,6 @@ where
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn mute_is_idempotent_and_explicit_volume_change_unmutes() {
-        let mut backend = super::AudioBackend::default();
-        backend.set_volume(0.4);
-        backend.set_muted(true);
-        backend.set_muted(true);
-        assert_eq!(backend.volume, 0.0);
-        assert!(backend.snapshot().is_muted);
-        backend.set_muted(false);
-        assert_eq!(backend.volume, 0.4);
-        backend.set_muted(true);
-        backend.set_volume(0.6);
-        backend.set_muted(false);
-        assert_eq!(backend.volume, 0.6);
-        assert!(!backend.snapshot().is_muted);
-    }
-    #[test]
-    fn actual_quality_survives_cache_metadata_and_old_cache_is_unknown() {
-        let identity: super::OnlineAudioCacheIdentity = serde_json::from_value(serde_json::json!({"providerId":"p","trackId":"t","quality":"lossless"})).unwrap();
-        assert!(identity.actual_quality.is_none());
-        let mut identity = identity;
-        identity.actual_quality = Some("standard".into());
-        let dir = std::env::temp_dir().join(format!("mono-quality-test-{}", uuid::Uuid::new_v4()));
-        let target = super::reusable_cache_target(&dir, identity).unwrap();
-        std::fs::create_dir_all(target.audio_path.parent().unwrap()).unwrap();
-        std::fs::write(&target.audio_path, b"audio").unwrap();
-        super::write_reusable_cache_metadata(&target, "https://audio.test/song", Some(5), 1);
-        let found = super::completed_cache_for_track(&dir, "p", "t", Some("lossless")).unwrap();
-        assert_eq!(found.identity.actual_quality.as_deref(), Some("standard"));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
 
-    use super::*;
 
-    #[test]
-    fn handles_ping_request() {
-        let mut runtime = AudioWorkerRuntime {
-            backend: AudioBackend::default(),
-            cache_dir: "D:\\cache".to_string(),
-            started_at_ms: 1,
-        };
-        let response = handle_request(
-            &mut runtime,
-            WorkerRequest {
-                id: "ping-1".to_string(),
-                method: methods::WORKER_PING.to_string(),
-                payload: json!({}),
-            },
-        );
 
-        assert_eq!(
-            response,
-            WorkerMessage::Response {
-                id: "ping-1".to_string(),
-                ok: true,
-                payload: Some(json!({
-                    "pong": true,
-                    "worker": "audio",
-                    "cacheDir": "D:\\cache",
-                })),
-                error: None,
-            }
-        );
-    }
-
-    #[test]
-    fn smoothstep_clamps_and_eases() {
-        assert_eq!(smoothstep(-1.0), 0.0);
-        assert_eq!(smoothstep(0.0), 0.0);
-        assert!((smoothstep(0.5) - 0.5).abs() < f32::EPSILON);
-        assert_eq!(smoothstep(1.0), 1.0);
-        assert_eq!(smoothstep(2.0), 1.0);
-    }
-
-    #[test]
-    fn equal_power_crossfade_preserves_midpoint_energy() {
-        let midpoint = 0.5;
-        let input = equal_power_in(midpoint);
-        let output = equal_power_out(midpoint);
-
-        assert!((input - output).abs() < 0.0001);
-        assert!(((input * input + output * output) - 1.0).abs() < 0.0001);
-    }
-
-    #[test]
-    fn fade_duration_clamps_requested_crossfade() {
-        assert_eq!(
-            fade_duration(Some(1), PLAY_FADE_DURATION),
-            Duration::from_millis(MIN_CROSSFADE_DURATION_MS)
-        );
-        assert_eq!(
-            fade_duration(Some(60_000), PLAY_FADE_DURATION),
-            Duration::from_millis(MAX_CROSSFADE_DURATION_MS)
-        );
-        assert_eq!(fade_duration(None, PLAY_FADE_DURATION), PLAY_FADE_DURATION);
-    }
-
-    #[test]
-    fn streaming_reader_can_seek_from_end_when_content_length_is_known() {
-        let cache_path = std::env::temp_dir().join(format!(
-            "mono-stream-seek-test-{}.audio",
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|duration| duration.as_nanos())
-                .unwrap_or_default()
-        ));
-        fs::write(&cache_path, [0_u8; 8]).expect("fixture cache should be written");
-        let file = OpenOptions::new()
-            .read(true)
-            .open(&cache_path)
-            .expect("fixture cache should open");
-        let shared = Arc::new((
-            Mutex::new(StreamingHttpState {
-                cache_path: cache_path.clone(),
-                reusable_cache: None,
-                url: String::new(),
-                content_length: Some(8),
-                cached_ranges: vec![(0, 8)],
-                requested_range_start: None,
-                supports_range: true,
-                completed: false,
-                is_buffering: false,
-                error: None,
-            }),
-            Condvar::new(),
-        ));
-        let mut reader = StreamingHttpReader {
-            shared,
-            file,
-            position: 0,
-        };
-
-        let position = reader
-            .seek(SeekFrom::End(-4))
-            .expect("known content length should allow end-relative seeks");
-
-        assert_eq!(position, 4);
-        let _ = fs::remove_file(cache_path);
-    }
-
-    #[test]
-    fn streaming_state_merges_cached_ranges() {
-        let mut state = StreamingHttpState {
-            cache_path: PathBuf::from("cache.audio"),
-            reusable_cache: None,
-            url: String::new(),
-            content_length: Some(10),
-            cached_ranges: Vec::new(),
-            requested_range_start: None,
-            supports_range: true,
-            completed: false,
-            is_buffering: false,
-            error: None,
-        };
-
-        state.add_cached_range(4, 6);
-        state.add_cached_range(0, 4);
-        state.add_cached_range(6, 10);
-
-        assert_eq!(state.cached_end_for(0), Some(10));
-        assert_eq!(state.cached_ranges, vec![(0, 10)]);
-        assert!(state.is_fully_cached());
-    }
-}

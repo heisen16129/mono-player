@@ -1,0 +1,470 @@
+(function installMonoMineradioOriginalAdapter() {
+  // Mono owns desktop lyrics; the embedded renderer must not open its own overlay.
+  fx.desktopLyrics = false;
+  pushDesktopLyricsState = function () {};
+  var state = {
+    trackKey: '',
+    coverKey: '',
+
+
+
+    surfaceReady: false,
+    audioFrameSequence: 0,
+    audioFrameAt: 0,
+    audioFrameDurationMs: 1000 / 30,
+
+    sampleRate: 44100,
+    mainFrequencyPrevious: new Uint8Array(FFT_SIZE / 2),
+    mainFrequencyCurrent: new Uint8Array(FFT_SIZE / 2),
+    beatFrequencyPrevious: new Uint8Array(BEAT_FFT_SIZE / 2),
+    beatFrequencyCurrent: new Uint8Array(BEAT_FFT_SIZE / 2),
+    timePrevious: new Uint8Array(FFT_SIZE),
+    timeCurrent: new Uint8Array(FFT_SIZE),
+  };
+  state.timePrevious.fill(128);
+  state.timeCurrent.fill(128);
+  var hostClock = {
+    currentTime: 0,
+    duration: 0,
+    paused: true,
+    ended: false,
+    playbackRate: 1,
+    volume: 1,
+    muted: false,
+    src: 'mono://active-track',
+    currentSrc: 'mono://active-track',
+    readyState: 4,
+    networkState: 1,
+    addEventListener: function () {},
+    removeEventListener: function () {},
+    dispatchEvent: function () { return true; },
+    play: function () { this.paused = false; return Promise.resolve(); },
+    pause: function () { this.paused = true; },
+  };
+
+  function keyOf(value) {
+    try { return JSON.stringify(value); } catch (error) { return String(value || ''); }
+  }
+
+  function setText(id, value) {
+    var element = document.getElementById(id);
+    if (element) element.textContent = value || '';
+  }
+
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function normalizedPcmSamples(input, size) {
+    var sourceSamples = input instanceof Float32Array ? input : new Float32Array(input || []);
+    var result = new Float32Array(size);
+    if (!sourceSamples.length) return result;
+    if (sourceSamples.length === size) {
+      result.set(sourceSamples);
+      return result;
+    }
+    if (size === 1 || sourceSamples.length === 1) {
+      result.fill(Number(sourceSamples[0]) || 0);
+      return result;
+    }
+    var sourceScale = (sourceSamples.length - 1) / (size - 1);
+    for (var i = 0; i < size; i++) {
+      var sourcePosition = i * sourceScale;
+      var left = Math.floor(sourcePosition);
+      var right = Math.min(sourceSamples.length - 1, left + 1);
+      var mix = sourcePosition - left;
+      result[i] = sourceSamples[left] * (1 - mix) + sourceSamples[right] * mix;
+    }
+    return result;
+  }
+
+  function fftFrequencyBytes(samples) {
+    var size = samples.length;
+    var real = new Float32Array(size);
+    var imaginary = new Float32Array(size);
+    for (var i = 0; i < size; i++) {
+      var windowValue = 0.5 * (1 - Math.cos((2 * Math.PI * i) / Math.max(1, size - 1)));
+      real[i] = clamp(Number(samples[i]) || 0, -1, 1) * windowValue;
+    }
+    for (var index = 1, reversed = 0; index < size; index++) {
+      var bit = size >> 1;
+      while (reversed & bit) {
+        reversed ^= bit;
+        bit >>= 1;
+      }
+      reversed ^= bit;
+      if (index < reversed) {
+        var swap = real[index];
+        real[index] = real[reversed];
+        real[reversed] = swap;
+      }
+    }
+    for (var length = 2; length <= size; length <<= 1) {
+      var angle = (-2 * Math.PI) / length;
+      var stepReal = Math.cos(angle);
+      var stepImaginary = Math.sin(angle);
+      for (var start = 0; start < size; start += length) {
+        var rotationReal = 1;
+        var rotationImaginary = 0;
+        for (var offset = 0; offset < length / 2; offset++) {
+          var even = start + offset;
+          var odd = even + length / 2;
+          var oddReal = real[odd] * rotationReal - imaginary[odd] * rotationImaginary;
+          var oddImaginary = real[odd] * rotationImaginary + imaginary[odd] * rotationReal;
+          real[odd] = real[even] - oddReal;
+          imaginary[odd] = imaginary[even] - oddImaginary;
+          real[even] += oddReal;
+          imaginary[even] += oddImaginary;
+          var nextRotationReal = rotationReal * stepReal - rotationImaginary * stepImaginary;
+          rotationImaginary = rotationReal * stepImaginary + rotationImaginary * stepReal;
+          rotationReal = nextRotationReal;
+        }
+      }
+    }
+    var result = new Uint8Array(size / 2);
+    for (var bin = 0; bin < result.length; bin++) {
+      var magnitude = Math.max(1e-8, (2 * Math.hypot(real[bin], imaginary[bin])) / size);
+      var decibels = 20 * Math.log10(magnitude);
+      result[bin] = Math.round(clamp(((decibels + 100) / 70) * 255, 0, 255));
+    }
+    return result;
+  }
+
+  function smoothFrequency(raw, current, smoothing) {
+    var result = new Uint8Array(current.length);
+    for (var i = 0; i < result.length; i++) {
+      result[i] = Math.round(current[i] * smoothing + raw[i] * (1 - smoothing));
+    }
+    return result;
+  }
+
+  function timeDomainBytes(samples) {
+    var result = new Uint8Array(samples.length);
+    for (var i = 0; i < result.length; i++) {
+      result[i] = Math.round(128 + clamp(samples[i], -1, 1) * 127);
+    }
+    return result;
+  }
+
+  function copyInterpolated(previous, current, target) {
+    var elapsed = performance.now() - state.audioFrameAt;
+    var ratio = clamp(elapsed / Math.max(1, state.audioFrameDurationMs), 0, 1);
+    ratio = ratio * ratio * (3 - 2 * ratio);
+    var count = Math.min(target.length, previous.length, current.length);
+    for (var i = 0; i < count; i++) {
+      target[i] = Math.round(previous[i] + (current[i] - previous[i]) * ratio);
+    }
+    if (count < target.length) target.fill(0, count);
+  }
+
+  function createPcmAnalyser(frequencyPrevious, frequencyCurrent, smoothing) {
+    return {
+      fftSize: FFT_SIZE,
+      frequencyBinCount: FFT_SIZE / 2,
+      smoothingTimeConstant: smoothing,
+      minDecibels: -100,
+      maxDecibels: -30,
+      getByteFrequencyData: function (target) {
+        copyInterpolated(frequencyPrevious(), frequencyCurrent(), target);
+      },
+      getByteTimeDomainData: function (target) {
+        copyInterpolated(state.timePrevious, state.timeCurrent, target);
+      },
+      connect: function () { return this; },
+      disconnect: function () {},
+    };
+  }
+
+  function installHostPcmAnalyser() {
+    audioCtx = {
+      sampleRate: state.sampleRate,
+      state: 'running',
+      currentTime: 0,
+      destination: {},
+      resume: function () { this.state = 'running'; return Promise.resolve(); },
+      close: function () { this.state = 'closed'; return Promise.resolve(); },
+    };
+    analyser = createPcmAnalyser(
+      function () { return state.mainFrequencyPrevious; },
+      function () { return state.mainFrequencyCurrent; },
+      0.58
+    );
+    beatAnalyser = createPcmAnalyser(
+      function () { return state.beatFrequencyPrevious; },
+      function () { return state.beatFrequencyCurrent; },
+      0.10
+    );
+    source = {
+      context: audioCtx,
+      connect: function () { return this; },
+      disconnect: function () {},
+    };
+    audioSourceMedia = hostClock;
+    gainNode = null;
+    analysisSinkNode = { disconnect: function () {} };
+    audioReady = true;
+  }
+
+  function revealPluginVisuals() {
+    if (!uniforms) return;
+    if (uniforms.uAlpha) uniforms.uAlpha.value = 1;
+    if (uniforms.uLoading) uniforms.uLoading.value = 0;
+  }
+
+  function syncOriginalWindowState() {
+    window.audio = hostClock;
+    window.currentIdx = currentIdx;
+    window.frequencyData = frequencyData;
+    window.fx = fx;
+    window.playing = playing;
+    window.playlist = playlist;
+    window.playQueue = playQueue;
+    window.stageLyrics = stageLyrics;
+    window.coverUrlWithSize = coverUrlWithSize;
+    window.songCoverSrc = songCoverSrc;
+    window.lyricPaletteColorToHex = lyricPaletteColorToHex;
+  }
+
+  function forcePlayerSurface() {
+    fx.desktopLyrics = false;
+    if (state.surfaceReady) return;
+    state.surfaceReady = true;
+    try { if (typeof dismissSplash === 'function') dismissSplash({ instant: true }); } catch (error) {}
+    try { if (typeof applyDiyMode === 'function') applyDiyMode(true, { save: false }); } catch (error) {}
+    var splash = document.getElementById('splash');
+    if (splash) splash.style.display = 'none';
+    document.body.classList.remove('splash-active', 'splash-revealing');
+    try { if (typeof switchPlaybackVisualToEmily === 'function') switchPlaybackVisualToEmily(); } catch (error) {}
+    var emptyHome = document.getElementById('empty-home');
+    if (emptyHome) emptyHome.style.display = 'none';
+    installHostPcmAnalyser();
+    revealPluginVisuals();
+    syncOriginalWindowState();
+  }
+
+  function applyTrack(payload) {
+    var song = payload.track;
+    if (!song) return;
+    var nextKey = keyOf([song.id, song.name, song.artist, song.album]);
+    if (nextKey !== state.trackKey) {
+      state.trackKey = nextKey;
+      setText('thumb-title', song.name);
+      setText('thumb-artist', song.artist);
+      if (typeof updateControlTrackInfo === 'function') updateControlTrackInfo(song);
+      var thumbWrap = document.getElementById('thumb-wrap');
+      if (thumbWrap) thumbWrap.classList.add('visible');
+      currentLocalSong = song;
+    }
+    var nextCoverKey = String(song.cover || '');
+    if (nextCoverKey !== state.coverKey) {
+      var hadCover = uniforms.uHasCover.value > 0.5;
+      // Invalidate URL/data callbacks from the previous host artwork update.
+      var coverTrackToken = ++trackSwitchToken;
+      state.coverKey = nextCoverKey;
+      var coverOptions = { noCoverTransition: !hadCover, deferHeavy: false, coverKey: nextCoverKey, trackToken: coverTrackToken };
+      if (/^data:image\//i.test(nextCoverKey)) applyCoverDataUrl(nextCoverKey, coverOptions);
+      else if (nextCoverKey) loadCoverFromUrl(nextCoverKey, coverOptions);
+      else loadCoverFromUrl('', coverOptions);
+    }
+    revealPluginVisuals();
+  }
+
+  function applyLyrics(payload) {
+    var lyricPayload = payload.lines || { lines: [], karaoke: false, timingSource: 'none' };
+    if (typeof setOriginalLyricsState === 'function') {
+      setOriginalLyricsState(lyricPayload.lines, lyricPayload.karaoke, lyricPayload.timingSource, [], 'none');
+    }
+    if (typeof applyLyricsState === 'function') {
+      applyLyricsState(lyricPayload.lines, lyricPayload.karaoke, lyricPayload.timingSource, [], 'none', { reason: 'mono-context' });
+    }
+  }
+
+  function applyPlayback(payload) {
+    audio = hostClock;
+    audioReady = true;
+    hostClock.duration = payload.duration;
+    hostClock.currentTime = payload.currentTime;
+    hostClock.paused = !payload.playing;
+    hostClock.ended = payload.duration > 0 && payload.currentTime >= payload.duration;
+    hostClock.playbackRate = payload.playbackRate;
+    hostClock.volume = payload.volume;
+    hostClock.muted = payload.muted;
+    playing = payload.playing;
+    playToggleBusy = false;
+    syncOriginalWindowState();
+    if (typeof setPlayIcon === 'function') setPlayIcon(payload.playing);
+    if (typeof updatePlaybackProgressUi === 'function') updatePlaybackProgressUi();
+    var slider = document.getElementById('volume-slider');
+    var value = document.getElementById('volume-value');
+    if (slider && document.activeElement !== slider) slider.value = String(payload.volume);
+    if (value) value.textContent = Math.round(payload.volume * 100) + '%';
+    var heart = document.getElementById('heart-btn');
+    if (heart) heart.classList.toggle('liked', payload.favorite);
+  }
+
+  var motionKeys = Object.keys(fxDefaults).filter(function (key) {
+    return /^(sonicGround|sonicAudio|sonicWorkshop|lyricGlitch)/.test(key);
+  }).concat([
+    'intensity', 'depth', 'coverResolution', 'cinemaShake', 'cinema',
+    'floatLayer', 'bloom', 'edge', 'backgroundStarRiver', 'point', 'speed',
+    'twist', 'color', 'bloomStrength', 'scatter', 'bgFade',
+    'lyricDisplayMode', 'lyricCustomLineCount', 'lyricMotionStyle',
+    'lyricContextOpacity', 'lyricContextSpread', 'lyricEdgeFade', 'lyricMotionSoftness',
+    'lyricVerticalFloat', 'lyricCameraLock', 'lyricPauseHold'
+  ]);
+  var typographyKey = '';
+  var currentMotionKey = '';
+  var lastMotion;
+  var hostFontStack = lyricFontStackForKey;
+  var clockPosition = 0;
+  var clockMeasuredAt = performance.now();
+  var timingOffset = 0;
+  getActiveLyricTimingOffsetSeconds = function () { return timingOffset; };
+  Object.defineProperty(hostClock, 'currentTime', {
+    get: function () {
+      var elapsed = hostClock.paused ? 0 : (performance.now() - clockMeasuredAt) / 1000;
+      return Math.min(hostClock.duration || Infinity, clockPosition + elapsed);
+    },
+    set: function (seconds) { clockPosition = seconds; clockMeasuredAt = performance.now(); },
+  });
+
+  function readMotion() {
+    return Object.fromEntries(motionKeys
+      .filter(function (key) { return fx[key] !== fxDefaults[key]; })
+      .map(function (key) { return [key, fx[key]]; }));
+  }
+
+  function configure(preset, motion) {
+    var motionKey = keyOf([preset, motion]);
+    if (currentMotionKey === motionKey) return;
+    if (state.motionSaveTimer && preset !== fx.preset) {
+      clearTimeout(state.motionSaveTimer);
+      state.motionSaveTimer = 0;
+      options.save(fx.preset, readMotion());
+    }
+    currentMotionKey = motionKey;
+    var previousFloat = fx.floatLayer;
+    var previousResolution = fx.coverResolution;
+    var previousLyrics = keyOf(motionKeys.filter(key => key.startsWith('lyric')).map(key => fx[key]));
+    motionKeys.forEach(function (key) {
+      var value = motion && motion[key];
+      fx[key] = typeof value === typeof fxDefaults[key] ? value : fxDefaults[key];
+    });
+    if (motion) {
+      for (const key of Object.keys(motion)) {
+        if (typeof motion[key] !== 'string' || !/^#[0-9a-f]{6}$/i.test(motion[key])) continue;
+        if (key.startsWith('sonicGround')) fx.sonicGroundColorMode = 'custom';
+        if (key === 'sonicWorkshopCustomColor') fx.sonicWorkshopColorMode = 'custom';
+        else if (key.startsWith('sonicWorkshop')) fx[key + 'Mode'] = 'custom';
+      }
+      if (typeof motion.sonicWorkshopTheme === 'string') fx.sonicWorkshopColorMode = 'custom';
+    }
+    fx.lyricTranslationMode = 'off';
+    fx.lyricMotionStyle = normalizeLyricMotionStyle(fx.lyricMotionStyle);
+    if (previousLyrics !== keyOf(motionKeys.filter(key => key.startsWith('lyric')).map(key => fx[key]))) {
+      refreshCurrentLyricStyle();
+    }
+    setPreset(preset, { silent: true, noSave: true, commitPlaybackPreset: true });
+    if (previousFloat !== fx.floatLayer) {
+      if (fx.floatLayer) createFloatLayer(); else destroyFloatLayer();
+    }
+    if (previousResolution !== fx.coverResolution) applyCoverParticleResolution(fx.coverResolution, { reload: true });
+    sonicAudioNormalizeFx(fx);
+    syncFxUniforms();
+    updateFxInputs();
+    lastMotion = keyOf(readMotion());
+    var terrain = fxPanel?.querySelectorAll('[data-fx-console-group="sonic-terrain"], [data-fx-console-group="sonic-audio"], [data-fx-console-group="sonic-blocks"]');
+    terrain?.forEach(function (group) { group.hidden = preset !== 7; });
+    var workshopGroup = fxPanel?.querySelector('[data-fx-console-group="sonic-we"]');
+    if (workshopGroup) workshopGroup.hidden = preset !== 8;
+  }
+
+  function scheduleMotionSave() {
+    var preset = fx.preset;
+    var motion = readMotion();
+    var nextMotion = keyOf(motion);
+    if (lastMotion === nextMotion) return;
+    lastMotion = nextMotion;
+    clearTimeout(state.motionSaveTimer);
+    state.motionSaveTimer = setTimeout(function () {
+      state.motionSaveTimer = 0;
+      options.save(preset, motion);
+    }, 180);
+  }
+
+  forcePlayerSurface();
+  setFxPanelTab('motion');
+  var fxPanel = document.getElementById('fx-panel');
+  ['input', 'change', 'click'].forEach(function (eventType) {
+    document.addEventListener(eventType, scheduleMotionSave, { signal: options.signal });
+  });
+  window.__monoMineradioOriginal = {
+    configure: configure,
+    showMessage: showToast,
+    update: function (snapshot) {
+      var song = {
+        id: keyOf([snapshot.title, snapshot.artist, snapshot.album, snapshot.duration]),
+        name: snapshot.title, title: snapshot.title, artist: snapshot.artist, album: snapshot.album,
+        cover: snapshot.cover, duration: snapshot.duration, source: 'local', provider: 'local',
+      };
+      playQueue = playlist = [song];
+      currentIdx = 0;
+      timingOffset = snapshot.lyricTimeOffset || 0;
+      applyTrack({ track: song });
+      applyPlayback({ currentTime: snapshot.currentTime, duration: snapshot.duration || 0,
+        playing: snapshot.isPlaying, playbackRate: 1, volume: 1, muted: false, favorite: false });
+      var typography = snapshot.typography;
+      var nextTypographyKey = keyOf(typography);
+      if (typography && nextTypographyKey !== typographyKey) {
+        typographyKey = nextTypographyKey;
+        hostLyricOpacity = typography.opacity ?? 1;
+        lyricFontStackForKey = function (key) { return typography.fontFamily || hostFontStack(key); };
+        fx.lyricWeight = typography.fontWeight ?? fxDefaults.lyricWeight;
+        fx.lyricScale = (typography.fontScale || 1) * (typography.fontSize || 17) / 17;
+        fx.lyricColorMode = 'custom';
+        fx.lyricColor = typography.color;
+        fx.lyricHighlightMode = 'custom';
+        fx.lyricHighlightColor = typography.highlight;
+        fx.lyricGlowLinked = false;
+        fx.lyricGlowColor = typography.glow;
+        setStageLyricPalette(lyricPaletteFromHex(fx.lyricColor), { immediate: true });
+        refreshCurrentLyricStyle();
+      }
+      if (state.lyricPayload !== snapshot.lyrics) {
+        state.lyricPayload = snapshot.lyrics;
+        applyLyrics({ lines: snapshot.lyrics });
+      }
+    },
+    dispose: function () {
+      clearTimeout(state.motionSaveTimer);
+      clearTimeout(mainLoopBackgroundTimer);
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+    setAudioFrame: function (frame) {
+      if (!frame || !frame.samples) return;
+      var sequence = Number(frame.sequence) || 0;
+      if (sequence && sequence === state.audioFrameSequence) return;
+      var sourceSamples = frame.samples instanceof Float32Array
+        ? frame.samples
+        : new Float32Array(frame.samples);
+      if (!sourceSamples.length) return;
+      var sampleRate = Math.max(8000, Number(frame.sampleRate) || 44100);
+      var pcm = normalizedPcmSamples(sourceSamples, FFT_SIZE);
+      var rawFrequency = fftFrequencyBytes(pcm);
+      state.audioFrameSequence = sequence || state.audioFrameSequence + 1;
+      state.sampleRate = sampleRate;
+      state.audioFrameDurationMs = (sourceSamples.length / sampleRate) * 1000;
+      state.mainFrequencyPrevious.set(state.mainFrequencyCurrent);
+      state.beatFrequencyPrevious.set(state.beatFrequencyCurrent);
+      state.timePrevious.set(state.timeCurrent);
+      state.mainFrequencyCurrent = smoothFrequency(rawFrequency, state.mainFrequencyCurrent, 0.58);
+      state.beatFrequencyCurrent = smoothFrequency(rawFrequency, state.beatFrequencyCurrent, 0.10);
+      state.timeCurrent = timeDomainBytes(pcm);
+      state.audioFrameAt = performance.now();
+      if (audioCtx) audioCtx.sampleRate = sampleRate;
+      syncOriginalWindowState();
+    },
+  };
+})();
+

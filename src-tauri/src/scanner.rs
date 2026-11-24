@@ -1,118 +1,29 @@
 pub(crate) mod batch;
-use crate::api_response::ApiResponse;
-use crate::database::{
-    delete_missing_tracks_for_dir, delete_tracks_without_files, upsert_track,
-};
+pub(crate) mod jobs;
 use crate::models::Track;
-use crate::state::AppState;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::prelude::Accessor;
-use serde::Serialize;
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Emitter, Manager};
-use walkdir::WalkDir;
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ScanMusicDirResult {
-    pub(crate) music_dirs: Vec<String>,
-    pub(crate) music_dir: String,
-    pub(crate) tracks: Vec<Track>,
-    pub(crate) canceled: bool,
-}
-
-async fn scan_music_dir_inner(path: String, app: AppHandle) -> Result<(), String> {
-    let state = app.state::<AppState>();
-    let scan_worker = app.state::<crate::workers::scanner::ScanWorkerState>();
-    if scan_worker.is_canceled() { return Err("Scan canceled.".into()); }
-    let root = PathBuf::from(&path);
-    if !root.is_dir() {
-        return Err("Music directory does not exist or is not a folder.".to_string());
-    }
-    let scan_id = uuid::Uuid::new_v4().to_string();
-    let cache_root = app.state::<crate::player::PlayerState>().cache_dir()?;
-    let scanned_tracks =
-        scan_music_dir_in_worker(path, app.clone(), cache_root, scan_worker.inner().clone())
-            .await?;
-    if scan_worker.is_canceled() { return Err("Scan canceled.".into()); }
-    let _ = app.emit("scan://done", scanned_tracks.len());
-    let scanned_paths = scanned_tracks
-        .iter()
-        .map(|track| track.path.clone())
-        .collect::<HashSet<_>>();
-
-    let removed_sources = {
-        let db = state.db.lock().map_err(|err| err.to_string())?;
-        for track in scanned_tracks {
-            upsert_track(&db, &track, Some(&scan_id), Some(&root))?;
-        }
-        let mut removed_sources = delete_missing_tracks_for_dir(&db, &root, &scanned_paths)?;
-        removed_sources.extend(delete_tracks_without_files(&db)?);
-        removed_sources
-    };
-    crate::player::remove_library_queue_sources(&app, removed_sources)?;
-    Ok(())
-}
-
-#[tauri::command]
-pub(crate) fn cancel_scan_music_dir(app: AppHandle) -> ApiResponse<bool> {
-    ApiResponse::from_result(batch::cancel(&app))
-}
-
-async fn scan_music_dir_in_worker(
-    path: String,
-    app: AppHandle,
-    cache_root: PathBuf,
-    scan_worker: crate::workers::scanner::ScanWorkerState,
-) -> Result<Vec<Track>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut tracks = Vec::new();
-        crate::workers::run_scan_worker(&scan_worker, path, |mut track| {
-            track.artwork =
-                match crate::covers::cached_cover_files_in(&cache_root, Path::new(&track.path)) {
-                    Ok(cover_files) => cover_files.map(|files| files.thumbnail_url),
-                    Err(error) => {
-                        eprintln!(
-                            "[scanner] read cover failed path={} error={}",
-                            track.path, error
-                        );
-                        None
-                    }
-                };
-            batch::track_scanned(&app);
-            let _ = app.emit("scan://track", &track);
-            tracks.push(track);
-            Ok(())
-        })?;
-        Ok(tracks)
-    })
-    .await
-    .map_err(|err| err.to_string())?
-}
+use std::path::Path;
+use crate::plugin_host::storage_files::{TaskFiles,local as file_storage};
 
 pub(crate) fn scan_music_dir_entries<F>(root: &Path, mut on_track: F) -> Result<usize, String>
 where
     F: FnMut(Track) -> Result<(), String>,
 {
     let mut count = 0;
-    for entry in WalkDir::new(root)
-        .follow_links(true)
-        .into_iter()
-        .filter_map(Result::ok)
-    {
-        let path = entry.path();
-        if path.is_file() && is_audio_file(path) {
-            let track = read_track_metadata(path).unwrap_or_else(|_| fallback_track_metadata(path));
-            on_track(track)?;
-            count += 1;
+    let files=TaskFiles::read_scope(root.to_path_buf()).map_err(|error|error.to_string())?;
+    files.walk_files(|path|{
+        if is_audio_file(path){
+            let track=read_track_metadata(path).unwrap_or_else(|_|fallback_track_metadata(path));
+            on_track(track)?;count+=1;
         }
-    }
+        Ok::<_,String>(())
+    })?;
     Ok(count)
 }
 
 fn read_track_metadata(path: &Path) -> Result<Track, String> {
-    let tagged_file = crate::metadata::read_tagged_file(path, "scan-track")?;
+    let tagged_file = file_storage::native_read(path,|path|crate::metadata::read_tagged_file(path,"scan-track"))?;
     let tag = tagged_file
         .primary_tag()
         .or_else(|| tagged_file.first_tag());
@@ -207,7 +118,7 @@ fn fallback_track_metadata(path: &Path) -> Track {
 }
 
 fn read_audio_duration(path: &Path) -> Option<u64> {
-    crate::database::read_track_duration_seconds(path).ok()
+    file_storage::native_read(path,|path|crate::database::read_track_duration_seconds(path)).ok()
 }
 
 pub(crate) fn is_audio_file(path: &Path) -> bool {

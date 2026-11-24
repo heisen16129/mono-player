@@ -1,0 +1,36 @@
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+/* Mono renders the selected background behind the isolated MineRadio stage. */
+html, html body, html body #desktop-window-shell, html body #sonic-workshop-layer {
+  background: transparent !important;
+}
+#custom-bg, #album-bg, #album-bg-next, #wallpaper-engine-layer {
+  display: none !important;
+}
+html body #mineradio-workshop-root > div {
+  background-color: transparent !important;
+}
+#mineradio-status {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  pointer-events: none;
+  z-index: 5;
+}
+#mineradio-status:empty { display: none; }
+#splash, #empty-home, #desktop-titlebar, #fullscreen-diy-zone,
+#search-area, #bottom-bar, #bottom-controls, #playlist-panel, #top-right,
+#fx-fab-hide-btn, .mineradio-read-only #fx-fab,
+.mineradio-host-settings #fx-fab, .mineradio-host-settings #fx-panel,
+#fx-panel [data-fx-tab]:not([data-fx-tab="motion"]),
+#fx-panel #fx-console-search, #fx-panel .fx-console-search-icon {
+  display: none !important;
+}
+#fx-panel { max-height: calc(100vh - 48px); }
+#fx-panel [hidden] { display: none !important; }
+#sonic-workshop-layer, #mineradio-workshop-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}

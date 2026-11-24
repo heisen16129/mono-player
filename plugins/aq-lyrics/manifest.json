@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.aq-lyrics",
+  "name": "阿Q歌词",
+  "version": "2.3.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "runtime.host-js.execute"
+  ],
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "host-js",
+      "entry": "entry.mjs",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "org.mono.aq-lyrics.lyrics",
+          "version": "1.0.0"
+        }
+      ],
+      "sourceContracts": {
+        "org.mono.aq-lyrics.lyrics": "lyrics"
+      }
+    }
+  ]
+}

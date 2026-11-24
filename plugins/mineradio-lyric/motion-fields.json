@@ -1,0 +1,688 @@
+[
+  {
+    "id": "lyrics-animation",
+    "title": "歌词动画",
+    "fields": [
+      {
+        "key": "lyricMotionStyle",
+        "label": "动画样式",
+        "type": "radio",
+        "defaultValue": "float",
+        "options": [
+          {
+            "value": "float",
+            "label": "漂浮"
+          },
+          {
+            "value": "smooth",
+            "label": "柔滑"
+          },
+          {
+            "value": "glass",
+            "label": "玻璃"
+          },
+          {
+            "value": "shine",
+            "label": "线光"
+          },
+          {
+            "value": "glitch",
+            "label": "故障"
+          }
+        ]
+      },
+      {
+        "key": "lyricContextOpacity",
+        "label": "上下句清晰",
+        "type": "range",
+        "defaultValue": 0.54,
+        "min": 0.25,
+        "max": 1,
+        "step": 0.01
+      },
+      {
+        "key": "lyricContextSpread",
+        "label": "上下句间距",
+        "type": "range",
+        "defaultValue": 1.96,
+        "min": 0.6,
+        "max": 2.4,
+        "step": 0.01
+      },
+      {
+        "key": "lyricEdgeFade",
+        "label": "边缘渐隐",
+        "type": "range",
+        "defaultValue": 0.32,
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      {
+        "key": "lyricMotionSoftness",
+        "label": "动画柔顺",
+        "type": "range",
+        "defaultValue": 0.72,
+        "min": 0.15,
+        "max": 1.2,
+        "step": 0.01
+      },
+      {
+        "key": "lyricVerticalFloat",
+        "label": "歌词上下浮动",
+        "type": "switch",
+        "defaultValue": true
+      },
+      {
+        "key": "lyricCameraLock",
+        "label": "歌词镜头绑定",
+        "type": "switch",
+        "defaultValue": false
+      },
+      {
+        "key": "lyricPauseHold",
+        "label": "暂停保留歌词",
+        "type": "switch",
+        "defaultValue": true
+      }
+    ]
+  },
+  {
+    "id": "lyrics-glitch",
+    "title": "故障效果",
+    "fields": [
+      {
+        "key": "lyricGlitchCameraBind",
+        "label": "跟随鼓点故障",
+        "type": "switch",
+        "defaultValue": true
+      },
+      {
+        "key": "lyricGlitchIntensity",
+        "label": "故障强度",
+        "type": "range",
+        "defaultValue": 1,
+        "min": 0,
+        "max": 1.5,
+        "step": 0.01
+      },
+      {
+        "key": "lyricGlitchSlice",
+        "label": "切片幅度",
+        "type": "range",
+        "defaultValue": 0.72,
+        "min": 0,
+        "max": 1.4,
+        "step": 0.01
+      },
+      {
+        "key": "lyricGlitchChroma",
+        "label": "色散强度",
+        "type": "range",
+        "defaultValue": 0.86,
+        "min": 0,
+        "max": 1.6,
+        "step": 0.01
+      },
+      {
+        "key": "lyricGlitchRate",
+        "label": "触发速度",
+        "type": "range",
+        "defaultValue": 1,
+        "min": 0.45,
+        "max": 2.2,
+        "step": 0.01
+      },
+      {
+        "key": "lyricGlitchJitter",
+        "label": "抖动幅度",
+        "type": "range",
+        "defaultValue": 0.72,
+        "min": 0,
+        "max": 1.8,
+        "step": 0.01
+      }
+    ]
+  },
+  {
+    "id": "base",
+    "title": "基础画面",
+    "fields": [
+      {
+        "key": "intensity",
+        "label": "律动强度",
+        "defaultValue": 0.85,
+        "type": "range",
+        "min": 0.2,
+        "max": 1.6,
+        "step": 0.01
+      },
+      {
+        "key": "depth",
+        "label": "画面景深",
+        "defaultValue": 0.2,
+        "type": "range",
+        "min": 0.2,
+        "max": 1.8,
+        "step": 0.01
+      },
+      {
+        "key": "coverResolution",
+        "label": "封面清晰度",
+        "defaultValue": 1.55,
+        "type": "range",
+        "min": 0.75,
+        "max": 1.55,
+        "step": 0.01
+      },
+      {
+        "key": "cinemaShake",
+        "label": "电影镜头",
+        "defaultValue": 0.5,
+        "type": "range",
+        "min": 0,
+        "max": 1.8,
+        "step": 0.01
+      },
+      {
+        "key": "cinema",
+        "label": "电影镜头开关",
+        "defaultValue": true,
+        "type": "switch"
+      }
+    ]
+  },
+  {
+    "id": "particles",
+    "title": "粒子与光影",
+    "fields": [
+      {
+        "key": "floatLayer",
+        "label": "浮空粒子层",
+        "defaultValue": false,
+        "type": "switch"
+      },
+      {
+        "key": "bloom",
+        "label": "粒子溢光",
+        "defaultValue": false,
+        "type": "switch"
+      },
+      {
+        "key": "edge",
+        "label": "轮廓高亮",
+        "defaultValue": false,
+        "type": "switch"
+      },
+      {
+        "key": "backgroundStarRiver",
+        "label": "背景星河",
+        "defaultValue": true,
+        "type": "switch"
+      },
+      {
+        "key": "point",
+        "label": "粒子尺寸",
+        "defaultValue": 1,
+        "type": "range",
+        "min": 0.5,
+        "max": 2.2,
+        "step": 0.01
+      },
+      {
+        "key": "speed",
+        "label": "运动速度",
+        "defaultValue": 1,
+        "type": "range",
+        "min": 0.2,
+        "max": 2.5,
+        "step": 0.01
+      },
+      {
+        "key": "twist",
+        "label": "粒子扭曲",
+        "defaultValue": 0,
+        "type": "range",
+        "min": 0,
+        "max": 0.6,
+        "step": 0.01
+      },
+      {
+        "key": "color",
+        "label": "色彩张力",
+        "defaultValue": 1.1,
+        "type": "range",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.01
+      },
+      {
+        "key": "bloomStrength",
+        "label": "光晕强度",
+        "defaultValue": 0.62,
+        "type": "range",
+        "min": 0,
+        "max": 1.6,
+        "step": 0.01
+      },
+      {
+        "key": "scatter",
+        "label": "离散感",
+        "defaultValue": 0,
+        "type": "range",
+        "min": 0,
+        "max": 0.5,
+        "step": 0.01
+      },
+      {
+        "key": "bgFade",
+        "label": "背景压暗",
+        "defaultValue": 0.2,
+        "type": "range",
+        "min": 0,
+        "max": 1.2,
+        "step": 0.01
+      }
+    ]
+  },
+  {
+    "id": "sonic-terrain",
+    "title": "音域地形",
+    "fields": [
+      {
+        "key": "sonicGroundAmplitude",
+        "label": "地面起伏",
+        "defaultValue": 50,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundMotionSpeed",
+        "label": "起伏速度",
+        "defaultValue": 50,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundDensity",
+        "label": "地形密度",
+        "defaultValue": 46,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundRange",
+        "label": "地面范围",
+        "defaultValue": 82,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundLower",
+        "label": "歌词避让",
+        "defaultValue": 68,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundDepth",
+        "label": "地面远近",
+        "defaultValue": 62,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundAutoRotate",
+        "label": "地形自转",
+        "defaultValue": 50,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundBaseColor",
+        "label": "地形暗部",
+        "defaultValue": "#05070c",
+        "type": "color"
+      },
+      {
+        "key": "sonicGroundCoolColor",
+        "label": "冷色峰值",
+        "defaultValue": "#0066ff",
+        "type": "color"
+      },
+      {
+        "key": "sonicGroundWarmColor",
+        "label": "暖色峰值",
+        "defaultValue": "#ff3c19",
+        "type": "color"
+      },
+      {
+        "key": "sonicGroundAccentColor",
+        "label": "涟漪高光",
+        "defaultValue": "#33e6ff",
+        "type": "color"
+      },
+      {
+        "key": "sonicGroundGlow",
+        "label": "音域光强",
+        "defaultValue": 20,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "id": "sonic-audio",
+    "title": "频谱响应",
+    "fields": [
+      {
+        "key": "sonicAudioMonitorEnabled",
+        "label": "实时频谱",
+        "defaultValue": true,
+        "type": "switch"
+      },
+      {
+        "key": "sonicAudioAutoTrack",
+        "label": "Kick 自动",
+        "defaultValue": true,
+        "type": "switch"
+      },
+      {
+        "key": "sonicAudioSensitivity",
+        "label": "Kick 灵敏",
+        "defaultValue": 100,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicAudioBandStart",
+        "label": "范围起点",
+        "defaultValue": 1,
+        "type": "range",
+        "min": 0,
+        "max": 510,
+        "step": 1
+      },
+      {
+        "key": "sonicAudioBandEnd",
+        "label": "范围终点",
+        "defaultValue": 4,
+        "type": "range",
+        "min": 2,
+        "max": 512,
+        "step": 1
+      },
+      {
+        "key": "sonicAudioThreshold",
+        "label": "触发阈值",
+        "defaultValue": 32,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicAudioPulseStrength",
+        "label": "触发力度",
+        "defaultValue": 62,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundSubBass",
+        "label": "中心低频",
+        "defaultValue": 90,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundBass",
+        "label": "低频重量",
+        "defaultValue": 92,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundLowMid",
+        "label": "慢波流动",
+        "defaultValue": 50,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundMid",
+        "label": "方向流",
+        "defaultValue": 50,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundHighMid",
+        "label": "尖峰",
+        "defaultValue": 50,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundPresence",
+        "label": "闪光触发",
+        "defaultValue": 25,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundBrilliance",
+        "label": "边缘微闪",
+        "defaultValue": 50,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundAir",
+        "label": "空气颗粒",
+        "defaultValue": 48,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "id": "sonic-blocks",
+    "title": "音域方块",
+    "fields": [
+      {
+        "key": "sonicGroundFloatingEnabled",
+        "label": "浮空方块",
+        "defaultValue": true,
+        "type": "switch"
+      },
+      {
+        "key": "sonicGroundFloatingCount",
+        "label": "方块数量",
+        "defaultValue": 80,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundFloatingIntensity",
+        "label": "方块强度",
+        "defaultValue": 36,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundFloatingMinSize",
+        "label": "方块小值",
+        "defaultValue": 9,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundFloatingMaxSize",
+        "label": "方块大值",
+        "defaultValue": 12,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicGroundFloatingSpeed",
+        "label": "方块速度",
+        "defaultValue": 59,
+        "type": "range",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "id": "sonic-we",
+    "title": "音域回响 · WE",
+    "fields": [
+      {
+        "key": "sonicWorkshopInputGain",
+        "label": "输入压制",
+        "defaultValue": 82,
+        "type": "range",
+        "min": 40,
+        "max": 100,
+        "step": 1
+      },
+      {
+        "key": "sonicWorkshopAudioIntensity",
+        "label": "音频响应",
+        "defaultValue": 1.15,
+        "type": "range",
+        "min": 0.3,
+        "max": 2.5,
+        "step": 0.01
+      },
+      {
+        "key": "sonicWorkshopResponseRange",
+        "label": "响应范围",
+        "defaultValue": 1.3,
+        "type": "range",
+        "min": 0.3,
+        "max": 2,
+        "step": 0.01
+      },
+      {
+        "key": "sonicWorkshopPeakIntensity",
+        "label": "中心高光",
+        "defaultValue": 0.62,
+        "type": "range",
+        "min": 0,
+        "max": 1.4,
+        "step": 0.01
+      },
+      {
+        "key": "sonicWorkshopCustomColor",
+        "label": "WE 主题基色",
+        "defaultValue": "#d9dde3",
+        "type": "color"
+      },
+      {
+        "key": "sonicWorkshopBaseColor",
+        "label": "地形底色",
+        "defaultValue": "#0b0c0e",
+        "type": "color"
+      },
+      {
+        "key": "sonicWorkshopWarmColor",
+        "label": "暖色主体",
+        "defaultValue": "#d9dde3",
+        "type": "color"
+      },
+      {
+        "key": "sonicWorkshopCoolColor",
+        "label": "上层高光",
+        "defaultValue": "#ffffff",
+        "type": "color"
+      },
+      {
+        "key": "sonicWorkshopRippleColor",
+        "label": "波纹亮区",
+        "defaultValue": "#ffffff",
+        "type": "color"
+      },
+      {
+        "key": "sonicWorkshopPeakColor",
+        "label": "峰值高光",
+        "defaultValue": "#f2f5f8",
+        "type": "color"
+      },
+      {
+        "key": "sonicWorkshopTheme",
+        "label": "WE 主题",
+        "type": "select",
+        "defaultValue": "minimal-monochrome",
+        "options": [
+          {
+            "value": "coral-mirage",
+            "label": "珊瑚"
+          },
+          {
+            "value": "ocean-deep",
+            "label": "深海"
+          },
+          {
+            "value": "arctic-aurora",
+            "label": "冰蓝"
+          },
+          {
+            "value": "cyber-forest",
+            "label": "翠绿"
+          },
+          {
+            "value": "minimal-monochrome",
+            "label": "极简"
+          }
+        ]
+      }
+    ]
+  }
+]

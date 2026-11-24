@@ -11,8 +11,14 @@ export function registerLyricsRenderer(plugin: LyricsRendererPlugin, replaceExis
   if (!id) throw new Error('歌词渲染插件必须提供 id。');
   if (rendererPlugins.has(id) && !replaceExisting) throw new Error(`歌词渲染插件已注册：${id}`);
 
-  rendererPlugins.set(id, { ...plugin, id });
+  const registration = { ...plugin, id };
+  rendererPlugins.set(id, registration);
   lyricsRendererRegistryVersion.value += 1;
+  return () => {
+    if (rendererPlugins.get(id) !== registration) return;
+    rendererPlugins.delete(id);
+    lyricsRendererRegistryVersion.value += 1;
+  };
 }
 
 export function unregisterLyricsRenderer(id: string) {

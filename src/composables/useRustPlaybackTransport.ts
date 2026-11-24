@@ -1,10 +1,9 @@
-import type { Ref } from 'vue';
-import { playRustBackendNext, playRustBackendPrevious, stopRustBackend, type RustQueueSnapshot } from '../services/playerBackend';
+import {onScopeDispose} from 'vue';
+import type { RustQueueSnapshot } from '../services/playerBackend';
 import type { usePlayerStore } from '../stores/player';
 import { isPlaybackRequestReplacedError, normalizePlaybackErrorMessage } from '../utils/playback';
 
 interface UseRustPlaybackTransportOptions {
-  isAudioPlaying: Ref<boolean>;
   player: ReturnType<typeof usePlayerStore>;
   clearPreparingPlaybackState: () => void;
   handleRustQueueSnapshot: (snapshot: RustQueueSnapshot) => void;
@@ -12,44 +11,34 @@ interface UseRustPlaybackTransportOptions {
 }
 
 export function useRustPlaybackTransport({
-  isAudioPlaying,
   player,
   clearPreparingPlaybackState,
   handleRustQueueSnapshot,
   showToast,
 }: UseRustPlaybackTransportOptions) {
-  async function playPreviousTrack() {
+  let active=true, revision=0;
+  onScopeDispose(()=>{active=false;revision++;});
+  async function navigate(direction:'next' | 'previous') {
+    if (!active) return;
+    const service=player.requirePlayback(), request=++revision;
+    const current=()=>active && request===revision && player.getPlaybackService()===service;
     try {
-      handleRustQueueSnapshot(await playRustBackendPrevious());
+      const snapshot=await service[direction]();
+      if(current())handleRustQueueSnapshot(snapshot);
     } catch (error) {
-      if (isPlaybackRequestReplacedError(error)) return;
-      const message = normalizePlaybackErrorMessage(error, '切换上一首失败');
+      if (!current() || isPlaybackRequestReplacedError(error)) return;
+      const message = normalizePlaybackErrorMessage(error, direction==='next' ? '切换下一首失败' : '切换上一首失败');
       player.error = null;
       showToast(message);
     }
   }
-
-  async function playNextTrack() {
-    try {
-      handleRustQueueSnapshot(await playRustBackendNext());
-    } catch (error) {
-      if (isPlaybackRequestReplacedError(error)) return;
-      const message = normalizePlaybackErrorMessage(error, '切换下一首失败');
-      player.error = null;
-      showToast(message);
-    }
-  }
+  const playPreviousTrack=()=>navigate('previous');
+  const playNextTrack=()=>navigate('next');
 
   async function handlePlaybackFailure(message: string) {
     clearPreparingPlaybackState();
     player.error = null;
-    isAudioPlaying.value = false;
-    try {
-      await stopRustBackend(false);
-    } catch {
-      // The playback state must remain stopped even if the failed worker cannot respond.
-    }
-
+    // The host applies the configured failure action and publishes playback state.
     showToast(message);
   }
 
