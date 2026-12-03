@@ -1,3 +1,3 @@
-import type { PlaylistContextMenuModel } from '../../types/appContextMenus';
+import type { PlaylistContextMenuModel } from './types/menu';
 export function createMenu(){let value:PlaylistContextMenuModel|null=null,active=true;const listeners=new Set<()=>void>();return {getSnapshot:()=>value,subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn);};},open(next:PlaylistContextMenuModel){if(!active)return;value=Object.freeze(next);for(const fn of [...listeners])fn();},close(){if(!active||!value)return;value=null;for(const fn of [...listeners])fn();},dispose(){active=false;value=null;listeners.clear();}};}
 export type MenuService=ReturnType<typeof createMenu>;

@@ -5,7 +5,7 @@ import PlaybackTransitionOptionRow from './PlaybackTransitionOptionRow.vue';
 defineProps<{
   crossfadePlayback: boolean;
   fadePlayback: boolean;
-  locale: import('../../../types/music').Locale;
+  locale: import('../../ui-language/types/locale').Locale;
   seamlessPlayback: boolean;
 }>();
 

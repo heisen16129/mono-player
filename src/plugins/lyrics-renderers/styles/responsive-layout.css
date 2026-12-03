@@ -1,0 +1,9 @@
+
+
+@media (max-width: 820px) {
+
+  .lyrics-stage {
+    grid-template-columns: 1fr;
+  }
+
+}

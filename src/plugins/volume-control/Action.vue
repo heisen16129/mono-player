@@ -4,7 +4,7 @@ import type { CorePlayback } from '../../../packages/plugin-contracts/src/playba
 import type { PlaybackState } from '../../../packages/plugin-contracts/src/playback-events';
 import Control from './components/VolumeControl.vue';
 import { usePlayerStore } from '../../stores/player';
-import { t } from '../../i18n';
+import { t } from '../ui-language/i18n';
 const player=usePlayerStore();
 const props=defineProps<{playback:CorePlayback}>();
 const state=ref<PlaybackState>({currentPath:null,position:0,isPlaying:false,volume:0.72,speed:1});

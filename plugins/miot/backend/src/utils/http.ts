@@ -296,8 +296,3 @@ export async function callHostAPI<T = unknown>(
   return text ? (JSON.parse(text) as T) : (undefined as unknown as T);
 }
 
-// ===== 兼容别名 =====
-// 旧代码使用 fetchSync / SyncResponse 名字；保留导出名以减少调用点改动，
-// 但现在它们都返回 Promise，调用方必须 await。
-export const fetchSync = httpFetch;
-export type SyncResponse = HttpResponse;

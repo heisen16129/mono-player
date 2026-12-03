@@ -1,0 +1,281 @@
+Rust 后端插件包归属改造进度
+已完成：27 个外置插件入口迁入各自目录 mod.rs；所有内嵌文件路径按实际位置更新。
+Rust 模块的逻辑路径保持不变，没有旧入口或兼容转导出。
+
+入口迁移：
+src-tauri\src\plugin_host\artwork.rs -> src-tauri\src\plugin_host\artwork\mod.rs
+src-tauri\src\plugin_host\audio_effects_host.rs -> src-tauri\src\plugin_host\audio_effects_host\mod.rs
+src-tauri\src\plugin_host\audio_effects_service.rs -> src-tauri\src\plugin_host\audio_effects_service\mod.rs
+src-tauri\src\plugin_host\audio_output_service.rs -> src-tauri\src\plugin_host\audio_output_service\mod.rs
+src-tauri\src\plugin_host\background_media.rs -> src-tauri\src\plugin_host\background_media\mod.rs
+src-tauri\src\plugin_host\desktop_remote.rs -> src-tauri\src\plugin_host\desktop_remote\mod.rs
+src-tauri\src\plugin_host\downloads_remote.rs -> src-tauri\src\plugin_host\downloads_remote\mod.rs
+src-tauri\src\plugin_host\event_reporting.rs -> src-tauri\src\plugin_host\event_reporting\mod.rs
+src-tauri\src\plugin_host\file_operations.rs -> src-tauri\src\plugin_host\file_operations\mod.rs
+src-tauri\src\plugin_host\gateway_runtime.rs -> src-tauri\src\plugin_host\gateway_runtime\mod.rs
+src-tauri\src\plugin_host\history_remote.rs -> src-tauri\src\plugin_host\history_remote\mod.rs
+src-tauri\src\plugin_host\library_remote.rs -> src-tauri\src\plugin_host\library_remote\mod.rs
+src-tauri\src\plugin_host\local_lyrics_remote.rs -> src-tauri\src\plugin_host\local_lyrics_remote\mod.rs
+src-tauri\src\plugin_host\log_reporting.rs -> src-tauri\src\plugin_host\log_reporting\mod.rs
+src-tauri\src\plugin_host\otel.rs -> src-tauri\src\plugin_host\otel\mod.rs
+src-tauri\src\plugin_host\playback_behavior_service.rs -> src-tauri\src\plugin_host\playback_behavior_service\mod.rs
+src-tauri\src\plugin_host\playback_remote.rs -> src-tauri\src\plugin_host\playback_remote\mod.rs
+src-tauri\src\plugin_host\plugin_manager_service.rs -> src-tauri\src\plugin_host\plugin_manager_service\mod.rs
+src-tauri\src\plugin_host\settings_remote.rs -> src-tauri\src\plugin_host\settings_remote\mod.rs
+src-tauri\src\plugin_host\sleep_timer_remote.rs -> src-tauri\src\plugin_host\sleep_timer_remote\mod.rs
+src-tauri\src\plugin_host\sources_remote.rs -> src-tauri\src\plugin_host\sources_remote\mod.rs
+src-tauri\src\plugin_host\storage_files.rs -> src-tauri\src\plugin_host\storage_files\mod.rs
+src-tauri\src\plugin_host\track_info_remote.rs -> src-tauri\src\plugin_host\track_info_remote\mod.rs
+src-tauri\src\plugin_host\ui_language_service.rs -> src-tauri\src\plugin_host\ui_language_service\mod.rs
+src-tauri\src\plugin_host\ui_theme_service.rs -> src-tauri\src\plugin_host\ui_theme_service\mod.rs
+src-tauri\src\plugin_host\wallpaper_backend.rs -> src-tauri\src\plugin_host\wallpaper_backend\mod.rs
+src-tauri\src\plugin_host\wallpaper_remote.rs -> src-tauri\src\plugin_host\wallpaper_remote\mod.rs
+
+业务实现迁移：
+src-tauri/src/equalizer.rs -> src-tauri/src/plugin_host/audio_effects_service/service.rs
+src-tauri/src/search_history.rs -> src-tauri/src/plugin_host/history_remote/service.rs
+
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；保留既有未使用方法和增量缓存硬链接告警。
+
+尚未完成：plugin_host_core 中播放、曲库、下载、音源、歌词、歌曲信息等实现的拆分；根目录对应业务与专属数据库读写的收拢。共享授权/生命周期/传输/数据库基础设施保留。
+本批是源码模块归属调整，不代表每个内置插件已经变为独立 Cargo crate 或独立动态库。
+
+第二批：13 组业务模块，共 30 个 Rust 文件迁入插件包
+src-tauri\src\downloads.rs -> src-tauri\src\plugin_host\downloads_remote\downloads\mod.rs
+src-tauri\src\downloads\cover.rs -> src-tauri\src\plugin_host\downloads_remote\downloads\cover.rs
+src-tauri\src\downloads\lyrics.rs -> src-tauri\src\plugin_host\downloads_remote\downloads\lyrics.rs
+src-tauri\src\downloads\provider_media.rs -> src-tauri\src\plugin_host\downloads_remote\downloads\provider_media.rs
+src-tauri\src\download_records.rs -> src-tauri\src\plugin_host\downloads_remote\download_records\mod.rs
+src-tauri\src\download_records\control.rs -> src-tauri\src\plugin_host\downloads_remote\download_records\control.rs
+src-tauri\src\download_records\delete.rs -> src-tauri\src\plugin_host\downloads_remote\download_records\delete.rs
+src-tauri\src\download_records\records.rs -> src-tauri\src\plugin_host\downloads_remote\download_records\records.rs
+src-tauri\src\download_records\retry.rs -> src-tauri\src\plugin_host\downloads_remote\download_records\retry.rs
+src-tauri\src\download_records\reveal.rs -> src-tauri\src\plugin_host\downloads_remote\download_records\reveal.rs
+src-tauri\src\lyrics.rs -> src-tauri\src\plugin_host\local_lyrics_remote\lyrics\mod.rs
+src-tauri\src\metadata.rs -> src-tauri\src\plugin_host\track_info_remote\metadata\mod.rs
+src-tauri\src\scanner.rs -> src-tauri\src\plugin_host\library_remote\scanner\mod.rs
+src-tauri\src\scanner\batch.rs -> src-tauri\src\plugin_host\library_remote\scanner\batch.rs
+src-tauri\src\scanner\jobs.rs -> src-tauri\src\plugin_host\library_remote\scanner\jobs.rs
+src-tauri\src\recent_played.rs -> src-tauri\src\plugin_host\library_remote\recent_played\mod.rs
+src-tauri\src\library_directories.rs -> src-tauri\src\plugin_host\library_remote\library_directories\mod.rs
+src-tauri\src\sleep_timer.rs -> src-tauri\src\plugin_host\sleep_timer_remote\sleep_timer\mod.rs
+src-tauri\src\themes.rs -> src-tauri\src\plugin_host\ui_theme_service\themes\mod.rs
+src-tauri\src\custom_themes.rs -> src-tauri\src\plugin_host\ui_theme_service\custom_themes\mod.rs
+src-tauri\src\wallpaper_engine.rs -> src-tauri\src\plugin_host\wallpaper_remote\wallpaper_engine\mod.rs
+src-tauri\src\wallpaper_engine\capture.rs -> src-tauri\src\plugin_host\wallpaper_remote\wallpaper_engine\capture.rs
+src-tauri\src\wallpaper_engine\paths.rs -> src-tauri\src\plugin_host\wallpaper_remote\wallpaper_engine\paths.rs
+src-tauri\src\wallpaper_engine\runtime.rs -> src-tauri\src\plugin_host\wallpaper_remote\wallpaper_engine\runtime.rs
+src-tauri\src\wallpaper_engine\sampling.rs -> src-tauri\src\plugin_host\wallpaper_remote\wallpaper_engine\sampling.rs
+src-tauri\src\wallpaper_engine\surface.rs -> src-tauri\src\plugin_host\wallpaper_remote\wallpaper_engine\surface.rs
+src-tauri\src\desktop_window.rs -> src-tauri\src\plugin_host\desktop_remote\desktop_window\mod.rs
+src-tauri\src\covers.rs -> src-tauri\src\plugin_host\artwork\covers\mod.rs
+src-tauri\src\covers\display.rs -> src-tauri\src\plugin_host\artwork\covers\display.rs
+src-tauri\src\covers\remote.rs -> src-tauri\src\plugin_host\artwork\covers\remote.rs
+
+旧根目录模块声明及所有调用路径已更新；内嵌资源路径按物理位置调整。没有根目录兼容转导出。
+cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；本批未进行实际播放或系统交互验收。
+仍待处理：player.rs/player 目录、plugin_host_core 的业务分派、专属数据库读写和混合设置/存储；system_fonts 尚未确定专属服务归属，保留不随意塞入语言插件。
+
+第三批：plugin_host_core 业务分派归包
+src-tauri\src\plugin_host\library_remote\operations：collections.rs, library.rs, library_directories.rs, library_reads.rs, library_requests.rs, library_scan.rs, mod.rs
+src-tauri\src\plugin_host\playback_remote\operations：mod.rs, playback.rs, playback_cache.rs, playback_library.rs, playback_queue.rs, playback_queue_read.rs, playback_session.rs, playback_transport.rs
+src-tauri\src\plugin_host\downloads_remote\operations：downloads.rs, downloads_control.rs, downloads_cover.rs, downloads_delete.rs, downloads_enqueue.rs, downloads_lyrics.rs, downloads_records.rs, downloads_retry.rs, downloads_reveal.rs, mod.rs
+src-tauri\src\plugin_host\sources_remote\operations：mod.rs, sources.rs, sources_cover_resolve.rs, sources_lyrics.rs, sources_music.rs, sources_qualities.rs, sources_search.rs, sources_standard.rs
+src-tauri\src\plugin_host\desktop_remote\operations：desktop_publish.rs, desktop_service.rs, desktop_window.rs, mod.rs
+src-tauri\src\plugin_host\local_lyrics_remote\operations：local_lyrics.rs, mod.rs, local_lyrics\cache.rs
+src-tauri\src\plugin_host\track_info_remote\operations：mod.rs, track_info.rs
+
+应用注册直接指向各插件 operations 的分派函数；旧 plugin_host_core.rs 只剩拒绝未授权旧核心路由的宿主边界，不保留业务转导出。音频输出暂调用播放包内的基础音频分派，进一步分离仍待处理。
+cargo check --manifest-path src-tauri/Cargo.toml --offline 通过。
+剩余：根目录 player.rs/player 实现、专属数据库读写、混合 settings/store，以及音频输出专属分派进一步拆分；未宣称后端全部完成。
+
+第四批：播放实现归包，16 个文件
+src-tauri\src\player.rs -> src-tauri\src\plugin_host\playback_remote\player\mod.rs
+src-tauri\src\player\cache.rs -> src-tauri\src\plugin_host\playback_remote\player\cache.rs
+src-tauri\src\player\cache_settings.rs -> src-tauri\src\plugin_host\playback_remote\player\cache_settings.rs
+src-tauri\src\player\control.rs -> src-tauri\src\plugin_host\playback_remote\player\control.rs
+src-tauri\src\player\diagnostics.rs -> src-tauri\src\plugin_host\playback_remote\player\diagnostics.rs
+src-tauri\src\player\files.rs -> src-tauri\src\plugin_host\playback_remote\player\files.rs
+src-tauri\src\player\provider.rs -> src-tauri\src\plugin_host\playback_remote\player\provider.rs
+src-tauri\src\player\public.rs -> src-tauri\src\plugin_host\playback_remote\player\public.rs
+src-tauri\src\player\queue.rs -> src-tauri\src\plugin_host\playback_remote\player\queue.rs
+src-tauri\src\player\queue_commands.rs -> src-tauri\src\plugin_host\playback_remote\player\queue_commands.rs
+src-tauri\src\player\recent_playback.rs -> src-tauri\src\plugin_host\playback_remote\player\recent_playback.rs
+src-tauri\src\player\restore.rs -> src-tauri\src\plugin_host\playback_remote\player\restore.rs
+src-tauri\src\player\resume.rs -> src-tauri\src\plugin_host\playback_remote\player\resume.rs
+src-tauri\src\player\session.rs -> src-tauri\src\plugin_host\playback_remote\player\session.rs
+src-tauri\src\player\transition.rs -> src-tauri\src\plugin_host\playback_remote\player\transition.rs
+src-tauri\src\player\transport.rs -> src-tauri\src\plugin_host\playback_remote\player\transport.rs
+
+根目录 mod player 已删除；全部 crate::player 调用和组合导入改为播放插件实际模块路径；没有旧路径转导出。应用仍负责初始化播放状态，workers 的设备解码基础设施未机械搬入插件。
+cargo check --manifest-path src-tauri/Cargo.toml --offline 通过。未进行实际播放和音频设备回归。
+当前剩余：专属数据库读写与领域模型、混合 settings/store、托盘与系统字体归属核对，以及音频输出分派继续细分。此前批次中的“播放实现待迁移”是历史状态，以本记录为准。
+
+第五批：专属数据库读写归包，12 个文件
+src-tauri\src\database\playback_domain.rs -> src-tauri\src\plugin_host\playback_remote\repository\playback_domain\mod.rs
+src-tauri\src\database\playback_session.rs -> src-tauri\src\plugin_host\playback_remote\repository\playback_session\mod.rs
+src-tauri\src\database\downloads_domain.rs -> src-tauri\src\plugin_host\downloads_remote\repository\downloads_domain\mod.rs
+src-tauri\src\database\downloads_domain\clear.rs -> src-tauri\src\plugin_host\downloads_remote\repository\downloads_domain\clear.rs
+src-tauri\src\database\downloads_domain\control.rs -> src-tauri\src\plugin_host\downloads_remote\repository\downloads_domain\control.rs
+src-tauri\src\database\downloads_domain\enqueue.rs -> src-tauri\src\plugin_host\downloads_remote\repository\downloads_domain\enqueue.rs
+src-tauri\src\database\downloads_domain\files.rs -> src-tauri\src\plugin_host\downloads_remote\repository\downloads_domain\files.rs
+src-tauri\src\database\downloads_domain\fixture.rs -> src-tauri\src\plugin_host\downloads_remote\repository\downloads_domain\fixture.rs
+src-tauri\src\database\downloads_domain\records.rs -> src-tauri\src\plugin_host\downloads_remote\repository\downloads_domain\records.rs
+src-tauri\src\database\download_records.rs -> src-tauri\src\plugin_host\downloads_remote\repository\download_records\mod.rs
+src-tauri\src\database\search_history_domain.rs -> src-tauri\src\plugin_host\history_remote\repository\search_history_domain\mod.rs
+src-tauri\src\database\search_history.rs -> src-tauri\src\plugin_host\history_remote\repository\search_history\mod.rs
+
+覆盖 playback_remote/repository（播放会话）、downloads_remote/repository（下载记录/控制/入队/文件任务）、history_remote/repository（搜索历史）。
+旧 database 子模块路径已移除；database.rs 的初始化编排直接调用插件实际模块，不保留转导出；通用 SQLite 域执行、事务与权限基础保留。
+已清理本批新产生的未使用导入。cargo check --manifest-path src-tauri/Cargo.toml --offline 通过，仍有原有 publish_into 未使用及缓存硬链接告警。
+剩余：曲库、歌单、收藏数据库领域，歌曲元数据数据库混合实现，共享模型与 settings/store，以及托盘/字体等归属核对；尚未进行真实数据库迁移或播放交互验收。
+
+第六批：曲库与集合数据库模块归包，16 个文件
+src-tauri\src\database\collections_domain.rs -> src-tauri\src\plugin_host\library_remote\repository\collections_domain\mod.rs
+src-tauri\src\database\collections_domain\read.rs -> src-tauri\src\plugin_host\library_remote\repository\collections_domain\read.rs
+src-tauri\src\database\collections_domain\write.rs -> src-tauri\src\plugin_host\library_remote\repository\collections_domain\write.rs
+src-tauri\src\database\favorites.rs -> src-tauri\src\plugin_host\library_remote\repository\favorites\mod.rs
+src-tauri\src\database\library_directories.rs -> src-tauri\src\plugin_host\library_remote\repository\library_directories\mod.rs
+src-tauri\src\database\library_domain.rs -> src-tauri\src\plugin_host\library_remote\repository\library_domain\mod.rs
+src-tauri\src\database\library_domain\directories.rs -> src-tauri\src\plugin_host\library_remote\repository\library_domain\directories.rs
+src-tauri\src\database\library_domain\playback.rs -> src-tauri\src\plugin_host\library_remote\repository\library_domain\playback.rs
+src-tauri\src\database\library_domain\queries.rs -> src-tauri\src\plugin_host\library_remote\repository\library_domain\queries.rs
+src-tauri\src\database\library_domain\scan.rs -> src-tauri\src\plugin_host\library_remote\repository\library_domain\scan.rs
+src-tauri\src\database\library_queries.rs -> src-tauri\src\plugin_host\library_remote\repository\library_queries\mod.rs
+src-tauri\src\database\library_search.rs -> src-tauri\src\plugin_host\library_remote\repository\library_search\mod.rs
+src-tauri\src\database\library_statistics.rs -> src-tauri\src\plugin_host\library_remote\repository\library_statistics\mod.rs
+src-tauri\src\database\playlists.rs -> src-tauri\src\plugin_host\library_remote\repository\playlists\mod.rs
+src-tauri\src\database\recent_played.rs -> src-tauri\src\plugin_host\library_remote\repository\recent_played\mod.rs
+src-tauri\src\database\scanned_tracks.rs -> src-tauri\src\plugin_host\library_remote\repository\scanned_tracks\mod.rs
+
+归属 library_remote/repository，含查询、统计、目录、扫描、最近播放、歌单和收藏。现有后端协议由 mono.library-backend 承载这些集合读写，跨表集合事务保持不拆；本批没有新增歌单或收藏后端插件。
+旧 database 子模块文件与声明已移除，初始化编排直接引用实际包路径，无兼容转导出；公共数据库文件仍含元数据更新、初始化与少量共享辅助，未完成全量拆分。
+类型可见性为跨包调用更新，本批产生的未使用导入已清理。cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；未执行真实用户数据库操作。
+剩余：database.rs 混合实现、领域模型、settings/store、托盘和字体归属核对、音频输出分派进一步细分。
+
+第七批：拆分根 database.rs 中的歌曲信息业务
+- 歌曲元数据更新、封面写入、时长刷新、音频信息读取及其请求/结果类型与私有辅助：src-tauri/src/plugin_host/track_info_remote/metadata_io.rs。
+- 曲库路径规范化和 SQLite 歌曲行映射：src-tauri/src/plugin_host/library_remote/repository/track_mapping.rs。
+- 所有使用方直接引用对应插件实际模块；未保留旧 database 业务接口或兼容转导出。
+- 根 database.rs 现仅保留共享数据库初始化编排；全文扫描 database:: 引用只剩 SQLite 入口调用 init_database。
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；仅原有 publish_into 未使用与编译缓存硬链接告警。未操作真实用户数据库或验证桌面交互。
+剩余：领域模型归属拆分、settings/store、托盘和字体归属核对、音频输出分派细分。
+
+第八批：单一插件领域模型归包
+- models/download_record.rs -> plugin_host/downloads_remote/models/download_record.rs（下载记录、控制、入队及文件操作目标）。
+- models/scan.rs -> plugin_host/library_remote/models/scan.rs（扫描进度与结果）。
+- models/custom_theme.rs -> plugin_host/ui_theme_service/models/custom_theme.rs（自定义主题与快照）。
+以上路径均相对 src-tauri/src。调用方直接引用插件 models，旧模块声明与源文件移除，无兼容转导出。
+下载记录序列化直接使用共享歌曲字段转换函数；只调整时长转换函数的 crate 可见性，序列化格式不变。
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；仅原有 publish_into 未使用与缓存硬链接告警。未执行真实用户数据操作。
+剩余：共享领域契约继续核对；settings/store、托盘/字体系统适配和音频输出分派仍待处理。
+
+第九批：设置规则与共享持久化拆分
+- 根 settings.rs -> plugin_host/settings_remote/normalize.rs：默认值合并、类型/范围/颜色/枚举校验与设置键。
+- 根 store.rs 的共享文件读写与事务锁 -> plugin_host/storage/application/store.rs。
+- 设置缓存读取、补丁合并、曲库目录/播放缓存联动、保存通知和设置缓存失效 -> plugin_host/settings_remote/persistence.rs。
+以上路径相对 src-tauri/src；使用方已直接引用实际模块，旧根文件和模块声明删除，无兼容转导出。
+保留单一事务锁及成功写入后通知顺序，文件格式和设置键不变。共享应用存储仍显式调用设置插件的读取与提交钩子，以保持既有缓存和通知行为；本批未声称这层依赖已完全解耦。
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过，仅原有 publish_into 未使用与缓存硬链接告警；未进行真实设置保存交互。
+剩余：托盘/字体系统适配、共享领域契约核对、音频输出分派细分。
+
+第十批：托盘与系统字体实现归入桌面后端插件
+- 根 tray.rs -> plugin_host/desktop_remote/tray.rs：托盘菜单窗口、就绪与焦点管理、操作处理、状态快照和播放提示更新。
+- 根 system_fonts.rs -> plugin_host/desktop_remote/platform/fonts.rs：平台字体枚举。
+以上路径相对 src-tauri/src。两者原本均由 mono.desktop-backend 的服务方法提供，本批按现有插件归属迁移，没有新增独立托盘或字体插件。
+应用 desktop_application.rs 继续负责托盘图标和事件注册的入口装配，实际操作调用桌面后端插件；所有调用方已更新，旧根模块与文件移除，无兼容转导出。
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；旧模块路径扫描无残留。仅原有 publish_into 未使用与缓存硬链接告警，未验证实际托盘弹出和字体列表交互。
+剩余：共享领域契约核对、音频输出分派细分、其余根模块是否含插件业务的复查。
+
+第十一批：音频输出分派归属整理
+- 新增 plugin_host/audio_output_service/operations.rs：直接解析 listDevices/getState/selectDevice 并调用音频进程，保留权限、生命周期、响应后的取消检查及设备选择保存/通知。
+- 设备模型与 CPAL 枚举从 playback_remote/player/mod.rs 移至 audio_output_service/devices.rs；音频工作进程和设备监视器直接调用新模块。
+- 删除播放分派里的 playback.outputs/playback.output 分支；音频输出入口不再创建伪播放请求、借用 playback 分派。
+- 播放插件的 readState/isPlaying 仍读取自身播放状态，音频输出 getState 保持原返回结构及 selectedDeviceId 字段。
+以上路径相对 src-tauri/src，无旧路径兼容转导出。实际设备切换及热插拔交互尚未验证。
+验证：最终 cargo check --manifest-path src-tauri/Cargo.toml --offline 通过，仅原有 publish_into 未使用告警；定向扫描旧设备分派与旧枚举路径无残留。剩余：共享领域契约及其余根模块业务归属复查。
+
+第十二批：曲库模型与下载锁归包
+- models/library_api.rs、models/library_directories.rs -> plugin_host/library_remote/models/ 同名文件。
+- 根 state.rs -> plugin_host/downloads_remote/state.rs；AppState 更名为 DownloadState，仅承载下载修改锁。所有下载操作和应用装配直接使用新类型。
+以上路径相对 src-tauri/src；旧文件与声明移除，无兼容转导出。
+旧分派审计：plugin_host_core.rs 仍由 application.rs 注册到 HostState.backend/deferred_backend，requests.rs 仍有旧请求分类和 Deferred 分支；当前仅返回错误，未提供旧业务兼容，但入口链尚未删除。后续需一并清理调度枚举、调用方与状态字段，不能单删源文件。
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过，仅原有 publish_into 未使用与缓存硬链接告警。剩余：models.rs 内业务类型、旧分派链、音频输出入口恢复/监视拆分及共享存储设置钩子边界核对。
+
+第十三批：删除旧核心业务分派链
+- 删除 src-tauri/src/plugin_host_core.rs 及 lib.rs 声明。
+- application.rs 删除旧 backend/deferred_backend 注册；HostState 删除两个回调字段及初始化项。
+- requests.rs 删除 DeferredBackend 类型、Dispatch::Deferred 枚举分支及执行逻辑，删除按旧业务方法名分类后转交旧回调的路径。
+- 保留各插件显式 Remote 服务、配置调度、存储调用及公共并发额度/超时机制；未知宿主方法直接返回 NotFound。
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；全文扫描 plugin_host_core、DeferredBackend、Dispatch::Deferred、deferred_backend 和旧回调引用均无残留。仅原有 publish_into 未使用与缓存硬链接告警。未运行桌面业务交互。
+剩余：models.rs 内业务类型归包、音频输出入口恢复/监视拆分、共享存储设置钩子依赖边界核对。
+
+第十四批：根 models.rs 业务类型归包
+- CoverImage -> plugin_host/artwork/models.rs。
+- WallpaperThemeColor、SystemThemeState -> plugin_host/ui_theme_service/models/system.rs。
+- Favorite、UserPlaylist、FavoriteList、ArtistStatistics、AlbumStatistics、FolderStatistics、LibraryStatistics、LibrarySearchResult、TrackStatistics、LibraryListStatistics 及其统计转换实现 -> plugin_host/library_remote/models/collections.rs。
+以上路径相对 src-tauri/src；调用方直接引用实际插件模块，根 models.rs 删除对应定义，无旧路径转导出。歌单/收藏仍按现有 mono.library-backend 归属，没有新增独立后端插件。
+根 models.rs 现保留共享 Track、歌曲字段序列化和歌词/宿主/存储契约模块声明。迁移未修改序列化字段、统计算法或业务返回格式。
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；定向扫描旧模型路径无残留，仅原有 publish_into 未使用与缓存硬链接告警。未执行真实数据读写交互。
+剩余：音频输出入口恢复/监视拆分、共享存储设置钩子依赖边界核对；公共宿主契约和共享歌曲/歌词模型不按单插件业务盲目迁移。
+
+第十五批：音频输出插件入口职责拆分
+- audio_output_service/runtime.rs 承接启动时恢复保存设备、定时设备监视、设备消失时回退默认设备与监视退出检查。
+- audio_output_service/events.rs 承接 changed 事件发布；操作模块和运行模块直接使用。
+- mod.rs 仅保留模块声明、服务/权限/事件注册和运行任务装配，删除原内联任务与事件实现。
+以上路径相对 src-tauri/src/plugin_host。保持原恢复时机、两秒监视频率、持久化格式和生命周期检查逻辑，本批没有改变设备行为或保留旧转接函数。
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；入口中已无 spawn/sleep/设备读取与切换实现。仅原有 publish_into 未使用与缓存硬链接告警；真实设备恢复、切换与热插拔交互未验证。
+剩余：共享存储对设置插件读取/提交钩子的依赖边界核对；共享宿主/歌曲/歌词契约按公共职责保留。
+
+第十六批：共享应用存储与设置业务解耦
+- storage/application/store.rs 移除所有 settings_remote 依赖、全局设置键判断、设置快照及保存通知。普通读取/写入不再触发设置逻辑。
+- 通用 read_with/update_with 在同一存储锁下提供延迟读取与成功写盘后回调；设置插件 persistence 自行使用它们执行缓存读取、规范化、联动及通知。
+- 已知全局设置读取方直接调用 settings_remote/persistence::read；应用记录域的 player-settings/global 路由显式转交设置插件，保持该记录接口的读取结果。
+- 设置保存仍在写盘成功后、释放存储锁前依原顺序通知和失效缓存；非设置写入不再重复触发播放行为的设置通知。未改变文件格式与设置键，无旧接口兼容转导出。
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；共享 store 无设置插件引用。仅原有 publish_into 未使用与缓存硬链接告警。未运行真实设置保存/缓存刷新交互，不能视为全项目运行验收完成。
+当前上述迁移批次所列明确尾项已处理；共享宿主、歌曲、歌词及存储契约继续按公共职责保留，后续若进行全量验收需复查实际桌面启动及各插件业务交互。
+
+第十七批：歌曲表结构与工作进程扫描业务归包
+- database.rs 中 tracks 表、字段检查和索引初始化 -> plugin_host/library_remote/repository/schema.rs；公共入口保留外键启用和各插件初始化编排。SQL 原样迁移。
+- workers/scanner.rs 中扫描参数解析、目录校验、扫描执行、逐歌曲事件和结果构建 -> plugin_host/library_remote/scanner/worker.rs；工作进程保留标准输入输出通信、ping/health/shutdown 和命令路由。
+- 删除 src-tauri/src 内确认为空的 27 个目录（含 10 个顶层旧目录及空子目录）；逐项校验解析路径在源码根内，未递归删除任何非空目录。
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过，仅原有 publish_into 未使用与缓存硬链接告警。未执行真实扫描或用户数据库操作。
+剩余：workers/download.rs、workers/audio.rs 中业务执行与通用通信拆分；storage/application/records.rs 中各业务记录映射/校验归属。
+
+第十八批：JavaScript 引擎独立内置插件化
+- 新插件 mono.js-runtime（JavaScript 引擎），包目录 src-tauri/src/plugin_host/js_runtime，包含 manifest.json、lifecycle.rs、engine/ 与测试。
+- 原根 js_engine.rs 及 js_engine/{http,text,worker}.rs 迁入 engine/，删除旧根模块声明和文件路径，无兼容转导出；移除本次私有化后不再使用的 new_context 外部辅助入口，实际工作线程仍自行配置 QuickJS。
+- 原生插件目录与默认 host entries 纳入该插件，按配置挂载；生命周期负责安装/授权/启动和运行许可，禁用状态不会自动绕过。
+- Host JS 适配器直接调用插件引擎，每次调用检查当前运行时许可；运行时被停止后拒绝新调用及旧结果，HTTP 授权也检查运行许可。运行时重启后通过许可身份变化替换旧 ScriptWorker。
+- 网关/权限/第三方 Host JS 声明接入仍属宿主，未新增对第三方开放的任意脚本执行接口。该插件是编译进宿主的 Rust 插件，不是动态链接库。
+验证：cargo test --manifest-path src-tauri/Cargo.toml --offline --lib js_runtime::tests -- --test-threads=1，4 项通过（异步导出、无限循环中断、声明解析、运行许可前置检查）。旧 js_engine 源码路径引用扫描无残留。实际桌面启动、插件开关和第三方音源交互尚未验收。
+最终 cargo check --manifest-path src-tauri/Cargo.toml --offline 通过，仅原有 publish_into 未使用与缓存硬链接告警。
+
+第十九批：音频与下载工作进程专用实现归包
+- workers/audio.rs 中 AudioWorkerState、音频运行状态、播放命令执行、解码/流式缓存/频谱/淡入淡出及音频专用控制实现 -> plugin_host/playback_remote/audio/mod.rs；原 audio/ 的 lifecycle/provider_media/restart/session_media/staged/transition 六个子模块一并归包。
+- workers/download.rs 中 DownloadWorkerState、队列/控制/下载执行/事件处理 -> plugin_host/downloads_remote/worker/mod.rs，transport.rs 与 download_control.rs 分别归包为 transport.rs、control.rs。
+- workers/audio.rs、workers/download.rs 现保留标准输入输出循环、请求解码、响应编码、退出检测与调用业务运行对象的入口装配。公共消息写出辅助归入 workers/protocol.rs。
+- 应用装配及所有跨模块调用直接使用插件实际类型；无旧 AudioWorkerState/DownloadWorkerState 路径兼容转导出。公共音频扩展接口 audio_extension.rs、进程 manager 和协议继续保留公共职责。
+验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；cargo test --manifest-path src-tauri/Cargo.toml --offline --lib -- --test-threads=1，9 项全部通过，包含新增无设备空闲状态、无效跳转参数、已结束下载控制和无效下载操作测试。旧业务类型路径扫描无残留。仅原有 publish_into 未使用与缓存硬链接告警。
+限制：未执行真实声音播放、联网下载或设备切换验收。剩余业务归属：storage/application/records.rs 的记录映射/校验；已归包的音频内部实现仍可按实际职责进一步拆文件，归包不代表全部内部结构优化完毕。
+
+播放对象与队列更新分离
+- 新增 mono.playback-control.readCurrent，独立读取当前播放来源、歌曲（本地原图封面）和位置；前端启动分别读取当前播放对象与队列，延迟查询不能覆盖较新的 advanced 事件。
+- 前端 current.ts 的 queue 更新只替换列表，不再从列表重建当前歌曲；advanced 更新当前歌曲并更新本地队列标记，不触发队列查询。队列更新保留已确认的歌曲与标记，缩略图不再覆盖原图。
+- Rust transport 提交时比较队列内容、顺序与模式，仅实际变化才发布 queue；单纯更换 currentSource/currentIndex 或位置不发布。替换列表、模式或歌曲数据变化仍通知；原有添加/删除/恢复通知保持。
+- 歌词页封面资源明确优先请求原图，缩略图地址也通过资源服务解析对应原图。
+验证：前端当前对象/队列分离与启动竞态回归脚本通过；播放状态/频谱回归通过；npm run build（类型检查与 Vite）通过；cargo check 通过，Rust lib 11 项测试通过，包含切歌不构成队列内容变化及列表数据变更检测。桌面真实切歌及封面视觉尚未验收。
+
+封面显示规则更正：按用户要求，撤销歌词页强制优先请求原图的参数。按当前歌曲返回的封面地址显示，不主动将缩略图升级为原图；此前当前对象与队列分离的修改保留。
+
+上一首/下一首准备对象展示
+- 新增播放 preparing 事件：后端按实际播放模式选定歌曲后、暂停旧音频及解析新音源前发布准备对象；加载失败后跳过歌曲时更新准备对象。
+- 事件携带播放代次。失败/取消通过同代次空对象清理；旧代次的失败通知不清除较新准备状态。成功由 advanced 确认同一歌曲后完成交接。
+- 前端播放插件统一订阅准备事件，播放栏和歌词页继续使用共用 activeTrack；不在前端猜测随机模式的下一首。封面仍沿用加载解码后替换的共用模式。
+验证：准备对象/确认对象交接、失败回退、旧代次通知与卸载清理回归通过；原播放状态/频谱回归通过；npm run build 与 cargo check 通过。真实桌面上一首/下一首切换尚未验收，需要运行包含新后端事件的构建。
+
+上一首/下一首准备对象规则更正（替代此前后端 preparing 方案）
+- 前端 queueNavigation.ts 按 sources 的实际播放顺序、currentIndex 和模式立即选择准备歌曲；随机模式沿已下发的实际顺序前后移动，循环处理边界，fixed/once/order 分别按现有后端规则处理。
+- next/previous 在调用后端之前同步设置准备对象；advanced 到来后清理该请求的准备状态（后端跳过目标时也使用实际确认对象）；失败和请求结束清理使用原 revision 防止旧请求清掉新准备状态。
+- 删除后端 preparing 事件、声明、RAII 发布、pending_track 方法及前端订阅链，无兼容保留。
+验证：立即显示/实际顺序/播放模式/确认交接/失败和并发清理测试通过；播放状态与频谱回归、当前对象与队列分离回归通过；npm run build 与 cargo check 通过。尚未进行真实桌面点击验收。封面加载解码后再替换的行为保持。

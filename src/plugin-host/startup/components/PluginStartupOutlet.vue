@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onScopeDispose, shallowRef, type Component } from 'vue';
-import { builtinPluginHost } from '../../../services/builtinPluginHost';
+import { builtinPluginHost } from '../../loader/builtinHost';
 import { createStartupSession } from '../session';
 import PluginSurfaceBoundary from '../../ui/components/PluginSurfaceBoundary.vue';
 

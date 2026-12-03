@@ -3,11 +3,9 @@ use crate::{
         protocol::{decode_request, encode_line, methods, WorkerMessage, WorkerRequest},
     },
 };
-use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     io::{self, BufRead, Write},
-    path::PathBuf,
 };
 
 mod process;
@@ -78,9 +76,7 @@ fn handle_request<W: Write>(
             error: None,
         }),
         methods::SCAN_MUSIC_DIR => {
-            let payload = serde_json::from_value::<ScanMusicDirPayload>(request.payload)
-                .map_err(|err| err.to_string())?;
-            Ok(scan_music_dir(stdout, request.id, payload))
+            crate::plugin_host::library_remote::scanner::worker::execute(request.id, request.payload, |message| write_message(stdout, message))
         }
         method => Ok(WorkerMessage::Response {
             id: request.id,
@@ -88,52 +84,6 @@ fn handle_request<W: Write>(
             payload: None,
             error: Some(format!("unsupported scan worker method: {method}")),
         }),
-    }
-}
-
-#[derive(Deserialize)]
-struct ScanMusicDirPayload {
-    path: String,
-}
-
-fn scan_music_dir<W: Write>(
-    stdout: &mut W,
-    request_id: String,
-    payload: ScanMusicDirPayload,
-) -> WorkerMessage {
-    let root = PathBuf::from(payload.path);
-    if !crate::plugin_host::storage_files::local::is_dir(&root) {
-        return WorkerMessage::Response {
-            id: request_id,
-            ok: false,
-            payload: None,
-            error: Some("Music directory does not exist or is not a folder.".to_string()),
-        };
-    }
-
-    let result = crate::scanner::scan_music_dir_entries(&root, |track| {
-        write_message(
-            stdout,
-            &WorkerMessage::Event {
-                name: methods::SCAN_TRACK.to_string(),
-                payload: json!(track),
-            },
-        )
-    });
-
-    match result {
-        Ok(count) => WorkerMessage::Response {
-            id: request_id,
-            ok: true,
-            payload: Some(json!({ "tracks": count })),
-            error: None,
-        },
-        Err(error) => WorkerMessage::Response {
-            id: request_id,
-            ok: false,
-            payload: None,
-            error: Some(error),
-        },
     }
 }
 

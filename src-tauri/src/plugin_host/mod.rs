@@ -30,7 +30,7 @@ pub(crate) mod package;
 pub(crate) mod pages;
 pub(crate) mod repository;
 pub(crate) mod windows;
-pub(crate) mod desktop_wallpaper;
+pub(crate) mod wallpaper_backend;
 pub(crate) mod uninstaller;
 pub(crate) mod storage;
 pub(crate) mod storage_files;
@@ -45,14 +45,14 @@ pub(crate) mod service_events;
 
 
 pub(crate) mod desktop_actions;
-pub(crate) mod node;
+pub(crate) mod node_runtime;
 #[cfg(any(windows,target_os="linux",target_os="macos"))]
 pub(crate) mod subprocess;
 pub(crate) mod runtime_quota;
 pub(crate) mod runtime_entries;
 pub(crate) mod runtime_maintenance;
 pub(crate) mod remote;
-pub(crate) mod background;
+
 pub(crate) mod desktop_presentation;
 
 pub(crate) mod trusted_ui;
@@ -73,3 +73,7 @@ pub(crate) mod audio_effects_service;
 pub(crate) mod mono_audio_effects;
 pub(crate) mod audio_effects_host;
 pub(crate) mod playback_behavior_service;
+
+pub(crate) mod tray_contributions;
+
+pub(crate) mod js_runtime;

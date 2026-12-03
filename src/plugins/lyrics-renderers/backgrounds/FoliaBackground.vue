@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
 import { usePlayerStore } from '../../../stores/player';
-import { useLyricsAppearance } from '../../../composables/useLyricsAppearance';
+import { useLyricsAppearance } from '../composables/useLyricsAppearance';
 import { useConfiguredBackground } from '../../../composables/useBackgroundResource';
 import {parseColorChannels} from './folia/colorMix';
 import { useBackgroundTheme } from './useBackgroundTheme';
@@ -64,9 +64,16 @@ const engineKey = computed(() => {
  return mode.value;
 });
 watch([host,engineKey],(_,__,cleanup)=>{
- let current=true;let local:BackgroundEngine|undefined;cleanup(()=>{current=false;clearTimeout(timer);local?.dispose();if(engine===local)engine=undefined;});
+ let current=true;let local:BackgroundEngine|undefined;let pendingNode:HTMLElement|undefined;
+ cleanup(()=>{current=false;clearTimeout(timer);if(local&&local!==engine){local.dispose();local=undefined;}pendingNode?.remove();pendingNode=undefined;});
  const timer=setTimeout(async()=>{
-  error.value='';const node=host.value;if(!node||!['sora','latent','nomand'].includes(mode.value))return;
+  error.value='';const hostNode=host.value;
+  if(!hostNode||!['sora','latent','nomand'].includes(mode.value)||mode.value==='sora'&&config.value.sora.blank){engine?.dispose();engine=undefined;return;}
+  if(mode.value==='nomand'&&!source.value)return;
+  const node=document.createElement('div');
+  pendingNode=node;
+  Object.assign(node.style,{position:'absolute',inset:'0',opacity:'0'});
+  hostNode.appendChild(node);
   try{
    if(mode.value==='sora'){
     if(config.value.sora.blank)return;const target=document.createElement('canvas');Object.assign(target.style,{position:'absolute',inset:'0',width:'100%',height:'100%'});node.appendChild(target);
@@ -82,12 +89,20 @@ watch([host,engineKey],(_,__,cleanup)=>{
      local=api.latentEngine(node,config.value.latent,theme.value,palette,()=>levels,props.paused,reduced.value||config.value.latent.dynamicOnlyInPlayer&&!props.inPlayer);
     }
    }
-   if(!current){local?.dispose();return;}engine=local;
-  }catch(cause){if(current)error.value=`背景加载失败：${String(cause)}`;}
+   if(!current){local?.dispose();node.remove();return;}
+   const renderer=local;
+   if(!renderer){node.remove();return;}
+   local={pause:paused=>renderer.pause(paused),dispose:()=>{renderer.dispose();node.remove();}};
+   // Keep the published canvas until the replacement has actually drawn.
+   await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+   if(!current){local?.dispose();local=undefined;node.remove();return;}
+   local?.pause(props.paused||reduced.value);
+   const previous=engine;engine=local;node.style.opacity='1';pendingNode=undefined;previous?.dispose();
+  }catch(cause){local?.dispose();local=undefined;node.remove();if(current)error.value=`背景加载失败：${String(cause)}`;}
  },120);
 },{flush:'post'});
 watch([()=>props.paused,reduced],()=>engine?.pause(props.paused||reduced.value));
-onUnmounted(()=>{closed=true;stopAudio?.();stopMotion?.();stopResize?.();});
+onUnmounted(()=>{closed=true;engine?.dispose();engine=undefined;stopAudio?.();stopMotion?.();stopResize?.();});
 </script>
 <template>
  <div ref="host" class="folia-background" :style="{backgroundColor:mode==='sora'?soraColor:theme.backgroundColor}" aria-hidden="true">

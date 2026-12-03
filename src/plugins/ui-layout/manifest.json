@@ -42,7 +42,7 @@
       ],
       "requires": [
         {
-          "serviceId": "mono.ui-theme",
+          "serviceId": "mono.theme-ui",
           "version": "^1.0.0"
         },
         {

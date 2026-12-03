@@ -1,3 +1,8 @@
+import { withPluginContext } from '../remote-client/vue';
+import { registerCoverUpdates } from './updates';
+import type { TrackUpdate } from '../../types/trackUpdate';
+import DockCover from './DockCover.vue';
+import { registerCoverSlots } from './slots';
 import type { Context } from '@deepseek-ai/cordis';
 import { withArtwork } from '../../composables/useArtworkResource';
 import { withDefaultCover } from '../default-cover/vue';
@@ -5,8 +10,16 @@ import TrackCoverThumb from './components/TrackCoverThumb.vue';
 export const name = 'mono.track-cover';
 export const inject = ['mono.default-cover', 'mono.remote-client'];
 export function apply(ctx: Context) {
-  ctx.provide(name, { component: withArtwork(withDefaultCover(TrackCoverThumb, ctx), ctx) as typeof TrackCoverThumb });
+  const subscribeUpdates = registerCoverUpdates(ctx);
+  const component = withArtwork(withDefaultCover(TrackCoverThumb, ctx), ctx) as typeof TrackCoverThumb;
+  ctx.provide(name, { component, subscribeUpdates });
+  ctx.inject(['mono.slots'], child => {
+    child.effect(() => child['mono.slots'].whenDeclared('player.cover', slot => slot.register({
+      kind: 'single', component: withPluginContext(withArtwork(withDefaultCover(DockCover, ctx), ctx), ctx),
+    })));
+  });
+  ctx.inject(['mono.slots', 'mono.track-table'], child => registerCoverSlots(child, component));
 }
 declare module '@deepseek-ai/cordis/lib/types/context' {
-  interface Context { 'mono.track-cover': { component: typeof TrackCoverThumb } }
+  interface Context { 'mono.track-cover': { subscribeUpdates(listener: (update: TrackUpdate) => void): () => void; component: typeof TrackCoverThumb } }
 }

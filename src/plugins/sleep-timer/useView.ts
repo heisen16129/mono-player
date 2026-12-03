@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
-import { resolveLocale } from '../../i18n';
+import { resolveLocale } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
 import type { SleepTimerService } from '../../../packages/plugin-contracts/src/sleep-timer';
 

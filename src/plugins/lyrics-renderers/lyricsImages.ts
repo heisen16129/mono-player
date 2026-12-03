@@ -3,7 +3,8 @@ import { connectStoredImages, readStoredImages } from '../plugin-config/imageSto
 import type { LyricsImageControl } from '../../../packages/plugin-contracts/src/lyrics-style';
 import type { ConfigSnapshot, ConfigValues } from '../../../packages/plugin-contracts/src/config';
 import { createLyricsPageSession } from '../../plugin-host/pages/lyricsSession';
-import { pluginPageHost, startLyricsSettings } from '../../services/pluginPageHost';
+import { pluginPageHost } from '../../plugin-host/pages/host';
+import { startLyricsSettings } from './services/pages';
 import { createPageGateway } from '../gateway-desktop/page';
 import { createPluginConfig } from '../plugin-config/client';
 import { createRemoteClient } from '../remote-client/client';

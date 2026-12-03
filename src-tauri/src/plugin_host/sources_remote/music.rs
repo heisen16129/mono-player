@@ -20,14 +20,14 @@ fn select(state:&HostState,consumer:&Binding,id:&str,raw:Option<&Value>,download
 pub(crate) fn check_origin(state:&HostState,consumer:&Binding,source:&crate::models::plugin_host::music_provider::SourceIdentity)->Result<()>{let binding=Binding{plugin_id:source.plugin_id.clone(),instance_id:source.instance_id.clone(),revision:source.revision.clone()};check(state,consumer,&sources::provider_id(&binding,&source.service_id))}
 pub(crate) struct ResolvedUrl {pub url:String,pub source:crate::models::plugin_host::music_provider::SourceIdentity,pub metadata:Value}
 pub(crate) fn resolve_music(state:&HostState,consumer:&Binding,provider:&str,track:&str,raw:Option<&Value>,preferred:Option<&str>,deadline:Deadline,check:&dyn Fn()->Result<()>,mode:Mode<'_>)->Result<ResolvedUrl>{
- let trace_id=uuid::Uuid::new_v4().to_string();let mut trace=crate::player::diagnostics::PlaybackTrace::new(&trace_id,"provider-qualities");check()?;deadline.check()?;
+ let trace_id=uuid::Uuid::new_v4().to_string();let mut trace=crate::plugin_host::playback_remote::player::diagnostics::PlaybackTrace::new(&trace_id,"provider-qualities");check()?;deadline.check()?;
  let quality=if let Some(quality)=preferred{quality.to_owned()}else{
   let access=capture(state,consumer,provider,"qualities",mode)?;let request=uuid::Uuid::new_v4().to_string();let ticket=state.remote_calls.start(consumer,"service",&request,provider)?;let ticket=if let Mode::Remote(parent)|Mode::Download(parent)=mode{ticket.inherit_cancellation(parent)}else{ticket};
-  let value=invoke::call(state,&access,sources::track_params(track,raw,None,false),deadline,&ticket,&Scope::default())?;drop(ticket);check()?;
+  let value=invoke::call(state,&access,sources::track_params(track,raw),deadline,&ticket,&Scope::default())?;drop(ticket);check()?;
   let qualities:Qualities=serde_json::from_value(value).map_err(|_|HostError::invalid("Invalid provider qualities"))?;select_quality(&qualities,None)?.to_owned()
  };
  trace.step("provider-resolve-url");let access=capture(state,consumer,provider,"resolve",mode)?;let request=uuid::Uuid::new_v4().to_string();let ticket=state.remote_calls.start(consumer,"service",&request,provider)?;let ticket=if let Mode::Remote(parent)|Mode::Download(parent)=mode{ticket.inherit_cancellation(parent)}else{ticket};
- let value=invoke::call(state,&access,{let mut params=sources::track_params(track,raw,None,true);params["qualityId"]=json!(quality);params},deadline,&ticket,&Scope::default())?;check()?;access.check()?;
+ let value=invoke::call(state,&access,{let mut params=sources::track_params(track,raw);params["qualityId"]=json!(quality);params},deadline,&ticket,&Scope::default())?;check()?;access.check()?;
  music::validate("resolve",&value,true)?;
  let source=crate::models::plugin_host::music_provider::SourceIdentity{plugin_id:access.binding.plugin_id.clone(),instance_id:access.binding.instance_id.clone(),revision:access.binding.revision.clone(),module_id:access.provider_module.clone(),service_id:access.service.clone(),track_id:track.into(),quality_id:value["quality"]["actualQuality"].as_str().ok_or_else(unavailable)?.into()};
  let url=value["url"].as_str().ok_or_else(unavailable)?.to_owned();trace.finish();Ok(ResolvedUrl{url,source,metadata:value})
@@ -48,6 +48,6 @@ pub(crate) fn download_identity(state:&HostState,consumer:&Binding,provider:&str
 pub(crate) fn playback_qualities(state:&HostState,consumer:&Binding,provider:&str,track:&str,raw:Option<&Value>,deadline:Deadline,check:&dyn Fn()->Result<()>)->Result<Qualities>{
  check()?;let access=capture(state,consumer,provider,"qualities",Mode::Playback)?;
  let ticket=state.remote_calls.start(consumer,"service",&uuid::Uuid::new_v4().to_string(),provider)?;
- let value=invoke::call(state,&access,sources::track_params(track,raw,None,false),deadline,&ticket,&Scope::default())?;check()?;
+ let value=invoke::call(state,&access,sources::track_params(track,raw),deadline,&ticket,&Scope::default())?;check()?;
  music::validate("qualities",&value,true)?;serde_json::from_value(value).map_err(|_|HostError::invalid("Invalid provider qualities"))
 }

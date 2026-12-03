@@ -1,18 +1,26 @@
 use super::model::Declaration;
 use serde_json::{Value,Map};
 fn specifications()->Vec<Value>{[
+ include_bytes!("../../../../src/plugins/scan-dialog/settings.json").as_slice(),
  include_bytes!("../../../../src/plugins/ui-layout/settings.json").as_slice(),
  include_bytes!("../../../../src/plugins/ui-language/settings.json").as_slice(),
  include_bytes!("../../../../src/plugins/library/settings.json").as_slice(),
  include_bytes!("../../../../src/plugins/sleep-timer/settings.json").as_slice(),
- include_bytes!("../../../../src/plugins/lyrics-page/settings.json").as_slice(),
- include_bytes!("../../../../src/plugins/local-lyric-priority/settings.json").as_slice(),
+ include_bytes!("../../../../src/plugins/lyrics-page-ui/settings.json").as_slice(),
+ include_bytes!("../../../../src/plugins/playback-bar/settings.json").as_slice(),
+ include_bytes!("../../../../src/plugins/local-lyrics-service/settings.json").as_slice(),
+ include_bytes!("../../../../src/plugins/lyrics-search/settings.json").as_slice(),
+ include_bytes!("../../../../src/plugins/discover-ui/online-search/settings.json").as_slice(),
  include_bytes!("../background_media/settings.json").as_slice(),
  include_bytes!("../../../../src/plugins/download-service/settings.json").as_slice(),
  include_bytes!("../../../../src/plugins/playback/settings.json").as_slice(),
  include_bytes!("../audio_output_service/settings.json").as_slice(),
  include_bytes!("../history_remote/settings.json").as_slice(),
- include_bytes!("../../../../src/plugins/settings-interface/settings.json").as_slice(),
+ include_bytes!("../../../../src/plugins/track-table/settings.json").as_slice(),
+ include_bytes!("../../../../src/plugins/track-cover/settings.json").as_slice(),
+ include_bytes!("../../../../src/plugins/track-metadata/settings.json").as_slice(),
+ include_bytes!("../../../../src/plugins/cover-editor/settings.json").as_slice(),
+ include_bytes!("../../../../src/plugins/track-info/settings.json").as_slice(),
  include_bytes!("../../../../src/plugins/shortcuts/settings.json").as_slice(),
 ].iter().map(|bytes|serde_json::from_slice(bytes).expect("compiled business settings declaration")).collect()}
 pub(crate) fn defaults()->Value{let mut values=Map::new();for spec in specifications(){values.extend(spec["defaults"].as_object().expect("compiled settings object").clone());}Value::Object(values)}

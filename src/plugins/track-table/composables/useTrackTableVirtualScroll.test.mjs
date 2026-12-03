@@ -1,0 +1,144 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import ts from 'typescript';
+import * as vue from 'vue';
+
+const source = await readFile(new URL('./useTrackTableVirtualScroll.ts', import.meta.url), 'utf8');
+const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+function target() {
+  const listeners = new Map();
+  return { listeners, addEventListener(name, listener) { listeners.set(name, listener); },
+    removeEventListener(name) { listeners.delete(name); }, emit(name) { listeners.get(name)?.(); } };
+}
+function fixture(t, { internal = false, documentScroll = false, count = 652, offset = 0 } = {}) {
+  const tracks = vue.shallowRef(Array.from({ length: count }, (_, index) => ({ id: index + 1 })));
+  const rowHeight = vue.ref(44), mounts = [], cleanups = [], frames = new Map(), observers = [];
+  const scroller = vue.markRaw({ ...target(), overflowY: documentScroll ? 'visible' : 'auto', parentElement: null,
+    scrollTop: 0, clientTop: 2, clientHeight: 440, getBoundingClientRect: () => ({ top: 200 }) });
+  const root = documentScroll ? scroller : { scrollTop: 0 };
+  const window = { ...target(), innerHeight: 440, scrollTo: input => scroller.scrollTo(input) };
+  const table = internal ? scroller : { overflowY: 'visible', parentElement: scroller };
+  const body = vue.markRaw({ parentElement: table, getBoundingClientRect: () => ({
+    top: (documentScroll ? 0 : 202) + offset + rowHeight.value - scroller.scrollTop,
+  }) });
+  const scrolls = [];
+  scroller.scrollTo = input => {
+    scrolls.push(input);
+    scroller.scrollTop = Math.max(0, Math.min(input.top, offset + (tracks.value.length + 1) * rowHeight.value - scroller.clientHeight));
+    (documentScroll ? window : scroller).emit('scroll');
+  };
+  const globals = { window, document: { scrollingElement: root },
+    getComputedStyle: element => ({ overflowY: element.overflowY }),
+    requestAnimationFrame: callback => { const id = Math.random(); frames.set(id, callback); return id; },
+    cancelAnimationFrame: id => frames.delete(id),
+    ResizeObserver: class {
+      constructor(callback) { this.callback = callback; this.elements = new Set(); observers.push(this); }
+      observe(element) { this.elements.add(element); }
+      disconnect() { this.elements.clear(); }
+    },
+  };
+  const original = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', compiled)(() => ({ ...vue,
+    onMounted: callback => mounts.push(callback), onScopeDispose: callback => cleanups.push(callback),
+  }), module, module.exports);
+  const scope = vue.effectScope();
+  const state = scope.run(() => module.exports.useTrackTableVirtualScroll({ tracks, rowHeight }));
+  state.setRowsElement(body);
+  mounts.forEach(callback => callback());
+  function flush() { for (const [id, callback] of [...frames]) { frames.delete(id); callback(); } }
+  function dispose() { cleanups.splice(0).forEach(callback => callback()); scope.stop(); }
+  t.after(() => {
+    dispose();
+    for (const [key, descriptor] of Object.entries(original)) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
+    }
+  });
+  function check() {
+    const rendered = state.visibleTracks.value;
+    assert.ok(rendered.length <= Math.ceil(scroller.clientHeight / rowHeight.value) + 18);
+    assert.equal(state.paddingTop.value + rendered.length * rowHeight.value + state.paddingBottom.value, tracks.value.length * rowHeight.value);
+    assert.deepEqual(rendered, tracks.value.slice(state.startIndex.value, state.startIndex.value + rendered.length));
+    const firstVisible = Math.max(0, scroller.scrollTop - offset - rowHeight.value);
+    assert.ok(state.paddingTop.value <= firstVisible);
+    assert.ok(state.paddingTop.value + rendered.length * rowHeight.value >= Math.min(tracks.value.length * rowHeight.value, firstVisible + scroller.clientHeight - rowHeight.value));
+  }
+  return { state, tracks, rowHeight, scroller, window, scrolls, frames, observers, flush, dispose, check };
+}
+
+for (const internal of [false, true]) {
+  test(`${internal ? 'internal table' : 'external compatibility'} scroll keeps a bounded set of rows and the full height`, t => {
+    const f = fixture(t, { internal });
+    f.check();
+    for (const top of [4400, 22000, 0, 652 * 44]) {
+      f.scroller.scrollTo({ top }); f.flush(); f.check();
+    }
+    assert.equal(f.state.visibleTracks.value.at(-1).id, 652);
+    assert.equal(f.tracks.value.length, 652);
+  });
+}
+
+test('100,000 songs do not cause row accumulation while scrolling', t => {
+  const f = fixture(t, { count: 100_000 });
+  for (const index of [0, 100, 1000, 30_000, 99_999, 0]) {
+    f.scroller.scrollTo({ top: index * 44 }); f.flush(); f.check();
+  }
+});
+
+test('locating a distant song uses its global offset without rendering all preceding songs', async t => {
+  const f = fixture(t, { offset: 120 });
+  await f.state.scrollToTrack(652); f.flush(); f.check();
+  assert.equal(f.state.visibleTracks.value.at(-1).id, 652);
+  assert.equal(f.scrolls.at(-1).behavior, 'smooth');
+  const before = f.scrolls.length;
+  await f.state.scrollToTrack(-1);
+  assert.equal(f.scrolls.length, before);
+});
+
+test('metadata changes and appended results retain position; a narrower search resets it', async t => {
+  const f = fixture(t);
+  f.scroller.scrollTo({ top: 22_000 }); f.flush();
+  f.tracks.value = f.tracks.value.map(track => ({ ...track, title: 'updated' }));
+  await vue.nextTick();
+  assert.equal(f.scroller.scrollTop, 22_000);
+  f.tracks.value = [...f.tracks.value, { id: 653 }];
+  await vue.nextTick(); f.check();
+  assert.equal(f.scroller.scrollTop, 22_000);
+  f.tracks.value = f.tracks.value.slice(0, 3);
+  await vue.nextTick(); f.flush(); f.check();
+  assert.equal(f.scroller.scrollTop, 0);
+  assert.equal(f.state.startIndex.value, 0);
+  f.tracks.value = [];
+  await vue.nextTick();
+  assert.equal(f.state.visibleTracks.value.length, 0);
+  assert.equal(f.state.paddingBottom.value, 0);
+});
+
+test('viewport resize and row height changes recompute the rendered window', async t => {
+  const f = fixture(t);
+  const before = f.state.visibleTracks.value.length;
+  f.scroller.clientHeight = 880;
+  f.observers[0].callback(); f.flush(); f.check();
+  assert.ok(f.state.visibleTracks.value.length > before);
+  f.rowHeight.value = 40;
+  await vue.nextTick(); f.flush(); f.check();
+});
+
+test('document scrolling works when the table has no element scroll container', t => {
+  const f = fixture(t, { documentScroll: true });
+  f.scroller.scrollTo({ top: 10_000 }); f.flush(); f.check();
+  assert.ok(f.state.startIndex.value > 0);
+});
+
+test('unmount releases listeners, resize observers, and the pending frame', t => {
+  const f = fixture(t);
+  f.scroller.emit('scroll');
+  assert.equal(f.frames.size, 1);
+  f.dispose();
+  assert.equal(f.frames.size, 0);
+  assert.equal(f.scroller.listeners.size, 0);
+  assert.equal(f.window.listeners.size, 0);
+  assert.equal(f.observers[0].elements.size, 0);
+});

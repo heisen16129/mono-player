@@ -4,7 +4,7 @@ import type { GatewayService, GatewayRequestOptions } from '../../../packages/pl
 import { Context, Service, type Fiber } from '@deepseek-ai/cordis';
 import type { RemoteExportDeclaration, RemoteExporter } from '../../../packages/plugin-contracts/src/remote-export';
 import type { ServiceExport } from '../../../packages/plugin-contracts/src';
-import type { NodeCallContext } from '../../plugin-host/runtimes/node/host-api';
+import type { NodeCallContext } from '../node-runtime/loader/host-api';
 
 const name = (value: string) => /^[a-z][a-zA-Z0-9_-]{0,63}$/.test(value) && !['constructor', 'prototype', '__proto__', 'then', 'toJSON'].includes(value);
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);

@@ -1,0 +1,20 @@
+{
+  "namespace": "mono.online-search",
+  "defaults": {
+    "musicSearchProviderOrder": []
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "musicSearchProviderOrder": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    }
+  }
+}

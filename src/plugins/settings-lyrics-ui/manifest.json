@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.settings-lyrics-ui",
+  "name": "歌词设置页面",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call",
+    "files.read",
+    "settings.read",
+    "settings.write",
+    "settings.shared.read",
+    "settings.shared.write",
+    "files.select",
+    "wallpaper.read",
+    "services.subscribe"
+  ],
+  "modules": [
+    {
+      "id": "tab",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.ui-settings",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.artwork-service",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.settings",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.base-dialog",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.default-cover",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.cover-editor.state",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.storage-files",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.wallpaper-engine-access",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.background-media-access",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.file-storage-access",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.file-operations-access",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.gateway",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.desktop-access",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.plugin-manager-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

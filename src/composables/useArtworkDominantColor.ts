@@ -1,5 +1,5 @@
 import { onScopeDispose,ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
-import { artworkDominantColor } from '../utils/artwork';
+import { artworkDominantColor } from '../plugins/track-cover/utils/palette';
 import { useArtworkResources } from './useArtworkResource';
 
 export function useArtworkDominantColor(

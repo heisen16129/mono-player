@@ -1,0 +1,12 @@
+
+
+.mono-window {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--player-height);
+  height: 100vh;
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--smw-bg-canvas);
+  user-select: none;
+}

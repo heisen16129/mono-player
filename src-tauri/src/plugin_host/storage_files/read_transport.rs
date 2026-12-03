@@ -1,13 +1,13 @@
 use super::ReadSessions;
-use base64::{engine::general_purpose::STANDARD, Engine};
+
+pub(super) const READ_BLOCK_SIZE: usize = 1024 * 1024;
 use serde::{Deserialize, Serialize};
 use std::{io::{self, BufReader, Read, Write}, net::{TcpListener, TcpStream}, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}}, time::Duration};
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Request { pub token: String, pub session: String, pub offset: u64, pub length: usize, pub close: bool }
-#[derive(Serialize, Deserialize)]
-pub(crate) struct Response { pub data: Option<String> }
+// Responses are a u32 little-endian length followed by raw bytes; u32::MAX means rejected.
 
 /// One host-issued worker connection; never published as a general gateway endpoint.
 pub(crate) struct ReadTransport {
@@ -77,10 +77,12 @@ fn serve(stream: TcpStream, token: &str, worker: &str, sessions: &Mutex<ReadSess
         let mut sessions=sessions.lock().map_err(|_|io::ErrorKind::Other)?;
         let data=if request.close {
             if request.offset!=0 || request.length!=0 { None }
-            else { sessions.close(worker,&request.session).then(String::new) }
-        } else { sessions.read_at(worker,&request.session,request.offset,request.length).ok().map(|data|STANDARD.encode(data)) };
+            else { sessions.close(worker,&request.session).then(Vec::new) }
+        } else { sessions.read_at(worker,&request.session,request.offset,request.length).ok() };
         drop(sessions);
-        serde_json::to_writer(&mut output,&Response{data}).map_err(|_|io::ErrorKind::Other)?;
-        output.write_all(b"\n")?;output.flush()?;
+        let length=data.as_ref().map_or(u32::MAX,|data|data.len() as u32);
+        output.write_all(&length.to_le_bytes())?;
+        if let Some(data)=data {output.write_all(&data)?;}
+        output.flush()?;
     }
 }

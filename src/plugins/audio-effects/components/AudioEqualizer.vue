@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { SlotOutlet } from '../../ui-renderer/renderer';
+import { SlotOutlet } from '../../ui-slots/renderer';
 import EqualizerBands from './EqualizerBands.vue';
 import { Pencil, Plus, RotateCcw, X } from '@lucide/vue';
-import { useEqualizer, type EqualizerSettings } from '../../../services/equalizer';
+import { useEqualizer, type EqualizerSettings } from '../services/equalizer';
 const { readEqualizer, saveEqualizer } = useEqualizer();
 import { presets, controls, neutralEffects, selectedEqualizerName, validatePluginPreset } from './equalizerModel';
 const emit=defineEmits<{close:[]; modeChange:[name:string]}>();

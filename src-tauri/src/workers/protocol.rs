@@ -72,3 +72,21 @@ pub(crate) fn decode_message(line: &str) -> Result<WorkerMessage, String> {
 }
 
 
+
+pub(crate) fn write_shared_message(
+    stdout: &std::sync::Arc<std::sync::Mutex<std::io::Stdout>>,
+    message: &WorkerMessage,
+) -> Result<(), String> {
+    let mut stdout = stdout.lock().map_err(|err| err.to_string())?;
+    write_message(&mut *stdout, message)
+}
+
+pub(crate) fn write_message<W: std::io::Write>(stdout: &mut W, message: &WorkerMessage) -> Result<(), String> {
+    let encoded = encode_line(message)?;
+    stdout
+        .write_all(encoded.as_bytes())
+        .and_then(|_| stdout.flush())
+        .map_err(|err| err.to_string())
+}
+
+

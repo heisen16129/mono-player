@@ -15,7 +15,7 @@ pub(super) struct Process {
     exit:Mutex<Option<Exit>>,tree:Mutex<tree::Tree>,reaped:bool,
 }
 impl Process {
-    pub(super) fn spawn_worker(executable:&Path,spec:&SpawnSpec,environment:&BTreeMap<String,String>,_plugin_limits:bool,allowed:impl Fn()->Result<()>)->Result<Self>{Self::spawn(executable,spec,environment,allowed)}
+    pub(super) fn spawn_worker(executable:&Path,spec:&SpawnSpec,environment:&BTreeMap<String,String>,_plugin_memory_mib:Option<(usize,usize)>,allowed:impl Fn()->Result<()>)->Result<Self>{Self::spawn(executable,spec,environment,allowed)}
     pub(super) fn spawn(executable:&Path,spec:&SpawnSpec,environment:&BTreeMap<String,String>,allowed:impl Fn()->Result<()>)->Result<Self>{
         use std::os::unix::ffi::OsStrExt;
         let executable=CString::new(executable.as_os_str().as_bytes()).map_err(|_|failure("Invalid executable"))?;

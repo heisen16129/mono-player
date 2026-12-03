@@ -191,7 +191,7 @@ export async function resolvePlaylistResumeStart(
   return null;
 }
 
-/** 统一播放模式，并兼容旧版 Web 前端曾写入的别名。 */
+/** 校验播放模式。 */
 export function normalizePlayMode(mode: unknown, fallback: PlayMode = 'order'): PlayMode {
   switch (String(mode || '')) {
     case 'order':
@@ -199,15 +199,10 @@ export function normalizePlayMode(mode: unknown, fallback: PlayMode = 'order'): 
     case 'loop':
       return 'loop';
     case 'single':
-    case 'repeat_one':
       return 'single';
     case 'singlePlay':
-    case 'single_play':
-    case 'single-play':
-    case 'single-once':
       return 'singlePlay';
     case 'random':
-    case 'shuffle':
       return 'random';
     default:
       return fallback;
@@ -259,6 +254,7 @@ export class PlaylistManager {
   private configManager: ConfigManager;
 
   private state: PlayState = 'idle';
+  private playbackRevision = 0;
   private playMode: PlayMode = 'order';
   private playlistId: number = 0;
   private songs: Song[] = [];
@@ -1007,6 +1003,8 @@ export class PlaylistManager {
    * playStartTimeMs 在 playCurrent 里按 1/speed 反向缩放锚定（见那处的注释），
    * 这里要再按 speed 正向缩放回来，得到「从 seekSeconds 起、按 speed 倍速流逝」的曲内绝对位置。
    */
+  getPlaybackRevision(): number { return this.playbackRevision; }
+
   getPosition(): number {
     if (this.state !== 'playing' || this.playStartTimeMs === 0) {
       return 0;
@@ -1327,6 +1325,11 @@ export class PlaylistManager {
       return false;
     }
 
+    this.playbackRevision += 1;
+    this.state = 'idle';
+    this.playStartTimeMs = 0;
+    this.pausedPositionSec = 0;
+    this.streamSeekOffsetSec = 0;
     this.stopCheckTimer();
     // 当前歌曲要变了：作废上一首定好的「下一首」，末尾的 prefetchNextSong 会基于新的
     // currentIndex 重新定一次，预热的与真会播的始终是同一首。

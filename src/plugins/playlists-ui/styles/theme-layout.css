@@ -1,0 +1,7 @@
+
+
+.mono-window.has-theme-background .playlist-nav-item:hover,
+.mono-window.has-theme-background .playlist-row:hover,
+.mono-window.has-theme-background .playlist-row.selected {
+  background: rgba(255, 255, 255, 0.32);
+}

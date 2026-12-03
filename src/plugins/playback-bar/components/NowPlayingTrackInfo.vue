@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { t } from '../../../i18n';
-import type { Locale, Track } from '../../../types/music';
-import { artistLabel } from '../../../utils/artist';
+import { t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
+import type { Track } from '../../../types/music';
+import { artistNames } from '../../../utils/artist';
+import { usePluginService } from '../../remote-client/useService';
+import type {} from '../../artists-ui';
 
 const props = defineProps<{
   activeTrack: Track | null;
@@ -18,15 +21,21 @@ const isTitleOverflowing = ref(false);
 const isArtistOverflowing = ref(false);
 const titleMarqueeDistance = ref('0px');
 const artistMarqueeDistance = ref('0px');
+const titleMarqueeDuration = ref('8s');
+const artistMarqueeDuration = ref('8s');
 
-const artistText = computed(() => props.activeTrack ? artistLabel(props.activeTrack.artist, t(props.locale, 'unknownArtist')) : '');
+const artists = computed(() => artistNames(props.activeTrack?.artist));
+const artistText = computed(() => props.activeTrack ? artists.value.join(' & ') || t(props.locale, 'unknownArtist') : '');
+const artistService = usePluginService('mono.artists-ui');
 
 function measureOverflow(container: HTMLElement | null, text: HTMLElement | null) {
-  if (!container || !text) return { overflowing: false, distance: '0px' };
+  if (!container || !text) return { overflowing: false, distance: '0px', duration: '8s' };
   const textWidth = text.scrollWidth;
+  const distance = textWidth + 36;
   return {
     overflowing: textWidth - container.clientWidth > 1,
-    distance: `${textWidth + 36}px`,
+    distance: `${distance}px`,
+    duration: `${Math.max(1, distance / 35)}s`,
   };
 }
 
@@ -34,14 +43,16 @@ function measureTextOverflow() {
   const title = measureOverflow(titleRef.value, titleTextRef.value);
   isTitleOverflowing.value = title.overflowing;
   titleMarqueeDistance.value = title.distance;
+  titleMarqueeDuration.value = title.duration;
 
   const artist = measureOverflow(artistRef.value, artistTextRef.value);
   isArtistOverflowing.value = artist.overflowing;
   artistMarqueeDistance.value = artist.distance;
+  artistMarqueeDuration.value = artist.duration;
 }
 
 watch(
-  () => [props.activeTrack?.title, artistText.value, props.lyricsOpen] as const,
+  () => [props.activeTrack?.title, artistText.value, props.lyricsOpen, artistService.value] as const,
   () => {
     void nextTick(measureTextOverflow);
   },
@@ -63,7 +74,7 @@ onBeforeUnmount(() => {
       <strong
         ref="titleRef"
         :class="{ 'is-overflowing': isTitleOverflowing }"
-        :style="{ '--title-marquee-distance': titleMarqueeDistance }"
+        :style="{ '--title-marquee-distance': titleMarqueeDistance, '--title-marquee-duration': titleMarqueeDuration }"
       >
         <span class="title-marquee-track">
           <span ref="titleTextRef" class="title-marquee-text">{{ activeTrack?.title || t(locale, 'noMusic') }}</span>
@@ -73,11 +84,25 @@ onBeforeUnmount(() => {
       <small
         ref="artistRef"
         :class="{ 'is-overflowing': isArtistOverflowing }"
-        :style="{ '--artist-marquee-distance': artistMarqueeDistance }"
+        :style="{ '--artist-marquee-distance': artistMarqueeDistance, '--artist-marquee-duration': artistMarqueeDuration }"
       >
         <span class="artist-marquee-track">
-          <span ref="artistTextRef" class="artist-marquee-text">{{ artistText }}</span>
-          <span v-if="isArtistOverflowing" class="artist-marquee-text" aria-hidden="true">{{ artistText }}</span>
+          <span ref="artistTextRef" class="artist-marquee-text">
+            <template v-if="artistService && artists.length">
+              <template v-for="(artist, index) in artists" :key="index">
+                <span v-if="index > 0"> &amp; </span><button type="button" class="artist-link" @click.stop="artistService?.open(artist)">{{ artist }}</button>
+              </template>
+            </template>
+            <template v-else>{{ artistText }}</template>
+          </span>
+          <span v-if="isArtistOverflowing" class="artist-marquee-text" aria-hidden="true">
+            <template v-if="artistService && artists.length">
+              <template v-for="(artist, index) in artists" :key="index">
+                <span v-if="index > 0"> &amp; </span><button type="button" tabindex="-1" class="artist-link" @click.stop="artistService?.open(artist)">{{ artist }}</button>
+              </template>
+            </template>
+            <template v-else>{{ artistText }}</template>
+          </span>
         </span>
       </small>
     </span>
@@ -89,6 +114,34 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.artist-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.artist-link:hover,
+.artist-link:focus-visible {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--smw-button-primary) 64%, transparent);
+  text-underline-offset: 4px;
+}
+
+.artist-link:hover {
+  color: var(--smw-button-primary);
+}
+
+.artist-link:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid color-mix(in srgb, var(--smw-button-primary) 42%, transparent);
+  outline-offset: 3px;
+}
+
 .info-roll-enter-active,
 .info-roll-leave-active {
   transition:
@@ -110,6 +163,7 @@ onBeforeUnmount(() => {
 
 .track-info {
   display: grid;
+  width: 100%;
   height: 52px;
   align-content: space-between;
   box-sizing: border-box;
@@ -120,6 +174,7 @@ onBeforeUnmount(() => {
 
 .track-info strong {
   display: block;
+  min-width: 0;
   overflow: hidden;
   color: var(--smw-text-primary);
   font-size: 14px;
@@ -140,12 +195,12 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
 }
 
-.track-info:not(.is-empty) strong.is-overflowing .title-marquee-track {
-  animation: now-playing-title-marquee 8s linear infinite;
+.track-info:not(.is-empty) strong.is-overflowing:hover .title-marquee-track {
+  animation: now-playing-title-marquee var(--title-marquee-duration) linear infinite;
 }
 
-.track-info:not(.is-empty) small.is-overflowing .artist-marquee-track {
-  animation: now-playing-artist-marquee 8s linear infinite;
+.track-info:not(.is-empty) small.is-overflowing:hover .artist-marquee-track {
+  animation: now-playing-artist-marquee var(--artist-marquee-duration) linear infinite;
 }
 
 @keyframes now-playing-title-marquee {
@@ -153,7 +208,7 @@ onBeforeUnmount(() => {
     transform: translateX(0);
   }
   100% {
-    transform: translateX(calc(-1 * var(--title-marquee-distance, 0px)));
+    transform: translateX(calc(0px - var(--title-marquee-distance, 0px)));
   }
 }
 
@@ -162,7 +217,7 @@ onBeforeUnmount(() => {
     transform: translateX(0);
   }
   100% {
-    transform: translateX(calc(-1 * var(--artist-marquee-distance, 0px)));
+    transform: translateX(calc(0px - var(--artist-marquee-distance, 0px)));
   }
 }
 
@@ -180,6 +235,7 @@ onBeforeUnmount(() => {
 
 .track-info small {
   display: block;
+  min-width: 0;
   overflow: hidden;
   color: var(--smw-text-secondary);
   font-size: 13px;

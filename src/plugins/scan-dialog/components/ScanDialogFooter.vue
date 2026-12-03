@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { t } from '../../../i18n';
-import type { Locale } from '../../../types/music';
+import { t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
 
 defineProps<{
   canceling: boolean;
@@ -45,10 +45,11 @@ const emit = defineEmits<{
 .scan-progress {
   min-width: 0;
   margin: 0 auto 0 0;
-  overflow: hidden;
   color: var(--smw-text-secondary);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
 }
+
+.scan-dialog-actions button { flex-shrink: 0; }
 </style>

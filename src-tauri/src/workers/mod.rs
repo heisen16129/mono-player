@@ -1,4 +1,3 @@
-mod download_control;
 pub(crate) mod manager;
 pub(crate) mod protocol;
 

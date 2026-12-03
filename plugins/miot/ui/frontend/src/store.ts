@@ -42,8 +42,6 @@ const defaultConfig: MiotConfig = {
   song_transition_offset: 0,
   max_song_index: 10000,
   external_search_enabled: false,
-  external_search_url: '',
-  external_search_token: '',
   external_search_sources: [],
   external_search_playlist_id: '',
   external_search_timeout: 6,
@@ -547,11 +545,24 @@ export async function playAllSpeakers(action: 'play' | 'pause' = 'play'): Promis
   } finally { state.playerBusy = false; }
 }
 
+let playbackCommandRevision = 0;
+let switchingTrack = false;
+
 export async function playerCommand(path: string, body: Record<string, unknown> = {}): Promise<void> {
   if (state.playerBusy) return;
   state.playerBusy = true;
+  const switchesTrack = path === '/player/next' || path === '/player/previous'
+    || (path === '/player/play' && body.start_position !== 'resume');
+  if (switchesTrack) {
+    playbackCommandRevision += 1;
+    switchingTrack = true;
+    pendingSeek.value = undefined;
+    positionSampleAt = performance.now();positionNow.value = positionSampleAt;
+    state.player = { ...state.player, position: 0, is_playing: false };
+  }
   try {
     await post(path, { ...targetBody(), ...body });
+    switchingTrack = false;
     requestStatusRefresh();
     await refreshPlayerStatus();
   } catch (error) {
@@ -560,6 +571,7 @@ export async function playerCommand(path: string, body: Record<string, unknown> 
     notify(message, 'error');
     throw error;
   } finally {
+    switchingTrack = false;
     state.playerBusy = false;
   }
 }
@@ -617,9 +629,10 @@ export async function setVolume(volume: number): Promise<void> {
 
 export async function refreshPlayerStatus(): Promise<void> {
   if (!state.currentAccountId || !state.currentDeviceId) return;
-  if (statusRequestBusy) return;
+  if (statusRequestBusy || switchingTrack) return;
   statusRequestBusy = true;
   const revision = selectionRevision;
+  const commandRevision = playbackCommandRevision;
   try {
     const status = await get<PlayerStatus>(
       `/player/status${query({
@@ -627,7 +640,7 @@ export async function refreshPlayerStatus(): Promise<void> {
         device_id: state.currentDeviceId,
       })}`,
     );
-    if (revision === selectionRevision) applyPlayerStatus(status);
+    if (revision === selectionRevision && commandRevision === playbackCommandRevision && !switchingTrack) applyPlayerStatus(status);
   } catch (error) {
     if (!state.statusConnected) console.warn('[miot] status refresh failed', messageOf(error));
   } finally {

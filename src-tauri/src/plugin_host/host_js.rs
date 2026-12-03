@@ -10,7 +10,7 @@ use super::{
     storage::{domain::package_catalog, sqlite::Control},
 };
 use crate::{
-    js_engine::ScriptWorker,
+    plugin_host::js_runtime::engine::ScriptWorker,
     models::plugin_host::{remote::ProviderRuntime, DesiredState, ErrorCode, HostError, Result},
 };
 use serde_json::json;
@@ -38,6 +38,10 @@ fn unavailable() -> HostError {
         ErrorCode::ServiceUnavailable,
         "Host JavaScript runtime is unavailable",
     )
+}
+
+fn script_failure(plugin: &str, method: &str, error: String) -> HostError {
+    HostError::new(ErrorCode::ServiceUnavailable, format!("{plugin}.{method}: {error}"))
 }
 
 fn authorized(package: &super::repository::Package) -> bool {
@@ -74,6 +78,7 @@ fn register(
     registry: &mut Registry,
     package: super::repository::Package,
 ) -> Result<()> {
+    super::js_runtime::lifecycle::lease(life)?;
     let id = package.manifest.id.as_str();
     let module = &package.manifest.modules[0];
     if life
@@ -93,7 +98,7 @@ fn register(
         revision: instance.revision,
     };
     let packages = state.packages_root.clone().ok_or_else(unavailable);
-    let worker = Arc::new(Mutex::new(None::<Arc<ScriptWorker>>));
+    let worker = Arc::new(Mutex::new(None::<(std::sync::Weak<std::sync::atomic::AtomicBool>, Arc<ScriptWorker>)>));
     let config_allowed = package.manifest.config_schema.is_some() && package
         .manifest
         .permissions
@@ -137,6 +142,7 @@ fn register(
                 };
                 let worker = worker.clone();
                 let lease = lease.clone();
+                let runtime_lifecycle = state.lifecycle.clone();
                 let packages = packages.clone();
                 let binding = binding.clone();
                 let manifest = package.manifest.clone();
@@ -151,17 +157,8 @@ fn register(
                 let id = id.to_owned();
                 let entry = module.entry.clone();
                 let handler: native::Method = Arc::new(move |params, context| {
+                    let runtime_lease = super::js_runtime::lifecycle::lease(&*runtime_lifecycle.lock().map_err(|_| unavailable())?)?;
                     let mut params = params;
-                    if method != "search" {
-                        let fields = params.as_object_mut().ok_or_else(|| HostError::invalid("Invalid source parameters"))?;
-                        let id = fields.remove("trackId").unwrap_or_default();
-                        let detail = fields.remove("detail");
-                        if !fields.contains_key("track") {
-                            let mut track = json!({"id":id});
-                            if let Some(detail) = detail { track["detail"] = detail; }
-                            fields.insert("track".into(), track);
-                        }
-                    }
                     context.check()?;
                     if config_allowed {
                         let config = super::storage::domain::config::read(
@@ -181,7 +178,7 @@ fn register(
                     let worker = {
                         let mut slot = worker.lock().map_err(|_| unavailable())?;
                         context.check()?;
-                        if let Some(existing) = slot.as_ref().filter(|worker| !worker.is_stopped()) {
+                        if let Some((_, existing)) = slot.as_ref().filter(|(runtime, worker)| runtime.ptr_eq(&runtime_lease) && !worker.is_stopped()) {
                             existing.clone()
                         } else {
                             let archive = super::archive::load_with_trust(
@@ -202,22 +199,27 @@ fn register(
                                 .clone();
                             context.check()?;
                             let lease = lease.clone();
+                            let worker_runtime_lease = runtime_lease.clone();
                             let started = Arc::new(
                                 ScriptWorker::start(source, move |_| {
-                                    lease.upgrade().is_some_and(|flag| {
+                                    worker_runtime_lease.upgrade().is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire)) && lease.upgrade().is_some_and(|flag| {
                                         flag.load(std::sync::atomic::Ordering::Acquire)
                                     })
                                 })
-                                .map_err(|_| unavailable())?,
+                                .map_err(|error| script_failure(&id, "startup", error))?,
                             );
                             context.check()?;
-                            *slot = Some(started.clone());
+                            *slot = Some((runtime_lease.clone(), started.clone()));
                             started
                         }
                     };
                     let response = worker
                         .call(export, params, context.deadline.remaining())
-                        .map_err(|_| unavailable())?;
+                        .map_err(|error| {
+                            eprintln!("[host-js] {id}.{method} worker call failed: {error}");
+                            script_failure(&id, method, error)
+                        })?;
+                    if !runtime_lease.upgrade().is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire)) { return Err(unavailable()); }
                     if kind == "lyrics" {
                         lyrics::validate_response(method, &response, limit)?;
                     }
@@ -279,4 +281,13 @@ pub(crate) fn retire(
     life.stopped(id, &binding.instance_id)?;
     registry.prune();
     Ok(true)
+}
+
+#[cfg(test)]
+mod error_tests {
+    #[test]
+    fn script_errors_preserve_provider_method_and_cause() {
+        let error = super::script_failure("org.mono.aq-lyrics", "search", "Error: HTTP request timed out".into());
+        assert_eq!(error.message, "org.mono.aq-lyrics.search: Error: HTTP request timed out");
+    }
 }

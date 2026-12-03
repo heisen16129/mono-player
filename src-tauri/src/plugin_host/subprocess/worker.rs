@@ -6,7 +6,7 @@ pub(super) struct Streams{pub input:File,pub output:File,pub errors:File}
 pub(crate) struct Launch {
     pub plugin_id:String,pub instance_id:String,pub executable:PathBuf,pub args:Vec<String>,pub cwd:PathBuf,
     // None inherits the scrubbed host environment; Some is an explicit empty-base environment.
-    pub environment:Option<BTreeMap<String,String>>,pub plugin_limits:bool,pub timeout:Duration,
+    pub environment:Option<BTreeMap<String,String>>,pub plugin_memory_mib:Option<(usize,usize)>,pub timeout:Duration,
 }
 pub(crate) struct Pipes{pub child:Worker,pub stdin:File,pub stdout:File,pub stderr:File}
 pub(crate) struct Worker{service:Arc<Service>,owner:Owner,session:Arc<Session>,live:Arc<AtomicBool>,cleanup:Arc<Mutex<Option<Instant>>>}
@@ -21,7 +21,7 @@ impl Service {
             env_mode:if launch.environment.is_some(){EnvironmentMode::Empty}else{EnvironmentMode::Inherit},env:launch.environment.unwrap_or_default().into_iter().map(|(key,value)|(key,Some(value))).collect(),stdin:InputMode::Pipe,stdout:OutputPolicy::Ignore{},stderr:OutputPolicy::Ignore{},grace_ms:100};
         let request=SpawnRequest{request_id:uuid::Uuid::new_v4().to_string(),startup_timeout_ms:launch.timeout.as_millis().clamp(100,10000) as u64,spec,restart:None};
         let streams=Arc::new(Mutex::new(None));let check_alive=alive.clone();
-        let session=self.spawn_mode(owner.clone(),request,alive,Arc::new(|_,_|{}),Some(streams.clone()),launch.plugin_limits,||{
+        let session=self.spawn_mode(owner.clone(),request,alive,Arc::new(|_,_|{}),Some(streams.clone()),launch.plugin_memory_mib,||{
             if !check_alive(){return Err(super::service::fault("permission-denied","Worker owner was revoked"));}
             if Instant::now()>=deadline{return Err(super::service::fault("startup-timeout","Worker launch deadline expired"));}Ok(())
         }).map_err(|error|format!("{}: {}",error.reason,error.message))?;

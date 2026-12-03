@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from 'vue';
-import { useFolderCoverUrls } from '../../../composables/useFolderCoverUrls';
+import { useFolderCoverUrls } from '../composables/useFolderCoverUrls';
 import type { Track } from '../../../types/music';
 import { useArtworkResource } from '../../../composables/useArtworkResource';
 import { useElementVisibility } from '../../../composables/useElementVisibility';

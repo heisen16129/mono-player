@@ -21,6 +21,11 @@
         {
           "serviceId": "mono.base-context-menu",
           "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.track-table",
+          "version": "^1.0.0",
+          "optional": true
         }
       ],
       "provides": [

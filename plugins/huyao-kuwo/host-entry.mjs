@@ -12,6 +12,6 @@ function provider(config = {}) {
 
 export const search = ({hostConfig, ...params}) => provider(hostConfig).music.search(params);
 export const qualities = ({hostConfig, track}) => provider(hostConfig).music.qualities({trackId:track.id});
-export const resolveMusic = ({hostConfig, track, qualityId}) => provider(hostConfig).music.resolve({trackId:track.id, detail:track.detail, qualityId});
-export const resolveLyrics = ({hostConfig, track}) => provider(hostConfig).lyrics.resolve({trackId:track.id, detail:track.detail});
+export const resolveMusic = ({hostConfig, track, qualityId}) => provider(hostConfig).music.resolve({trackId:track.id, sourceRaw:track.sourceRaw, qualityId});
+export const resolveLyrics = ({hostConfig, track}) => provider(hostConfig).lyrics.resolve({trackId:track.id, sourceRaw:track.sourceRaw});
 export const resolveCover = ({hostConfig, track}) => provider(hostConfig).resolveCover(track);

@@ -9,6 +9,7 @@ function asMiotTrack(track) {
     album: track.album,
     duration: track.duration,
     addedAt: track.addedAt,
+    artwork: track.artwork ?? null,
     source: track.sourceProviderId
       ? { kind: 'remote', providerId: track.sourceProviderId, sourceId: track.sourceId }
       : { kind: 'local' },

@@ -17,6 +17,7 @@ export interface LyricsStyleSnapshot {
   artist: string;
   album: string;
   cover: string | null;
+  associatedArtwork?: string | null;
   currentTime: number;
   duration: number | null;
   isPlaying: boolean;

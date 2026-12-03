@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.nairocy-kugou",
+  "name": "OneMusic 酷狗",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "runtime.host-js.execute",
+    "config.read"
+  ],
+  "configSchema": {
+    "fields": {
+      "defaultQuality": {
+        "type": "string",
+        "title": "默认音质",
+        "default": "standard",
+        "maxLength": 16,
+        "options": [
+          {
+            "id": "auto",
+            "name": "自动音质",
+            "available": true
+          },
+          {
+            "id": "low",
+            "name": "标准音质",
+            "available": true
+          },
+          {
+            "id": "standard",
+            "name": "高音质",
+            "available": true
+          },
+          {
+            "id": "high",
+            "name": "无损音质",
+            "available": true
+          },
+          {
+            "id": "super",
+            "name": "最高音质",
+            "available": true
+          }
+        ]
+      }
+    }
+  },
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "host-js",
+      "entry": "entry.mjs",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "org.mono.nairocy-kugou.music",
+          "version": "3.0.0"
+        },
+        {
+          "serviceId": "org.mono.nairocy-kugou.lyrics",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "org.mono.nairocy-kugou.covers",
+          "version": "1.0.0"
+        }
+      ],
+      "sourceContracts": {
+        "org.mono.nairocy-kugou.music": "music",
+        "org.mono.nairocy-kugou.lyrics": "lyrics-companion",
+        "org.mono.nairocy-kugou.covers": "covers"
+      }
+    }
+  ]
+}

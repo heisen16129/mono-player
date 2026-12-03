@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-const root=fileURLToPath(new URL('../',import.meta.url)),targets=JSON.parse(await readFile(path.join(root,'src/plugin-host/runtimes/node/runtime.json'),'utf8'));
+const root=fileURLToPath(new URL('../',import.meta.url)),targets=JSON.parse(await readFile(path.join(root,'src/plugins/node-runtime/resources/runtime.json'),'utf8'));
 const triple=process.env.TAURI_ENV_TARGET_TRIPLE;
 function targetKey(){
  if(triple){
@@ -35,12 +35,12 @@ try{await stat(binary);}catch(error){
  if(digest(await readFile(staging))!==pin.sha256)throw Error('Extracted Node runtime checksum mismatch');await rename(staging,binary);
 }
 if(digest(await readFile(binary))!==pin.sha256)throw Error('Cached Node runtime checksum mismatch');
-const license=path.join(root,'src/plugin-host/runtimes/node/LICENSE');if(digest(await readFile(license))!==pin.licenseSha256)throw Error('Pinned Node license checksum mismatch');
+const license=path.join(root,'src/plugins/node-runtime/resources/LICENSE');if(digest(await readFile(license))!==pin.licenseSha256)throw Error('Pinned Node license checksum mismatch');
 await writeChanged(path.join(output,'LICENSE'),await readFile(license));
 const packaged=path.join(output,binaryName);await writeChanged(packaged,await readFile(binary));
 await rm(path.join(output,binaryName==='node'?'node.exe':'node'),{force:true});
 if(process.platform!=='win32'){await chmod(binary,0o755);await chmod(packaged,0o755);}
-const host=await build({entryPoints:[path.join(root,'src/plugin-host/runtimes/node/host.ts')],outfile:path.join(output,'host.mjs'),write:false,bundle:true,platform:'node',format:'esm',target:'node24',sourcemap:false});
+const host=await build({entryPoints:[path.join(root,'src/plugins/node-runtime/loader/host.ts')],outfile:path.join(output,'host.mjs'),write:false,bundle:true,platform:'node',format:'esm',target:'node24',sourcemap:false});
 await writeChanged(path.join(output,'host.mjs'),host.outputFiles[0].contents);
 await writeChanged(path.join(output,'runtime.json'),JSON.stringify({...pin,hostSha256:digest(host.outputFiles[0].contents)},null,2)+'\n');
 console.log(`Prepared pinned Node ${pin.version} plugin runtime in ${output}`);

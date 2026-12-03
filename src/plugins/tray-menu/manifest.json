@@ -12,7 +12,10 @@
     "system.tray.read",
     "system.tray.control",
     "system.exit",
-    "themes.read"
+    "themes.read",
+    "playback.read",
+    "playback.queue.write",
+    "playback.control"
   ],
   "modules": [
     {
@@ -37,6 +40,10 @@
         },
         {
           "serviceId": "mono.ui-theme-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.playback-control",
           "version": "^1.0.0"
         }
       ]

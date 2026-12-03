@@ -1,0 +1,15 @@
+{
+  "namespace": "mono.cover-editor",
+  "defaults": {
+    "enableTrackCoverEdit": false
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "enableTrackCoverEdit": {
+        "type": "boolean"
+      }
+    }
+  }
+}

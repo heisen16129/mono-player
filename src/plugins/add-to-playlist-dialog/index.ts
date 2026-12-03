@@ -12,7 +12,7 @@ import { withArtwork } from '../../composables/useArtworkResource';
 import Overlay from './Overlay.vue';
 
 export const name='mono.add-to-playlist-dialog';
-export const inject=['mono.base-dialog', 'mono.folder-cover', 'mono.default-cover', 'mono.slots','mono.storage-files'];
+export const inject=['mono.base-dialog', 'mono.folder-cover', 'mono.default-cover', 'mono.slots','mono.storage-files', 'mono.playlist-dialog.state'];
 export function apply(ctx:Context){
   const DialogOverlay = withBaseDialog(Overlay, ctx);
 

@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import type {} from '../ui-slots';
 import type {} from '../base-dialog';
 import { withBaseDialog } from '../base-dialog/vue';
-import { createEqualizerClient, equalizerKey } from '../../services/equalizer';
+import { createEqualizerClient, equalizerKey } from './services/equalizer';
 import { defineComponent, h, provide } from 'vue';
 import type { RemoteContext } from '../remote-client/service';
 import * as contract from '../../../packages/plugin-contracts/src/audio-effects-remote.json';

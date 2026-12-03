@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { t } from '../../i18n';
+import { t } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
 import SettingsView from './SettingsView.vue';
 import type { SettingsTabsService } from './model';

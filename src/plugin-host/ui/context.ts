@@ -1,11 +1,11 @@
 import type {DesktopPresentationReader} from '../../../packages/plugin-contracts/src/desktop-presentation';
 import type {DesktopPlaybackControls} from '../../../packages/plugin-contracts/src/desktop-actions';
 import type {DesktopLyricsWindow} from '../../../packages/plugin-contracts/src/desktop-window';
-import type {CoreSources} from '../../../packages/plugin-contracts/src/sources';
+import type {SourcesService} from '../../plugins/sources/types';
 import { inject, onScopeDispose, shallowRef, watch, type InjectionKey, type ShallowRef } from 'vue';
 import type { LayoutService, LayoutSnapshot, LibraryPanelService } from '../../../packages/plugin-contracts/src/ui-layout';
 import type { LyricsParser } from '../../../packages/plugin-contracts/src/lyrics';
-import type {CoreDownloads} from '../../../packages/plugin-contracts/src/downloads';
+import type {DownloadService} from '../../plugins/download-service/types';
 import type { NotificationsService } from '../../../packages/plugin-contracts/src/notifications';
 
 export const NOTIFICATIONS_SERVICE: InjectionKey<ShallowRef<NotificationsService | undefined>> = Symbol('mono.notifications');
@@ -36,7 +36,7 @@ export function useLayoutPanel() {
   return snapshot;
 }
 export const LYRICS_PARSER: InjectionKey<ShallowRef<LyricsParser | undefined>> = Symbol('mono.lyrics.parser');
-export const DOWNLOADS_SERVICE:InjectionKey<ShallowRef<CoreDownloads|undefined>>=Symbol('mono.downloads');
+export const DOWNLOADS_SERVICE:InjectionKey<ShallowRef<DownloadService|undefined>>=Symbol('mono.downloads');
 export function useDownloadsService(){
   const service=inject(DOWNLOADS_SERVICE);
   if(!service)throw new Error('Downloads service host is missing');
@@ -49,7 +49,7 @@ export function useLyricsParser() {
   return parser;
 }
 
-export const SOURCES_SERVICE:InjectionKey<ShallowRef<CoreSources|undefined>>=Symbol('mono.sources');
+export const SOURCES_SERVICE:InjectionKey<ShallowRef<SourcesService|undefined>>=Symbol('mono.sources');
 export function useSourcesService(){
   const service=inject(SOURCES_SERVICE);if(!service)throw new Error('Sources service host is missing');return service;
 }

@@ -7,7 +7,7 @@ import { createLyricsView } from './components/lyrics.mjs';
 import { applyMessage, createState, lyricTime } from './state.mjs';
 
 export const defaults = Object.fromEntries(Object.entries(manifest.configSchema.fields).map(([key, field]) => [key, field.default]));
-export type Options = { fanAngle: number; lineGap: number; blur: boolean; scale: boolean; showCover: boolean };
+export type Options = { coverPercent: number; fanAngle: number; lineGap: number; blur: boolean; scale: boolean; showCover: boolean };
 
 export function mountFanStage(root: HTMLElement, seek?: (seconds: number) => void) {
   root.classList.add('fanlyrics-root');
@@ -29,6 +29,8 @@ export function mountFanStage(root: HTMLElement, seek?: (seconds: number) => voi
     const size = (typography?.fontSize ?? 40) * (typography?.fontScale ?? 1);
     Object.assign(state.config, options, { lyricStyle: 'fan', alignment: 'left', glow: false, float: false, fontSize: size });
     stage.classList.toggle('no-cover', !options.showCover);
+    const coverPercent = Math.max(20, Math.min(70, Number(options.coverPercent) || 42));
+    stage.style.setProperty('--cover-percent', `${coverPercent}%`);
     stage.style.fontFamily = typography?.fontFamily ?? '';
     stage.style.setProperty('--lyric-weight', String(typography?.fontWeight ?? 700));
     stage.style.setProperty('--lyric-opacity', String(typography?.opacity ?? 1));

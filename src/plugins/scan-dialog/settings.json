@@ -1,0 +1,15 @@
+{
+  "namespace": "mono.scan-dialog",
+  "defaults": {
+    "autoScanEnabled": false
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "autoScanEnabled": {
+        "type": "boolean"
+      }
+    }
+  }
+}

@@ -10,7 +10,8 @@ pub(crate) fn plugin_host_reload_begin(window:WebviewWindow,state:State<'_,HostS
     let catalog=ProfileCatalog::new(root);let files=catalog.files(&active.current(&catalog)?)?;
     let storage=state.catalog.lock().map_err(|_|unavailable())?;let db=storage.as_ref().ok_or_else(unavailable)?;
     let domains=state.domains.as_ref().ok_or_else(unavailable)?;
-    let candidate=profile::resolve(&files,domains,state.packages_root.as_deref(),files.read()?)?;
+    let document=files.read_document()?;
+    let candidate=profile::resolve(&files,domains,state.packages_root.as_deref(),document)?;
     profile::validate_selection(&candidate,domains)?;
     let mut life=state.lifecycle.lock().map_err(|_|unavailable())?;
     let result=super::begin(&mut active,candidate,db,&mut life,instances)?;

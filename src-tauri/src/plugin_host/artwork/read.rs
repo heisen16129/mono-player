@@ -10,7 +10,7 @@ pub(super) fn read(app:&tauri::AppHandle,params:&Value,context:&crate::plugin_ho
     let binding=&context.access.consumer_binding;let deadline=context.deadline;
     let input=input(params.clone())?;let host=app.state::<HostState>();
     let active=||authorized_all(&host.lifecycle,binding,&["files.read"],||context.check());active()?;
-    let image=crate::covers::read_remote_cover_until(&input.url,std::time::Instant::now()+deadline.remaining(),||active().map_err(|error|error.message))
+    let image=crate::plugin_host::artwork::covers::read_remote_cover_until(&input.url,std::time::Instant::now()+deadline.remaining(),||active().map_err(|error|error.message))
         .map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Source cover is unavailable or request was revoked"))?;
     active()?;let response=json!({"url":format!("data:{};base64,{}",image.mime_type,STANDARD.encode(image.data))});
     authorized_all(&host.lifecycle,binding,&["files.read"],||{context.check()?;Ok(response)})

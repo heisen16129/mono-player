@@ -1,6 +1,6 @@
 import { onScopeDispose } from 'vue';
-import { mainWindow } from '../services/mainWindow';
-import { shouldSkipWindowDrag } from '../utils/windowDrag';
+import { mainWindow } from '../platform/mainWindow';
+import { shouldSkipWindowDrag } from '../plugin-host/ui/windowDrag';
 
 export function useWindowDrag() {
   let starting = false;

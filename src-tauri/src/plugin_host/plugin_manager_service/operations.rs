@@ -10,6 +10,10 @@ fn text(params:&Value,key:&str)->Result<String>{params[key].as_str().map(str::to
 pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallContext<'_>)->Result<Value>{
  context.check()?;
  let state=app.state::<HostState>();
+ if method=="isAvailable" {
+  let result=super::availability::read(app,&state,&text(&params,"pluginId")?)?;
+  context.check()?;return Ok(json!(result));
+ }
  // These operations previously belonged to the trusted application window.
  // A generic services.call grant must not let an external plugin administer packages.
  {
@@ -19,13 +23,18 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
   if !allows(consumer.trust,own_page,&context.access.consumer_binding,method,&params){return Err(HostError::new(ErrorCode::PermissionDenied,"Plugin administration is not authorized"));}
  }
  let control=Control::new(context.deadline);
+ // Serialize package changes with automatic startup; never launch a revision
+ // between stopping its process and committing replacement metadata.
+ let _node_change=if matches!(method,"install"|"authorize"|"disable"|"uninstall"|"startBackground"|"stopBackground"){
+  Some(state.node_runtime.changes.lock().map_err(|_|unavailable())?)
+ }else{None};
  let result=match method {
   "ownRuntime"=>{
    let binding=&context.access.consumer_binding;
    let instance=state.lifecycle.lock().map_err(|_|unavailable())?.snapshot().into_iter().find(|instance|instance.host_owned && instance.plugin_id==binding.plugin_id && instance.revision==binding.revision);
    json!({"pluginId":binding.plugin_id,"revision":binding.revision,"instance":instance})
   },
-  "readProfile"|"listProfiles"|"createProfile"|"selectProfile"|"watchProfile"=>super::profiles::call(app,method,&params)?,
+  "readProfile"|"listProfiles"|"selectProfile"|"watchProfile"=>super::profiles::call(app,method,&params)?,
   "listPackages"=>encode(host::catalog_management::list(&state)?)?,
   "listInstances"=>encode(state.lifecycle.lock().map_err(|_|unavailable())?.snapshot())?,
   "getConfig"=>encode(config::read(state.domains.as_ref().ok_or_else(unavailable)?,crate::models::plugin_host::config::ConfigKey{id:text(&params,"pluginId")?,package_revision:text(&params,"packageRevision")?},&control)?)?,
@@ -37,38 +46,40 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
   },
   "install"=>{
    let root=state.packages_root.as_ref().ok_or_else(unavailable)?;
-   let _gate=state.catalog.lock().map_err(|_|unavailable())?;
-   encode(host::installer::install(state.domains.as_ref().ok_or_else(unavailable)?,root,std::path::Path::new(&text(&params,"path")?),&state)?)?
+   let installed={let _gate=state.catalog.lock().map_err(|_|unavailable())?;
+    host::installer::install(state.domains.as_ref().ok_or_else(unavailable)?,root,std::path::Path::new(&text(&params,"path")?),&state)?};
+   host::node_runtime::automatic::start(app,&state,&installed.plugin_id,&installed.revision,context.deadline)?;
+   encode(installed)?
   },
   "authorize"=>{
    let permissions=serde_json::from_value(params["permissions"].clone()).map_err(|_|HostError::invalid("Invalid permissions"))?;
-   host::catalog_management::authorize(&state,PackageAuthorization{key:PackageKey{id:text(&params,"pluginId")?,revision:text(&params,"revision")?},grants:permissions})?;Value::Null
+   let id=text(&params,"pluginId")?;let revision=text(&params,"revision")?;
+   host::catalog_management::authorize(&state,PackageAuthorization{key:PackageKey{id:id.clone(),revision:revision.clone()},grants:permissions})?;
+   host::node_runtime::automatic::start(app,&state,&id,&revision,context.deadline)?;Value::Null
   },
   "disable"=>{
    let id=text(&params,"pluginId")?;let revision=text(&params,"revision")?;
-   host::desktop_wallpaper::close_for(app,&id,&revision)?;
+   host::wallpaper_backend::platform::close_for(app,&id,&revision)?;
    host::catalog_management::disable(&state,PackageKey{id,revision})?;Value::Null
   },
   "uninstall"=>{
    let id=text(&params,"pluginId")?;let revision=text(&params,"revision")?;
-   host::desktop_wallpaper::close_for(app,&id,&revision)?;
+   host::wallpaper_backend::platform::close_for(app,&id,&revision)?;
+   host::node_runtime::automatic::stop(&state,&id,&revision,context.deadline)?;
    let mut life=state.lifecycle.lock().map_err(|_|unavailable())?;
    host::host_js::retire(&state,&mut life,&id,&revision)?;
    encode(host::uninstaller::uninstall(state.domains.as_ref().ok_or_else(unavailable)?,state.packages_root.as_deref().ok_or_else(unavailable)?,&id,&revision,&life.snapshot())?)?
   },
   "wallpaper"=>{
    let window=app.get_webview_window("main").ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Desktop window unavailable"))?;
-   host::desktop_wallpaper::change_wallpaper(window,text(&params,"pluginId")?,text(&params,"revision")?,text(&params,"action")?,params["monitor"].as_u64().map(|value|value as usize))?
+   host::wallpaper_backend::platform::change_wallpaper(window,text(&params,"pluginId")?,text(&params,"revision")?,text(&params,"action")?,params["monitor"].as_u64().map(|value|value as usize))?
   },
   "startBackground"=>{
    let id=text(&params,"pluginId")?;let revision=text(&params,"revision")?;
    let domains=state.domains.as_ref().ok_or_else(unavailable)?;
    let package=host::storage::domain::package_catalog::get_wait(domains,&id,&control)?.ok_or_else(unavailable)?;
    let binding=if package.manifest.modules.iter().any(|module|module.runtime==Runtime::Node){
-    let packages=state.packages_root.as_ref().ok_or_else(unavailable)?;
-    let cache=app.path().app_cache_dir().map_err(|_|unavailable())?;
-    let assets=host::node::assets::Assets::for_app(app)?;
-    host::profile::background_selection::update(app,&state,&id,&revision,true,||host::background::start_node(&state,packages,&cache.join("plugin-node-programs"),&assets,&id,&revision,context.deadline),|binding|{let _=host::background::stop(&state,&binding.plugin_id,&binding.instance_id,&binding.revision);})?
+    host::node_runtime::automatic::start(app,&state,&id,&revision,context.deadline)?.ok_or_else(unavailable)?
    }else{return Err(HostError::new(ErrorCode::Unsupported,"Only Node plugins can run in the background"));};
    json!({"pluginId":binding.plugin_id,"instanceId":binding.instance_id,"revision":binding.revision})
   },
@@ -77,7 +88,7 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
    let package=host::storage::domain::package_catalog::get_wait(state.domains.as_ref().ok_or_else(unavailable)?,&id,&control)?;
    let node=package.is_some_and(|package|package.manifest.modules.iter().any(|module|module.runtime==Runtime::Node));
    if !node{return Err(HostError::new(ErrorCode::Unsupported,"Only Node plugins can run in the background"));}
-   let stopped=host::profile::background_selection::update(app,&state,&id,&revision,false,||host::background::stop(&state,&id,&instance,&revision),|_|{})?;
+   let stopped=host::node_runtime::background::stop(&state,&id,&instance,&revision)?;
    json!(stopped)
   },
   _=>return Err(HostError::invalid("Unknown plugin management method")),

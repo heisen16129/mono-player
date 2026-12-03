@@ -15,7 +15,7 @@ impl ReadSessions {
         Ok((id, size))
     }
     pub(crate) fn read_at(&mut self, worker: &str, id: &str, offset: u64, max_bytes: usize) -> io::Result<Vec<u8>> {
-        if !(1..=32768).contains(&max_bytes) { return Err(io::Error::new(io::ErrorKind::InvalidInput, "Invalid read size")); }
+        if !(1..=super::read_transport::READ_BLOCK_SIZE).contains(&max_bytes) { return Err(io::Error::new(io::ErrorKind::InvalidInput, "Invalid read size")); }
         let (_, reader) = self.entries.get_mut(id).filter(|(owner, _)| owner == worker)
             .ok_or_else(||io::Error::new(io::ErrorKind::PermissionDenied, "Unknown read session"))?;
         if offset > reader.len()? { return Err(io::Error::new(io::ErrorKind::InvalidInput, "Invalid read offset")); }

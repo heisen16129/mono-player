@@ -1,20 +1,19 @@
 <script setup lang="ts">
-import { Clock3, Download, History, Music2 } from '@lucide/vue';
-import { computed } from 'vue';
-import { SlotOutlet } from '../ui-renderer/renderer';
-import { songCount, t } from '../../i18n';
+import { SlotOutlet } from '../ui-slots/renderer';
+import { t } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
-import type { LibraryPanelEmits, LibraryPanelProps } from '../../types/library';
-import LibraryFolderEmptyState from './components/LibraryFolderEmptyState.vue';
-import LibraryFolderRow from './components/LibraryFolderRow.vue';
-import LibraryQuickRow from './components/LibraryQuickRow.vue';
-
+import { computed } from 'vue';
+import { useNavigationState } from '../navigation/useState';
+import { usePluginService } from '../remote-client/useService';
+import { useSearchState } from '../discover-ui/useSearchState';
+import type {} from '../discover-ui';
 const player = usePlayerStore();
-const recentPlayedCount = computed(() => player.libraryListTotals.recentPlayedTracks.count);
 
-defineProps<LibraryPanelProps>();
+const { activeCollection, activeFolderPath, activeLibraryFilter, activeView } = useNavigationState();
+const downloadsActive = computed(() => activeView.value === 'downloads');
+const { isOnlineSearchOpen: activeOnlineSearch } = useSearchState(usePluginService('mono.discover-ui.search'));
+const recentAddedCount = computed(() => player.libraryListTotals.latestAddedTracks.count);
 
-const emit = defineEmits<LibraryPanelEmits>();
 </script>
 
 <template>
@@ -24,64 +23,26 @@ const emit = defineEmits<LibraryPanelEmits>();
       <div class="panel-title-actions">
         <SlotOutlet name="library.header-actions" :slot-props="{
           locale: player.settings.locale,
-          onOpenAll: () => emit('openAll'),
-          onOpenAlbums: () => emit('openAlbums'),
-          onOpenArtists: () => emit('openArtists'),
         }" />
       </div>
     </div>
 
     <div class="quick-list">
-      <LibraryQuickRow
-        :count-label="songCount(player.settings.locale, player.libraryListTotals.tracks.count)"
-        :selected="!downloadsActive && !activeOnlineSearch && activeCollection === 'all' && activeLibraryFilter === 'all' && !activeFolderPath"
-        :title="t(player.settings.locale, 'allSongs')"
-        @select="emit('openAll')"
-      >
-        <template #icon><Music2 :size="19" /></template>
-      </LibraryQuickRow>
-      <LibraryQuickRow
-        :count-label="songCount(player.settings.locale, recentAddedCount)"
-        :selected="!downloadsActive && activeLibraryFilter === 'recentAdded'"
-        :title="t(player.settings.locale, 'recentAdded')"
-        @select="emit('openRecentAdded')"
-      >
-        <template #icon><Clock3 :size="19" /></template>
-      </LibraryQuickRow>
-      <LibraryQuickRow
-        :count-label="songCount(player.settings.locale, recentPlayedCount)"
-        :selected="!downloadsActive && activeLibraryFilter === 'recentPlayed'"
-        :title="t(player.settings.locale, 'recentPlayed')"
-        @select="emit('openRecentPlayed')"
-      >
-        <template #icon><History :size="19" /></template>
-      </LibraryQuickRow>
-      <LibraryQuickRow
-        v-if="showDownloads"
-        count-label=""
-        :selected="Boolean(downloadsActive)"
-        :title="t(player.settings.locale, 'downloadManager')"
-        @select="emit('openDownloads')"
-      >
-        <template #icon><Download :size="19" /></template>
-      </LibraryQuickRow>
+      <SlotOutlet name="library.navigation-actions" :slot-props="{
+        locale: player.settings.locale,
+        allCount: player.libraryListTotals.tracks.count,
+        recentAddedCount,
+        recentPlayedCount: player.libraryListTotals.recentPlayedTracks.count,
+        allSelected: !downloadsActive && !activeOnlineSearch && activeCollection === 'all' && activeLibraryFilter === 'all' && !activeFolderPath,
+        recentAddedSelected: !downloadsActive && activeLibraryFilter === 'recentAdded',
+        recentPlayedSelected: !downloadsActive && activeLibraryFilter === 'recentPlayed',
+      }" />
     </div>
 
     <div class="divider"></div>
 
     <section class="playlist-section" id="folders">
-      <SlotOutlet name="library.folder-header" :slot-props="{ locale: player.settings.locale, onOpenScanDialog: () => emit('openScanDialog') }" />
-
-      <LibraryFolderRow
-        v-for="folder in localFolders"
-        :key="folder.path"
-        :count-label="songCount(player.settings.locale, folder.count)"
-        :folder="folder"
-        :selected="!downloadsActive && activeFolderPath === folder.path"
-        @open="emit('openFolder', $event)"
-      />
-
-      <LibraryFolderEmptyState v-if="localFolders.length === 0" :message="t(player.settings.locale, 'emptyFolders')" />
+      <SlotOutlet name="library.folders"  />
     </section>
   </aside>
 </template>

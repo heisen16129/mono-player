@@ -1,15 +1,91 @@
+// plugins/netease-music/manifest.json
+var manifest_default = {
+  schemaVersion: 1,
+  apiVersion: 2,
+  id: "org.mono.netease-music",
+  name: "\u7F51\u6613\u4E91\u97F3\u4E50",
+  version: "1.0.0",
+  minHostVersion: "0.1.0",
+  dataVersion: 1,
+  permissions: [
+    "runtime.host-js.execute",
+    "config.read"
+  ],
+  configSchema: {
+    fields: {
+      defaultQuality: {
+        type: "string",
+        title: "\u9ED8\u8BA4\u97F3\u8D28",
+        default: "jymaster",
+        maxLength: 16,
+        options: [
+          {
+            id: "standard",
+            name: "\u6807\u51C6\u97F3\u8D28",
+            available: true
+          },
+          {
+            id: "exhigh",
+            name: "\u6781\u9AD8\u97F3\u8D28",
+            available: true
+          },
+          {
+            id: "lossless",
+            name: "\u65E0\u635F\u97F3\u8D28",
+            available: true
+          },
+          {
+            id: "hires",
+            name: "Hi-Res",
+            available: true
+          },
+          {
+            id: "jyeffect",
+            name: "\u9AD8\u6E05\u73AF\u7ED5\u58F0",
+            available: true
+          },
+          {
+            id: "sky",
+            name: "\u6C89\u6D78\u73AF\u7ED5\u58F0",
+            available: true
+          },
+          {
+            id: "jymaster",
+            name: "\u8D85\u6E05\u6BCD\u5E26",
+            available: true
+          }
+        ]
+      }
+    }
+  },
+  modules: [
+    {
+      id: "service",
+      runtime: "host-js",
+      entry: "entry.mjs",
+      required: true,
+      provides: [
+        {
+          serviceId: "org.mono.netease-music.music",
+          version: "3.0.0"
+        },
+        {
+          serviceId: "org.mono.netease-music.lyrics",
+          version: "1.0.0"
+        }
+      ],
+      sourceContracts: {
+        "org.mono.netease-music.music": "music",
+        "org.mono.netease-music.lyrics": "lyrics"
+      }
+    }
+  ]
+};
+
 // plugins/netease-music/entry.mjs
 var API = "https://api.bugpk.com/api/163_music";
-var qualityOptions = [
-  ["standard", "\u6807\u51C6\u97F3\u8D28"],
-  ["exhigh", "\u6781\u9AD8\u97F3\u8D28"],
-  ["lossless", "\u65E0\u635F\u97F3\u8D28"],
-  ["hires", "Hi-Res"],
-  ["jyeffect", "\u9AD8\u6E05\u73AF\u7ED5\u58F0"],
-  ["sky", "\u6C89\u6D78\u73AF\u7ED5\u58F0"],
-  ["jymaster", "\u8D85\u6E05\u6BCD\u5E26"]
-];
-var qualityIds = new Set(qualityOptions.map(([id]) => id));
+var qualityOptions = manifest_default.configSchema.fields.defaultQuality.options;
+var qualityIds = new Set(qualityOptions.filter((option) => option.available).map((option) => option.id));
 function query(values) {
   return Object.entries(values).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&");
 }
@@ -53,6 +129,7 @@ function trackOf(item) {
     artists: artistsOf(item),
     album: stringField(item, ["album", "albumName"]) ?? "",
     duration: seconds(item.duration ?? item.interval),
+    sourceRaw: item,
     ...artwork ? { artwork } : {}
   };
 }
@@ -92,7 +169,7 @@ var search = (params) => searchSongs(params);
 var qualities = ({ hostConfig, track }) => {
   if (!track?.id) throw new Error("\u7F51\u6613\u4E91\u6B4C\u66F2\u7F3A\u5C11 ID");
   const defaultQuality = configQuality(hostConfig);
-  return { options: qualityOptions.map(([id, name]) => ({ id, name, available: true })), defaultQuality };
+  return { options: qualityOptions.map((option) => ({ ...option })), defaultQuality };
 };
 function playbackItem(payload) {
   const data = payload?.data;
@@ -136,7 +213,7 @@ async function resolveMusic({ track, qualityId }) {
     album: track.album,
     duration: track.duration,
     ...track.artwork ? { artwork: track.artwork } : {},
-    quality: { actualQuality, options: qualityOptions.map(([id, name]) => ({ id, name, available: true })) }
+    quality: { actualQuality, options: qualityOptions.map((option) => ({ ...option })) }
   };
 }
 async function resolveLyrics({ track }) {

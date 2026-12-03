@@ -23,12 +23,32 @@
         "title": "默认音质",
         "default": "lossless",
         "maxLength": 16,
-        "enum": [
-          "Standard",
-          "exhigh",
-          "SQ",
-          "lossless",
-          "hires"
+        "options": [
+          {
+            "id": "Standard",
+            "name": "标准 128 kbps",
+            "available": true
+          },
+          {
+            "id": "exhigh",
+            "name": "高品质 192 kbps",
+            "available": true
+          },
+          {
+            "id": "SQ",
+            "name": "超高品质 320 kbps",
+            "available": true
+          },
+          {
+            "id": "lossless",
+            "name": "无损",
+            "available": true
+          },
+          {
+            "id": "hires",
+            "name": "高解析",
+            "available": true
+          }
         ]
       }
     }

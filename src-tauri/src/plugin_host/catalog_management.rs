@@ -18,6 +18,7 @@ pub(crate) fn list(state: &HostState) -> Result<Vec<Package>> {
 fn external(id:&str)->Result<()>{if id.starts_with("mono."){return Err(HostError::new(ErrorCode::PermissionDenied,"Compiled builtins use their own authorization policy"));}Ok(())}
 pub(crate) fn disable(state:&HostState,key:PackageKey)->Result<()>{
  external(&key.id)?;
+ super::node_runtime::automatic::stop(state,&key.id,&key.revision,Deadline::after(std::time::Duration::from_secs(30)))?;
  let mut lifecycle=state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Host state is unavailable"))?;
  super::host_js::retire(state,&mut lifecycle,&key.id,&key.revision)?;
  if lifecycle.snapshot().iter().any(|instance|instance.plugin_id==key.id){return Err(HostError::new(ErrorCode::Conflict,"Close the active page before disabling its package"));}
@@ -25,6 +26,7 @@ pub(crate) fn disable(state:&HostState,key:PackageKey)->Result<()>{
 }
 pub(crate) fn authorize(state:&HostState,input:PackageAuthorization)->Result<()>{
  external(&input.key.id)?;
+ super::node_runtime::automatic::stop(state,&input.key.id,&input.key.revision,Deadline::after(std::time::Duration::from_secs(30)))?;
  let mut lifecycle=state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Host state is unavailable"))?;
  super::host_js::retire(state,&mut lifecycle,&input.key.id,&input.key.revision)?;
  if lifecycle.snapshot().iter().any(|instance|instance.plugin_id==input.key.id){return Err(HostError::new(ErrorCode::Conflict,"Stop the current instance before changing its permissions"));}

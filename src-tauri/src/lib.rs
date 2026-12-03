@@ -1,35 +1,12 @@
 include!("app_commands.rs");
 use tauri::generate_handler;
-mod settings;
-mod equalizer;
 mod api_response;
 mod app_error;
-mod covers;
-mod system_fonts;
-mod desktop_window;
 mod database;
-mod downloads;
-mod download_records;
-mod recent_played;
-mod search_history;
-mod lyrics;
-mod metadata;
 mod models;
-mod player;
 mod plugin_host;
-pub mod js_engine;
-mod plugin_host_core;
-mod scanner;
-mod sleep_timer;
-mod state;
 mod startup;
 
-mod store;
-mod themes;
-mod custom_themes;
-mod library_directories;
-mod tray;
-mod wallpaper_engine;
 mod workers;
 
 mod application;
@@ -55,7 +32,7 @@ fn run_surface(surface:surface::Surface) {
             plugin_host::pages::response(context.app_handle(),context.webview_label(),request)
         })
         .register_uri_scheme_protocol("wallpaper-frame", |context, request| {
-            wallpaper_engine::frame_response(context.app_handle(), request)
+            crate::plugin_host::wallpaper_remote::wallpaper_engine::frame_response(context.app_handle(), request)
         })
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {

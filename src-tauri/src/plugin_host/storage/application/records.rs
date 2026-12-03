@@ -40,12 +40,17 @@ fn validate(reference:&Reference,value:&Value)->Result<(),String> {
 }
 pub(crate) fn read(app:&AppHandle,domain:&str,table:&str,key_name:&str)->Result<Option<Value>,String> {
     let reference=Reference{domain:domain.into(),version:1,table:table.into(),key:key_name.into()};
-    crate::store::read_value(app,&key(&reference)?).map_err(|error|error.to_string())
+    let key = key(&reference)?;
+    if key == crate::plugin_host::settings_remote::normalize::KEY {
+        crate::plugin_host::settings_remote::persistence::read(app)
+    } else {
+        crate::plugin_host::storage::application::store::read_value(app,&key).map_err(|error|error.to_string())
+    }
 }
 pub(crate) fn write(app:&AppHandle,domain:&str,table:&str,key_name:&str,value:Value)->Result<(),String> {
     let reference=Reference{domain:domain.into(),version:1,table:table.into(),key:key_name.into()};
     let key=key(&reference)?;validate(&reference,&value)?;
-    crate::store::update_values(app,|values|{values.insert(key,value);Ok(())})
+    crate::plugin_host::storage::application::store::update_values(app,|values|{values.insert(key,value);Ok(())})
 }
 
 

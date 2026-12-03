@@ -21,6 +21,10 @@
         {
           "version": "^1.0.0",
           "serviceId": "mono.layout"
+        },
+        {
+          "serviceId": "mono.library-home-ui.state",
+          "version": "^1.0.0"
         }
       ],
       "provides": [

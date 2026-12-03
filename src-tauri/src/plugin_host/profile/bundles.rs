@@ -1,6 +1,6 @@
 //! Explicit, revision-pinned configuration contributions from verified installed archives.
 use super::{invalid, IncludeBranch, Patch, Profile};
-use crate::{models::plugin_host::{DesiredState, ErrorCode, HostError, Result}, plugin_host::{archive, background, dependencies, manifest::{self,Trust}}};
+use crate::{models::plugin_host::{DesiredState, ErrorCode, HostError, Result}, plugin_host::{archive, node_runtime::background, dependencies, manifest::{self,Trust}}};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, path::Path};
 

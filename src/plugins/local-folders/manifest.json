@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.local-folders",
+  "name": "本地文件夹栏",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [{ "id": "page", "runtime": "trusted-web", "entry": "index.ts", "required": true, "requires": [{ "serviceId": "mono.slots", "version": "^1.0.0" }, { "serviceId": "mono.folder-cover", "version": "^1.0.0" }] }]
+}

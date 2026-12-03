@@ -1,23 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { usePlaybackProgress } from '../useProgress';
 import { formatDuration } from '../../../utils/format';
 
-const props = defineProps<{
-  duration: number;
-  label: string;
-  value: number;
-}>();
-
-const emit = defineEmits<{
-  change: [];
-  input: [event: Event];
-}>();
-
+withDefaults(defineProps<{label?:string}>(),{label:'播放进度'});
+const {duration,progress,preview,commit}=usePlaybackProgress();
 const hoverPercent = ref(0);
 const hovering = ref(false);
 
-const previewLabel = computed(() => formatDuration((props.duration || 0) * hoverPercent.value / 100));
-const showPreview = computed(() => hovering.value && props.duration > 0);
+const previewLabel = computed(() => formatDuration((duration.value || 0) * hoverPercent.value / 100));
+const showPreview = computed(() => hovering.value && duration.value > 0);
 
 function updateHoverPosition(event: MouseEvent) {
   const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -49,11 +41,11 @@ function handleMouseLeave() {
       min="0"
       max="100"
       step="0.01"
-      :value="value"
-      :style="{ '--progress-percent': `${value}%` }"
+      :value="progress"
+      :style="{ '--progress-percent': `${progress}%` }"
       :aria-label="label"
-      @input="emit('input', $event)"
-      @change="emit('change')"
+      @input="preview($event)"
+      @change="commit"
     />
     <span v-if="showPreview" class="dock-progress-preview">{{ previewLabel }}</span>
   </div>

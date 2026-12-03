@@ -6,7 +6,7 @@ import { Check } from '@lucide/vue';
 const props = defineProps<{
   options: { id: string; name: string; isDefault?: boolean }[];
   label: string;
-  locale: import('../../types/music').Locale;
+  locale: import('../../plugins/ui-language/types/locale').Locale;
   value: string;
 }>();
 const emit = defineEmits<{ change: [value: string] }>();

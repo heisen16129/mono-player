@@ -14,9 +14,10 @@ pub(crate) fn plugin_host_profile_read(window: WebviewWindow, state: State<'_, H
     let catalog=main(&window)?;
     let active=state.active_profile.lock().map_err(|_|unavailable())?;
     let name=match name {Some(name)=>name,None=>active.current(&catalog)?};
-    let files=catalog.files(&name)?;
     let db=state.domains.as_ref().ok_or_else(unavailable)?;
-    super::resolve(&files, db, state.packages_root.as_deref(), files.read()?)
+    let files=catalog.files(&name)?;
+    let document=files.read_document()?;
+    super::resolve(&files, db, state.packages_root.as_deref(), document)
 }
 
 #[tauri::command]

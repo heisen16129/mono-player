@@ -17,7 +17,7 @@ pub(crate) enum ConfigField {
         #[serde(default,skip_serializing_if="std::ops::Not::not")] secret:bool,
         #[serde(rename="default")] default_value:String,
         #[serde(rename="maxLength",default="default_max_length")] max_length:usize,
-        #[serde(rename="enum",default,skip_serializing_if="Option::is_none")] choices:Option<Vec<String>>,
+        #[serde(default,skip_serializing_if="Option::is_none")] options:Option<Vec<ConfigOption>>,
     },
     Number {
         title:String,
@@ -43,3 +43,7 @@ pub(crate) enum ConfigRuntime {Browser,Node}
 pub(crate) struct RuntimeConfigKey {pub key:ConfigKey,pub runtime:ConfigRuntime}
 pub(crate) struct RuntimeConfigWrite {pub context:RuntimeConfigKey,pub claimed_revision:String,pub revision:u64,pub value:serde_json::Value}
 
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ConfigOption {pub id:String,pub name:String,pub available:bool}

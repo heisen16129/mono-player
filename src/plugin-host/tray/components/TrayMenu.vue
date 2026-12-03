@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, shallowRef } from 'vue';
-import { builtinPluginHost, bootstrapTray } from '../../../services/builtinPluginHost';
+import { builtinPluginHost, bootstrapTray } from '../../loader/builtinHost';
 import { createTraySession } from '../session';
 
 const session=createTraySession({...builtinPluginHost,bootstrapTray});

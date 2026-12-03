@@ -1,0 +1,37 @@
+export interface LyricsPageEnvironment {
+  fullscreen:boolean; nativeControls:boolean; isFullscreen():Promise<boolean>; setFullscreen(value:boolean):Promise<void>;
+  isMaximized():Promise<boolean>; maximize():Promise<void>; unmaximize():Promise<void>; settle():Promise<void>;
+}
+export function createLyricsPageActions(environment:LyricsPageEnvironment) {
+  let active=true,restoreMaximized=false;
+  let snapshot={isFullscreen:false,syncOpen:false,timeOffset:0};
+  let pending:Promise<void>=Promise.resolve();
+  const listeners=new Set<()=>void>();
+  function publish(patch:Partial<typeof snapshot>){if(!active)return;snapshot={...snapshot,...patch};for(const listener of listeners)listener();}
+  async function leaveFullscreen(){
+    if(!environment.fullscreen)return;
+    if(await environment.isFullscreen())await environment.setFullscreen(false);publish({isFullscreen:false});
+    if(restoreMaximized){await environment.maximize();restoreMaximized=false;}
+  }
+  function run(operation:()=>Promise<void>){
+    const request=pending.then(async()=>{if(!active)return;await operation();});pending=request.catch(()=>{});return request;
+  }
+  return {getSnapshot:()=>snapshot,
+    subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},
+    setSyncOpen(syncOpen:boolean){publish({syncOpen});},
+    setTimeOffset(timeOffset:number){publish({timeOffset});},
+    shiftTiming(delta:number){publish({timeOffset:Math.round((snapshot.timeOffset+delta)*10)/10});},
+    refreshFullscreen:()=>run(async()=>{if(environment.fullscreen)publish({isFullscreen:await environment.isFullscreen()});}),
+    closeFullscreen:()=>run(leaveFullscreen),
+    toggleFullscreen:()=>run(async()=>{
+      if(!environment.fullscreen)return;
+      if(await environment.isFullscreen()){await leaveFullscreen();return;}
+      if(environment.nativeControls){restoreMaximized=await environment.isMaximized();if(restoreMaximized){await environment.unmaximize();await environment.settle();}}
+      if(!active)return;
+      await environment.setFullscreen(true);publish({isFullscreen:true});
+    }),
+    async dispose(){active=false;listeners.clear();await pending;await leaveFullscreen();},
+  };
+}
+export type LyricsPageActions=ReturnType<typeof createLyricsPageActions>;
+declare module '@deepseek-ai/cordis/lib/types/context' {interface Context {'mono.lyrics-page-ui.actions':LyricsPageActions}}

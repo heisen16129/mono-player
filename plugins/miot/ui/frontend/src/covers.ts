@@ -1,32 +1,10 @@
 import { serviceOrigin, serviceToken } from './mono';
 import { computed, onMounted, onUnmounted, ref, watch, type ComputedRef, type Ref } from 'vue';
 import type { Song } from './types';
-import { get, hostPathPrefix } from './api';
 
 const MAX_CONCURRENT_COVERS = 3;
-const coverImages = new Map<number, Promise<string>>();
-
 export function loadSongCover(song: Song | null | undefined, width: number): Promise<string> {
-  const url = songCoverUrl(song, width);
-  if (!song || !/^\/?api\/v1\/songs\/\d+\/cover(?:\?|$)/.test(song.cover_url ?? '')) return Promise.resolve(url);
-  const id = song.id;
-  const cached = coverImages.get(id);
-  if (cached) return cached;
-  const pending = (async () => {
-    let offset = 0;
-    const parts: string[] = [];
-    for (;;) {
-      const part = await get<{ type: string; data: string; next: number | null } | null>(`/song-cover?id=${id}&offset=${offset}`);
-      if (!part) return '';
-      parts.push(part.data);
-      if (part.next === null) return `data:${part.type};base64,${parts.join('')}`;
-      offset = part.next;
-    }
-  })().catch(() => '');
-  coverImages.set(id, pending);
-  if (coverImages.size > 128) coverImages.delete(coverImages.keys().next().value!);
-  void pending.then(value => { if (!value && coverImages.get(id) === pending) coverImages.delete(id); });
-  return pending;
+  return Promise.resolve(songCoverUrl(song, width));
 }
 
 /**
@@ -93,9 +71,7 @@ export function songCoverUrl(song: Song | null | undefined, width: number): stri
     }
   } else {
     if (!url.startsWith('/')) url = `/${url}`;
-    // 反代 BASE_PATH 子路径部署下，绝对路径会绕过 BASE_PATH 直接打到域名根
-    // （songloft-org/songloft#407），补上从当前页面路径推出的 BASE_PATH 前缀。
-    url = `${hostPathPrefix()}${url}`;
+    url = new URL(url, serviceOrigin()).href;
   }
 
   url = appendQuery(url, 'w', String(Math.max(1, Math.round(width))));
@@ -185,11 +161,16 @@ export function useSongCover(getSong: () => Song | null | undefined, width: numb
   }
 
   const resolved = ref('');
-  watch(() => [getSong()?.id, getSong()?.cover_url], async (_value, _previous, cleanup) => {
+  watch([() => getSong()?.id, () => getSong()?.cover_url], async (_value, _previous, cleanup) => {
     let active = true;
     cleanup(() => { active = false; });
     resolved.value = '';
-    const image = await loadSongCover(getSong(), width);
+    let image = await loadSongCover(getSong(), width);
+    if (/^(?:https?:\/\/mono-image\.localhost\/|mono-image:\/\/localhost\/)cover-(?:thumbnails|originals)\//i.test(image)) {
+      const original = new URL(image);
+      original.searchParams.set('original', '1');
+      image = original.href;
+    }
     if (active) resolved.value = image;
   }, { immediate: true });
   const src = computed(() => {
@@ -279,10 +260,7 @@ export function useSongCover(getSong: () => Song | null | undefined, width: numb
 
   // 换歌时回到干净状态：URL 本来就变了，不需要 `_r`。
   watch(
-    () => {
-      const song = getSong();
-      return [song?.id, song?.cover_url];
-    },
+    [() => getSong()?.id, () => getSong()?.cover_url],
     () => {
       clearRetryTimer();
       clearWatchdog();

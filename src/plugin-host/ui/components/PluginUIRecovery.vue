@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef } from 'vue';
 import { useWindowDrag } from '../../../composables/useWindowDrag';
-import { restoreBuiltinConfiguration } from '../../../services/builtinPluginHost';
+import { restoreBuiltinConfiguration } from '../../loader/builtinHost';
 import { hostClient } from '../../../platform/host';
 const connection = shallowRef(hostClient.connectionStatus);
 const stopConnection = hostClient.onConnectionStatus?.(status => { connection.value = status; });

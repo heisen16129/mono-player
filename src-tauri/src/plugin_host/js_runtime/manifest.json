@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.js-runtime",
+  "name": "JavaScript 引擎",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [
+    {
+      "id": "engine",
+      "runtime": "rust",
+      "entry": "compiled.rs",
+      "required": true
+    }
+  ]
+}

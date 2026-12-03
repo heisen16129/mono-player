@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis';
-import type {} from '../../ui-plugin-manager/events';
-import { listHostPackages } from '../../../services/pluginHostPackages';
-import { listHostInstances } from '../../../services/pluginHostBackground';
+import type {} from '../../plugin-manager-ui/events';
+import { listHostPackages } from '../../../plugin-host/package-management/packages';
+import { listHostInstances } from '../../../plugin-host/runtime-management/background';
 import type { ExternalPageCatalogHost } from './catalog';
 export function externalPageCatalogHost(ctx: Context): ExternalPageCatalogHost {
   return {

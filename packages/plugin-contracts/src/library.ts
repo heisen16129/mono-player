@@ -25,8 +25,10 @@ export interface LibraryTrack {
   sourceProviderId?:string | null;
   sourceRaw?:unknown;
 }
-export type LibraryEventTopic = 'changed' | 'recentChanged' | 'favoritesChanged' | 'playlistsChanged';
+export type LibraryEventTopic = 'changed' | 'recentChanged';
+export interface FolderWatchSnapshot {roots:{path:string;watching:boolean;error:string|null}[];changed:string[]}
 export interface CoreLibrary {
+  watchFolders(enabled:boolean):Promise<FolderWatchSnapshot>;
   directories():Promise<string[]>;
   setDirectories(paths:string[]):Promise<LibraryDirectorySnapshot>;
   startScan(paths:string[]):Promise<{jobId:string}>;
@@ -38,15 +40,6 @@ export interface CoreLibrary {
   list():Promise<LibraryTrack[]>;
   latest():Promise<LibraryTrack[]>;
   recent():Promise<LibraryTrack[]>;
-  favorites():Promise<FavoriteList>;
-  playlists():Promise<LibraryPlaylist[]>;
-  addFavorite(track:LibraryTrack):Promise<FavoriteList>;
-  removeFavorite(id:number):Promise<FavoriteList>;
-  createPlaylist(name:string,tracks:LibraryTrack[],cover?:string | null):Promise<LibraryPlaylist[]>;
-  renamePlaylist(id:string,name:string):Promise<LibraryPlaylist[]>;
-  updatePlaylistCover(id:string,cover:string | null):Promise<LibraryPlaylist[]>;
-  deletePlaylist(id:string):Promise<LibraryPlaylist[]>;
-  editPlaylistTracks(id:string,tracks:LibraryTrack[],add:boolean):Promise<LibraryPlaylist[]>;
   search(query:string):Promise<LibrarySearchResult>;
   statistics(input:LibraryStatisticsInput):Promise<LibraryStatistics>;
 }

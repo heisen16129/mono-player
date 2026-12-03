@@ -4,7 +4,7 @@ import { useArtworkDominantColor } from '../../../composables/useArtworkDominant
 import { buildMonetDriftTrack } from './folia/monetBackgroundDrift';
 import { getMonetPicture, monetPictureKey } from './monetPicture';
 import type { MonetBackgroundTuning,Theme } from './folia/types';
-import type { LyricsBackgroundSettings } from '../../../types/music';
+import type { LyricsBackgroundSettings } from '../types/background';
 const props=defineProps<{source:string;coverUrl?:string|null;video?:boolean;solidColor?:string;tuning:MonetBackgroundTuning;theme:Theme;paused:boolean;reduced:boolean;crop?:Pick<LyricsBackgroundSettings,'positionX'|'positionY'|'scale'>}>();
 const emit=defineEmits<{error:[message:string]}>();
 const picture=ref(''),drift=ref<HTMLElement>();
@@ -18,12 +18,15 @@ const imageStyle = computed(() => {
  const x = Math.max(0, Math.min(100, (props.crop?.positionX ?? 50) + props.tuning.backgroundHalfPaneOffsetX));
  const y = props.crop?.positionY ?? 50;
  const position = `${x}% ${y}%`;
+ const fallback = !picture.value && !props.video && !props.solidColor;
+ const url = picture.value || (fallback ? props.source : '');
  return {
-  backgroundImage: picture.value ? `url('${picture.value}')` : 'none',
+  backgroundImage: url ? `url(${JSON.stringify(url)})` : 'none',
+  filter: fallback ? `blur(${props.tuning.backgroundBlurPx}px) saturate(${props.tuning.backgroundSaturation}) grayscale(${props.tuning.backgroundGrayscale})` : undefined,
   backgroundPosition: position,
   objectPosition: position,
   transformOrigin: position,
-  transform: props.crop ? `scale(${props.crop.scale})` : undefined,
+  transform: fallback ? `scale(${(props.crop?.scale ?? 1) * (1 + props.tuning.backgroundBlurPx / 500)})` : props.crop ? `scale(${props.crop.scale})` : undefined,
  };
 });
 const filteredMediaStyle = computed(() => ({
@@ -59,7 +62,8 @@ const pictureSource = () => props.video ? '' : props.source;
 const pictureKey = () => props.video ? '' : monetPictureKey(props.source, paintTuning.value, props.theme);
 watch([pictureSource, pictureKey], ([source, key], [previousSource], cleanup) => {
  if (!source) {
-  replacePicture();
+  // Artwork can briefly be empty while a track changes. Keep the last painted
+  // background until its replacement has been processed and decoded.
   emit('error', '');
   return;
  }

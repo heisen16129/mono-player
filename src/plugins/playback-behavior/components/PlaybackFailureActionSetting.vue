@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OnlinePlaybackFailureAction } from '../../../types/music';
+import type { OnlinePlaybackFailureAction } from '../../playback/types/settings';
 
 defineProps<{
   onlinePlaybackFailureAction: OnlinePlaybackFailureAction;

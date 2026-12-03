@@ -49,7 +49,6 @@ export interface TrackInfoService {
   updateCover(request: UpdateTrackCoverRequest): Promise<{ artwork: string | null }>;
   cropCover(request: CropCoverImageRequest): Promise<{ path: string }>;
   readCoverOriginal(path: string): Promise<string | null>;
-  revealFile(path: string): Promise<void>;
   readAudioInfo(request: ReadTrackAudioInfoRequest): Promise<TrackAudioInfo>;
   updateMetadata(request: UpdateTrackMetadataRequest): Promise<UpdateTrackMetadataResult>;
   refreshDuration(request: RefreshTrackDurationRequest): Promise<RefreshTrackDurationResult>;

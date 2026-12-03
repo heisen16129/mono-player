@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { PackageSlotContribution } from '../../../packages/plugin-contracts/src/ui-slots';
-import type { HostPackage } from '../../services/pluginHostPackages';
+import type { HostPackage } from '../../plugin-host/package-management/packages';
 import type { PluginConfigValue } from '../../types/plugin';
-import { useLyricsRendererSettings } from '../../composables/useLyricsRendererSettings';
+import { useLyricsRendererSettings } from '../lyrics-renderers/useSettings';
 
 const props = defineProps<{ rendererId?: string; spec: PackageSlotContribution; item: HostPackage }>();
 const { activeRenderer, activeRendererConfig, saveLyricsRendererConfig } = useLyricsRendererSettings();
@@ -51,5 +51,5 @@ async function save(key: string, value: PluginConfigValue) {
 </template>
 
 <style scoped>
-@import '../settings-lyrics/components/lyricsSharedSettings.css';
+@import '../settings-lyrics-ui/components/lyricsSharedSettings.css';
 </style>

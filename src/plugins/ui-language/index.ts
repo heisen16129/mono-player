@@ -1,3 +1,5 @@
+import { bindRuntimeEvents } from '../plugin-manager-ui/runtimeEvents';
+import { registerPackageLanguages } from './packages';
 import type {} from '../../../packages/plugin-contracts/src/ui-language-remote';
 import pluginMessages from './plugin-messages-en.json';
 import { translations, translationLocale, type LanguagePack } from './translations';
@@ -8,7 +10,7 @@ import type {} from '../ui-slots';
 import type { RemoteContext } from '../remote-client/service';
 import { withPluginContext } from '../remote-client/vue';
 import { usePlayerStore } from '../../stores/player';
-import { resolveLocale } from '../../i18n';
+import { resolveLocale } from './i18n';
 import LanguageSetting from './LanguageSetting.vue';
 import { createUiLanguage,type UiLanguageController,type LanguagePreferences } from './model';
 import { refreshSystemLanguage } from './locale';
@@ -26,7 +28,7 @@ if (import.meta.hot) {
 }
 
 export const name='mono.ui-language';
-export const inject=['mono.slots','mono.remote-client'];
+export const inject=['mono.slots','mono.remote-client','mono.gateway'];
 export async function apply(ctx:Context){
   const remote=await (ctx as RemoteContext).remote.$mount({namespace:'mono.settings',methods:['read','update'],events:['changed']});
   const channel=await (ctx as RemoteContext).remote.$mount({namespace:'mono.ui-language-service',methods:['publish'],events:[]});
@@ -37,6 +39,8 @@ export async function apply(ctx:Context){
   ctx.effect(()=>()=>{active=false;language.dispose();});
   ctx.provide(name,language);
   new I18nService(ctx);
+  ctx.effect(() => registerPackageLanguages(ctx));
+  bindRuntimeEvents(ctx);
   ctx.effect(() => {
     const register = () => translations.register({locale:'en-US',name:'English',messages:currentPluginMessages});
     let release = register();

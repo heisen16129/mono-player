@@ -1,0 +1,151 @@
+<script setup lang="ts">
+import { useNotifications } from '../notifications/composables/useNotifications';
+import { usePluginContext } from '../remote-client/vue';
+import type {} from '../navigation';
+import { computed, onMounted, onScopeDispose, watch } from 'vue';
+import { useOnlineSearch } from './composables/useOnlineSearch';
+import { useSearchHistory } from './online-search/composables/useSearchHistory';
+import { resolveLocale } from '../ui-language/i18n';
+import { usePlayerStore } from '../../stores/player';
+import type { OnlineSearchSnapshot } from './types/onlineSearch';
+import type { DiscoverMusicPageEmits, DiscoverMusicPageProps, PluginSearchViewProps } from './types/discoverMusicPage';
+import { getErrorMessage } from '../../utils/error';
+import DiscoverMusicView from './DiscoverMusicView.vue';
+import PluginSearchView from './components/PluginSearchView.vue';
+
+const props = defineProps<DiscoverMusicPageProps>();
+
+const emit = defineEmits<DiscoverMusicPageEmits>();
+let active = true;
+onScopeDispose(() => { active = false; });
+
+const player = usePlayerStore();
+const { notify } = useNotifications();
+const ctx = usePluginContext();
+const searchHistoryLimitRef = computed(() => Math.max(1, Math.round(player.settings.searchHistoryLimit)));
+const {
+  clearSearchHistory,
+  loadSearchHistory,
+  removeSearchHistory,
+  saveSearchHistory,
+  searchHistory,
+} = useSearchHistory(searchHistoryLimitRef);
+const {
+  activeOnlineProviderId,
+  closeOnlineSearchState,
+  isOnlineLoadingMore,
+  isOnlineSearching,
+  isOnlineSearchOpen,
+  loadMoreOnlineMusic,
+  onlineLoadMoreError,
+  onlineSearchError,
+  onlineSearchHasMore,
+  onlineSearchProviders,
+  onlineSearchQuery,
+  onlineSearchResults,
+  runOnlineSearch,
+  selectOnlineProvider,
+} = useOnlineSearch({
+  loadMoreErrorFallback: () => (resolveLocale(player.settings.locale) === 'en-US' ? 'Failed to load more results.' : '加载更多失败'),
+  normalizeErrorMessage: normalizeOnlineErrorMessage,
+  onError: notify,
+  searchErrorFallback: () => (resolveLocale(player.settings.locale) === 'en-US' ? 'Plugin search failed.' : '插件搜索失败'),
+});
+
+watch(
+  [activeOnlineProviderId, isOnlineSearchOpen, onlineSearchQuery, onlineSearchResults],
+  () => emit('searchUpdated', createSearchSnapshot()),
+  { deep: true },
+);
+
+onMounted(async () => {
+  try { await loadSearchHistory(); }
+  catch (error) { if (active) throw error; return; }
+  if (active) emit('searchReady', createSearchSnapshot());
+});
+
+function normalizeOnlineErrorMessage(error: unknown, fallback: string) {
+  const message = getErrorMessage(error, fallback);
+  if (
+    message === 'Plugin for selected track is not installed.'
+    || message === '插件未安装或已停用，无法播放当前在线歌曲。'
+  ) {
+    return resolveLocale(player.settings.locale) === 'en-US'
+      ? 'The plugin for this track is not installed or enabled. Open Plugin Manager and enable it before playing.'
+      : '插件未安装或已停用，请到插件管理安装/启用后再播放。';
+  }
+  return message || fallback;
+}
+
+
+function createSearchSnapshot(): OnlineSearchSnapshot {
+  return {
+    activeProviderId: activeOnlineProviderId.value,
+    isOpen: isOnlineSearchOpen.value,
+    query: onlineSearchQuery.value,
+    results: onlineSearchResults.value,
+  };
+}
+
+async function searchOnlineMusic(keyword: string, providerId?: string | null) {
+  const query = keyword.trim();
+  if (!query) return;
+
+  emit('searchStarted');
+  try { await saveSearchHistory(query); }
+  catch (error) { if (active) throw error; return; }
+  if (active) await runOnlineSearch(query, providerId);
+}
+
+async function retrySearch() {
+  await searchOnlineMusic(onlineSearchQuery.value);
+}
+
+function clearSearch() {
+  closeOnlineSearchState();
+  emit('searchUpdated', createSearchSnapshot());
+  ctx.get('mono.discover-ui.search')?.reset();
+  ctx.get('mono.navigation')?.openLibraryView();
+}
+
+const pluginSearchViewProps = computed<PluginSearchViewProps>(() => ({
+  activeProviderId: activeOnlineProviderId.value,
+  activePlaybackTrack: props.activePlaybackTrack,
+  activeTrackKey: props.activeTrackKey,
+  error: player.error ?? props.searchError ?? onlineSearchError.value,
+  favoriteTrackIds: props.favoriteTrackIds,
+  hasMore: onlineSearchHasMore.value,
+  isPlaying: props.isPlaying,
+  loadMoreError: onlineLoadMoreError.value,
+  loading: isOnlineSearching.value,
+  loadingMore: isOnlineLoadingMore.value,
+  providers: onlineSearchProviders.value,
+  query: onlineSearchQuery.value,
+  resolvingTrackKey: props.resolvingTrackKey,
+  results: onlineSearchResults.value,
+  searchHistory: searchHistory.value,
+}));
+</script>
+
+<template>
+  <PluginSearchView
+    v-if="isOnlineSearchOpen"
+    v-bind="pluginSearchViewProps"
+    @back-local="clearSearch"
+    @clear-search-history="clearSearchHistory"
+    @load-more="loadMoreOnlineMusic(false)"
+    @retry="retrySearch"
+    @retry-load-more="loadMoreOnlineMusic(true)"
+    @search="searchOnlineMusic"
+    @remove-search-history="removeSearchHistory"
+    @select-provider="selectOnlineProvider"
+  />
+  <DiscoverMusicView
+    v-else
+    v-model="onlineSearchQuery"
+    :search-history="searchHistory"
+    @remove-search-history="removeSearchHistory"
+    @search="searchOnlineMusic"
+  />
+</template>
+

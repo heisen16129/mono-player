@@ -1,5 +1,5 @@
 import { defineComponent, h, inject, onScopeDispose, provide, shallowRef, watch, type Component, type InjectionKey } from 'vue';
-import type { BackgroundMedia, BackgroundProfile, BackgroundResource, BackgroundSlot } from '../services/backgroundMedia';
+import type { BackgroundMedia, BackgroundProfile, BackgroundResource, BackgroundSlot } from '../platform/backgroundMedia';
 
 const MEDIA: InjectionKey<BackgroundMedia> = Symbol('mono.background-media.consumer');
 export function withBackgroundMedia(component: Component, media: BackgroundMedia) {

@@ -1,0 +1,20 @@
+{
+  "namespace": "mono.playback-bar",
+  "defaults": {
+    "lyricsDockMode": "hover-tools"
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "lyricsDockMode": {
+        "type": "string",
+        "enum": [
+          "always",
+          "hover-tools",
+          "hidden"
+        ]
+      }
+    }
+  }
+}

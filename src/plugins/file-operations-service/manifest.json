@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call",
+    "files.directory.open"
+  ],
+  "id": "mono.file-operations-service",
+  "name": "鏂囦欢鎿嶄綔",
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.file-operations-service",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.file-operations-access",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.timer",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.track-context-menu",
+          "version": "^1.0.0",
+          "optional": true
+        }
+      ]
+    }
+  ]
+}

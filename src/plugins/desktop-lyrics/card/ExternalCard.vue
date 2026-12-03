@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
+import { onMounted, onScopeDispose, ref, shallowRef } from 'vue';
 import { usePluginContext } from '../../remote-client/vue';
 const ctx = usePluginContext();
 import type { Track, LyricLine } from '../../../types/music';
@@ -13,28 +13,7 @@ const emit = defineEmits<{ action: [action: Exclude<DesktopCardAction, 'drag'>];
 const frame = ref<HTMLIFrameElement>();
 const activation = shallowRef<PageActivation>();
 const error = ref('');
-const artwork = ref<string | null>(null);
-const resource = useArtworkResource(() => props.track?.associatedArtwork || props.track?.artwork, () => props.track?.coverVersion, () => props.track?.id, () => props.canReadArtwork);
-watch(resource.url, (url, _, cleanup) => {
-  artwork.value = null;
-  if (!url) return;
-  const controller = new AbortController();
-  cleanup(() => controller.abort());
-  void fetch(url, { signal: controller.signal }).then(async response => {
-    if (!response.ok) throw new Error('Artwork unavailable');
-    const blob = await response.blob();
-    if (!blob.type.startsWith('image/') || blob.size > 4 * 1024 * 1024) return;
-    const bitmap = await createImageBitmap(blob);
-    let result = '';
-    try {
-      const canvas = document.createElement('canvas');canvas.width=128;canvas.height=128;
-      const context = canvas.getContext('2d');if (!context) return;
-      context.drawImage(bitmap,0,0,128,128);result=canvas.toDataURL('image/jpeg',0.65);
-    } finally { bitmap.close(); }
-    if (result.length > 24 * 1024) return;
-    if (!controller.signal.aborted) artwork.value = result;
-  }).catch(() => {});
-}, { immediate: true });
+const resource = useArtworkResource(() => props.track?.artwork, undefined, () => props.track?.id, () => props.canReadArtwork);
 const session = props.createSession(props.pluginId);
 let disconnect: (() => void) | undefined;
 let closed = false;
@@ -42,7 +21,7 @@ async function close() { if (closed) return; closed = true; disconnect?.(); acti
 async function fail() { if (closed) return; error.value = '卡片加载失败，已回退悬浮歌词。'; await close().catch(() => {}); emit('failed'); }
 function snapshot(): DesktopCardSnapshot {
   const track = props.track;
-  return { styleId: props.styleId, track: track ? { id: track.id, title: track.title, artist: track.artist, album: track.album, duration: track.duration, artwork: props.canReadArtwork ? artwork.value : null } : null,
+  return { styleId: props.styleId, track: track ? { id: track.id, title: track.title, artist: track.artist, album: track.album, duration: track.duration, artwork: props.canReadArtwork ? resource.url.value || null : null } : null,
     lines: props.lines.map(line => ({ time: line.time, text: line.text })), currentTime: props.currentTime, isPlaying: props.isPlaying, locked: props.locked };
 }
 async function loaded() {

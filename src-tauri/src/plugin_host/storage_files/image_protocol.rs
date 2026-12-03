@@ -11,7 +11,8 @@ fn route(path:&str)->Route{
     }
 }
 pub(crate) fn response(app:&tauri::AppHandle,label:&str,request:Request<Vec<u8>>)->Response<Vec<u8>>{
-    response_for_carrier(app,label=="main",request)
+    let allowed=label=="main" || route(request.uri().path())==Route::Cover;
+    response_for_carrier(app,allowed,request)
 }
 pub(crate) fn response_for_carrier(app:&tauri::AppHandle,allowed:bool,request:Request<Vec<u8>>)->Response<Vec<u8>> {
     match route(request.uri().path()){

@@ -12,7 +12,7 @@ const props = defineProps<{
   playing?: boolean;
 }>();
 
-const { element, visible } = useElementVisibility();
+const { element, visible } = useElementVisibility('320px 0px');
 function bindElement(node: unknown) { element.value = node as HTMLElement | undefined; }
 const { coverUrl, handleImageError } = useTrackCoverThumbUrl(toRef(props, 'track'), () => visible.value);
 </script>

@@ -1,0 +1,6 @@
+.mono-window.lyrics-open .lyrics-view {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  width: 100%;
+}

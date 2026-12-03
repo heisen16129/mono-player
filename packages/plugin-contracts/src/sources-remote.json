@@ -6,7 +6,13 @@
       "input": {
         "type": "object",
         "properties": {
-          "sourceRaw": { "type": ["object", "null"], "additionalProperties": true },
+          "sourceRaw": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
           "sourceId": {
             "type": "string",
             "minLength": 1,
@@ -32,7 +38,13 @@
       "input": {
         "type": "object",
         "properties": {
-          "sourceRaw": { "type": ["object", "null"], "additionalProperties": true },
+          "sourceRaw": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
           "sourceId": {
             "type": "string",
             "minLength": 1,
@@ -51,7 +63,10 @@
         "additionalProperties": false
       },
       "output": {
-        "type": ["object", "null"]
+        "type": [
+          "object",
+          "null"
+        ]
       }
     },
     "listSources": {
@@ -110,13 +125,6 @@
             "minLength": 1,
             "maxLength": 4096
           },
-          "detail": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "additionalProperties": true
-          },
           "sourceRaw": {
             "type": [
               "object",
@@ -132,7 +140,10 @@
         "additionalProperties": false
       },
       "output": {
-        "type": ["object", "null"]
+        "type": [
+          "object",
+          "null"
+        ]
       }
     },
     "search": {
@@ -185,7 +196,13 @@
       "input": {
         "type": "object",
         "properties": {
-          "sourceRaw": { "type": ["object", "null"], "additionalProperties": true },
+          "sourceRaw": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
           "sourceId": {
             "type": "string",
             "minLength": 1,
@@ -200,13 +217,6 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 256
-          },
-          "detail": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "additionalProperties": true
           }
         },
         "required": [
@@ -358,6 +368,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4096
+          },
+          "usePlaybackSource": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -374,39 +387,39 @@
     "tools": [
       {
         "name": "mono.music-source-service__listSources",
-        "title": "查看音乐与歌词来源",
+        "title": "\u67e5\u770b\u97f3\u4e50\u4e0e\u6b4c\u8bcd\u6765\u6e90",
         "method": "listSources",
-        "description": "读取已启用的音源或歌词源。"
+        "description": "\u8bfb\u53d6\u5df2\u542f\u7528\u7684\u97f3\u6e90\u6216\u6b4c\u8bcd\u6e90\u3002"
       },
       {
         "name": "mono.music-source-service__search",
-        "title": "搜索在线歌曲",
+        "title": "\u641c\u7d22\u5728\u7ebf\u6b4c\u66f2",
         "method": "search",
-        "description": "发起音源或歌词源搜索。"
+        "description": "\u53d1\u8d77\u97f3\u6e90\u6216\u6b4c\u8bcd\u6e90\u641c\u7d22\u3002"
       },
       {
         "name": "mono.music-source-service__resolveLyrics",
-        "title": "获取在线歌词",
+        "title": "\u83b7\u53d6\u5728\u7ebf\u6b4c\u8bcd",
         "method": "resolveLyrics",
-        "description": "读取来源歌词。"
+        "description": "\u8bfb\u53d6\u6765\u6e90\u6b4c\u8bcd\u3002"
       },
       {
         "name": "mono.music-source-service__resolveCover",
-        "title": "获取在线封面",
+        "title": "\u83b7\u53d6\u5728\u7ebf\u5c01\u9762",
         "method": "resolveCover",
-        "description": "读取来源封面。"
+        "description": "\u8bfb\u53d6\u6765\u6e90\u5c01\u9762\u3002"
       },
       {
         "name": "mono.music-source-service__qualities",
-        "title": "查看可用音质",
+        "title": "\u67e5\u770b\u53ef\u7528\u97f3\u8d28",
         "method": "qualities",
-        "description": "读取音源歌曲可用音质。"
+        "description": "\u8bfb\u53d6\u97f3\u6e90\u6b4c\u66f2\u53ef\u7528\u97f3\u8d28\u3002"
       },
       {
         "name": "mono.music-source-service__downloadMusic",
-        "title": "下载在线音乐",
+        "title": "\u4e0b\u8f7d\u5728\u7ebf\u97f3\u4e50",
         "method": "downloadMusic",
-        "description": "按音源歌曲或 HTTP/HTTPS 地址创建下载任务。"
+        "description": "\u6309\u97f3\u6e90\u6b4c\u66f2\u6216 HTTP/HTTPS \u5730\u5740\u521b\u5efa\u4e0b\u8f7d\u4efb\u52a1\u3002"
       }
     ],
     "resources": []

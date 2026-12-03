@@ -1,30 +1,24 @@
 <script setup lang="ts">
+import { useRendererInteractions } from './useInteractions';
 import { ref } from 'vue';
-import type { LyricsRendererContext } from '../../types/lyricsRenderer';
-import type { PlayerDockController } from '../../types/playerDockController';
+import type { LyricsRendererContext } from './types/lyricsRenderer';
 import LyricsStage from './components/LyricsStage.vue';
 import LyricsHeaderBar from './components/LyricsHeaderBar.vue';
 import LyricsRendererSurface from './components/LyricsRendererSurface.vue';
 
 const props = defineProps<{
   context: LyricsRendererContext;
-  playerDockController?: PlayerDockController | null;
 }>();
 
 const stageRef = ref<{ lyricsAnchorOffset?: () => number | null } | null>(null);
 
-function lyricsAnchorOffset() {
-  return stageRef.value?.lyricsAnchorOffset?.() ?? null;
-}
-
-defineExpose({ lyricsAnchorOffset });
+const interaction=useRendererInteractions(()=>props.context,stageRef);
 </script>
 
 <template>
   <LyricsRendererSurface
     :context="props.context"
     :class="{'mono-static-lyrics':props.context.config.animation===false,'mono-custom-weight':props.context.appearance?.fontWeight!=null}"
-    :player-dock-controller="props.playerDockController"
     :window-background-opacity="props.context.background.windowOpacity"
   >
     <template #header>
@@ -34,29 +28,29 @@ defineExpose({ lyricsAnchorOffset });
     </template>
     <LyricsStage
       ref="stageRef"
-      :active-lyric-index="props.context.activeLyricIndex"
-      :cover-url="props.context.coverUrl ?? ''"
+      :active-lyric-index="interaction.activeLyricIndex.value"
+      :cover-url="interaction.coverUrl.value"
       :empty-message="props.context.emptyMessage"
       :is-empty="!props.context.lines.length"
       :is-player-dock-hidden="props.context.isPlayerDockHidden"
       :is-lyric-sync-open="props.context.isLyricSyncOpen"
       :is-lyrics-pending="props.context.isLoading && !props.context.lines.length"
-      :is-scrolling="props.context.isScrolling"
+      :is-scrolling="interaction.isLyricsListScrolling.value"
       :label="props.context.label"
       :lines="props.context.lines"
       :loading-text="props.context.loadingText"
-      :lyric-word-progress="props.context.lyricWordProgress"
-      :scroll-thumb-top="props.context.scrollThumbTop"
-      :set-lyrics-panel-ref="props.context.setLyricsPanelRef"
-      @begin-browse="props.context.beginBrowse"
-      @cover-error="props.context.coverError"
-      @hide-scrollbar="props.context.hideScrollbar"
-      @open-search="props.context.openSearch"
-      @restore-realtime="props.context.restoreRealtime"
-      @scroll="props.context.syncScroll"
-      @seek="props.context.seek"
-      @shift-timing="props.context.shiftTiming"
-      @wheel="props.context.handleWheel"
+      :lyric-word-progress="interaction.lyricWordProgress"
+      :scroll-thumb-top="interaction.scrollThumbTop.value"
+      :set-lyrics-panel-ref="interaction.setLyricsPanelRef"
+      @begin-browse="interaction.beginLyricBrowse"
+      @cover-error="interaction.handleCoverError"
+      @hide-scrollbar="interaction.hideLyricsScrollbar"
+      @open-search="interaction.openSearch"
+      @restore-realtime="interaction.restoreRealtimeLyrics"
+      @scroll="interaction.syncScrollThumb"
+      @seek="interaction.seekToLyric"
+      @shift-timing="interaction.shiftTiming"
+      @wheel="interaction.handleLyricsWheel"
     />
   </LyricsRendererSurface>
 </template>

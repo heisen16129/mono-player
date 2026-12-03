@@ -1,20 +1,26 @@
 ﻿<script setup lang="ts">
+import { provideTrackLinks } from '../composables/useTrackLinks';
+provideTrackLinks();
 import { useTrackTableActiveRow } from '../composables/useTrackTableActiveRow';
 import { useTrackTableInteractions } from '../composables/useTrackTableInteractions';
 import { useTrackTableLabels } from '../composables/useTrackTableLabels';
-import { useTrackTablePaging } from '../composables/useTrackTablePaging';
+import { useTrackTableVirtualScroll } from '../composables/useTrackTableVirtualScroll';
+import { useTrackTableActions } from '../composables/useTrackTableActions';
+import { computed } from 'vue';
 import { useTrackTableRowBindings } from '../composables/useTrackTableRowBindings';
 import { useTrackTableRowState } from '../composables/useTrackTableRowState';
 import { useTrackTableStyle } from '../composables/useTrackTableStyle';
 import { useScrollingState } from '../../../composables/useScrollingState';
 import { usePlayerStore } from '../../../stores/player';
 import type {
-  TrackTableEmits,
   TrackTableProps,
   TrackTableSlots,
 } from '../types/trackTable';
+import { SlotOutlet } from '../../ui-slots/renderer';
 import TrackTableHeader from './TrackTableHeader.vue';
 import TrackTableRow from './TrackTableRow.vue';
+
+defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(defineProps<TrackTableProps>(), {
   showFavoriteAction: true,
@@ -22,7 +28,6 @@ const props = withDefaults(defineProps<TrackTableProps>(), {
 
 defineSlots<TrackTableSlots>();
 
-const emit = defineEmits<TrackTableEmits>();
 
 const player = usePlayerStore();
 const { isScrolling, showScrolling } = useScrollingState();
@@ -44,38 +49,28 @@ const {
 } = useTrackTableLabels({
   locale: () => player.settings.locale,
 });
+const rowHeight = computed(() => props.wide || player.settings.showTrackCovers ? 44 : 40);
 const {
-  loadNextPage,
-  scrollToTrack,
-  setTrackRowRef,
-  visibleTracks,
-} = useTrackTablePaging({
-  disableInternalPaging: () => props.disableInternalPaging,
+  setRowsElement, scrollToTrack, visibleTracks, startIndex, paddingTop, paddingBottom,
+} = useTrackTableVirtualScroll({
+  rowHeight,
   tracks: () => props.tracks,
 });
+const { playTrack, playAll, locateCurrentTrack, getActionState } = useTrackTableActions(() => props.tracks, scrollToTrack);
 const {
-  canDownloadTrack,
-  getDownloadActionLabel,
-  isDownloadedTrack,
   isFavoriteTrack,
-  isPendingDownloadTrack,
 } = useTrackTableRowState({
-  downloadedTrackKeys: () => props.downloadedTrackKeys,
   favoriteTrackIds: () => props.favoriteTrackIds,
   isFavoriteTrack: () => props.isFavoriteTrack ?? player.isFavorite,
-  pendingDownloadTrackKeys: () => props.pendingDownloadTrackKeys,
 });
 const {
   handleTrackClick,
   handleTrackContextMenu,
-  openTrackArtist,
+  menuRequest,
 } = useTrackTableInteractions({
   enableContextMenu: () => props.enableContextMenu,
-  getLocale: () => player.settings.locale,
-  onOpenArtist: (artistName) => emit('openArtist', artistName),
-  onOpenTrackMenu: (track, x, y) => emit('openTrackMenu', track, x, y),
-  onPlayTrack: (track) => emit('playTrack', track),
-  onSelectTrack: (track) => emit('selectTrack', track),
+  playTrack,
+  menuContext:()=>props.menuContext??'tracks',
 });
 
 const {
@@ -85,19 +80,12 @@ const {
 } = useTrackTableRowBindings({
   albumLabel,
   artistLabel,
-  canDownloadTrack,
-  emit,
-  getDownloadActionLabel,
   handleTrackClick,
   handleTrackContextMenu,
   isActiveRow,
-  isDownloadedTrack,
   isFavoriteTrack,
-  isPendingDownloadTrack,
   localMusicLabel,
-  openTrackArtist,
   props,
-  setTrackRowRef,
   showTrackCovers: () => player.settings.showTrackCovers,
   showTrackNumbers: () => player.settings.showTrackNumbers,
   titleLabel,
@@ -106,14 +94,17 @@ const {
 });
 
 defineExpose({
-  loadNextPage,
-  scrollToTrack,
+  getActionState,
+  playAll,
+  locateCurrentTrack,
 });
 
 </script>
 
 <template>
+  <SlotOutlet v-if="menuRequest" name="track-table.context-menu" :slot-props="{request:menuRequest}" />
   <section
+    v-bind="$attrs"
     class="track-table"
     :class="{
       'track-table-wide': wide,
@@ -127,7 +118,7 @@ defineExpose({
       'is-scrolling': scrollable && isScrolling,
       [`track-table-highlight-${highlightClass}`]: Boolean(highlightClass),
     }"
-    :style="trackTableStyle"
+    :style="{ ...trackTableStyle, '--track-row-height': `${rowHeight}px` }"
     :aria-label="label"
     @scroll="scrollable && showScrolling()"
   >
@@ -139,15 +130,17 @@ defineExpose({
       </template>
     </TrackTableHeader>
 
-    <TrackTableRow
-      v-for="(track, index) in visibleTracks"
-      :key="track.id"
-      v-bind="{ ...getTrackTableRowProps(track, index), ...trackTableRowListeners }"
-    >
-      <template #extraCells="{ track: slotTrack, index: slotIndex }">
-        <slot name="extraCells" :track="slotTrack" :index="slotIndex"></slot>
-      </template>
-    </TrackTableRow>
+    <div :ref="setRowsElement" class="track-rows" :style="{ paddingTop: `${paddingTop}px`, paddingBottom: `${paddingBottom}px` }">
+      <TrackTableRow
+        v-for="(track, index) in visibleTracks"
+        :key="track.id"
+        v-bind="{ ...getTrackTableRowProps(track, startIndex + index), ...trackTableRowListeners }"
+      >
+        <template #extraCells="{ track: slotTrack, index: slotIndex }">
+          <slot name="extraCells" :track="slotTrack" :index="slotIndex"></slot>
+        </template>
+      </TrackTableRow>
+    </div>
   </section>
 </template>
 
@@ -159,8 +152,22 @@ defineExpose({
 }
 
 .track-table-scrollable {
+  flex: 1 1 0;
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.track-rows {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  overflow-anchor: none;
+}
+
+.track-rows :deep(.track-row) {
+  height: var(--track-row-height);
 }
 
 .track-table-wide {

@@ -209,8 +209,88 @@ async function optionalCoverUrl(fetcher, trackId2, call = {}) {
   }
 }
 
+// plugins/gdstudio-standard/manifest.json
+var manifest_default = {
+  schemaVersion: 1,
+  apiVersion: 2,
+  id: "org.mono.gdstudio",
+  name: "GD\u97F3\u4E50\u53F0",
+  version: "2.3.2",
+  minHostVersion: "0.1.0",
+  dataVersion: 1,
+  permissions: [
+    "runtime.host-js.execute",
+    "config.read"
+  ],
+  configSchema: {
+    fields: {
+      defaultQuality: {
+        type: "string",
+        title: "\u9ED8\u8BA4\u97F3\u8D28",
+        default: "320",
+        maxLength: 3,
+        options: [
+          {
+            id: "128",
+            name: "\u6807\u51C6\u97F3\u8D28",
+            available: true
+          },
+          {
+            id: "192",
+            name: "\u8F83\u9AD8\u97F3\u8D28",
+            available: true
+          },
+          {
+            id: "320",
+            name: "\u9AD8\u97F3\u8D28",
+            available: true
+          },
+          {
+            id: "740",
+            name: "\u65E0\u635F\u97F3\u8D28",
+            available: false
+          },
+          {
+            id: "999",
+            name: "\u6700\u9AD8\u97F3\u8D28",
+            available: false
+          }
+        ]
+      }
+    }
+  },
+  modules: [
+    {
+      id: "service",
+      runtime: "host-js",
+      entry: "entry.mjs",
+      required: true,
+      provides: [
+        {
+          serviceId: "org.mono.gdstudio.music",
+          version: "3.0.0"
+        },
+        {
+          serviceId: "org.mono.gdstudio.lyrics",
+          version: "1.0.0"
+        },
+        {
+          serviceId: "org.mono.gdstudio.covers",
+          version: "1.0.0"
+        }
+      ],
+      sourceContracts: {
+        "org.mono.gdstudio.music": "music",
+        "org.mono.gdstudio.lyrics": "lyrics-companion",
+        "org.mono.gdstudio.covers": "covers"
+      }
+    }
+  ]
+};
+
 // plugins/gdstudio-standard/adapter.mjs
-var qualities = [["128", "\u6807\u51C6\u97F3\u8D28"], ["192", "\u8F83\u9AD8\u97F3\u8D28"], ["320", "\u9AD8\u97F3\u8D28"], ["740", "\u65E0\u635F\u97F3\u8D28"], ["999", "\u6700\u9AD8\u97F3\u8D28"]];
+var qualities = manifest_default.configSchema.fields.defaultQuality.options;
+var availableQuality = (id) => qualities.some((option) => option.id === id && option.available);
 function text(value) {
   if (typeof value !== "string" || /[\u0000-\u001f]/u.test(value)) throw failure();
   return value;
@@ -240,16 +320,16 @@ function createProvider({ fetcher = globalThis.fetch, getConfig = async () => ({
       async qualities({ trackId: trackId2 }) {
         trackIdentity(trackId2);
         const configured = (await getConfig()).defaultQuality ?? "320";
-        if (!qualities.some(([id]) => id === configured)) throw failure();
-        return { options: qualities.map(([id, name]) => ({ id, name, available: true })), defaultQuality: configured };
+        if (!qualities.some((option) => option.id === configured && option.available)) throw failure();
+        return { options: qualities.map((option) => ({ ...option })), defaultQuality: configured };
       },
-      async resolve({ trackId: trackId2, qualityId, detail }, call = {}) {
+      async resolve({ trackId: trackId2, qualityId, sourceRaw }, call = {}) {
         const identity = trackIdentity(trackId2);
-        if (!qualities.some(([id]) => id === qualityId)) throw failure("INVALID_ARGUMENT");
+        if (!availableQuality(qualityId)) throw failure("INVALID_ARGUMENT");
         const payload = resolvedItem(await api(fetcher, { types: "url", source: identity.source, id: identity.url, br: qualityId }, call.signal));
         const actual = payload.actualQuality ?? payload.quality ?? payload.level ?? payload.br;
         if (String(actual) !== qualityId) throw failure();
-        return { artwork: typeof detail?.artwork === "string" ? mediaUrl(detail.artwork) : await optionalCoverUrl(fetcher, trackId2, call), url: mediaUrl(payload.url), quality: { actualQuality: String(actual), options: qualities.map(([id, name]) => ({ id, name, available: true })) } };
+        return { artwork: typeof sourceRaw?.artwork === "string" ? mediaUrl(sourceRaw.artwork) : await optionalCoverUrl(fetcher, trackId2, call), url: mediaUrl(payload.url), quality: { actualQuality: String(actual), options: qualities.map((option) => ({ ...option })) } };
       }
     },
     lyrics: {
@@ -315,7 +395,7 @@ async function fetchWithHeaders(url, options = {}) {
 var provider = createProvider({ fetcher: fetchWithHeaders });
 var search = (params) => provider.music.search(params);
 var qualities2 = ({ hostConfig = {}, track }) => createProvider({ fetcher: fetchWithHeaders, getConfig: async () => hostConfig }).music.qualities({ trackId: track.id });
-var resolveMusic = ({ track, qualityId }) => provider.music.resolve({ trackId: track.id, qualityId, detail: { ...track.detail, artwork: track.artwork ?? track.detail?.artwork } });
+var resolveMusic = ({ track, qualityId }) => provider.music.resolve({ trackId: track.id, qualityId, sourceRaw: { ...track.sourceRaw, artwork: track.artwork ?? track.sourceRaw?.artwork } });
 var resolveLyrics = ({ track }) => provider.lyrics.resolve({ trackId: track.id });
 async function resolveCover({ track }) {
   const url = track.artwork ?? await optionalCoverUrl(fetchWithHeaders, track.id);

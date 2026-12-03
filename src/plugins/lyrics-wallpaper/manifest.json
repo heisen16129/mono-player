@@ -32,8 +32,32 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.desktop-access",
+          "serviceId": "mono.wallpaper-access",
           "version": "^1.0.0"
+        }
+      ],
+      "uiSlots": [
+        {
+          "id": "open-wallpaper",
+          "slot": "tray.menu.items",
+          "kind": "list",
+          "view": "label",
+          "label": "开启壁纸模式",
+          "order": 100
+        },
+        {
+          "id": "exit-wallpaper",
+          "slot": "tray.menu.items",
+          "kind": "list",
+          "view": "label",
+          "label": "退出壁纸模式",
+          "order": 100
+        }
+      ],
+      "provides": [
+        {
+          "serviceId": "mono.lyrics-wallpaper.state",
+          "version": "1.0.0"
         }
       ]
     }

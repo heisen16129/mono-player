@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { usePlayerStore } from '../../../stores/player';
-import type { PrimarySidebarEmits, PrimarySidebarProps, SidebarNavListeners, SidebarNavProps } from '../../../types/sidebar';
-import { useSlotOutlet } from '../../ui-renderer/renderer';
+import type { PrimarySidebarProps, SidebarNavProps } from '../types/sidebar';
+import { useSlotOutlet } from '../../ui-slots/renderer';
 const AccountBar = useSlotOutlet();
 import SidebarNav from './SidebarNav.vue';
 
@@ -10,7 +10,6 @@ const player = usePlayerStore();
 
 const props = defineProps<PrimarySidebarProps>();
 
-const emit = defineEmits<PrimarySidebarEmits>();
 
 const sidebarNavProps = computed<SidebarNavProps>(() => ({
   activeCollection: props.activeCollection,
@@ -18,42 +17,24 @@ const sidebarNavProps = computed<SidebarNavProps>(() => ({
   activePlaylistId: props.activePlaylistId,
   activeView: props.activeView,
   collapsed: props.collapsed,
-  hasMusicSourcePlugin: props.hasMusicSourcePlugin,
   locale: player.settings.locale,
   playlists: props.playlists,
-  showDownloads: props.showDownloads,
 }));
-
-const sidebarNavListeners: SidebarNavListeners = {
-  onCreatePlaylist: () => emit('createPlaylist'),
-  onOpenArtists: () => emit('openArtists'),
-  onOpenDiscover: () => emit('openDiscover'),
-  onOpenDownloads: () => emit('openDownloads'),
-  onOpenFavorites: () => emit('openFavorites'),
-  onOpenLibrary: () => emit('openLibrary'),
-  onOpenPlaylist: (...args) => emit('openPlaylist', ...args),
-  onOpenPlaylistMenu: (...args) => emit('openPlaylistMenu', ...args),
-  onOpenPlugins: () => emit('openPlugins'),
-  onOpenRecentAdded: () => emit('openRecentAdded'),
-  onOpenRecentPlayed: () => emit('openRecentPlayed'),
-};
 
 </script>
 
 <template>
   <aside class="primary-sidebar" :class="{ collapsed }">
-    <AccountBar name="navigation.brand" :slot-props="{ collapsed, locale: player.settings.locale, onToggleCollapsed: () => emit('toggleCollapsed') }" />
+    <AccountBar name="navigation.brand" :slot-props="{ collapsed, locale: player.settings.locale }" />
 
     <SidebarNav
-      v-bind="{ ...sidebarNavProps, ...sidebarNavListeners }"
+      v-bind="sidebarNavProps"
     />
 
     <AccountBar
       name="navigation.account"
       :slot-props="{
         activeView, collapsed, locale: player.settings.locale,
-        onOpenSettings: () => emit('openSettings'),
-        onOpenTheme: () => emit('openTheme'),
       }"
     />
   </aside>

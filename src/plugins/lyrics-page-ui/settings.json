@@ -1,0 +1,33 @@
+{
+  "namespace": "mono.lyrics-page-ui",
+  "defaults": {
+    "lyricFontSize": 17,
+    "useThemeLyricColor": true,
+    "lyricFontColor": "#e31a1a",
+    "lyricHighlightColor": "",
+    "lyricGlowColor": ""
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "lyricFontSize": {
+        "type": "integer",
+        "minimum": 14,
+        "maximum": 34
+      },
+      "useThemeLyricColor": {
+        "type": "boolean"
+      },
+      "lyricFontColor": {
+        "type": "string"
+      },
+      "lyricHighlightColor": {
+        "type": "string"
+      },
+      "lyricGlowColor": {
+        "type": "string"
+      }
+    }
+  }
+}

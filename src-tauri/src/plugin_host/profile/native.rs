@@ -11,6 +11,7 @@ const SOURCES: &[&[u8]] = &[
     include_bytes!("../web/runtime.manifest.json"),
     #[cfg(any(windows,target_os="linux",target_os="macos"))]
     include_bytes!("../subprocess/manifest.json"),
+    include_bytes!("../node_runtime/manifest.json"),
     include_bytes!("../audio_output_service/manifest.json"),
     include_bytes!("../audio_effects_service/manifest.json"),
     include_bytes!("../audio_effects_host/manifest.json"),
@@ -19,12 +20,14 @@ const SOURCES: &[&[u8]] = &[
     include_bytes!("../ui_language_service/manifest.json"),
 
     include_bytes!("../gateway_runtime/manifest.json"),
+    include_bytes!("../js_runtime/manifest.json"),
     include_bytes!("../ui_theme_service/manifest.json"),
     include_bytes!("../history_remote/manifest.json"),
     include_bytes!("../wallpaper_remote/manifest.json"),
     include_bytes!("../library_remote/manifest.json"),
     include_bytes!("../playback_remote/manifest.json"),
     include_bytes!("../desktop_remote/manifest.json"),
+    include_bytes!("../wallpaper_backend/manifest.json"),
     include_bytes!("../settings_remote/manifest.json"),
     include_bytes!("../downloads_remote/manifest.json"),
     include_bytes!("../sleep_timer_remote/manifest.json"),
@@ -40,7 +43,7 @@ pub(crate) fn catalog() -> Result<Vec<(Manifest, String)>> {
     SOURCES.iter().map(|source| Ok((host::manifest::parse(source, host::manifest::Trust::Builtin, env!("CARGO_PKG_VERSION"))?, format!("{:x}", Sha256::digest(source))))).collect()
 }
 pub(crate) fn entries() -> Result<Vec<Entry>> {
-    Ok(catalog()?.into_iter().map(|(manifest, _)| Entry { optional: manifest.id == "mono.track-info-backend" || host::web::is_component(&manifest.id), name: manifest.id.clone(), disabled: host::web::is_component(&manifest.id) && std::env::var("MONO_WEB_ENABLED").as_deref()!=Ok("1"), id: manifest.id, config: None }).collect())
+    Ok(catalog()?.into_iter().map(|(manifest, _)| Entry { optional: manifest.id == "mono.node-runtime" || manifest.id == "mono.track-info-backend" || host::web::is_component(&manifest.id), name: manifest.id.clone(), disabled: host::web::is_component(&manifest.id) && std::env::var("MONO_WEB_ENABLED").as_deref()!=Ok("1"), id: manifest.id, config: None }).collect())
 }
 fn optional(result: Result<host::gateway::Binding>) -> Result<()> {
     match result { Err(error) if error.code == ErrorCode::PluginDisabled => Ok(()), result => result.map(|_| ()) }
@@ -74,11 +77,14 @@ pub(crate) fn mount_for_carrier(app:&tauri::AppHandle,state:&HostState,db:&impl 
             "mono.wallpaper-engine" => {host::wallpaper_remote::mount(app,db,life,registry)?;},
 
             "mono.gateway" => { host::gateway_runtime::ensure(db, life)?; },
+            "mono.node-runtime" => { optional(host::node_runtime::lifecycle::ensure(db, life))?; },
+            "mono.js-runtime" => { host::js_runtime::lifecycle::ensure(db, life)?; },
             "mono.library-backend" => {
                 let backend = state.library_remote_backend.ok_or_else(|| HostError::new(ErrorCode::ServiceUnavailable, "Compiled backend is unavailable"))?;
                 host::library_remote::mount(db, life, registry, host::library_remote::implementations(app, backend))?;
             },
             "mono.settings" => {host::settings_remote::mount(app,db,life,registry)?;},
+            "mono.wallpaper-backend" => { host::wallpaper_backend::mount(app,db,life,registry)?; },
             "mono.desktop-backend" => {
                 let backend=state.desktop_remote_backend.ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Desktop backend unavailable"))?;
                 host::desktop_remote::ensure(db,life,registry,host::desktop_remote::implementations(app,backend))?;

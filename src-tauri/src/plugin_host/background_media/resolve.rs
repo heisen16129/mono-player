@@ -14,7 +14,7 @@ pub(super) fn configured(settings:&Value,slot:&str)->Option<PathBuf>{
 
 pub(super) fn profile(app:&tauri::AppHandle,style:&str,background:&str,slot:&str)->Option<PathBuf>{
     let key=super::super::storage::application::records::appearance_key(style)?;
-    let profile=crate::store::read_value(app,&key).ok()??;
+    let profile=crate::plugin_host::storage::application::store::read_value(app,&key).ok()??;
     configured_background(profile.get("mediaByBackground")?.get(background)?,slot)
 }
 

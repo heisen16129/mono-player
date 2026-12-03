@@ -3,20 +3,76 @@
   "apiVersion": 2,
   "id": "org.mono.fanlyrics",
   "name": "扇形歌词",
-  "version": "2.0.5",
+  "version": "2.0.14",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
-  "permissions": ["playback.read", "lyrics.read", "files.read", "config.read", "services.call", "playback.control"],
-  "modules": [{
-    "id": "renderer", "runtime": "isolated-web", "entry": "index.html", "required": true, "lyricsRenderer": true,
-    "lyricsPresentation": { "edgeToEdge": true, "coverThumbnail": true },
-    "requires": [{"serviceId":"mono.playback-control","version":"^1.0.0","optional":true}]
-  }],
-  "configSchema": {"fields": {
-    "fanAngle": {"type":"number","title":"扇形角度","minimum":-45,"maximum":45,"default":30},
-    "lineGap": {"type":"number","title":"歌词行间距","minimum":0,"maximum":1.5,"default":0.55},
-    "blur": {"type":"boolean","title":"远处歌词模糊","default":true},
-    "scale": {"type":"boolean","title":"远处歌词缩放","default":true},
-    "showCover": {"type":"boolean","title":"显示封面","default":true}
-  }}
+  "permissions": [
+    "playback.read",
+    "lyrics.read",
+    "files.read",
+    "config.read",
+    "services.call",
+    "playback.control"
+  ],
+  "modules": [
+    {
+      "id": "renderer",
+      "runtime": "isolated-web",
+      "entry": "index.html",
+      "required": true,
+      "lyricsRenderer": true,
+      "lyricsPresentation": {
+        "edgeToEdge": true,
+        "coverThumbnail": true,
+        "thumbnailWebp": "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"
+      },
+      "requires": [
+        {
+          "serviceId": "mono.playback-control",
+          "version": "^1.0.0",
+          "optional": true
+        }
+      ]
+    }
+  ],
+  "configSchema": {
+    "fields": {
+      "coverPercent": {
+        "type": "number",
+        "title": "封面占比（%）",
+        "minimum": 20,
+        "maximum": 70,
+        "default": 42
+      },
+      "fanAngle": {
+        "type": "number",
+        "title": "扇形角度",
+        "minimum": -45,
+        "maximum": 45,
+        "default": 30
+      },
+      "lineGap": {
+        "type": "number",
+        "title": "歌词行间距",
+        "minimum": 0,
+        "maximum": 1.5,
+        "default": 0.55
+      },
+      "blur": {
+        "type": "boolean",
+        "title": "远处歌词模糊",
+        "default": true
+      },
+      "scale": {
+        "type": "boolean",
+        "title": "远处歌词缩放",
+        "default": true
+      },
+      "showCover": {
+        "type": "boolean",
+        "title": "显示封面",
+        "default": true
+      }
+    }
+  }
 }

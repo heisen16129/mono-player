@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { settingsText } from '../../ui-language/settingsText';
-import type { Locale, OnlinePlaybackFailureAction, PlaybackQualityFallback } from '../../../types/music';
+import type { Locale } from '../../ui-language/types/locale';
+import type { OnlinePlaybackFailureAction, PlaybackQualityFallback } from '../../playback/types/settings';
 import PlaybackFailureActionSetting from './PlaybackFailureActionSetting.vue';
 import PlaybackQualityFallbackSetting from './PlaybackQualityFallbackSetting.vue';
 

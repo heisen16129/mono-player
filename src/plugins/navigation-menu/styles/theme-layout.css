@@ -1,0 +1,6 @@
+
+
+.mono-window.has-theme-background .main-nav a:hover,
+.mono-window.has-theme-background .main-nav .is-active {
+  background: rgba(255, 255, 255, 0.32);
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.settings-system-ui",
+  "name": "系统设置页面",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [
+    {
+      "id": "tab",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.ui-settings",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

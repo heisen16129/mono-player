@@ -2,7 +2,7 @@ import {ShaderMount,getShaderColorFromString,getShaderNoiseTexture,meshGradientF
 import {getLensDistortionOverscan,getPaperTextureOverscan,NOMAND_LENS_SHAPE,NOMAND_PAPER_TEXTURE_SHAPE,resolveDaylightInversion,resolveHalftoneInversion} from './folia/nomandShaderAdjustments';
 import {resolveLatentBroadbandEnergy,resolveLatentOnsetPulse,resolveLatentAudioSpeedTarget,resolveLatentShaderSpeed,resolveLatentShaderColors} from './folia/latentMath';
 import type {LatentBackgroundTuning,NomandBackgroundTuning,Theme} from './folia/types';
-import type { LyricsBackgroundSettings } from '../../../types/music';
+import type { LyricsBackgroundSettings } from '../types/background';
 export interface BackgroundEngine{dispose():void;pause(paused:boolean):void}
 const color=(value:string)=>getShaderColorFromString(value);
 const sizing={u_fit:2,u_scale:1,u_rotation:0,u_offsetX:0,u_offsetY:0,u_originX:.5,u_originY:.5,u_worldWidth:0,u_worldHeight:0};

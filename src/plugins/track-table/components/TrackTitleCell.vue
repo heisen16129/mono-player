@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Track } from '../../../types/music';
-import { useTrackCover } from '../../track-cover/vue';
-const TrackCoverThumb = useTrackCover();
+import { SlotOutlet } from '../../ui-slots/renderer';
 
 defineProps<{
   active: boolean;
@@ -14,13 +13,7 @@ defineProps<{
 
 <template>
   <span class="track-title">
-    <TrackCoverThumb
-      v-if="showCover"
-      :track="track"
-      :active="active"
-      :loading="loading"
-      :playing="playing"
-    />
+    <SlotOutlet v-if="showCover" name="track-table.row.cover" :slot-props="{ track, active, loading, playing }" />
     <span class="track-title-text" :title="track.title">{{ track.title }}</span>
   </span>
 </template>

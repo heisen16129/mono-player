@@ -30,9 +30,17 @@
         "title": "网络压缩",
         "default": "none",
         "maxLength": 8,
-        "enum": [
-          "none",
-          "gzip"
+        "options": [
+          {
+            "id": "none",
+            "name": "none",
+            "available": true
+          },
+          {
+            "id": "gzip",
+            "name": "gzip",
+            "available": true
+          }
         ]
       },
       "timeoutMs": {
@@ -137,13 +145,29 @@
         "type": "string",
         "title": "最低记录级别",
         "default": "info",
-        "enum": [
-          "debug",
-          "info",
-          "warn",
-          "error"
-        ],
-        "maxLength": 8
+        "maxLength": 8,
+        "options": [
+          {
+            "id": "debug",
+            "name": "debug",
+            "available": true
+          },
+          {
+            "id": "info",
+            "name": "info",
+            "available": true
+          },
+          {
+            "id": "warn",
+            "name": "warn",
+            "available": true
+          },
+          {
+            "id": "error",
+            "name": "error",
+            "available": true
+          }
+        ]
       },
       "allowedAttributesJson": {
         "type": "string",

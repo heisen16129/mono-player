@@ -70,7 +70,7 @@ impl WorkerProcess {
         let launch=crate::plugin_host::subprocess::worker::Launch {
             plugin_id:format!("mono.worker.{worker}"),instance_id:uuid::Uuid::new_v4().to_string(),executable:exe,
             args:std::iter::once(worker_flag.to_string()).chain(args.iter().cloned()).collect(),
-            cwd:std::env::current_dir().map_err(|error|error.to_string())?,environment:None,plugin_limits:false,timeout:Duration::from_secs(10),
+            cwd:std::env::current_dir().map_err(|error|error.to_string())?,environment:None,plugin_memory_mib:None,timeout:Duration::from_secs(10),
         };
         let pipes=service.launch(launch,alive)?;
         let child=pipes.child;let stdin=pipes.stdin;let stdout=pipes.stdout;

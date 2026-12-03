@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { usePluginContext } from '../remote-client/vue';
+import type {} from '../navigation';
 import type { ComponentPublicInstance } from 'vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useScrollingState } from '../../composables/useScrollingState';
-import { songCount, t } from '../../i18n';
+import { songCount, t } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
 import type { ArtistGroup } from '../../types/library';
 import EmptyState from '../empty-state/EmptyState.vue';
@@ -16,13 +18,9 @@ const props = defineProps<{
   artistGroups: ArtistGroup[];
 }>();
 
-const emit = defineEmits<{
-  openLibrary: [];
-  openAlbums: [];
-  selectArtist: [artistName: string];
-}>();
 
 const player = usePlayerStore();
+const navigation = usePluginContext().get('mono.navigation')!;
 const artistRowRefs = ref(new Map<string, HTMLElement>());
 const { isScrolling: isArtistListScrolling, showScrolling: showArtistListScrolling } = useScrollingState();
 
@@ -79,7 +77,7 @@ watch(
 
 <template>
   <aside class="library-panel artists-panel">
-    <ArtistListHeader :title="t(player.settings.locale, 'artists')" :summary="artistSummary" @open-library="emit('openLibrary')" @open-albums="emit('openAlbums')" />
+    <ArtistListHeader :title="t(player.settings.locale, 'artists')" :summary="artistSummary" />
 
     <div
       class="artists-list transient-scrollbar"
@@ -94,7 +92,7 @@ watch(
         :name="group.name"
         :selected="selectedArtist?.name === group.name"
         :song-count-label="songCount(player.settings.locale, group.count)"
-        @select="emit('selectArtist', group.name)"
+        @select="navigation.selectArtist(group.name)"
       />
 
       <EmptyState v-if="artistGroups.length === 0" :message="t(player.settings.locale, 'emptyArtists')" />

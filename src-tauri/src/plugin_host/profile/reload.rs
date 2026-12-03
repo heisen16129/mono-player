@@ -39,14 +39,6 @@ pub(crate) fn record(active:&mut ActiveProfile,profile:Profile,db:&impl crate::p
     active.pending=None;
     active.graph=Some(Graph{generation:uuid::Uuid::new_v4().to_string(),specs:specs(&profile,db)?,profile,bindings:activations.iter().map(Expected::from).collect()});Ok(())
 }
-/// The manual action has already started/stopped this background and persisted it.
-/// Acknowledge only that exact transition, never an unrelated configuration edit.
-pub(crate) fn acknowledge_background_selection(active:&mut ActiveProfile,previous:&Profile,next:Profile) {
-    if active.pending.is_some(){return;}
-    if let Some(graph)=active.graph.as_mut() {
-        if graph.profile.snapshot==previous.snapshot {graph.profile=next;}
-    }
-}
 fn identity_set(values:&[Expected])->BTreeMap<&str,(&str,&str)> {
     values.iter().map(|entry|(entry.plugin_id.as_str(),(entry.instance_id.as_str(),entry.revision.as_str()))).collect()
 }

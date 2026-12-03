@@ -1,5 +1,8 @@
 {
-  "mono.subprocess": { "name": "Local subprocesses", "description": "Starts, manages and cleans up plugin-owned local processes." },
+  "mono.subprocess": {
+    "name": "Local subprocesses",
+    "description": "Starts, manages and cleans up plugin-owned local processes."
+  },
   "mono.lyrics-renderers": {
     "classic": "Classic lyrics",
     "name": "Built-in Lyrics Renderers"
@@ -27,24 +30,61 @@
   "mono.wallpaper-engine": {
     "name": "Wallpaper Engine"
   },
-  "mono.navigation-brand": { "name": "Navigation Brand" },
-  "mono.navigation-menu": { "name": "Navigation Menu" },
-  "mono.favorites-nav": { "name": "Favorites Navigation" },
-  "mono.playlist-nav": { "name": "Playlist Navigation" },
-  "mono.window-controls": { "name": "Window Controls" },
-  "mono.account-bar": { "name": "Account Bar" },
-  "mono.library-content-layout": { "name": "Library Column Layout" },
-  "mono.online-search": { "name": "Online Search" },
-  "mono.folder-cover": { "name": "Folder and Collection Artwork" },
-  "mono.search-input": { "name": "Search Input" },
-  "mono.image-cropper": { "name": "Image Cropper" },
-  "mono.base-dialog": { "name": "Base Dialog" },
-  "mono.base-context-menu": { "name": "Base Context Menu" },
-  "mono.empty-state": { "name": "Empty State" },
-  "mono.spinner-icon": { "name": "Loading Icon" },
-  "mono.track-cover": { "name": "Track Artwork" },
-  "mono.default-cover": { "name": "Default Artwork" },
-  "mono.track-table": { "name": "Track Table", "description": "Displays shared song lists, columns and row actions." },
+  "mono.navigation-brand": {
+    "name": "Navigation Brand"
+  },
+  "mono.navigation-menu": {
+    "name": "Navigation Menu"
+  },
+  "mono.favorites-ui": {
+    "name": "Favorites Page"
+  },
+  "mono.playlists-ui": {
+    "name": "Playlist Page"
+  },
+  "mono.window-controls-ui": {
+    "name": "Window Controls"
+  },
+  "mono.account-bar": {
+    "name": "Account Bar"
+  },
+  "mono.library-content-layout": {
+    "name": "Library Column Layout"
+  },
+  "mono.online-search": {
+    "name": "Online Search"
+  },
+  "mono.folder-cover": {
+    "name": "Folder and Collection Artwork"
+  },
+  "mono.search-input": {
+    "name": "Search Input"
+  },
+  "mono.image-cropper": {
+    "name": "Image Cropper"
+  },
+  "mono.base-dialog": {
+    "name": "Base Dialog"
+  },
+  "mono.base-context-menu": {
+    "name": "Base Context Menu"
+  },
+  "mono.empty-state": {
+    "name": "Empty State"
+  },
+  "mono.spinner-icon": {
+    "name": "Loading Icon"
+  },
+  "mono.track-cover": {
+    "name": "Track Artwork"
+  },
+  "mono.default-cover": {
+    "name": "Default Artwork"
+  },
+  "mono.track-table": {
+    "name": "Track Table",
+    "description": "Displays shared song lists, columns and row actions."
+  },
   "mono.source-search-ui": {
     "name": "Source Search Dialog"
   },
@@ -63,7 +103,7 @@
   "mono.sleep-timer": {
     "name": "Sleep Timer"
   },
-  "mono.lyrics-page": {
+  "mono.lyrics-page-ui": {
     "name": "Lyrics Page"
   },
   "mono.artwork-service": {
@@ -72,7 +112,7 @@
   "mono.track-info-backend": {
     "name": "Track Information Backend"
   },
-  "mono.settings-plugins": {
+  "mono.settings-plugins-ui": {
     "name": "Plugin Settings"
   },
   "mono.desktop-backend": {
@@ -90,13 +130,13 @@
   "mono.track-context-menu": {
     "name": "Track Context Menu"
   },
-  "mono.downloads": {
+  "mono.downloads-ui": {
     "name": "Downloads Page"
   },
   "mono.ui-layout": {
     "name": "Default Interface Layout"
   },
-  "mono.discover": {
+  "mono.discover-ui": {
     "name": "Discover Music"
   },
   "mono.playback-behavior": {
@@ -111,7 +151,7 @@
   "mono.ui-language-service": {
     "name": "Interface Language Service"
   },
-  "mono.library-home": {
+  "mono.library-home-ui": {
     "name": "Library Page"
   },
   "mono.storage-files-backend": {
@@ -129,9 +169,6 @@
   "mono.add-to-playlist-dialog": {
     "name": "Add to Playlist Dialog"
   },
-  "mono.ui-renderer": {
-    "name": "Interface Renderer"
-  },
   "mono.search-history": {
     "name": "Search History"
   },
@@ -141,7 +178,7 @@
   "mono.storage": {
     "name": "Storage Hub"
   },
-  "mono.settings-lyrics": {
+  "mono.settings-lyrics-ui": {
     "name": "Lyrics Settings"
   },
   "mono.navigation": {
@@ -153,7 +190,7 @@
   "mono.ui-language-ja": {
     "name": "Japanese"
   },
-  "mono.artists": {
+  "mono.artists-ui": {
     "name": "Artists Page"
   },
   "mono.storage-memory": {
@@ -165,10 +202,7 @@
   "mono.lyrics-parser": {
     "name": "Lyrics Parser"
   },
-  "mono.ui-audio-output": {
-    "name": "Audio Output Devices"
-  },
-  "mono.workspace": {
+  "mono.workspace-view": {
     "name": "Playlists and Favorites"
   },
   "mono.storage-sqlite": {
@@ -180,7 +214,7 @@
   "mono.remote-client": {
     "name": "Remote Service Client"
   },
-  "mono.settings-system": {
+  "mono.settings-system-ui": {
     "name": "System Settings"
   },
   "mono.music-source-service": {
@@ -195,14 +229,14 @@
   "mono.storage-domain": {
     "name": "Domain Storage"
   },
-  "mono.file-operations": {
+  "mono.file-operations-service": {
     "name": "File Operations"
   },
   "mono.settings": {
     "name": "Settings Service"
   },
-  "mono.lyrics-local": {
-    "name": "Local Lyrics Source"
+  "mono.local-lyrics-service": {
+    "name": "Local Lyrics Service"
   },
   "mono.playback-behavior-service": {
     "name": "Playback Behavior Service"
@@ -213,10 +247,10 @@
   "mono.storage-local": {
     "name": "Local Storage Backend"
   },
-  "mono.ui-plugin-manager": {
+  "mono.plugin-manager-ui": {
     "name": "Plugin Manager"
   },
-  "mono.ui-theme": {
+  "mono.theme-ui": {
     "name": "Interface Themes"
   },
   "mono.notifications": {
@@ -252,7 +286,7 @@
   "mono.playback": {
     "name": "Playback Service"
   },
-  "mono.settings-general": {
+  "mono.settings-general-ui": {
     "name": "General Settings"
   },
   "mono.library-backend": {
@@ -270,7 +304,7 @@
   "mono.ui-language": {
     "name": "Interface Language"
   },
-  "mono.settings-playback": {
+  "mono.settings-playback-ui": {
     "name": "Playback Settings"
   },
   "mono.tray-menu": {
@@ -298,12 +332,12 @@
     "name": "Shortcuts"
   },
   "mono.volume-control": {
-    "name": "Volume Control"
+    "name": "Volume and Output Devices"
   },
   "mono.timer": {
     "name": "Timer"
   },
-  "mono.settings-interface": {
+  "mono.settings-interface-ui": {
     "name": "Interface Settings"
   }
 }

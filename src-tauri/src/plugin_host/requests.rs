@@ -14,8 +14,6 @@ use tauri::Manager;
 use super::host_operations::Caller;
 mod config;
 
-pub(crate) type DeferredBackend =
-    fn(&tauri::AppHandle, &Binding, &Request, Deadline) -> Result<Value>;
 pub(crate) type Pending = Arc<Mutex<BTreeMap<String, u8>>>;
 
 #[derive(Clone, Copy)]
@@ -81,7 +79,6 @@ enum Dispatch {
     Immediate(Value),
     Config(Binding,Request,super::storage::sqlite::Control,Permit,Deadline),
     Remote(super::remote::access::Access,Value,super::remote::delegation::Scope,super::remote::calls::Ticket,Permit,Deadline,Option<String>),
-    Deferred(Binding, Request, DeferredBackend, Permit, Deadline),
 }
 
 pub(crate) async fn dispatch(
@@ -104,15 +101,7 @@ pub(crate) async fn dispatch(
                 match resource_module{Some(module)=>super::remote::invoke::prepare_resource(&app.state::<HostState>(),&access,params,deadline,&ticket,&module),None=>super::remote::invoke::call(&app.state::<HostState>(),&access,params,deadline,&ticket,&delegation)}
             });finish(work,deadline).await
         },
-        Dispatch::Deferred(binding, request, backend, permit, deadline) => {
-            let app = caller.app().clone();
-            let work = tauri::async_runtime::spawn_blocking(move || {
-                let _permit = permit;
-                deadline.check()?;
-                backend(&app, &binding, &request, deadline)
-            });
-            finish(work, deadline).await
-        }
+
     }
 }
 
@@ -158,7 +147,6 @@ fn prepare(
         revision: instance.revision.clone(),
     };
     let raw = serde_json::to_vec(&request).map_err(|_| HostError::invalid("Invalid request"))?;
-    let mut deferred = None;
     let mut remote=None;
     let value = gateway::dispatch_with(&lifecycle, &binding, &raw, |request| {
         if matches!(request.method.as_str(),"services.resources.read"|"services.resources.prepare"|"services.resources.release"|"services.resolve"|"services.call"|"services.release"|"services.events.subscribe"|"services.events.activate"|"services.events.ack"|"services.events.unsubscribe"|"services.operations.status"){
@@ -170,41 +158,17 @@ fn prepare(
                 super::remote::requests::Prepared::Call{access,params,delegation,operation_id,module,handle,request_id,resource,durable}=>{remote=Some((access,params,delegation,operation_id,module,handle,request_id,resource,durable));Ok(Value::Null)},
             };
         }
-        if request.method.starts_with("library.scan.") || gateway::library_permissions(&request.method).is_some() || request.method=="lyrics.local.resolve" || request.method.starts_with("playback.") || matches!(request.method.as_str(),"library.scan.state"|"downloads.snapshot"|"downloads.pause"|"downloads.resume"|"downloads.retry"|"downloads.covers.save"|"downloads.lyrics.save"|"downloads.files.delete"|"downloads.records.clear"|"downloads.reveal") {
-            let backend = state.deferred_backend.ok_or_else(|| {
-                HostError::new(
-                    ErrorCode::ServiceUnavailable,
-                    "Core service is unavailable",
-                )
-            })?;
-            deferred = Some((request.clone(), backend));
-            return Ok(Value::Null);
-        }
         if matches!(
             request.method.as_str(),
             "storage.domain.get" | "storage.kv.get" | "storage.kv.set" | "storage.kv.delete" | "storage.kv.list" | "storage.kv.changes"
         ) {
             return super::storage::dispatch_native(state.domains.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Plugin storage requires recovery"))?,&binding,request,crate::models::sqlite_domain::RecordRuntime::Browser,&super::storage::sqlite::Control::new(Deadline::after(Duration::from_secs(5))),true);
         }
-        state.backend.ok_or_else(|| {
-            HostError::new(ErrorCode::ServiceUnavailable, "Core service is unavailable")
-        })?(caller.app(), request)
+        Err(HostError::new(ErrorCode::NotFound, "Unknown host method"))
     })?;
     drop(lifecycle);drop(storage);
     if let Some((access,params,delegation,operation_id,module,handle,request_id,resource,durable))=remote{let permit=Permit::acquire(&state.deferred_pending,&binding.instance_id)?;let ticket=if durable{state.remote_calls.start_durable(&binding,&module,&request_id,&handle,operation_id.as_deref().ok_or_else(||HostError::invalid("Durable operation identifier is missing"))?,&access)?}else{state.remote_calls.start_operation(&binding,&module,&request_id,&handle,operation_id.as_deref())?};return Ok(Dispatch::Remote(access,params,delegation,ticket,permit,Deadline::after(Duration::from_secs(30)),if resource{Some(module)}else{None}));}
-    Ok(match deferred {
-        Some((request, backend)) => {
-            let permit = Permit::acquire(&state.deferred_pending, &binding.instance_id)?;
-            Dispatch::Deferred(
-                binding,
-                request,
-                backend,
-                permit,
-                Deadline::after(Duration::from_secs(30)),
-            )
-        }
-        None => Dispatch::Immediate(value),
-    })
+    Ok(Dispatch::Immediate(value))
 }
 
 // Authorization protects only a bounded commit, such as writing a small audio

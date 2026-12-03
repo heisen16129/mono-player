@@ -1,5 +1,5 @@
 import {failure} from './http.mjs';
-import {identity,project,lyrics} from './model.mjs';
+import {text,project,lyrics} from './model.mjs';
 
 export function createLyricsMethods(api,codec){
  return {
@@ -11,6 +11,6 @@ export function createLyricsMethods(api,codec){
    const tracks=songs.map(song=>project(song,codec));const result={tracks,nextCursor:songs.length===count&&page<10000?codec.encode(JSON.stringify({hash,limit,page:page+1})):null};
    if(codec.byteLength(JSON.stringify(result))>56*1024)throw failure();return result;
   },
-  async resolve({trackId},call={}){return lyrics(await api('lyric',identity(trackId,codec),call),codec);},
+  async resolve({sourceRaw},call={}){const id=text(sourceRaw?.id,128);if(!id)throw failure('INVALID_ARGUMENT');return lyrics(await api('lyric',{id},call),codec);},
  };
 }

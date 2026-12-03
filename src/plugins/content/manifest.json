@@ -44,6 +44,10 @@
         {
           "serviceId": "mono.gateway",
           "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.pages",
+          "version": "1.0.0"
         }
       ]
     }

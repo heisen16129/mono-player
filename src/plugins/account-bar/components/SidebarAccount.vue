@@ -1,11 +1,8 @@
 <script setup lang="ts">
-import { Settings } from '@lucide/vue';
-import { t } from '../../../i18n';
-import { useSlotOutlet } from '../../ui-renderer/renderer';
+import { useSlotOutlet } from '../../ui-slots/renderer';
 const AccountActions = useSlotOutlet();
-import type { Locale } from '../../../types/music';
-import type { AppView } from '../../../composables/useLibraryNavigation';
-import SidebarAccountActionButton from '../SidebarAccountActionButton.vue';
+import type { Locale } from '../../ui-language/types/locale';
+import type { AppView } from '../../navigation/composables/useLibraryNavigation';
 import SidebarAccountAvatar from './SidebarAccountAvatar.vue';
 import SidebarAccountMeta from './SidebarAccountMeta.vue';
 
@@ -15,10 +12,6 @@ defineProps<{
   locale: Locale;
 }>();
 
-const emit = defineEmits<{
-  openSettings: [];
-  openTheme: [];
-}>();
 </script>
 
 <template>
@@ -27,15 +20,8 @@ const emit = defineEmits<{
     <SidebarAccountAvatar class="account-avatar" />
     <SidebarAccountMeta class="account-meta-position" :locale="locale" />
     <div class="account-actions">
-      <SidebarAccountActionButton
-        :active="activeView === 'settings'"
-        :label="t(locale, 'settings')"
-        @action="emit('openSettings')"
-      >
-        <template #icon><Settings :size="18" /></template>
-      </SidebarAccountActionButton>
       <AccountActions name="navigation.account-actions"
-        :slot-props="{ activeView, locale, onOpenTheme: () => emit('openTheme') }" />
+        :slot-props="{ activeView, locale }" />
     </div>
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { t } from '../../../i18n';
-import type { Locale, PlaybackQualityFallback } from '../../../types/music';
+import { t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
+import type { PlaybackQualityFallback } from '../../playback/types/settings';
 
 defineProps<{
   locale: Locale;

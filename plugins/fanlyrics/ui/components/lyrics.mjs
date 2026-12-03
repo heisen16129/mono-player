@@ -62,7 +62,8 @@ export function createLyricsView(elements, state, mono, signal) {
     const arcInset = get('.lyrics-area').clientHeight * .55 * Math.tan(Math.abs(state.config.fanAngle) * Math.PI / 360);
     scroll.style.setProperty('--fan-gutter', `${Math.max(width * .25, arcInset) + maxHeight * .5 + 12}px`);
     const area = get('.lyrics-area'), artwork = get('.artwork');
-    const radius = fanPosition(0, area.clientHeight, Math.max(10, Math.abs(state.config.fanAngle))).radius;
+    // Cover curvature stays fixed; fanAngle controls only the lyrics.
+    const radius = fanPosition(0, area.clientHeight, 30).radius;
     const artworkRect = artwork.getBoundingClientRect();
     const viewportScale = artworkRect.height / artwork.clientHeight || 1;
     const focusY = (area.getBoundingClientRect().top - artworkRect.top) / viewportScale + area.clientHeight * .45;
@@ -143,7 +144,7 @@ export function createLyricsView(elements, state, mono, signal) {
     scroll.style.setProperty('--highlight-color', state.ui.lyricHighlightColor || state.ui.lyricColor || '#fff');
     scroll.style.setProperty('--glow-color', state.ui.lyricGlowColor || '#fff');
     scroll.style.setProperty('--fan-origin', state.config.fanAngle < 0 ? 'right' : 'left');
-    const nextKey = JSON.stringify([state.config.fontSize, state.config.lineGap, state.config.alignment, state.config.blur, state.config.scale, state.config.lyricStyle, state.config.fanAngle, state.config.tiltAngle, reducedMotion.matches]);
+    const nextKey = JSON.stringify([state.config.fontSize, state.config.lineGap, state.config.alignment, state.config.blur, state.config.scale, state.config.lyricStyle, state.config.fanAngle, state.config.coverPercent, state.config.tiltAngle, reducedMotion.matches]);
     if (nextKey !== visualKey) { active = -2; visualKey = nextKey; paintBounds(); }
     status();
   }

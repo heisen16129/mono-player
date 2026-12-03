@@ -14,17 +14,14 @@ pub(crate) fn call(app:&tauri::AppHandle,method:&str,params:&Value)->Result<Valu
   "readProfile"=>{
    let name=params["name"].as_str().map(str::to_owned).map(Ok).unwrap_or_else(||active.current(&catalog))?;
    let files=catalog.files(&name)?;
-   json!(profile::resolve(&files,db,state.packages_root.as_deref(),files.read()?)?)
+   let document=files.read_document()?;
+   json!(profile::resolve(&files,db,state.packages_root.as_deref(),document)?)
   },
   "listProfiles"=>json!(catalog.status(&active)?),
-  "createProfile"=>{
-   let document=params.get("document").map(|value|profile::parse(&value.to_string())).transpose()?.unwrap_or_default();
-   catalog.create(&name()?,document,db,state.packages_root.as_deref())?;json!(catalog.status(&active)?)
-  },
   "selectProfile"=>{catalog.select(&name()?,db,state.packages_root.as_deref())?;json!(catalog.status(&active)?)},
   _=>return Err(HostError::invalid("Unknown profile method")),
  };
  drop(active);
- if matches!(method,"createProfile"|"selectProfile"){super::emit(app,"profileChanged",Value::Null);}
+ if method=="selectProfile"{super::emit(app,"profileChanged",Value::Null);}
  Ok(value)
 }

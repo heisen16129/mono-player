@@ -18,7 +18,7 @@ export async function startServer(config: McpConfig, catalog: ReturnType<typeof 
     registerTools(server, directory, calls);
     registerResources(server, directory, calls);
     return server;
-  }, { legacy: 'stateless', responseMode: 'auto' });
+  }, { responseMode: 'auto' });
   const handle = toNodeHandler(handler);
   const http = createServer((request, response) => {
     if (!active) { response.writeHead(503).end(); return; }

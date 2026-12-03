@@ -1,8 +1,13 @@
+import { createDownloadState } from './state';
+import type { DownloadService } from './types';
+import type {} from '../notifications';
+import { registerDownloadUI } from './ui';
 import type {Context,Plugin} from '@deepseek-ai/cordis';
 import type {CoreDownloads,DownloadQueueEvent} from '../../../packages/plugin-contracts/src/downloads';
 
 export function createDownloadsPlugin(backend:CoreDownloads):Plugin<void> {
-  return {name:'mono.download-service',apply(ctx:Context){
+  return {name:'mono.download-service',async apply(ctx:Context){
+    ctx.inject(['mono.slots', 'mono.track-table'], registerDownloadUI);
     let active=true;
     const subscriptions=new Set<()=>void>();
     ctx.effect(()=>()=>{
@@ -21,15 +26,20 @@ export function createDownloadsPlugin(backend:CoreDownloads):Plugin<void> {
         throw error;
       }
     };
+    const state = createDownloadState(backend, (message, variant) => ctx.get('mono.notifications')?.show(message, variant));
+    ctx.effect(() => () => state.dispose());
+    await state.initialize();
+    const mutate = async <T>(operation: () => Promise<T>) => { const result = await run(operation); await run(() => state.controller.refresh()); return result; };
     ctx.provide('mono.downloads',{
-      snapshot:()=>run(()=>backend.snapshot()),
-      enqueue:request=>run(()=>backend.enqueue(request)),
-      pause:id=>run(()=>backend.pause(id)),
-      resume:id=>run(()=>backend.resume(id)),
-      retry:id=>run(()=>backend.retry(id)),
-      clearRecord:id=>run(()=>backend.clearRecord(id)),
+      state: state.controller,
+      snapshot:()=>run(()=>state.controller.refresh()),
+      enqueue:request=>mutate(()=>backend.enqueue(request)),
+      pause:id=>mutate(()=>backend.pause(id)),
+      resume:id=>mutate(()=>backend.resume(id)),
+      retry:id=>mutate(()=>backend.retry(id)),
+      clearRecord:id=>mutate(()=>backend.clearRecord(id)),
       reveal:id=>run(()=>backend.reveal(id)),
-      deleteFiles:id=>run(()=>backend.deleteFiles(id)),
+      deleteFiles:id=>mutate(()=>backend.deleteFiles(id)),
       saveLyrics:request=>run(()=>backend.saveLyrics(request)),
       saveCover:request=>run(()=>backend.saveCover(request)),
       async onEvent(listener:(event:DownloadQueueEvent)=>void){
@@ -48,4 +58,4 @@ export function createDownloadsPlugin(backend:CoreDownloads):Plugin<void> {
     });
   }};
 }
-declare module '@deepseek-ai/cordis/lib/types/context' {interface Context {'mono.downloads':CoreDownloads}}
+declare module '@deepseek-ai/cordis/lib/types/context' {interface Context {'mono.downloads':DownloadService}}

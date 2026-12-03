@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RotateCcw, X } from '@lucide/vue';
 import { computed } from 'vue';
-import { shortcutFromKeyboardEvent } from '../../../utils/shortcuts';
+import { shortcutFromKeyboardEvent } from '../utils/shortcuts';
 
 const emit = defineEmits<{
   change: [value: string];

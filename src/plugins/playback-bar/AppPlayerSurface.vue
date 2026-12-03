@@ -1,37 +1,28 @@
 <script setup lang="ts">
-import { ref } from 'vue';
 import PlayerDock from './PlayerDock.vue';
-import type { PlayerDockListeners, PlayerDockProps } from '../../types/playerDock';
-import type { PlayerDockController } from '../../types/playerDockController';
+import { usePlayerStore } from '../../stores/player';
+import { usePlayerSurfaceProps } from './useSurfaceProps';
 import type { PlaybackBarPresentation } from '../../../packages/plugin-contracts/src/playback-bar';
 import { usePresentation } from './usePresentation';
 import { provideArtworkResources } from '../../composables/useArtworkResource';
-import type { ArtworkResources } from '../../services/artworkResources';
+import type { ArtworkResources } from '../track-cover/services/artworkResources';
 
 
-const dockRef = ref<{ getController: () => PlayerDockController } | null>(null);
 
 const surface = defineProps<{
   presentation: PlaybackBarPresentation;
   artworkResources: ArtworkResources;
-  listeners: PlayerDockListeners;
-  props: PlayerDockProps;
 }>();
 provideArtworkResources(surface.artworkResources);
+const props = usePlayerSurfaceProps();
+const player = usePlayerStore();
 const snapshot = usePresentation(() => surface.presentation);
 
-defineExpose({ getController: () => {
-  const controller = dockRef.value?.getController();
-  return controller ?? null;
-} });
 </script>
 
 <template>
   <PlayerDock
-    ref="dockRef"
-    :class="{ 'lyrics-auto-hidden': snapshot.hidden }"
-    v-bind="{ ...props, ...listeners }"
-    @mouseenter="presentation.hover()"
-    @mouseleave="presentation.leave()"
+    :class="{ 'lyrics-auto-hidden': snapshot.hidden || (props.lyricsOpen && player.settings.lyricsDockMode === 'hidden') }"
+    v-bind="props"
   />
 </template>

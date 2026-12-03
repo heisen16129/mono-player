@@ -1,31 +1,33 @@
+import type { FavoriteService } from '../plugins/favorite-service/types';
+import type { PlaylistService } from '../plugins/playlist-service/types';
 import type { RemoteContext } from '../plugins/remote-client/service';
 import type {} from '../plugins/ui-layout';
 import { resolveRootContentSurface } from './rootContentSurface';
 import type { TrackInfoService } from '../plugins/track-info/types';
 import { TRACK_INFO_SERVICE } from '../plugin-host/ui/context';
 import type {PlaybackQueueService} from '../../packages/plugin-contracts/src/playback-queue';
-import type {CoreSources} from '../../packages/plugin-contracts/src/sources';
-import type {CoreDownloads} from '../../packages/plugin-contracts/src/downloads';
-import type {CoreLibrary} from '../../packages/plugin-contracts/src/library';
+import type {SourcesService} from '../plugins/sources/types';
+import type {DownloadService} from '../plugins/download-service/types';
+import type { LibraryService } from '../plugins/library/types';
 import { computed, nextTick, onMounted, onScopeDispose, provide, shallowRef } from 'vue';
 import { createApplicationSession, subscribeApplicationCode } from '../plugin-host/ui/session';
-import { readBuiltinProfile } from '../services/builtinProfile';
+import { readBuiltinProfile } from '../plugin-host/boot/profileAccess';
 import { NOTIFICATIONS_SERVICE, LAYOUT_SERVICE, LIBRARY_PANEL_SERVICE, LYRICS_PARSER, DOWNLOADS_SERVICE, SOURCES_SERVICE } from '../plugin-host/ui/context';
-import { builtinPluginHost, bootstrapApplication } from '../services/builtinPluginHost';
+import { builtinPluginHost, bootstrapApplication } from '../plugin-host/loader/builtinHost';
 import { hostClient } from '../platform/host';
 import type { LocalLyricsSource, LyricsParser } from '../../packages/plugin-contracts/src/lyrics';
-import type {CorePlayback} from '../../packages/plugin-contracts/src/playback';
-import type { UIRenderer } from '../plugins/ui-renderer/renderer';
+import type { PlaybackService } from '../plugins/playback/types';
+import type { UIRenderer } from '../plugins/ui-slots/renderer';
 import type { LayoutService, LibraryPanelService } from '../../packages/plugin-contracts/src/ui-layout';
 import type { SlotRegistry } from '../../packages/plugin-contracts/src/ui-slots';
 import type { NavigationService } from '../../packages/plugin-contracts/src/navigation';
 import type { NotificationsService } from '../../packages/plugin-contracts/src/notifications';
 import type { PlaybackBarPresentation } from '../../packages/plugin-contracts/src/playback-bar';
 import type { AppContextMenusService } from '../types/appContextMenus';
-import type { AppPlaylistDialogsService, AppTrackDialogsService } from '../types/appDialogs';
+import type { AppTrackDialogsService } from '../types/appDialogs';
 import type { ScanDialogService } from '../../packages/plugin-contracts/src/scan-dialog';
 import type { LyricsPresentation } from '../../packages/plugin-contracts/src/lyrics-presentation';
-import type { AppDiscoverSearchService } from '../types/onlineSearch';
+import type { AppDiscoverSearchService } from '../plugins/discover-ui/types/onlineSearch';
 
 export function useBuiltinUI() {
   const applicationContext=shallowRef<RemoteContext>();
@@ -38,7 +40,6 @@ export function useBuiltinUI() {
   const playbackBar = shallowRef<PlaybackBarPresentation>();
   const playbackQueue = shallowRef<PlaybackQueueService>();
   const contextMenus = shallowRef<AppContextMenusService>();
-  const playlistDialogs = shallowRef<AppPlaylistDialogsService>();
   const trackDialogs = shallowRef<AppTrackDialogsService>();
   const scanDialog = shallowRef<ScanDialogService>();
   const lyricsPresentation = shallowRef<LyricsPresentation>();
@@ -71,10 +72,12 @@ export function useBuiltinUI() {
   });
   const localLyricsSource = shallowRef<LocalLyricsSource>();
   const lyricsParser = shallowRef<LyricsParser>();
-  const playback = shallowRef<CorePlayback>();
-  const downloads=shallowRef<CoreDownloads>();
-  const library=shallowRef<CoreLibrary>();
-  const sources=shallowRef<CoreSources>();
+  const playback = shallowRef<PlaybackService>();
+  const downloads=shallowRef<DownloadService>();
+  const library=shallowRef<LibraryService>();
+  const playlistService=shallowRef<PlaylistService>();
+  const favoriteService=shallowRef<FavoriteService>();
+  const sources=shallowRef<SourcesService>();
   let disposed = false;
   let stopServices:(()=>void)|undefined;
   let stopSlots:(()=>void)|undefined;
@@ -139,14 +142,14 @@ export function useBuiltinUI() {
         if(disposed || session!==activeSession)return;
         applicationContext.value=services.applicationContext;
         trackInfo.value=services.trackInfo;
-        playback.value=services.playback;downloads.value=services.downloads;library.value=services.library;sources.value=services.sources;
+        playback.value=services.playback;downloads.value=services.downloads;library.value=services.library;playlistService.value=services.playlistService;favoriteService.value=services.favoriteService;sources.value=services.sources;
         localLyricsSource.value=services.localLyricsSource;lyricsParser.value=services.lyricsParser;
         if(slots.value!==services.slots){
           stopSlots?.();slots.value=services.slots;
           stopSlots=services.slots?.subscribe(()=>{slotRevision.value++;});
         }
         sessionGeneration.value=hostClient.connectionStatus?.generation ?? lastGeneration;
-        renderer.value=services.renderer;layout.value=services.layout;navigation.value=services.navigation;libraryPanel.value=services.libraryPanel;notifications.value=services.notifications;playbackBar.value=services.playbackBar;playbackQueue.value=services.playbackQueue;contextMenus.value=services.contextMenus;playlistDialogs.value=services.playlistDialogs;trackDialogs.value=services.trackDialogs;scanDialog.value=services.scanDialog;lyricsPresentation.value=services.lyricsPresentation;discoverSearch.value=services.discoverSearch;settled.value=true;
+        renderer.value=services.renderer;layout.value=services.layout;navigation.value=services.navigation;libraryPanel.value=services.libraryPanel;notifications.value=services.notifications;playbackBar.value=services.playbackBar;playbackQueue.value=services.playbackQueue;contextMenus.value=services.contextMenus;trackDialogs.value=services.trackDialogs;scanDialog.value=services.scanDialog;lyricsPresentation.value=services.lyricsPresentation;discoverSearch.value=services.discoverSearch;settled.value=true;
       });
     }, error => {
       console.error('Builtin UI activation failed', error);
@@ -191,7 +194,7 @@ export function useBuiltinUI() {
   function clearBindings() {
     stopServices?.();stopServices=undefined;
     stopSlots?.();stopSlots=undefined;slots.value=undefined;
-    renderer.value=undefined;layout.value=undefined;navigation.value=undefined;libraryPanel.value=undefined;notifications.value=undefined;playbackBar.value=undefined;playbackQueue.value=undefined;contextMenus.value=undefined;playlistDialogs.value=undefined;trackDialogs.value=undefined;scanDialog.value=undefined;lyricsPresentation.value=undefined;discoverSearch.value=undefined;settled.value=false;activationFailed.value=false;
+    renderer.value=undefined;layout.value=undefined;navigation.value=undefined;libraryPanel.value=undefined;notifications.value=undefined;playbackBar.value=undefined;playbackQueue.value=undefined;contextMenus.value=undefined;trackDialogs.value=undefined;scanDialog.value=undefined;lyricsPresentation.value=undefined;discoverSearch.value=undefined;settled.value=false;activationFailed.value=false;
     sessionGeneration.value=0;
     localLyricsSource.value = undefined;
     applicationContext.value=undefined;
@@ -200,6 +203,8 @@ export function useBuiltinUI() {
     playback.value = undefined;
     downloads.value=undefined;
     library.value=undefined;
+    playlistService.value=undefined;
+    favoriteService.value=undefined;
     sources.value=undefined;
   }
   onScopeDispose(() => {
@@ -245,5 +250,5 @@ export function useBuiltinUI() {
     return active.libraryPanel;
   }
   const loadLibraryPanelWidth = async () => (await libraryPanelService()).loadLibraryPanelWidth();
-  return { applicationContext,applicationContextService,trackInfo,playbackQueue,rootSurface,shellIdentity,shell,contentSurface,discoverSearch,lyricsPresentation,scanDialog,trackDialogs,playlistDialogs,contextMenus,playbackBar,notifications,loadLibraryPanelWidth,libraryPanel,libraryPanelService,navigation,layout,sources,library,downloads, downloadsService, ready, failed, connectionStatus, sessionGeneration, localLyricsSource, libraryService, playbackService, playback };
+  return { favoriteService,playlistService,applicationContext,applicationContextService,trackInfo,playbackQueue,rootSurface,shellIdentity,shell,contentSurface,discoverSearch,lyricsPresentation,scanDialog,trackDialogs,contextMenus,playbackBar,notifications,loadLibraryPanelWidth,libraryPanel,libraryPanelService,navigation,layout,sources,library,downloads, downloadsService, ready, failed, connectionStatus, sessionGeneration, localLyricsSource, libraryService, playbackService, playback };
 }

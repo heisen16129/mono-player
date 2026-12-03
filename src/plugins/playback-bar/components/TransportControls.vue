@@ -1,25 +1,20 @@
 <script setup lang="ts">
-import { Pause, Play, Repeat1, Repeat2, Shuffle, SkipBack, SkipForward } from '@lucide/vue';
+import { Pause, Play } from '@lucide/vue';
 import { onBeforeUnmount, ref } from 'vue';
-import { t } from '../../../i18n';
-import type { Locale, PlaybackMode, Track } from '../../../types/music';
-import TrackFavoriteActionButton from '../../track-table/components/TrackFavoriteActionButton.vue';
+import { t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
+import type { Track } from '../../../types/music';
+import { SlotOutlet } from '../../ui-slots/renderer';
 
 defineProps<{
   activeTrack: Track | null;
   isFavorite: boolean;
   isPlaying: boolean;
   locale: Locale;
-  playbackMode: PlaybackMode;
-  playbackModeLabel: string;
 }>();
 
 const emit = defineEmits<{
-  next: [];
-  previous: [];
-  toggleFavorite: [];
   togglePlayback: [];
-  togglePlaybackMode: [];
 }>();
 
 const isPlayButtonAnimating = ref(false);
@@ -48,28 +43,16 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="transport">
-    <TrackFavoriteActionButton
-      :disabled="!activeTrack"
-      :is-favorite="isFavorite"
-      :label="t(locale, 'favorite')"
-      :title="t(locale, 'favorite')"
-      @toggle="emit('toggleFavorite')"
-    />
-    <button class="icon-button" type="button" :disabled="!activeTrack" aria-label="Previous" @click="emit('previous')">
-      <SkipBack :size="18" fill="currentColor" />
-    </button>
+    <SlotOutlet name="player.favorite-actions" :slot-props="{
+      track: activeTrack, disabled: !activeTrack, isFavorite,
+      label: t(locale, 'favorite'), title: t(locale, 'favorite'),
+    }" />
+    <SlotOutlet name="player.transport-before" :slot-props="{ track: activeTrack, locale }" />
     <button class="play-button" :class="{ 'is-clicking': isPlayButtonAnimating }" type="button" :disabled="!activeTrack" @click="handleTogglePlayback">
       <Pause v-if="isPlaying" :size="22" fill="currentColor" />
       <Play v-else :size="22" fill="currentColor" />
     </button>
-    <button class="icon-button" type="button" :disabled="!activeTrack" aria-label="Next" @click="emit('next')">
-      <SkipForward :size="18" fill="currentColor" />
-    </button>
-    <button class="icon-button" type="button" :aria-label="playbackModeLabel" :title="playbackModeLabel" @click="emit('togglePlaybackMode')">
-      <Shuffle v-if="playbackMode === 'shuffle'" :size="18" />
-      <Repeat2 v-else-if="playbackMode === 'repeat'" :size="18" />
-      <Repeat1 v-else :size="18" />
-    </button>
+    <SlotOutlet name="player.transport-after" :slot-props="{ track: activeTrack, locale }" />
   </div>
 </template>
 

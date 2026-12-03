@@ -1,0 +1,15 @@
+{
+  "namespace": "mono.track-cover",
+  "defaults": {
+    "showTrackCovers": true
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "showTrackCovers": {
+        "type": "boolean"
+      }
+    }
+  }
+}

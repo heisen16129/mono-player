@@ -1,22 +1,20 @@
-import {mergePluginSearchTracks} from '../../utils/trackKey';
-import { useSlotAvailable } from '../ui-renderer/renderer';
+import { mergePluginSearchTracks } from '../sources/utils/trackKey';
 import type {CoreSources} from '../../../packages/plugin-contracts/src/sources';
 import { computed,ref,shallowRef,watch,onScopeDispose } from 'vue';
 import {useSourcesService} from '../../plugin-host/ui/context';
 
 import type { PluginSearchProvider, PluginSearchTrack } from '../../types/plugin';
 import { getErrorMessage } from '../../utils/error';
-import { pluginSearchTrackKey } from '../../utils/trackKey';
+import { pluginSearchTrackKey } from '../sources/utils/trackKey';
 
 interface LyricsSearchOptions {
   capability?: 'lyrics' | 'covers';
   defaultQuery: () => string;
-  beforeOpen?: () => void;
 }
 
-export function useSourceSearch({ beforeOpen, defaultQuery, capability = 'lyrics' }: LyricsSearchOptions) {
+export function useSourceSearch({ defaultQuery, capability = 'lyrics' }: LyricsSearchOptions) {
   const sources=useSourcesService();
-  const available = useSlotAvailable(capability === 'lyrics' ? 'lyrics.search' : 'cover.search');
+  const available = computed(() => Boolean(sources.value));
   watch(available, value => { if (!value) closeLyricSearchDialog(); });
   const isSearchDialogOpen = ref(false);
   const lyricSearchQuery = ref('');
@@ -64,7 +62,6 @@ export function useSourceSearch({ beforeOpen, defaultQuery, capability = 'lyrics
 
   async function openLyricSearchDialog() {
     if (!available.value) return;
-    beforeOpen?.();
     lyricSearchQuery.value = defaultQuery();
     lyricSearchResults.value = [];
     lyricSearchStatus.value = '';

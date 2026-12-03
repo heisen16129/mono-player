@@ -1,80 +1,18 @@
 <script setup lang="ts">
-import { computed, ref, watch, onUnmounted } from 'vue';
+import { computed, watch, onUnmounted } from 'vue';
 import LyricsRendererPlayerBar from './LyricsRendererPlayerBar.vue';
 import LyricsBackgroundLayer from './LyricsBackgroundLayer.vue';
 import { currentLyricsContext } from '../appearanceSession';
-import type { LyricsRendererContext } from '../../../types/lyricsRenderer';
-import type { PlayerDockController } from '../../../types/playerDockController';
+import type { LyricsRendererContext } from '../types/lyricsRenderer';
 import { usePlayerStore } from '../../../stores/player';
-const props=defineProps<{context:LyricsRendererContext;playerDockController?:PlayerDockController|null;windowBackgroundOpacity?:number;edgeToEdge?:boolean}>();
-const isPlayerBarHidden=ref(false);
+import { usePlaybackBarAutoHide } from '../../playback-bar/useAutoHide';
+const props=defineProps<{context:LyricsRendererContext;windowBackgroundOpacity?:number;edgeToEdge?:boolean}>();
 const player = usePlayerStore();
-const autoHidden = ref(false);
-const handleLit = ref(false);
-let hideTimer: ReturnType<typeof setTimeout> | undefined;
-let dimTimer: ReturnType<typeof setTimeout> | undefined;
-let pointerInside = false;
-let handleHovered = false;
-let revealUntil = 0;
-
-function revealControls() {
-  clearTimeout(hideTimer);
-  clearTimeout(dimTimer);
-  handleLit.value = false;
-  autoHidden.value = false;
-}
-
-function scheduleHide(delay: number) {
-  clearTimeout(hideTimer);
-  if (!player.settings.autoHideLyricsDock || pointerInside || handleHovered) return;
-  hideTimer = setTimeout(() => {
-    autoHidden.value = true;
-    handleLit.value = true;
-    clearTimeout(dimTimer);
-    dimTimer = setTimeout(() => { handleLit.value = false; }, 900);
-  }, Math.max(delay, revealUntil - performance.now()));
-}
-
-function setControlsHovered(hovered: boolean) {
-  pointerInside = hovered;
-  if (hovered) revealControls();
-  else scheduleHide(70);
-}
-
-function wakeControls() {
-  revealUntil = performance.now() + 900;
-  revealControls();
-  scheduleHide(900);
-}
-
-function enterHandle() {
-  handleHovered = true;
-  wakeControls();
-}
-
-function leaveHandle() {
-  handleHovered = false;
-  scheduleHide(70);
-}
-
-watch(() => player.settings.autoHideLyricsDock, () => {
-  handleHovered = false;
-  revealUntil = 0;
-  revealControls();
-  scheduleHide(520);
-}, { immediate: true });
-watch(isPlayerBarHidden, () => {
-  pointerInside = false;
-  handleHovered = false;
-  wakeControls();
-});
-onUnmounted(() => {
-  clearTimeout(hideTimer);
-  clearTimeout(dimTimer);
-});
-const surfaceStyle=computed(()=>({...(props.windowBackgroundOpacity===undefined?{}:{background:'transparent'}),'--lyrics-player-bar-cover-height':isPlayerBarHidden.value?'0px':'var(--player-height)'}));
+const autoHideEnabled = computed(() => player.settings.lyricsDockMode === 'hidden');
+const { hidden: autoHidden, handleLit, setHovered, wake, enterHandle, leaveHandle } = usePlaybackBarAutoHide(autoHideEnabled);
+const surfaceStyle=computed(()=>({...(props.windowBackgroundOpacity===undefined?{}:{background:'transparent'}),'--lyrics-player-bar-cover-height':'var(--player-height)'}));
 let published:LyricsRendererContext|null=null;
-watch(()=>props.context,context=>{published={...context,actionMenu:{...context.actionMenu,togglePlayerDock:()=>{isPlayerBarHidden.value=!isPlayerBarHidden.value;}}};currentLyricsContext.value=published;},{immediate:true});
+watch(()=>props.context,context=>{published=context;currentLyricsContext.value=published;},{immediate:true});
 onUnmounted(()=>{if(currentLyricsContext.value===published)currentLyricsContext.value=null;});
 </script>
 <template>
@@ -82,14 +20,13 @@ onUnmounted(()=>{if(currentLyricsContext.value===published)currentLyricsContext.
   <LyricsBackgroundLayer :background="context.background" :cover-url="context.coverUrl" :window-opacity="windowBackgroundOpacity" />
   <slot name="header" />
   <div class="lyrics-renderer-content" :class="{ 'edge-to-edge': edgeToEdge }"><slot /></div>
-  <Transition name="lyrics-player-bar"><LyricsRendererPlayerBar v-if="!isPlayerBarHidden" :context="context" :controller="playerDockController" show-progress :auto-hidden="autoHidden" :set-hovered="setControlsHovered" /></Transition>
-  <button v-if="!isPlayerBarHidden && player.settings.autoHideLyricsDock" type="button"
-    class="lyrics-player-handle" :class="{ 'is-visible': autoHidden, 'is-lit': handleLit }" :tabindex="autoHidden ? 0 : -1"
-    aria-label="展开播放栏" @pointerenter="enterHandle" @pointerleave="leaveHandle"
-    @click="wakeControls" @focus="wakeControls">
+  <Transition name="lyrics-player-bar"><LyricsRendererPlayerBar :context="context" show-progress :auto-hidden="autoHidden" :set-hovered="setHovered" /></Transition>
+  <button v-if="autoHideEnabled" type="button" class="lyrics-player-handle"
+    :class="{ 'is-visible': autoHidden, 'is-lit': handleLit }" :tabindex="autoHidden ? 0 : -1"
+    aria-label="显示播放栏" title="显示播放栏" @pointerenter="enterHandle" @pointerleave="leaveHandle"
+    @click="wake" @focus="wake">
     <span />
   </button>
-  <component v-if="isPlayerBarHidden&&playerDockController?.controlsOutlet" :is="playerDockController.controlsOutlet" name="player.controls" :slot-props="{scene:'lyrics',controller:playerDockController,lyrics:context,progressOnly:true}" />
  </div>
 </template>
 <style scoped>

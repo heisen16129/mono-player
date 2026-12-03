@@ -1,6 +1,6 @@
 import type { ComputedRef } from 'vue';
-import type { ShortcutBindings } from '../../types/music';
-import { isEditableShortcutTarget, normalizeShortcutValue, shortcutFromKeyboardEvent, SHORTCUT_ACTIONS } from '../../utils/shortcuts';
+import type { ShortcutBindings } from './types/shortcuts';
+import { isEditableShortcutTarget, normalizeShortcutValue, shortcutFromKeyboardEvent, SHORTCUT_ACTIONS } from './utils/shortcuts';
 
 export interface InAppShortcutActions {
   nextTrack: () => void;

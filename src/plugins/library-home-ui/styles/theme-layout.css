@@ -1,0 +1,5 @@
+.mono-window.has-theme-background .library-content-layout {
+  background: rgba(18, 32, 58, 0.08);
+}.mono-window.has-theme-background .library-content-layout .workspace {
+  background: transparent;
+}

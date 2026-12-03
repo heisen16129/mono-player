@@ -1,8 +1,8 @@
 import { uiText } from '../../ui-language/uiText';
 import type { MaybeRefOrGetter } from 'vue';
 import { computed, toValue } from 'vue';
-import { t } from '../../../i18n';
-import type { Locale } from '../../../types/music';
+import { t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
 
 interface TrackTableLabelsOptions {
   locale: MaybeRefOrGetter<Locale>;

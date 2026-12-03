@@ -11,8 +11,8 @@ export async function apply(ctx: Context) {
   ctx.effect(() => () => remote.$close());
   await remote.activate({});
   ctx.provide('mono.audio-effects-host', true);
-  const component=defineComponent({setup(){return()=>h(Settings,{remote});}});
-  ctx.effect(()=>ctx['mono.slots'].whenDeclared('settings.playback.effects',slot=>slot.register({
-    kind:'single',component,children:{'audio-effects.panels':{kind:'keyed'}},
+  const component = defineComponent({ setup() { return () => h(Settings, { remote }); } });
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('settings.playback.effects', slot => slot.register({
+    kind: 'single', component, children: { 'audio-effects.panels': { kind: 'keyed' } },
   })));
 }

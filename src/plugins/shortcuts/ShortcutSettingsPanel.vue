@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { settingsText } from '../../plugins/ui-language/settingsText';
 import { computed } from 'vue';
-import { DEFAULT_SHORTCUT_BINDINGS } from '../../stores/player/constants';
+import { DEFAULT_SHORTCUT_BINDINGS } from './store/defaults';
 import { usePlayerStore } from '../../stores/player';
-import type { ShortcutAction, ShortcutBindings } from '../../types/music';
-import { normalizeShortcutValue, SHORTCUT_ACTIONS } from '../../utils/shortcuts';
+import type { ShortcutAction, ShortcutBindings } from './types/shortcuts';
+import { normalizeShortcutValue, SHORTCUT_ACTIONS } from './utils/shortcuts';
 import ShortcutRecorderField from './components/ShortcutRecorderField.vue';
 
 const player = usePlayerStore();

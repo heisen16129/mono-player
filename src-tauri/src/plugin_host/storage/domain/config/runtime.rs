@@ -1,5 +1,5 @@
 use super::{package,Read,Save};
-use crate::{models::{plugin_host::{Result,HostError,ErrorCode,DesiredState,config::{ConfigRuntime,RuntimeConfigKey,RuntimeConfigWrite,ConfigWrite,ConfigSnapshot}},sqlite_domain::{DomainId,TableId,Owner,OperationDeclaration,OperationMode,DomainOperation}},plugin_host::{node::admission::EXECUTE,repository::Package,storage::{domain::{Domains},sqlite::{Adapter,Session,Control}}}};
+use crate::{models::{plugin_host::{Result,HostError,ErrorCode,DesiredState,config::{ConfigRuntime,RuntimeConfigKey,RuntimeConfigWrite,ConfigWrite,ConfigSnapshot}},sqlite_domain::{DomainId,TableId,Owner,OperationDeclaration,OperationMode,DomainOperation}},plugin_host::{node_runtime::admission::EXECUTE,repository::Package,storage::{domain::{Domains},sqlite::{Adapter,Session,Control}}}};
 fn denied()->HostError{HostError::new(ErrorCode::PermissionDenied,"Runtime configuration access is not authorized")}
 fn authorize(package:&Package,runtime:&ConfigRuntime,permission:&str)->Result<()>{
     if package.data_version!=package.manifest.data_version{return Err(HostError::new(ErrorCode::Conflict,"Plugin data migration is required"));}

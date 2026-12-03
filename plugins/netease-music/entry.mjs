@@ -1,9 +1,7 @@
+import manifest from './manifest.json' assert { type: 'json' };
 const API = 'https://api.bugpk.com/api/163_music';
-const qualityOptions = [
-  ['standard', '标准音质'], ['exhigh', '极高音质'], ['lossless', '无损音质'],
-  ['hires', 'Hi-Res'], ['jyeffect', '高清环绕声'], ['sky', '沉浸环绕声'], ['jymaster', '超清母带'],
-];
-const qualityIds = new Set(qualityOptions.map(([id]) => id));
+const qualityOptions = manifest.configSchema.fields.defaultQuality.options;
+const qualityIds = new Set(qualityOptions.filter(option => option.available).map(option => option.id));
 
 function query(values) {
   return Object.entries(values).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
@@ -53,6 +51,7 @@ function trackOf(item) {
     artists: artistsOf(item),
     album: stringField(item, ['album', 'albumName']) ?? '',
     duration: seconds(item.duration ?? item.interval),
+    sourceRaw: item,
     ...(artwork ? {artwork} : {}),
   };
 }
@@ -93,7 +92,7 @@ export const search = params => searchSongs(params);
 export const qualities = ({hostConfig, track}) => {
   if (!track?.id) throw new Error('网易云歌曲缺少 ID');
   const defaultQuality = configQuality(hostConfig);
-  return {options: qualityOptions.map(([id, name]) => ({id, name, available: true})), defaultQuality};
+  return {options: qualityOptions.map(option => ({...option})), defaultQuality};
 };
 
 function playbackItem(payload) {
@@ -134,7 +133,7 @@ export async function resolveMusic({track, qualityId}) {
     album: track.album,
     duration: track.duration,
     ...(track.artwork ? {artwork: track.artwork} : {}),
-    quality: {actualQuality, options: qualityOptions.map(([id, name]) => ({id, name, available: true}))},
+    quality: {actualQuality, options: qualityOptions.map(option => ({...option}))},
   };
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { useSlotAvailable } from '../../ui-renderer/renderer';
-const searchAvailable = useSlotAvailable('lyrics.search');
+import { usePluginService } from '../../remote-client/useService';
+import type {} from '../../lyrics-search';
+const searchAvailable = usePluginService('mono.lyrics-search');
 import EmptyState from '../../empty-state/EmptyState.vue';
 
 defineProps<{

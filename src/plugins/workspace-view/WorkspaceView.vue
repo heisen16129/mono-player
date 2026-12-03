@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import { computed, ref, toRef } from 'vue';
+import { t } from '../ui-language/i18n';
+import { useWorkspaceCollectionDisplay } from './composables/useWorkspaceCollectionDisplay';
+import { usePlayerStore } from '../../stores/player';
+import type { WorkspaceTrackListProps, WorkspaceViewProps } from './types/workspace';
+import CollectionHero from './components/CollectionHero.vue';
+import WorkspaceSearchToolbar from './components/WorkspaceSearchToolbar.vue';
+import WorkspaceTrackList from './components/WorkspaceTrackList.vue';
+
+const props = defineProps<WorkspaceViewProps>();
+
+
+const trackListRef = ref<InstanceType<typeof WorkspaceTrackList> | null>(null);
+const player = usePlayerStore();
+
+const locale = computed(() => player.settings.locale);
+const activePlaylistCover = computed(() => {
+  if (!props.isPlaylistView || !props.activePlaylistId) return null;
+  return player.playlists.find((playlist) => playlist.id === props.activePlaylistId)?.cover ?? null;
+});
+const {
+  collectionDate,
+  collectionEmptyText,
+  collectionHeroId,
+  collectionSubtitle,
+  collectionTitle,
+  isWideCollection,
+} = useWorkspaceCollectionDisplay({
+  activeCollection: toRef(props, 'activeCollection'),
+  isPlaylistView: toRef(props, 'isPlaylistView'),
+  libraryFilter: toRef(props, 'libraryFilter'),
+  libraryMeta: toRef(props, 'libraryMeta'),
+  libraryTitle: toRef(props, 'libraryTitle'),
+  locale,
+});
+
+const workspaceTrackListProps = computed<WorkspaceTrackListProps>(() => ({
+  activeTrack: props.activeTrack,
+  emptyMessage: collectionEmptyText.value,
+  error: props.error,
+  favoriteTrackIds: props.favoriteTrackIds,
+  isPlaying: props.isPlaying,
+  isWideCollection: isWideCollection.value,
+  preparingTrackId: props.preparingTrackId ?? null,
+  tracks: props.tracks,
+}));
+
+
+const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { canPlayAll: false, canLocateCurrentTrack: false });
+</script>
+
+<template>
+  <section class="workspace" :class="{ 'favorites-workspace': isWideCollection }">
+    <WorkspaceSearchToolbar
+      :model-value="modelValue"
+      :placeholder="t(player.settings.locale, 'searchPlaceholder')"
+      @update:model-value="player.query = $event"
+    />
+
+    <CollectionHero
+      :id="collectionHeroId"
+      :cover-entry="coverEntry ?? 'default'"
+      :playlist-id="activePlaylistId"
+      :page-key="workspacePageKey"
+      :cover-url="activePlaylistCover"
+      :tracks="tracks"
+      :title="collectionTitle"
+      :subtitle="collectionSubtitle"
+      :date="collectionDate"
+      :play-label="t(player.settings.locale, 'playAll')"
+      :locate-label="t(player.settings.locale, 'locateCurrentTrack')"
+      :can-play="actionState.canPlayAll"
+      :can-locate="actionState.canLocateCurrentTrack"
+      :controller="trackListRef"
+      @locate="trackListRef?.locateCurrentTrack()"
+    />
+
+    <WorkspaceTrackList
+      ref="trackListRef"
+      v-bind="{ ...workspaceTrackListProps }"
+    />
+  </section>
+</template>
+
+<style scoped>
+@import './components/workspaceDetail.css';
+</style>

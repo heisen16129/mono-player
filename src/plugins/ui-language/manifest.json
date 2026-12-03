@@ -44,6 +44,14 @@
         {
           "serviceId": "mono.ui-language-service",
           "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.gateway",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.plugin-manager-service",
+          "version": "^1.0.0"
         }
       ]
     }

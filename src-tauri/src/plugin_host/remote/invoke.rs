@@ -12,7 +12,7 @@ pub(crate) fn call(state:&HostState,access:&Access,params:Value,deadline:Deadlin
    if params.get("trackId").is_some() && params.get("track").is_some() && !endpoint.accepts_input(&params) { if let Some(fields)=params.as_object_mut(){fields.remove("track");} }
    endpoint.call(params,&super::native::CallContext{access,deadline,ticket})
   },
-  ProviderRuntime::Node=>{if params.get("trackId").is_some() && params.get("track").is_some(){params.as_object_mut().unwrap().remove("track");}let reply=state.node.invoke_for_scope(access,params,deadline,ticket,scope)?;if !reply.ok{return Err(HostError::new(reply.error.unwrap_or(ErrorCode::ServiceUnavailable),"Remote service method failed"));}reply.data.ok_or_else(||HostError::new(ErrorCode::Internal,"Remote service returned no result"))},
+  ProviderRuntime::Node=>{if params.get("trackId").is_some() && params.get("track").is_some(){params.as_object_mut().unwrap().remove("track");}let reply=state.node_runtime.invoke_for_scope(access,params,deadline,ticket,scope)?;if !reply.ok{return Err(HostError::new(reply.error.unwrap_or(ErrorCode::ServiceUnavailable),reply.message.unwrap_or_else(||"Remote service method failed".into())));}reply.data.ok_or_else(||HostError::new(ErrorCode::Internal,"Remote service returned no result"))},
  }})();
  if let Some(trace)=trace{trace.finish(&result);}
  result

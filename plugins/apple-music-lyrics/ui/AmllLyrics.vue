@@ -132,8 +132,20 @@ onUnmounted(() => {
 }
 
 .amll-stage :deep(.FmKaba_lyricMainLine) {
+  --mono-word-dark: color-mix(in srgb, var(--line-color, white) var(--mono-lyric-strength, 40%), transparent);
+  color: var(--mono-word-dark);
   transform-origin: left center;
   transition: scale 250ms ease;
+}
+
+/* Word colors already express progress; moving masks must not clip glyphs. */
+.amll-stage :deep(.FmKaba_lyricMainLine span) {
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+}
+
+.amll-stage :deep(.FmKaba_lyricMainLine.FmKaba_active.mono-line-whole) {
+  --mono-word-dark: var(--highlight, white);
 }
 
 .scale-playing :deep(.FmKaba_lyricMainLine:not(.FmKaba_active)) {

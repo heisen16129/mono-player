@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { settingsText } from '../ui-language/settingsText';
 import { computed, onMounted, onScopeDispose } from 'vue';
-import { useNotifications } from '../../composables/useNotifications';
+import { useNotifications } from '../notifications/composables/useNotifications';
 import type { RemoteNamespace } from '../../../packages/plugin-contracts/src/remote-client';
 import { usePlayerStore } from '../../stores/player';
 import PlaybackTransitionsSettings from './components/PlaybackTransitionsSettings.vue';

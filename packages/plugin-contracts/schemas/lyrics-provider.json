@@ -85,7 +85,7 @@
                 ],
                 "maxLength": 4096
               },
-              "detail": {
+              "sourceRaw": {
                 "type": [
                   "object",
                   "null"
@@ -107,7 +107,10 @@
   },
   "resolve": {
     "output": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "required": [
         "lyrics",
         "defaultFormat"
@@ -140,8 +143,7 @@
               },
               "content": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 12288
+                "minLength": 1
               }
             }
           }
@@ -151,21 +153,57 @@
     "input": {
       "type": "object",
       "required": [
-        "trackId"
+        "track"
       ],
       "additionalProperties": false,
       "properties": {
-        "trackId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 256
-        },
-        "detail": {
-          "type": [
-            "object",
-            "null"
+        "track": {
+          "type": "object",
+          "required": [
+            "id"
           ],
-          "additionalProperties": true
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "title": {
+              "type": "string"
+            },
+            "artists": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "album": {
+              "type": "string"
+            },
+            "duration": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9007199254740.99
+            },
+            "artwork": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4096
+            },
+            "sourceRaw": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            }
+          }
         }
       }
     }

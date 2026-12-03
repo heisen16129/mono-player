@@ -1,15 +1,10 @@
 use super::{access::SourceRole,delegation::Scope,invoke};
 use crate::{models::plugin_host::{ErrorCode,HostError,Result},plugin_host::{commands::HostState,gateway::Binding,requests::Deadline}};
 use serde_json::Value;use sha2::{Digest,Sha256};
-pub(crate) fn track_params(id: &str, raw: Option<&Value>, detail: Option<&Value>, include_detail: bool) -> Value {
- let mut params=serde_json::json!({"trackId":id});
- if let Some(track)=raw.and_then(|raw|raw.get("track")).filter(|track|track["id"].as_str()==Some(id)){
-  params["track"]=track.clone();
- }
- if include_detail {
-  if let Some(detail)=detail.or_else(||raw.and_then(|raw|raw.get("detail"))){params["detail"]=detail.clone();}
- }
- params
+pub(crate) fn track_params(id: &str, raw: Option<&Value>) -> Value {
+ let track=raw.and_then(|raw|raw.get("track")).filter(|track|track["id"].as_str()==Some(id)).cloned()
+  .unwrap_or_else(||serde_json::json!({"id":id,"sourceRaw":raw.and_then(|raw|raw.get("sourceRaw"))}));
+ serde_json::json!({"track":track})
 }
 const PREFIX:&str="mono-provider:";
 pub(crate) struct SourceReply{pub data:Value,pub name:String,pub origin:crate::models::plugin_host::source_origin::SourceOrigin}
@@ -45,4 +40,14 @@ pub(crate) fn call(state:&HostState,consumer:&Binding,id:&str,method:&str,params
  if !is_standard(id){return Err(HostError::invalid("Invalid standard provider identity"));}
  let (access,name)=capture(state,consumer,id,method)?;
  let request_id=uuid::Uuid::new_v4().to_string();let ticket=state.remote_calls.start(consumer,&access.consumer_module,&request_id,id)?.inherit_cancellation(parent);let data=invoke::call(state,&access,params,deadline,&ticket,&Scope::default())?;Ok(SourceReply{data,name,origin:crate::models::plugin_host::source_origin::SourceOrigin::from_parts(&access.binding.plugin_id,&access.binding.revision,&access.provider_module,&access.service,"3.0.0")})
+}
+
+#[cfg(test)]
+mod tests {
+ #[test]
+ fn track_request_has_no_duplicate_fields() {
+  let track=serde_json::json!({"id":"song","sourceRaw":{"id":123},"title":"Song"});
+  let raw=serde_json::json!({"track":track,"sourceRaw":{"id":123}});
+  assert_eq!(super::track_params("song",Some(&raw)),serde_json::json!({"track":track}));
+ }
 }

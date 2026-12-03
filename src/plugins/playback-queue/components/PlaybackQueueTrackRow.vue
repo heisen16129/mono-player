@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { t } from '../../../i18n';
-import type { Locale, Track } from '../../../types/music';
+import { t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
+import type { Track } from '../../../types/music';
 import { artistLabel } from '../../../utils/artist';
-import { useTrackCover } from '../../track-cover/vue';
-const TrackCoverThumb = useTrackCover();
+import { SlotOutlet } from '../../ui-slots/renderer';
 import PlaybackQueueTrackDuration from './PlaybackQueueTrackDuration.vue';
 import PlaybackQueueTrackInfo from './PlaybackQueueTrackInfo.vue';
 
@@ -39,14 +39,7 @@ const emit = defineEmits<{
     <span v-if="showTrackNumbers" class="queue-index">
       {{ index + 1 }}
     </span>
-    <TrackCoverThumb
-      v-if="showTrackCovers"
-      class="queue-cover"
-      :track="track"
-      :active="active"
-      :playing="isPlaying"
-      :loading="isLoading"
-    />
+    <SlotOutlet v-if="showTrackCovers" name="playback-queue.row.cover" :slot-props="{ track, active, playing: isPlaying, loading: isLoading, class: 'queue-cover' }" />
     <PlaybackQueueTrackInfo :artist="artistLabel(track.artist, t(locale, 'unknownArtist'))" :title="track.title" />
     <PlaybackQueueTrackDuration :duration="track.duration" />
   </button>

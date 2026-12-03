@@ -1,4 +1,4 @@
-import type { AudioEffects, EqualizerSettings } from '../../../services/equalizer';
+import type { AudioEffects, EqualizerSettings } from '../services/equalizer';
 export const neutralEffects = (): AudioEffects => ({ highpass:20,lowpass:20000,drive:0,crush:0,wow:0,noise:0,width:1,space:0,punch:0 });
 const sound = (name:string,gains:number[],effects:Partial<AudioEffects>={}) => ({name,gains,effects:{...neutralEffects(),...effects}});
 // Frequency curves and effect values follow the Folia reference; DSP is implemented by Mono.

@@ -1,6 +1,6 @@
 import { translations } from './translations';
 import { ref } from 'vue';
-import type { AppLocale } from '../../types/music';
+import type { AppLocale } from './types/locale';
 function browserLanguage(){return typeof navigator==='undefined'?'':navigator.language||navigator.languages?.[0]||'';}
 const language=ref(browserLanguage());
 export function refreshSystemLanguage(){language.value=browserLanguage();}

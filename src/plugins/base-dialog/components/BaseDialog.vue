@@ -2,7 +2,7 @@
 import { X } from '@lucide/vue';
 import { onBeforeUnmount, ref } from 'vue';
 import type { BaseDialogEmits, BaseDialogProps } from '../types/baseDialog';
-import { shouldSkipWindowDrag } from '../../../utils/windowDrag';
+import { shouldSkipWindowDrag } from '../../../plugin-host/ui/windowDrag';
 
 withDefaults(defineProps<BaseDialogProps>(), {
   closeDisabled: false,

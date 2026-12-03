@@ -78,7 +78,7 @@ for (const file of ['LICENSE', 'NOTICE.md', 'UPSTREAM-NOTICE.md', 'THIRD_PARTY_P
 
 const manifest = JSON.parse(await read('manifest.json', root));
 const groups = JSON.parse(await read('motion-fields.json', root));
-manifest.modules[0].lyricsStyles = await Promise.all(manifest.configSchema.fields.preset.enum.slice(0, 9).map(async (name, variant) => ({
+manifest.modules[0].lyricsStyles = await Promise.all(manifest.configSchema.fields.preset.options.slice(0, 9).map(async ({name}, variant) => ({
   id: variant === 0 ? manifest.id : `${manifest.id}.${variant}`,
   name, variant, edgeToEdge: true, storageKey: `motion${variant}`,
   thumbnailWebp: (await readFile(new URL(`thumbnails/${variant}.webp`, root))).toString('base64'),

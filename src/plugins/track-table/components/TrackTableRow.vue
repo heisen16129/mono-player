@@ -1,7 +1,6 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed } from 'vue';
 import type {
-  TrackRowActionsListeners,
   TrackRowActionsProps,
   TrackTableRowEmits,
   TrackTableRowProps,
@@ -22,21 +21,12 @@ defineSlots<TrackTableRowSlots>();
 const emit = defineEmits<TrackTableRowEmits>();
 
 const trackRowActionsProps = computed<TrackRowActionsProps>(() => ({
-  canDownload: props.canDownload,
-  downloadActionLabel: props.downloadActionLabel,
   enableDownloadAction: props.enableDownloadAction,
-  isDownloaded: props.isDownloaded,
   isFavorite: props.isFavorite,
-  isPendingDownload: props.isPendingDownload,
   showFavoriteAction: props.showFavoriteAction,
   toggleFavoriteLabel: props.toggleFavoriteLabel,
   track: props.track,
 }));
-
-const trackRowActionsListeners: TrackRowActionsListeners = {
-  onDownloadTrack: (...args) => emit('downloadTrack', ...args),
-  onToggleFavorite: (...args) => emit('toggleFavorite', ...args),
-};
 
 const displayArtistNames = computed(() => {
   const names = artistNames(props.track.artist);
@@ -46,8 +36,7 @@ const displayArtistNames = computed(() => {
 
 <template>
   <button
-    :ref="setRowRef"
-    class="track-row"
+    data-window-no-drag class="track-row"
     :class="[
       { selected: active, preparing },
       rowClass?.(track),
@@ -64,7 +53,7 @@ const displayArtistNames = computed(() => {
       :show-cover="showTrackCovers"
       :track="track"
     />
-    <TrackArtistCell :artist-names="displayArtistNames" :enable-link="enableArtistLinks" @open-artist="$emit('openArtist', $event)" />
+    <TrackArtistCell :artist-names="displayArtistNames" />
     <TrackAlbumCell :album="track.album" :fallback="localMusicLabel" />
     <TrackDurationCell :duration="track.duration" />
     <span v-if="extraColumns" class="track-extra-cells">
@@ -72,7 +61,7 @@ const displayArtistNames = computed(() => {
     </span>
     <TrackRowActions
       v-if="!hideActionsColumn"
-      v-bind="{ ...trackRowActionsProps, ...trackRowActionsListeners }"
+      v-bind="trackRowActionsProps"
     />
   </button>
 </template>

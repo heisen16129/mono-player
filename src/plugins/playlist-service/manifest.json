@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.playlist-service",
+  "name": "歌单服务",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "library.read",
+    "library.directories.read",
+    "library.directories.write",
+    "library.scan.read",
+    "library.scan.write",
+    "library.scan.control",
+    "favorites.read",
+    "playlists.read",
+    "favorites.write",
+    "playlists.write",
+    "services.call",
+    "services.subscribe"
+  ],
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "mono.playlist-service",
+          "version": "1.0.0"
+        }
+      ],
+      "requires": [
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.library-data",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

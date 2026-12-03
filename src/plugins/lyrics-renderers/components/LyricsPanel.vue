@@ -41,7 +41,7 @@ defineExpose({ panel });
   <div class="lyrics-panel-wrap" :class="{ 'is-dock-hidden': isPlayerDockHidden, 'is-scrolling': isScrolling }">
     <div
       ref="panel"
-      class="lyrics-panel"
+      data-window-no-drag class="lyrics-panel"
       :class="{ 'is-empty': isEmpty }"
       :aria-label="label"
       @pointerdown="emit('beginBrowse')"

@@ -1,0 +1,5 @@
+
+
+.mono-window.lyrics-open .app-shell-dock:has(.player-dock.lyrics-auto-hidden) {
+  pointer-events: none;
+}

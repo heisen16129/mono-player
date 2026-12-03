@@ -1,5 +1,27 @@
 (function installMonoMineradioOriginalAdapter() {
   // Mono owns desktop lyrics; the embedded renderer must not open its own overlay.
+  // Host artwork URLs are complete resources, not MineRadio API inputs.
+  coverProxySrc = function (url) { return typeof url === 'string' ? url : ''; };
+  coverUrlWithSize = function (url) { return typeof url === 'string' ? url : ''; };
+  // Disable side-shelf navigation while retaining pointer rotation.
+  var originalSetFocusZone = setFocusZone;
+  setFocusZone = function (type, immediate) {
+    return originalSetFocusZone(type === 'queue' || /^shelf-/.test(String(type || '')) ? null : type, immediate);
+  };
+  setFocusZone(null, true);
+  updateShelfHoverCueFromPointer = function () {};
+  setShelfGuideCueActive = function () {};
+  setShelfPinnedOpen = function () {};
+  ['click'].forEach(function (type) {
+    renderer.domElement.addEventListener(type, function (event) {
+      event.stopImmediatePropagation();
+    }, { capture: true, signal: options.signal });
+  });
+  var hostCoverToken = 0;
+  var originalCoverApplyStillCurrent = coverApplyStillCurrent;
+  coverApplyStillCurrent = function (opts) {
+    return (!opts || opts.monoCoverToken == null || opts.monoCoverToken === hostCoverToken) && originalCoverApplyStillCurrent(opts);
+  };
   fx.desktopLyrics = false;
   pushDesktopLyricsState = function () {};
   var state = {
@@ -248,6 +270,10 @@
     var nextKey = keyOf([song.id, song.name, song.artist, song.album]);
     if (nextKey !== state.trackKey) {
       state.trackKey = nextKey;
+      ++trackSwitchToken;
+      state.lyricPayload = null;
+      lyricsLines = [];
+      clearStageLyrics();
       setText('thumb-title', song.name);
       setText('thumb-artist', song.artist);
       if (typeof updateControlTrackInfo === 'function') updateControlTrackInfo(song);
@@ -259,9 +285,10 @@
     if (nextCoverKey !== state.coverKey) {
       var hadCover = uniforms.uHasCover.value > 0.5;
       // Invalidate URL/data callbacks from the previous host artwork update.
-      var coverTrackToken = ++trackSwitchToken;
+      var coverTrackToken = trackSwitchToken;
+      var coverToken = ++hostCoverToken;
       state.coverKey = nextCoverKey;
-      var coverOptions = { noCoverTransition: !hadCover, deferHeavy: false, coverKey: nextCoverKey, trackToken: coverTrackToken };
+      var coverOptions = { noCoverTransition: !hadCover, deferHeavy: false, coverKey: nextCoverKey, trackToken: coverTrackToken, monoCoverToken: coverToken };
       if (/^data:image\//i.test(nextCoverKey)) applyCoverDataUrl(nextCoverKey, coverOptions);
       else if (nextCoverKey) loadCoverFromUrl(nextCoverKey, coverOptions);
       else loadCoverFromUrl('', coverOptions);

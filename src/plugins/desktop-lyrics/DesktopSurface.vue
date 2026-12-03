@@ -8,18 +8,18 @@ import type { WindowUnlisten } from '../../platform/window';
 import { currentWindow, windowPlatform } from '../../platform/window';
 import {
   type DesktopLyricsAction,
-} from '../../services/desktopLyrics';
-import { useDesktopLyricsCurrentLine } from '../../composables/useDesktopLyricsCurrentLine';
-import { useDesktopLyricsLoader } from '../../composables/useDesktopLyricsLoader';
-import { useDesktopLyricsRuntimeState } from '../../composables/useDesktopLyricsRuntimeState';
-import { useDesktopLyricsWindowPosition } from '../../composables/useDesktopLyricsWindowPosition';
+} from './services/desktopLyrics';
+import { useDesktopLyricsCurrentLine } from './composables/useDesktopLyricsCurrentLine';
+import { useDesktopLyricsLoader } from './composables/useDesktopLyricsLoader';
+import { useDesktopLyricsRuntimeState } from './composables/useDesktopLyricsRuntimeState';
+import { useDesktopLyricsWindowPosition } from './composables/useDesktopLyricsWindowPosition';
 import DesktopLyricsControls from './components/DesktopLyricsControls.vue';
 import DesktopLyricsText from './components/DesktopLyricsText.vue';
 import { useDesktopStyles } from './styles';
-import { useDesktopLyricsAppearance } from '../../composables/useDesktopLyricsAppearance';
-import { saveDesktopAppearance } from '../../services/desktopLyricsAppearance';
+import { useDesktopLyricsAppearance } from './composables/useDesktopLyricsAppearance';
+import { saveDesktopAppearance } from './services/desktopLyricsAppearance';
 import { computed } from 'vue';
-import {startDesktopPresentationReader} from '../../services/desktopPresentation';
+import {startDesktopPresentationReader} from './services/desktopPresentation';
 import { useDesktopPresentation,useDesktopControls,useDesktopWindow,useLyricsParser } from '../../plugin-host/ui/context';
 
 const styles = useDesktopStyles();

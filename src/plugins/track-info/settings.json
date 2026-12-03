@@ -1,0 +1,15 @@
+{
+  "namespace": "mono.track-info",
+  "defaults": {
+    "enableTrackDurationRefresh": false
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "enableTrackDurationRefresh": {
+        "type": "boolean"
+      }
+    }
+  }
+}

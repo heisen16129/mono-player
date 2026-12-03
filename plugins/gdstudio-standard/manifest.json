@@ -17,12 +17,32 @@
         "title": "默认音质",
         "default": "320",
         "maxLength": 3,
-        "enum": [
-          "128",
-          "192",
-          "320",
-          "740",
-          "999"
+        "options": [
+          {
+            "id": "128",
+            "name": "标准音质",
+            "available": true
+          },
+          {
+            "id": "192",
+            "name": "较高音质",
+            "available": true
+          },
+          {
+            "id": "320",
+            "name": "高音质",
+            "available": true
+          },
+          {
+            "id": "740",
+            "name": "无损音质",
+            "available": false
+          },
+          {
+            "id": "999",
+            "name": "最高音质",
+            "available": false
+          }
         ]
       }
     }

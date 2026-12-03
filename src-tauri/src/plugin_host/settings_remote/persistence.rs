@@ -1,0 +1,41 @@
+use serde_json::{Map, Value};
+use tauri::{AppHandle, Manager};
+use crate::{models::{sqlite_domain::Owner,storage_memory::{MemoryDomain,MemorySlot}},plugin_host::{storage::{domain::Domains,sqlite::Control},requests::Deadline}};
+
+pub(crate) fn read(app: &AppHandle) -> Result<Option<Value>, String> {
+    crate::plugin_host::storage::application::store::read_with(app, |load| {
+        let value = if let Some(domains) = app.try_state::<Domains>() {
+            domains.cached(Owner::Host,MemorySlot::Settings,Value::Null,&Control::new(Deadline::after(std::time::Duration::from_secs(5))),||load().map(|mut values|values.remove(super::normalize::KEY)).map_err(|message|crate::models::plugin_host::HostError::new(crate::models::plugin_host::ErrorCode::ServiceUnavailable,message))).map_err(|error|error.message)?
+        } else { load()?.remove(super::normalize::KEY) };
+        let mut settings = super::normalize::normalize(value.unwrap_or(Value::Null));
+        let mut values = Map::new();
+        values.insert(super::normalize::KEY.into(), settings.clone());
+        crate::plugin_host::library_remote::library_directories::apply_settings(app, &values, &mut settings)?;
+        Ok(Some(settings))
+    })
+}
+
+pub(crate) fn settings_patch(app: &AppHandle, patch: &Value) -> Result<Value, String> {
+    crate::plugin_host::storage::application::store::update_with(app, |values| {
+        let saved_previous = values.get(super::normalize::KEY).cloned();
+        let previous=super::normalize::normalize(values.get(super::normalize::KEY).cloned().unwrap_or(Value::Null));
+        let mut next=previous.clone();
+        super::merge_settings(&mut next,patch);
+        let mut normalized=super::normalize::normalize(next);
+        crate::plugin_host::library_remote::library_directories::apply_settings(app,values,&mut normalized)?;
+        if crate::plugin_host::playback_remote::player::cache_settings::changed(&previous,&normalized) {
+            crate::plugin_host::playback_remote::player::cache_settings::apply(app,&normalized,true)?;
+        }
+        values.insert(super::normalize::KEY.into(),normalized.clone());
+        Ok((normalized, saved_previous))
+    }, |(_, previous), values| saved_values(app, previous.clone(), values)).map(|(value, _)| value)
+}
+
+fn saved_values(app:&AppHandle,previous:Option<Value>,values:&Map<String,Value>){
+    super::saved(app,previous.as_ref(),values.get(super::normalize::KEY));
+    if let Some(value)=values.get(super::normalize::KEY){crate::plugin_host::playback_behavior_service::saved(app,value);}
+    if previous.as_ref()==values.get(super::normalize::KEY){return;}
+    if let Some(domains)=app.try_state::<Domains>(){
+        if let Err(error)=domains.invalidate_memory(Owner::Host,MemoryDomain::Settings){eprintln!("[settings] memory invalidation failed: {error}");}
+    }
+}

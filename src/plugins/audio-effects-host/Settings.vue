@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
-import { SlotOutlet } from '../ui-renderer/renderer';
+import { SlotOutlet } from '../ui-slots/renderer';
 import type { AudioHostRemote, AudioHostState } from './types';
 const props=defineProps<{remote:AudioHostRemote}>();
 const state=ref<AudioHostState>();

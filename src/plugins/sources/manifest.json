@@ -29,6 +29,10 @@
       ],
       "requires": [
         {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
           "version": "^1.0.0",
           "serviceId": "mono.remote-client"
         },

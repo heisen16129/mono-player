@@ -75,8 +75,6 @@ function defaultPluginConfig(): PluginConfig {
     volume_normalize: false,
     song_transition_offset: 0,
     external_search_enabled: false,
-    external_search_url: '',
-    external_search_token: '',
     external_search_sources: [],
     external_search_playlist_id: '',
     external_search_timeout: 6,
@@ -165,46 +163,15 @@ export class ConfigManager {
       this.configCache = this.load<Partial<PluginConfig>>(STORAGE_KEY_CONFIG, {});
     }
     const stored = await this.configCache;
-    // 旧字段 conversation_poll_debug 更名为 debug_log_enabled。只在新字段缺席时
-    // 迁移旧值，确保只走一次；随后清空旧字段并落盘，防止后续再看到残留触发迁移。
-    const legacyPollDebug = (stored as any).conversation_poll_debug;
-    let migratedDebugLog = false;
-    if (stored.debug_log_enabled === undefined && typeof legacyPollDebug === 'boolean') {
-      stored.debug_log_enabled = legacyPollDebug;
-      migratedDebugLog = true;
-    }
-    if ('conversation_poll_debug' in (stored as Record<string, unknown>)) {
-      delete (stored as Record<string, unknown>).conversation_poll_debug;
-      migratedDebugLog = true;
-    }
     const merged = { ...defaultPluginConfig(), ...stored };
     merged.voice_memory_enabled = stored.voice_memory_enabled !== false;
     merged.voice_memory_max_records = normalizeMemoryMaxRecords(stored.voice_memory_max_records);
-    if (migratedDebugLog) {
-      await this.save(STORAGE_KEY_CONFIG, stored);
-      this.configCache = Promise.resolve(stored);
-    }
-    // 旧单值外部搜索源迁移：sources 为空时合成为 legacy 源
     merged.external_search_sources = this.normalizeSearchSources(merged);
-    // 旧单值字段（external_search_url/token，已 @deprecated）一次性别名迁移落盘：
-    // 只要存储里还残留旧字段就清空并写回，否则配置页删除「已迁移的搜索源」后，
-    // 下一次 getConfig 又会从残留旧字段重新合成出该源——表现为删了还冒出来、
-    // 只剩一个源时「删不掉必须保留一个」。合成源写入数组后成为真实条目，可正常删除。
-    if ((merged.external_search_url || '').trim()) {
-      const next: Partial<PluginConfig> = {
-        ...stored,
-        external_search_url: '',
-        external_search_token: '',
-        external_search_sources: merged.external_search_sources,
-      };
-      await this.save(STORAGE_KEY_CONFIG, next);
-      this.configCache = Promise.resolve(next);
-    }
     return merged;
   }
 
   /**
-   * 归一化外部搜索源列表：清洗数组；若数组为空但存在旧单值配置，则迁移为单元素列表。
+   * 归一化外部搜索源列表。
    */
   private normalizeSearchSources(cfg: PluginConfig): ExternalSearchSource[] {
     const arr = Array.isArray(cfg.external_search_sources) ? cfg.external_search_sources : [];
@@ -218,18 +185,7 @@ export class ConfigManager {
         enabled: s.enabled !== false,
       }))
       .filter((s) => s.url !== '');
-    if (valid.length > 0) return valid;
-    const legacyUrl = (cfg.external_search_url || '').trim();
-    if (legacyUrl) {
-      return [{
-        id: 'legacy',
-        name: '已迁移的搜索源',
-        url: legacyUrl,
-        token: (cfg.external_search_token || '').trim(),
-        enabled: true,
-      }];
-    }
-    return [];
+    return valid;
   }
 
   /** 保存插件全局配置 */

@@ -5,7 +5,7 @@ import type { ExternalPageCatalogHost } from './external-pages/catalog';
 
 const tabSlots = new Set(['settings.tab', 'settings.lyrics.style.tab']);
 
-export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPageCatalogHost, component: unknown, tabSlot?: { name: string; tabs: SettingsTabsService }, navigation?: { layout: LayoutService; pageDialog?: unknown }) {
+export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPageCatalogHost, component: unknown, tabSlot?: { name: string; tabs: SettingsTabsService }, navigation?: { layout: LayoutService; pageDialog?: unknown; menuEntry?: unknown }) {
   const active = new Map<string, { fingerprint: string; release: () => void }>();
   let generation = 0;
   let disposed = false;
@@ -34,13 +34,15 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
       for (const [id, { item, spec }] of wanted) {
         if (active.has(id)) continue;
         if (spec.view === 'page-dialog' && !navigation?.pageDialog) continue;
-        const base = spec.view === 'page-dialog' ? { component: navigation!.pageDialog, bindings: {
+        const menuEntry = spec.slot === 'mono.navigation-menu' && spec.view === 'page';
+        if (menuEntry && !navigation?.menuEntry) continue;
+        const base = menuEntry ? { component: navigation!.menuEntry, bindings: { pluginId: item.manifest.id, label: spec.label } } : spec.view === 'page-dialog' ? { component: navigation!.pageDialog, bindings: {
           pluginId: item.manifest.id, expectedRevision: item.revision, label: spec.label, icon: spec.icon,
         } } : { component, bindings: { item, spec } };
         let contribution: SlotContribution;
         switch (spec.kind) {
           case 'single': contribution = { ...base, kind: 'single', priority: -1 }; break;
-          case 'keyed': contribution = { ...base, kind: 'keyed', key: spec.slot === 'audio-effects.panels' ? item.manifest.id : `package:${id}${spec.key ? `:${spec.key}` : ''}` }; break;
+          case 'keyed': contribution = { ...base, kind: 'keyed', key: spec.slot === 'main.page' ? `package:${item.manifest.id}` : spec.slot === 'audio-effects.panels' ? item.manifest.id : `package:${id}${spec.key ? `:${spec.key}` : ''}` }; break;
           case 'chain': contribution = { ...base, kind: 'chain', priority: -1, select: () => ({}) }; break;
           case 'list': contribution = { ...base, kind: 'list', id, order: spec.order }; break;
         }

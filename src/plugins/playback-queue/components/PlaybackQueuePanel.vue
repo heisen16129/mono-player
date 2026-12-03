@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { t } from '../../../i18n';
-import type { Locale, Track } from '../../../types/music';
+import { t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
+import type { Track } from '../../../types/music';
 import PlaybackQueueHeader from './PlaybackQueueHeader.vue';
 import PlaybackQueueList from './PlaybackQueueList.vue';
 
@@ -25,7 +26,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div :ref="(element) => emit('setControl', element)" class="queue-popover" role="dialog" :aria-label="t(locale, 'nowPlayingQueue')">
+  <div :ref="(element) => emit('setControl', element)" data-window-no-drag class="queue-popover" role="dialog" :aria-label="t(locale, 'nowPlayingQueue')">
     <PlaybackQueueHeader :active-track="activeTrack" :locale="locale" :queue-tracks="queueTracks" @locate="emit('locate')" />
 
     <PlaybackQueueList

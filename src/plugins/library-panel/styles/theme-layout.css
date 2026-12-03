@@ -1,0 +1,12 @@
+.mono-window.has-theme-background .library-panel {
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(18, 32, 58, 0.08);
+  border-right-color: rgba(255, 255, 255, 0.16);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.22);
+}.mono-window.has-theme-background .library-content-layout .library-panel,
+.mono-window.has-theme-background .artists-view .library-panel {
+  background: transparent;
+}.mono-window.has-theme-background .quick-row:hover,
+.mono-window.has-theme-background .quick-row.selected {
+  background: rgba(255, 255, 255, 0.32);
+}

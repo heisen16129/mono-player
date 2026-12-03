@@ -1,105 +1,105 @@
 ---
 name: mono-music-source-plugin
-description: 将第三方音乐平台 API 封装为 Mono Host JS 音源插件，包含歌曲搜索、音质、播放地址、歌词、封面、配置、网络请求和安装包构建。用户要求接入/迁移音源 API 时使用。
+description: 根据 Mono 当前契约接入或修改 Host JS 音源、歌词与封面来源插件，处理平台原始数据、音质配置、HTTP 请求及插件包构建。适用于新增音源 API、迁移来源或修复来源接口，不用于歌词渲染器和播放器布局。
 ---
 
-# Mono 音源插件开发
+# Mono 音源与歌词来源插件
 
-将用户提供或已核实的第三方 API 接入 Mono 的 Host JS 插件。按仓库当前协议实现；不要增加宿主接口、修改 Mono 响应格式或凭空假定第三方 API 行为。
+将已核实的第三方 API 接入 Mono；以当前仓库文档和契约为准，不创造宿主协议，不保留已移除字段的兼容分支。
 
-## 开始前
+## 开始前核对
 
-1. 阅读 `docs/music-lyrics-plugin.md`，并检查 `packages/plugin-contracts/schemas/music-provider.json`、`lyrics-provider.json`、`cover-provider.json`。
-2. 检查 `plugins/gdstudio-standard`、`plugins/huyao-kuwo` 或 `plugins/netease-music` 中最接近的实现；优先复用其布局和构建方式，不要复制整套宿主逻辑。
-3. 确认 API 的请求方法、URL、参数、分页、鉴权、响应字段、音质 ID、播放 URL 和歌词格式。证据不足时标出未知项，不编造字段或接口。
-4. 确认用户给出的目标插件目录、插件名和已有包是否要替换。不要删除其他插件或旧目录，除非用户明确要求。
+先读仓库根目录的 [音源与歌词插件开发文档](../../../docs/music-lyrics-plugin.md)，再核对：
 
-## 插件目录与清单
+- `packages/plugin-contracts/schemas/music-provider.json`
+- `packages/plugin-contracts/schemas/lyrics-provider.json`
+- `packages/plugin-contracts/schemas/cover-provider.json`
+- `packages/plugin-contracts/src/config.ts`
 
-新插件放在 `plugins/<source-id>/`，典型文件：
+上述路径均相对仓库根目录。核实 API 的方法、参数、分页、鉴权、平台 ID、音质和歌词格式；未知项说明证据缺口，不猜接口。修改现有插件时先检查其入口、模型和构建脚本。音源参考 `plugins/huyao-kuwo`、`plugins/gdstudio-standard`、`plugins/netease-music`；纯歌词来源参考 `plugins/aq-lyrics`。
 
-- `manifest.json`：API v2、唯一 `org.mono.*` ID、`runtime.host-js.execute` 权限、模块入口与服务声明。
-- `entry.mjs`：导出 Mono 需要的方法，并把第三方响应转换为 Mono schema。
-- `build-host-js.mjs`：用 esbuild 将入口和本地模块打包至 `dist/host-js/entry.mjs`，复制清单。
-- `build.ps1`：调用构建脚本和 `scripts/pack-plugin.mjs`，生成 `.mono-plugin` 安装包。
-- 按需拆分 `api.mjs`、`model.mjs`、`lyrics.mjs`、`covers.mjs`，避免把所有业务堆进入口。
+## 插件结构与清单
 
-音源模块清单示例：
+业务代码归入 `plugins/<source-id>/`。入口只导出能力并装配实现；请求、平台对象转换、歌词处理按已有结构拆分。沿用现有构建方式，输出 `dist/host-js/entry.mjs`、清单和 `.mono-plugin`。
 
-```json
-{
-  "schemaVersion": 1,
-  "apiVersion": 2,
-  "id": "org.mono.example-source",
-  "name": "示例音源",
-  "version": "1.0.0",
-  "minHostVersion": "0.1.0",
-  "dataVersion": 1,
-  "permissions": ["runtime.host-js.execute", "config.read"],
-  "modules": [{
-    "id": "service",
-    "runtime": "host-js",
-    "entry": "entry.mjs",
-    "required": true,
-    "provides": [
-      {"serviceId": "org.mono.example-source.music", "version": "3.0.0"},
-      {"serviceId": "org.mono.example-source.lyrics", "version": "1.0.0"}
-    ],
-    "sourceContracts": {
-      "org.mono.example-source.music": "music",
-      "org.mono.example-source.lyrics": "lyrics"
-    }
-  }]
-}
-```
+清单使用 API v2，模块 runtime 为 `host-js`，入口指向打包文件，声明 `runtime.host-js.execute`；需要读取配置时声明 `config.read`。只提供真实实现的服务：音乐服务版本 `3.0.0`，歌词及封面服务版本 `1.0.0`。通过 `sourceContracts` 声明 `music`、`lyrics`、`lyrics-companion` 或 `covers`，具体结构以相近插件为准。
 
-只声明插件确实实现的服务。没有单独歌词 API 时，不要虚构 `.lyrics` 服务；只支持音乐时可以只声明 `.music`。独立歌词插件可参考 `plugins/aq-lyrics/manifest.json`。需要 API Key 或默认音质时，在 `configSchema.fields` 声明配置，入口函数从 `hostConfig` 读取。
+`lyrics-companion` 是音源共用搜索的歌词能力；纯歌词来源使用 `lyrics`。不要为歌词另造重复的搜索方法。不要将歌词渲染器误当成歌词来源。
 
-## 方法和对象
+## 当前入口参数与返回值
 
-JS 导出名称是宿主到插件的调用入口：
+| JS 导出 | 业务参数 | 直接返回 |
+| --- | --- | --- |
+| `search` | `{ keyword, limit, cursor? }` | `{ tracks, nextCursor }` |
+| `qualities` | `{ track }` | `{ options, defaultQuality }` |
+| `resolveMusic` | `{ track, qualityId }` | `{ url, quality, title?, artists?, album?, duration?, artwork? }` |
+| `resolveLyrics` | `{ track }` | `{ lyrics, defaultFormat }` 或 `null` |
+| `resolveCover` | `{ track }` | `{ url }` 或 `null` |
 
-| 能力 | 导出方法 | 入参 | 返回 |
-| --- | --- | --- | --- |
-| 歌曲搜索 | `search` | `{ keyword, limit, cursor? }` | `{ tracks, nextCursor }` |
-| 音质列表 | `qualities` | `{ track, hostConfig? }` | `{ options, defaultQuality }` |
-| 播放地址 | `resolveMusic` | `{ track, qualityId, hostConfig? }` | `{ url, quality, title?, artists?, album?, duration?, artwork? }` |
-| 歌词 | `resolveLyrics` | `{ track, hostConfig? }` | `{ lyrics, defaultFormat }` 或 `null` |
-| 封面 | `resolveCover` | `{ track, hostConfig? }` | `{ url }` 或 `null` |
+有配置的插件可能额外收到宿主注入的 `hostConfig`。插件直接返回业务对象；`{ code, message, data }` 和日志的请求 ID、耗时由宿主生成。
 
-搜索必须返回歌曲候选列表。每条 `track` 至少含 `id`、`title`、`artists`（字符串数组）、`album`、`duration`（秒或 null）；可含 `artwork` URL、`detail` 对象。`detail` 保存后续接口需要的来源 ID 或原始字段。
-
-后续方法按 Mono 约定接收搜索结果中的整条 `track`。从 `track.id` 和 `track.detail` 取第三方 ID/数据。不要另造 `lyrics_search` 等重复搜索方法；歌词候选复用同一个 `search`。
-
-音质选项为 `{ id, name, available }`；`defaultQuality` 必须对应可用选项。播放返回的 `quality.actualQuality` 必须对应 `quality.options` 中的实际档位。URL 直接返回 URL 字符串，不把正常 URL 改成 Base64。
-
-歌词返回原始歌词文本，例如 `[{"format":"lrc","content":"[00:12.00]…"}]`。成功但无歌词返回 `null`，由 Mono 统一封装为成功响应并展示暂无歌词；不要自行包一层 `{code,message,data}`。错误通过抛出带明确信息的 Error 交给宿主统一响应。
-
-完整约束以以上 schema 文件为准。特别注意实际 schema 中的 `maxItems`、字符串长度和 `additionalProperties`；不要另写与 schema 相冲突的限制。
-
-## HTTP 与实现
-
-Host JS 中使用宿主注入的 `httpRequest(url, optionsJson?)`，不要依赖 Node `fetch`、`Buffer`、`process` 或原生 Node 模块。接口支持 GET/HEAD/POST/PUT/PATCH/DELETE；请求体为 UTF-8 字符串，响应 JSON 为 `{status, headers, body}`。二进制模式返回 `{status, headers, bytes}`。
+### 搜索歌曲对象
 
 ```js
-async function requestJson(url, {method = 'GET', headers = {}, body} = {}) {
-  const raw = await globalThis.httpRequest(url, JSON.stringify({method, headers, body}));
-  const response = JSON.parse(raw);
-  if (response.status < 200 || response.status >= 300) {
-    throw new Error(`第三方接口 HTTP ${response.status}`);
-  }
-  return JSON.parse(response.body);
+{
+  id: "平台或插件定义的字符串标识",
+  title: "歌曲标题",
+  artists: ["歌手"],
+  album: "专辑",
+  duration: null, // 秒；未知用 null
+  artwork: "https://example.com/cover.jpg", // 可选
+  sourceRaw: platformSong // 可选，平台原生歌曲对象
 }
 ```
 
-只传 API 所需请求头；不要引入未经用户提出的通用限制层或自制宿主通信协议。请求失败、HTTP 错误码和第三方业务错误码要转换成包含可读原因的 Error。不要把合法的空搜索结果/无歌词当作异常。
+- `id`、`title`、`artists`、`album`、`duration` 是搜索必填字段。
+- 用 `sourceRaw` 保留平台原始歌曲对象和后续 API 所需字段，不再返回 `detail`。
+- 后续操作只传完整 `track`，不重复传外层 `trackId`、`sourceRaw`；音质选择单独传 `qualityId`。
+- 原生 ID 从 `track.sourceRaw` 按平台真实字段读取。不要为了请求歌词而编码再解码 `track.id`。阿Q歌词明确使用 `track.sourceRaw.id`，缺失时报参数错误，不回退解码。
+- `track.id` 是插件字符串标识，类型或内容可能不同于平台原始 ID；修改已有 ID 规则需结合用户任务确定，不能顺手改变队列身份。
+- 不返回前端内部的 `artist`、`providerId`、`providerName`、`isEnd`。宿主转换时补充这些字段；前端的 `sourceRaw` 包装还可能包含完整原始 track 和来源标识，不与插件入口的 `track.sourceRaw` 混淆。
+- 无匹配返回空 `tracks`；分页结束返回 `nextCursor: null`。保留平台给出的有效标题、歌手、专辑、封面和时长。
 
-将第三方对象转换为 Mono 对象时，保留 API 原有的歌曲 ID 和必要 `detail`，duration 统一换算为秒。封面、播放资源若 API 返回 URL，就保留 URL。不要为了“清洗”响应而丢掉艺术家、专辑等有效字段。
+### 音质名称和可用状态
 
-## 构建和核对
+所有音源的设置页和播放栏必须显示相同的音质名称及可用状态，宿主不按音源 ID 硬编码：
 
-1. 从仓库根目录运行插件自己的构建脚本：`powershell -ExecutionPolicy Bypass -File plugins/<source-id>/build.ps1`。
-2. 检查 `dist/host-js/manifest.json` 的 runtime、服务 ID、版本和 sourceContracts。
-3. 检查生成的 `.mono-plugin` 存在且清单/入口均已打包；不要只报告脚本启动成功。
-4. 不把本地桌面交互验收说成已完成；用户要亲自验收时，只报告构建与静态核对结果。
-5. 若改了接口契约，同步更新 `docs/music-lyrics-plugin.md`，并说明改变的方法、对象字段和打包产物。
+- 配置统一使用 `options: [{ id, name, available }]`，与音质接口选项结构相同。保存 `id`，显示 `name`，`available: false` 时禁用。移除旧配置的 `enum`、`optionLabels`、`disabledOptions`，不增加兼容分支；API JSON Schema 的标准 `enum` 不在此迁移范围。
+- 配置 `options` 与 `qualities.options`、`resolveMusic.quality.options` 的 ID、名称、可用状态一致。维护一份定义：当前音源直接从 manifest.json 的默认音质配置读取，运行时接口复用，不复制平行数组。解析时拒绝不可用档位。
+- `default` 和 `defaultQuality` 指向可用档位。设置值仍保存 ID，不保存显示名称。
+- `quality.actualQuality` 必须是实际返回资源的可用档位，不以请求音质冒充实际音质。
+- GD 的 `740`（无损音质）、`999`（最高音质）目前禁用；其他音源按实际能力声明，不照搬 GD 限制。
+
+完整配置示例见开发文档“设置页与播放栏统一音质名称”。修改时同步配置清单、音质查询及播放返回。
+
+### 歌词与封面
+
+歌词返回 `{ lyrics: [{ format, content }], defaultFormat }`；内容为原始歌词文本，格式名唯一，默认格式匹配实际选项。成功无歌词返回 `null`，请求或解析失败抛出明确 Error，不伪装成无歌词。
+
+不要自行添加歌词字符数或总大小限制。保留契约要求的非空、格式和控制字符校验。宿主当前 HTTP 层仍有通用响应上限，不能把它描述为已无限制，也不能未经任务要求修改通用网络策略。
+
+封面和音频 API 返回 URL 时直接保留 URL，不改成 Base64。封面能力返回 `{ url }` 或 `null`。
+
+## HTTP 与错误日志
+
+Host JS 使用 `globalThis.httpRequest(url, optionsJson)`，不直接依赖 Node 的 fetch、Buffer、process 或原生模块。需要已有兼容工具时按插件构建脚本显式打包，不假定运行时提供 Node。
+
+```js
+const response = JSON.parse(await globalThis.httpRequest(url,
+  JSON.stringify({ method: 'GET' })));
+if (response.status < 200 || response.status >= 300) {
+  throw new Error(`平台接口 HTTP ${response.status}`);
+}
+const payload = JSON.parse(response.body);
+// 根据平台真实协议校验业务码，再转换返回字段。
+```
+
+保留传输错误、HTTP 状态及平台业务码/说明，不 catch 后统一改成 `SERVICE_UNAVAILABLE`。不要把 API 密钥写入源码。JS 引擎 `http.rs` 统一记录 `[host-js-http]` 请求、状态、耗时和错误；普通查询参数显示，敏感参数隐藏。插件调用由 `[plugin-remote]` 记录，业务实现不需要重复搭建日志层。
+
+## 验证与交付
+
+- 使用模拟 API 响应验证搜索字段、`sourceRaw` 原样保留、歌词使用正确原生 ID、分页、音质名称和禁用状态、失败原因保留及合法空结果。
+- 对照实际 schema 校验返回值，不仅检查 JavaScript 语法。不要引入与当前契约冲突的限制。
+- 运行目标插件的现有构建脚本，验证 `dist/host-js` 清单及入口，再生成安装包。打包工具不覆盖已有文件时，先生成临时包，成功后替换目标包。
+- 修改宿主类型/契约时做相应 Rust 检查和前端构建；仅修改插件时按影响范围验证，不运行无关迁移。
+- 更新接口或配置规则时同步 `docs/music-lyrics-plugin.md`。报告实际生成的安装包路径、验证结果和是否需要重启宿主/重新安装；未做桌面播放验证时明确说明。

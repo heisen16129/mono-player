@@ -10,7 +10,7 @@ pub(crate) fn resolve_download(state:&HostState,consumer:&Binding,provider:&str,
  let access=match access{Err(error) if error.code==ErrorCode::Unsupported=>return Ok(None),value=>value?};
  let request=uuid::Uuid::new_v4().to_string();
  let ticket=state.remote_calls.start(consumer,&access.consumer_module,&request,provider)?.inherit_cancellation(parent);
- let value=match invoke::call(state,&access,super::super::remote::sources::track_params(track,raw,None,true),deadline,&ticket,&Scope::default()){
+ let value=match invoke::call(state,&access,super::super::remote::sources::track_params(track,raw),deadline,&ticket,&Scope::default()){
   Err(error) if error.code==ErrorCode::NotFound=>return Ok(None),value=>value?
  };
  check()?;access.check()?;super::super::remote::lyrics::validate("resolve",&value,true)?;

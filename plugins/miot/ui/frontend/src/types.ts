@@ -34,8 +34,6 @@ export interface MiotConfig {
   song_transition_offset: number;
   max_song_index: number;
   external_search_enabled: boolean;
-  external_search_url: string;
-  external_search_token: string;
   external_search_sources: SearchSource[];
   external_search_playlist_id: string;
   external_search_timeout: number;

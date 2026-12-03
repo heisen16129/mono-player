@@ -1,6 +1,7 @@
 import {normalizeBackgroundSettings,type BackgroundSettings,type BackgroundMode} from './backgrounds/settings';
 import type { CSSProperties } from 'vue';
-import type { LyricsBackgroundSettings, LyricLine } from '../../types/music';
+import type { LyricsBackgroundSettings } from './types/background';
+import type { LyricLine } from '../../types/music';
 
 export const fontChoices = [
  {id:'system',name:'系统',family:'system-ui, sans-serif'},

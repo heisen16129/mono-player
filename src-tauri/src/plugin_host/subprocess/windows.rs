@@ -116,12 +116,12 @@ impl Process {
         Self::spawn_assigned(executable,spec,env,|job,process|unsafe {AssignProcessToJobObject(job,process).map_err(|_|failure("Cannot assign suspended child to Job"))},before_resume)
     }
     fn spawn_assigned(executable:&Path,spec:&SpawnSpec,env:&BTreeMap<String,String>,assign:impl FnOnce(HANDLE,HANDLE)->Result<()>,before_resume:impl FnOnce()->Result<()>) -> Result<Self> {
-        Self::spawn_profile(executable,spec,env,false,assign,before_resume)
+        Self::spawn_profile(executable,spec,env,None,assign,before_resume)
     }
-    pub(super) fn spawn_worker(executable:&Path,spec:&SpawnSpec,env:&BTreeMap<String,String>,plugin_limits:bool,before_resume:impl FnOnce()->Result<()>)->Result<Self>{
-        Self::spawn_profile(executable,spec,env,plugin_limits,|job,process|unsafe{AssignProcessToJobObject(job,process).map_err(|_|failure("Cannot assign suspended child to Job"))},before_resume)
+    pub(super) fn spawn_worker(executable:&Path,spec:&SpawnSpec,env:&BTreeMap<String,String>,plugin_memory_mib:Option<(usize,usize)>,before_resume:impl FnOnce()->Result<()>)->Result<Self>{
+        Self::spawn_profile(executable,spec,env,plugin_memory_mib,|job,process|unsafe{AssignProcessToJobObject(job,process).map_err(|_|failure("Cannot assign suspended child to Job"))},before_resume)
     }
-    fn spawn_profile(executable:&Path,spec:&SpawnSpec,env:&BTreeMap<String,String>,plugin_limits:bool,assign:impl FnOnce(HANDLE,HANDLE)->Result<()>,before_resume:impl FnOnce()->Result<()>) -> Result<Self> {
+    fn spawn_profile(executable:&Path,spec:&SpawnSpec,env:&BTreeMap<String,String>,plugin_memory_mib:Option<(usize,usize)>,assign:impl FnOnce(HANDLE,HANDLE)->Result<()>,before_resume:impl FnOnce()->Result<()>) -> Result<Self> {
         let executable=executable.to_str().ok_or_else(||failure("Executable path is not Unicode"))?;
         let application=wide(executable);let cwd=wide(&spec.cwd);
         let mut command=wide(&std::iter::once(executable).chain(spec.args.iter().map(String::as_str)).map(quoted).collect::<Vec<_>>().join(" "));
@@ -138,9 +138,9 @@ impl Process {
             let job=own(CreateJobObjectW(None,PCWSTR::null()).map_err(|_|failure("Cannot create process Job"))?);
             let mut limits=JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
             limits.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            if plugin_limits {
+            if let Some((process_mib, job_mib)) = plugin_memory_mib {
                 limits.BasicLimitInformation.LimitFlags|=JOB_OBJECT_LIMIT_ACTIVE_PROCESS|JOB_OBJECT_LIMIT_PROCESS_MEMORY|JOB_OBJECT_LIMIT_JOB_MEMORY;
-                limits.BasicLimitInformation.ActiveProcessLimit=8;limits.ProcessMemoryLimit=256*1024*1024;limits.JobMemoryLimit=384*1024*1024;
+                limits.BasicLimitInformation.ActiveProcessLimit=8;limits.ProcessMemoryLimit=process_mib*1024*1024;limits.JobMemoryLimit=job_mib*1024*1024;
             }
             SetInformationJobObject(raw(&job),JobObjectExtendedLimitInformation,&limits as *const _ as *const _,std::mem::size_of_val(&limits) as u32)
                 .map_err(|_|failure("Cannot configure process Job"))?;

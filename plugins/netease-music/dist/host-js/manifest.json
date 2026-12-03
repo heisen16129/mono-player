@@ -17,14 +17,42 @@
         "title": "默认音质",
         "default": "jymaster",
         "maxLength": 16,
-        "enum": [
-          "standard",
-          "exhigh",
-          "lossless",
-          "hires",
-          "jyeffect",
-          "sky",
-          "jymaster"
+        "options": [
+          {
+            "id": "standard",
+            "name": "标准音质",
+            "available": true
+          },
+          {
+            "id": "exhigh",
+            "name": "极高音质",
+            "available": true
+          },
+          {
+            "id": "lossless",
+            "name": "无损音质",
+            "available": true
+          },
+          {
+            "id": "hires",
+            "name": "Hi-Res",
+            "available": true
+          },
+          {
+            "id": "jyeffect",
+            "name": "高清环绕声",
+            "available": true
+          },
+          {
+            "id": "sky",
+            "name": "沉浸环绕声",
+            "available": true
+          },
+          {
+            "id": "jymaster",
+            "name": "超清母带",
+            "available": true
+          }
         ]
       }
     }

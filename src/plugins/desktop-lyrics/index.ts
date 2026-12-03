@@ -1,3 +1,5 @@
+import { registerPluginStyles } from '../../plugin-host/ui/styles';
+import pluginStyle0 from './styles/document.css?inline';
 import type {} from '../../../packages/plugin-contracts/src/settings-remote';
 import type { RemoteContext } from '../remote-client/service';
 import { withPluginContext } from '../remote-client/vue';
@@ -16,6 +18,7 @@ export function createDesktopLyricsPlugin(parse: LyricsParser['parse'],backend:D
   return {
     name: 'mono.desktop-lyrics',
     async apply(ctx: Context) {
+  registerPluginStyles(ctx, [{ css: pluginStyle0, order: 125 }]);
   await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings', methods:['read','update'],events:['changed']});
       await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.desktop-access', methods: ['closeWindow'] });
       await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.desktop-card', methods: ['publish'] });

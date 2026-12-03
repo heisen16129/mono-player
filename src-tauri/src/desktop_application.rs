@@ -1,5 +1,5 @@
 //! Desktop UI assembly; never invoked by the Web entry.
-use crate::tray::{show_main_window,show_tray_menu_window};
+use crate::plugin_host::desktop_remote::tray::{show_main_window,show_tray_menu_window};
 use tauri::tray::{MouseButton,MouseButtonState,TrayIconBuilder,TrayIconEvent};
 pub(crate) fn initialize(app:&mut tauri::App)->Result<(),Box<dyn std::error::Error>> {
             if let Some(icon) = app.default_window_icon().cloned() {
@@ -18,11 +18,13 @@ pub(crate) fn initialize(app:&mut tauri::App)->Result<(),Box<dyn std::error::Err
                             match button {
                                 MouseButton::Left => show_main_window(tray.app_handle()),
                                 MouseButton::Right => {
-                                    let _ = show_tray_menu_window(
+                                    if let Err(error) = show_tray_menu_window(
                                         tray.app_handle(),
                                         position.x,
                                         position.y,
-                                    );
+                                    ) {
+                                        eprintln!("[tray-menu] failed to open: {error}");
+                                    }
                                 }
                                 MouseButton::Middle => {}
                             }
@@ -32,5 +34,6 @@ pub(crate) fn initialize(app:&mut tauri::App)->Result<(),Box<dyn std::error::Err
             }
 
 
+    crate::plugin_host::desktop_remote::tray::prepare_tray_menu(app.handle()).map_err(std::io::Error::other)?;
     Ok(())
 }

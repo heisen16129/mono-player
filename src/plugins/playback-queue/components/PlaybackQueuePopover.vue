@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ListMusic } from '@lucide/vue';
-import { t } from '../../../i18n';
-import type { Locale } from '../../../types/music';
+import { t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
 
 defineProps<{
   isOpen: boolean;

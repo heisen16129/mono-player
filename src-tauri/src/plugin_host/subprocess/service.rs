@@ -13,9 +13,9 @@ pub(super) fn fault(reason:&'static str,message:&'static str)->Fault {Fault {rea
 
 impl Service {
     pub(super) fn spawn(self:&Arc<Self>,owner:Owner,request:SpawnRequest,alive:Alive,notify:Notify,check:impl Fn()->Result<()>)->Result<Arc<Session>> {
-        self.spawn_mode(owner,request,alive,notify,None,false,check)
+        self.spawn_mode(owner,request,alive,notify,None,None,check)
     }
-    pub(super) fn spawn_mode(self:&Arc<Self>,owner:Owner,request:SpawnRequest,alive:Alive,notify:Notify,pipes:Option<Arc<Mutex<Option<super::worker::Streams>>>>,plugin_limits:bool,check:impl Fn()->Result<()>)->Result<Arc<Session>> {
+    pub(super) fn spawn_mode(self:&Arc<Self>,owner:Owner,request:SpawnRequest,alive:Alive,notify:Notify,pipes:Option<Arc<Mutex<Option<super::worker::Streams>>>>,plugin_memory_mib:Option<(usize,usize)>,check:impl Fn()->Result<()>)->Result<Arc<Session>> {
         check()?;
         if self.stopping.load(Ordering::Acquire){return Err(fault("permission-denied","Process host is shutting down"));}
         let weak=Arc::downgrade(self);let consumer_alive=alive;
@@ -51,7 +51,7 @@ impl Service {
                     allowed()?;
                     let mut native=if pipes.is_some(){
                         let mut transport=spec.clone();transport.stdout=super::spec::OutputPolicy::Collect{max_retained_bytes:1};transport.stderr=transport.stdout.clone();
-                        Process::spawn_worker(&executable,&transport,&env,plugin_limits,allowed)?
+                        Process::spawn_worker(&executable,&transport,&env,plugin_memory_mib,allowed)?
                     }else{Process::spawn(&executable,&spec,&env,allowed)?};
                     if let Some(pipes)=&pipes {
                         let input=native.stdin.take().ok_or_else(||fault("spawn-failed","Worker input pipe missing"))?;

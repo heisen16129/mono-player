@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { translations } from '../ui-language/translations';
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { t } from '../../i18n';
+import { t } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
 import SettingsHeader from './components/SettingsHeader.vue';
 import SettingsTabs from './components/SettingsTabs.vue';
-import { SlotOutlet } from '../ui-renderer/renderer';
+import { SlotOutlet } from '../ui-slots/renderer';
 import type { SettingsTabsService } from './model';
 
 const props = defineProps<{ tabs: SettingsTabsService }>();

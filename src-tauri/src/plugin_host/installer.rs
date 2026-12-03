@@ -75,6 +75,9 @@ pub(crate) fn install(
         .map_err(storage_error)?;
     let trust=super::manifest::Trust::Untrusted;
     let package=package::inspect(&bytes,trust,env!("CARGO_PKG_VERSION"))?;
+    if let Some(previous)=package_catalog::list(domains,&Control::new(Deadline::after(std::time::Duration::from_secs(5))))?.into_iter().find(|previous|previous.manifest.id==package.manifest.id) {
+        super::node_runtime::automatic::stop(state,&previous.manifest.id,&previous.revision,Deadline::after(std::time::Duration::from_secs(30)))?;
+    }
     let lifecycle = &state.lifecycle;
     {
         let mut life = lifecycle.lock().map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Plugin lifecycle is unavailable"))?;

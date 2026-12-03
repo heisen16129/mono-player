@@ -1,4 +1,4 @@
-import type { HostPackage } from '../../../services/pluginHostPackages';
+import type { HostPackage } from '../../../plugin-host/package-management/packages';
 import type { DesktopStyles } from '../styles';
 
 export interface CardCatalogHost {

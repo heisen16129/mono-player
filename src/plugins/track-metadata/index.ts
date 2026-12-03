@@ -1,3 +1,5 @@
+import { withPluginContext } from '../remote-client/vue';
+import { registerTrackMenuSetting } from './settings-ui';
 import { withBaseDialog } from '../base-dialog/vue';
 import { withDefaultCover } from '../default-cover/vue';
 import type { Context } from '@deepseek-ai/cordis';
@@ -11,18 +13,18 @@ import MenuAction from './MenuAction.vue';
 export const name = 'mono.track-metadata';
 export const inject = ['mono.base-dialog', 'mono.default-cover', 'mono.slots', 'mono.storage-files', 'mono.track-info'];
 export function apply(ctx: Context) {
+  registerTrackMenuSetting(ctx);
   const DialogOverlay = withBaseDialog(Overlay, ctx);
 
   const OverlayWithDefaultCover = withDefaultCover(DialogOverlay, ctx);
 
   const service=createTrackDialogsService<Track>(()=>selectCoverPath(ctx['mono.storage-files']));
   ctx.provide('mono.track-metadata.state',service);ctx.effect(()=>()=>service.dispose());
-  ctx.effect(() => () => ctx['mono.track-metadata.state'].closeMetadata());
   ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.overlay', slot => slot.register({
-    kind: 'list', id: name, order: 21, component: OverlayWithDefaultCover, bindings: { trackDialogs: ctx['mono.track-metadata.state'] },
+    kind: 'list', id: name, order: 21, component: withPluginContext(OverlayWithDefaultCover, ctx), bindings: { trackDialogs: service },
   })));
-  ctx.effect(() => ctx['mono.slots'].whenDeclared('track.menu.edit-actions', slot => slot.register({
-    kind: 'list', id: name, order: 10, component: MenuAction,
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('track.menu.actions', slot => slot.register({
+    kind: 'list', id: name, order: 70, component: withPluginContext(MenuAction, ctx), bindings: { dialogs: service },
   })));
 }
 

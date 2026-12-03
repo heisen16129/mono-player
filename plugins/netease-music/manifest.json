@@ -6,7 +6,10 @@
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
-  "permissions": ["runtime.host-js.execute", "config.read"],
+  "permissions": [
+    "runtime.host-js.execute",
+    "config.read"
+  ],
   "configSchema": {
     "fields": {
       "defaultQuality": {
@@ -14,22 +17,66 @@
         "title": "默认音质",
         "default": "jymaster",
         "maxLength": 16,
-        "enum": ["standard", "exhigh", "lossless", "hires", "jyeffect", "sky", "jymaster"]
+        "options": [
+          {
+            "id": "standard",
+            "name": "标准音质",
+            "available": true
+          },
+          {
+            "id": "exhigh",
+            "name": "极高音质",
+            "available": true
+          },
+          {
+            "id": "lossless",
+            "name": "无损音质",
+            "available": true
+          },
+          {
+            "id": "hires",
+            "name": "Hi-Res",
+            "available": true
+          },
+          {
+            "id": "jyeffect",
+            "name": "高清环绕声",
+            "available": true
+          },
+          {
+            "id": "sky",
+            "name": "沉浸环绕声",
+            "available": true
+          },
+          {
+            "id": "jymaster",
+            "name": "超清母带",
+            "available": true
+          }
+        ]
       }
     }
   },
-  "modules": [{
-    "id": "service",
-    "runtime": "host-js",
-    "entry": "entry.mjs",
-    "required": true,
-    "provides": [
-      {"serviceId": "org.mono.netease-music.music", "version": "3.0.0"},
-      {"serviceId": "org.mono.netease-music.lyrics", "version": "1.0.0"}
-    ],
-    "sourceContracts": {
-      "org.mono.netease-music.music": "music",
-      "org.mono.netease-music.lyrics": "lyrics"
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "host-js",
+      "entry": "entry.mjs",
+      "required": true,
+      "provides": [
+        {
+          "serviceId": "org.mono.netease-music.music",
+          "version": "3.0.0"
+        },
+        {
+          "serviceId": "org.mono.netease-music.lyrics",
+          "version": "1.0.0"
+        }
+      ],
+      "sourceContracts": {
+        "org.mono.netease-music.music": "music",
+        "org.mono.netease-music.lyrics": "lyrics"
+      }
     }
-  }]
+  ]
 }

@@ -630,6 +630,39 @@
       "output": {
         "type": "null"
       }
+    },
+    "readCurrent": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "track": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "position": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "track",
+          "position"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "events": {

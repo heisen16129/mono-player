@@ -1,6 +1,84 @@
 {
   "resolve": {
-    "input": {"type":"object","required":["trackId"],"additionalProperties":false,"properties":{"trackId":{"type":"string","minLength":1,"maxLength":256}}},
-    "output": {"type":"object","required":["mimeType","data"],"additionalProperties":false,"properties":{"mimeType":{"type":"string","enum":["image/jpeg","image/png","image/webp"]},"data":{"type":"string","minLength":4,"maxLength":43692}}}
+    "input": {
+      "type": "object",
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "track": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "title": {
+              "type": "string"
+            },
+            "artists": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "album": {
+              "type": "string"
+            },
+            "duration": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9007199254740.99
+            },
+            "artwork": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4096
+            },
+            "sourceRaw": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            }
+          }
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": [
+        "mimeType",
+        "data"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mimeType": {
+          "type": "string",
+          "enum": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        },
+        "data": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 43692
+        }
+      }
+    }
   }
 }

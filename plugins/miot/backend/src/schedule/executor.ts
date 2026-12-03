@@ -286,7 +286,7 @@ export class TaskExecutor {
    * @param withSong - 是否从指定歌曲开始播放（play_playlist_from）
    *
    * 起始位置（play_playlist，由 params.start_position 决定）：
-   * - first  : 从第一首开始（默认，兼容旧任务）
+   * - first  : 从第一首开始（默认）
    * - resume : 沿用设备持久化的 current_song_index（仅当上次播的就是同一歌单）
    * - random : 每次执行随机挑一首作为起点
    * 播放模式：params.play_mode 指定则用它；为空表示「跟随上次」→ 用设备持久化模式；再兜底 order。

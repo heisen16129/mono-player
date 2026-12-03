@@ -1,9 +1,10 @@
+import manifest from './manifest.json' assert { type: 'json' };
 import {createHash,randomUUID} from 'node:crypto';
 import {log} from './diagnostics.mjs';
 import {failure,request,boundedBody,mediaUrl} from './http.mjs';
 const API='https://api.yaohud.cn/api/music/kuwo';
-const qualities=[['Standard','标准 128 kbps'],['exhigh','高品质 192 kbps'],['SQ','超高品质 320 kbps'],['lossless','无损'],['hires','高解析']];
-function text(value,max=1024){const s=typeof value==='string'?value:typeof value==='number'?String(value):'';if(s.length>max||/[\u0000-\u001f]/u.test(s))throw failure();return s;}
+const qualities = manifest.configSchema.fields.defaultQuality.options;
+function text(value,max=1024){const s=typeof value==='string'?value:typeof value==='number'?String(value):'';if(s.length>max||/[\u0000-\u001f]/u.test(s)){log('text.invalid',{type:typeof value,value,max,length:s.length});throw failure();}return s;}
 function artwork(value){try{return typeof value==='string'&&value.trim()?mediaUrl(text(value.trim(),2048)):null;}catch{return null;}}
 function identity(id){try{const v=JSON.parse(Buffer.from(id,'base64url').toString());if(Object.keys(v).sort().join(',')!=='id,title'||!text(v.id,64)||!text(v.title,100))throw Error();return v;}catch{throw failure('INVALID_ARGUMENT');}}
 export function createProvider({fetcher=globalThis.fetch,getConfig}={}){
@@ -44,16 +45,16 @@ export function createProvider({fetcher=globalThis.fetch,getConfig}={}){
     encoded=Buffer.from(JSON.stringify({id,title:fallbackTitle.join('')})).toString('base64url');
    }
    if(encoded.length>256)return [];
-   return [{id:encoded,title,artists:[text(song.singer||'未知歌手',256)],album:text(song.album),duration:null,artwork:artwork(song.image),detail:song}];
+   return [{id:encoded,title,artists:[text(song.singer||'未知歌手',Infinity)],album:text(song.album),duration:null,artwork:artwork(song.image),sourceRaw:song}];
   });
   if(Buffer.byteLength(JSON.stringify(tracks))>56*1024)throw failure();
   return {tracks,nextCursor:songs.length===limit&&page<100?Buffer.from(JSON.stringify({queryHash,limit,page:page+1})).toString('base64url'):null};
  }
- async function detail(trackId,quality,call,candidate){const id=identity(trackId);if(candidate && String(candidate.rid)!==id.id)throw failure('INVALID_ARGUMENT');const payload=await api({msg:candidate?.name??id.title,action:'song',id:candidate?.rid??id.id,size:quality},call);resolvedDetail={trackId,payload};return payload;}
- async function defaultQuality(){const q=(await getConfig()).defaultQuality??'lossless';if(!qualities.some(([id])=>id===q))throw failure('INVALID_ARGUMENT');return q;}
- return {async resolveCover(track){if(track.artwork)return {url:mediaUrl(track.artwork)};const payload=await detail(track.id,await defaultQuality(),{},track.detail);const url=artwork(payload.data?.picture);return url?{url}:null;},music:{search,
-  async qualities({trackId}){identity(trackId);return {options:qualities.map(([id,name])=>({id,name,available:true})),defaultQuality:await defaultQuality()};},
-  async resolve({trackId,qualityId,detail: candidate},call={}){if(!qualities.some(([id])=>id===qualityId))throw failure('INVALID_ARGUMENT');const payload=await detail(trackId,qualityId,call,candidate);const data=payload.data??{};const singer=candidate?.singer??data.artist??data.songname;const duration=Number(data.duration);return {url:mediaUrl(data.vipmusic?.url),quality:{actualQuality:qualityId,options:qualities.map(([id,name])=>({id,name,available:true}))},title:text(candidate?.name??identity(trackId).title),artists:typeof singer==='string'?[singer]:null,album:typeof candidate?.album==='string'?candidate.album:typeof data.album==='string'?data.album:null,duration:data.duration!=null&&Number.isFinite(duration)&&duration>=0?duration:null,artwork:artwork(data.picture)};}},
- lyrics:{search,async resolve({trackId,detail: candidate},call={}){check(call.signal);identity(trackId);if(candidate && String(candidate.rid)!==identity(trackId).id)throw failure('INVALID_ARGUMENT');const payload=resolvedDetail?.trackId===trackId?resolvedDetail.payload:await detail(trackId,await defaultQuality(),call,candidate);const content=payload.data?.lyric?.lrc;if(typeof content!=='string'||!content.trim())return null;const trimmed=content.trim();if(Array.from(trimmed).length>12288||Buffer.byteLength(trimmed)>48*1024)throw failure();return {defaultFormat:'lrc',lyrics:[{format:'lrc',content:trimmed}]};}},
+ async function sourceRaw(trackId,quality,call,candidate){const id=identity(trackId);if(candidate && String(candidate.rid)!==id.id)throw failure('INVALID_ARGUMENT');const payload=await api({msg:candidate?.name??id.title,action:'song',id:candidate?.rid??id.id,size:quality},call);resolvedDetail={trackId,payload};return payload;}
+ async function defaultQuality(){const q=(await getConfig()).defaultQuality??'lossless';if(!qualities.some(option=>option.id===q && option.available))throw failure('INVALID_ARGUMENT');return q;}
+ return {async resolveCover(track){if(track.artwork)return {url:mediaUrl(track.artwork)};const payload=await sourceRaw(track.id,await defaultQuality(),{},track.sourceRaw);const url=artwork(payload.data?.picture);return url?{url}:null;},music:{search,
+  async qualities({trackId}){identity(trackId);return {options:qualities.map(option=>({...option})),defaultQuality:await defaultQuality()};},
+  async resolve({trackId,qualityId,sourceRaw: candidate},call={}){if(!qualities.some(option=>option.id===qualityId && option.available))throw failure('INVALID_ARGUMENT');const payload=await sourceRaw(trackId,qualityId,call,candidate);const data=payload.data??{};const singer=candidate?.singer??data.artist??data.songname;const duration=Number(data.duration);return {url:mediaUrl(data.vipmusic?.url),quality:{actualQuality:qualityId,options:qualities.map(option=>({...option}))},title:text(candidate?.name??identity(trackId).title),artists:typeof singer==='string'?[singer]:null,album:typeof candidate?.album==='string'?candidate.album:typeof data.album==='string'?data.album:null,duration:data.duration!=null&&Number.isFinite(duration)&&duration>=0?duration:null,artwork:artwork(data.picture)};}},
+ lyrics:{search,async resolve({trackId,sourceRaw: candidate},call={}){check(call.signal);identity(trackId);if(candidate && String(candidate.rid)!==identity(trackId).id)throw failure('INVALID_ARGUMENT');const payload=resolvedDetail?.trackId===trackId?resolvedDetail.payload:await sourceRaw(trackId,await defaultQuality(),call,candidate);const content=payload.data?.lyric?.lrc;if(typeof content!=='string'||!content.trim())return null;const trimmed=content.trim();if(Array.from(trimmed).length>12288||Buffer.byteLength(trimmed)>48*1024)throw failure();return {defaultFormat:'lrc',lyrics:[{format:'lrc',content:trimmed}]};}},
  close(){active=false;resolvedDetail=null;}};
 }

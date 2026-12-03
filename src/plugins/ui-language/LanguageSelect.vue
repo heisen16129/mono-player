@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { ChevronDown } from '@lucide/vue';
+import SettingsOptionSelect from '../../components/settings/SettingsOptionSelect.vue';
 import { translations } from './translations';
-import { t } from '../../i18n';
-import type { Locale } from '../../types/music';
+import { t } from './i18n';
+import type { Locale } from './types/locale';
 
 const props = defineProps<{
   locale: Locale;
@@ -13,61 +15,67 @@ const emit = defineEmits<{
   setLocale: [locale: Locale];
 }>();
 
-function setLocale(event: Event) {
-  emit('setLocale', (event.target as HTMLSelectElement).value as Locale);
+const options = computed(() => [
+  { id: 'system', name: t(props.locale, 'autoLanguage') },
+  ...(props.locale !== 'system' && !languages.value.some(item => item.locale === props.locale)
+    ? [{ id: props.locale, name: `${props.locale} (unavailable)` }] : []),
+  ...languages.value.map(language => ({ id: language.locale, name: language.name })),
+]);
+const selectedName = computed(() => options.value.find(option => option.id === props.locale)?.name);
+function setLocale(value: string) {
+  emit('setLocale', value as Locale);
 }
 </script>
 
 <template>
-  <label class="field-row">
-    <span>{{ t(locale, 'language') }}</span>
-    <select :value="locale" @change="setLocale">
-      <option value="system">{{ t(locale, 'autoLanguage') }}</option>
-      <option v-if="locale !== 'system' && !languages.some(item => item.locale === props.locale)" :value="locale">{{ locale }} (unavailable)</option>
-      <option v-for="language in languages" :key="language.locale" :value="language.locale">{{ language.name }}</option>
-    </select>
-  </label>
+  <details class="field-row" open>
+    <summary>{{ t(locale, 'language') }}</summary>
+    <div class="language-select">
+      <SettingsOptionSelect :options="options" :locale="locale" :value="locale" :label="t(locale, 'language')" @change="setLocale">
+        <span class="language-trigger"><span>{{ selectedName }}</span><ChevronDown :size="14" aria-hidden="true" /></span>
+      </SettingsOptionSelect>
+    </div>
+  </details>
 </template>
 
 <style scoped>
 .field-row {
-  display: grid;
-  gap: 8px;
-  max-width: 280px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--smw-border);
+  border-radius: 12px;
+  background: var(--smw-bg-panel);
 }
 
-.field-row span {
+.field-row summary {
+  position: relative;
+  padding-right: 20px;
+  list-style: none;
+  cursor: pointer;
   margin: 0;
   color: var(--smw-text-body);
   font-size: 13px;
+  font-weight: 650;
 }
 
-.field-row select {
-  height: 36px;
-  min-width: 0;
-  padding: 0 38px 0 12px;
+summary::-webkit-details-marker { display: none; }
+summary::after { content: '▸'; position: absolute; right: 0; top: 0; }
+.field-row[open] > summary::after { content: '▾'; }
+
+.language-select { margin-top: 14px; }
+.language-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 0 12px;
   border: 1px solid var(--smw-border);
   border-radius: 8px;
   color: var(--smw-text-body);
-  background:
-    linear-gradient(45deg, transparent 50%, var(--smw-text-secondary) 50%) calc(100% - 17px) 15px / 6px 6px no-repeat,
-    linear-gradient(135deg, var(--smw-text-secondary) 50%, transparent 50%) calc(100% - 12px) 15px / 6px 6px no-repeat,
-    var(--smw-bg-input);
-  cursor: pointer;
-  outline: none;
-  appearance: none;
-  transition:
-    border-color 150ms ease,
-    box-shadow 150ms ease,
-    background-color 150ms ease;
+  background: var(--smw-bg-input);
+  font-size: 13px;
 }
-
-.field-row select:hover {
-  border-color: var(--smw-text-muted);
-}
-
-.field-row select:focus {
-  border-color: var(--smw-button-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--smw-button-primary) 14%, transparent);
-}
+.language-trigger:hover { border-color: var(--smw-text-muted); }
 </style>

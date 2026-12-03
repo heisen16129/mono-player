@@ -1,5 +1,5 @@
 import { shallowRef } from 'vue';
-import type { LyricsRendererContext } from '../../types/lyricsRenderer';
+import type { LyricsRendererContext } from './types/lyricsRenderer';
 
-// The settings dialog can use the active lyrics page without owning its playback lifecycle.
+// Style previews observe the active renderer context. Feature buttons use their own services.
 export const currentLyricsContext = shallowRef<LyricsRendererContext | null>(null);

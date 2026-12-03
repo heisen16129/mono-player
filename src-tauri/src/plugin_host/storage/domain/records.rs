@@ -11,9 +11,9 @@ fn authorize(session:&Session<'_>,input:&RecordOperation)->Result<()>{
   RecordRuntime::Browser=>{},
   RecordRuntime::Delegated{provider}=>{
    if write{return Err(denied());}let source=packages::get(session,&provider.plugin_id)?.ok_or_else(denied)?;
-   if source.revision!=provider.revision || source.desired!=DesiredState::Enabled || source.data_version!=source.manifest.data_version || !source.grants.iter().any(|grant|grant==crate::plugin_host::node::admission::EXECUTE){return Err(denied());}
+   if source.revision!=provider.revision || source.desired!=DesiredState::Enabled || source.data_version!=source.manifest.data_version || !source.grants.iter().any(|grant|grant==crate::plugin_host::node_runtime::admission::EXECUTE){return Err(denied());}
   },
-  RecordRuntime::Node=>if !package.grants.iter().any(|grant|grant==crate::plugin_host::node::admission::EXECUTE){return Err(denied());},
+  RecordRuntime::Node=>if !package.grants.iter().any(|grant|grant==crate::plugin_host::node_runtime::admission::EXECUTE){return Err(denied());},
  }Ok(())
 }
 fn execute(session:&Session<'_>,input:RecordOperation)->Result<Value>{

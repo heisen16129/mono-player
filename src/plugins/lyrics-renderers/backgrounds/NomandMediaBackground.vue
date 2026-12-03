@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import type { LyricsRendererBackgroundContext } from '../../../types/lyricsRenderer';
+import type { LyricsRendererBackgroundContext } from '../types/lyricsRenderer';
 import type { BackgroundEngine } from './paperEngine';
 import type { NomandBackgroundTuning, Theme } from './folia/types';
 

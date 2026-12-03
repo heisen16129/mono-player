@@ -1,0 +1,35 @@
+{
+  "serviceId": "mono.wallpaper-access",
+  "version": "1.0.0",
+  "methods": {
+    "wallpaper": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "readWallpaperMode": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    }
+  },
+  "events": {
+    "wallpaperChanged": {
+      "type": "boolean"
+    }
+  }
+}

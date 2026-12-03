@@ -5,8 +5,9 @@ use crate::models::plugin_host::{DesiredState, ErrorCode, HostError, Manifest, R
 use rusqlite::{params,Connection};
 
 mod schema;
+mod builtin_manifests;
 pub(crate) mod package;
-pub(crate) fn initialize(db:&mut Connection)->Result<()> { schema::initialize(db) }
+pub(crate) fn initialize(db:&mut Connection)->Result<()> { schema::initialize(db)?;builtin_manifests::refresh(db) }
 
 fn database_error(_: rusqlite::Error) -> HostError {
     HostError::new(ErrorCode::Internal, "Plugin storage operation failed")

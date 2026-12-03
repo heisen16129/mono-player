@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { t } from '../../../i18n';
-import type { Locale } from '../../../types/music';
+import { t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
 
 defineProps<{
   locale: Locale;

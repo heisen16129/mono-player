@@ -8,7 +8,7 @@ import type {DesktopPresentationReader} from '../../../../packages/plugin-contra
 import type {DesktopPlaybackControls} from '../../../../packages/plugin-contracts/src/desktop-actions';
 import { DESKTOP_PRESENTATION,DESKTOP_CONTROLS,DESKTOP_WINDOW,LYRICS_PARSER } from '../../ui/context';
 import { createDesktopSession } from '../session';
-import { builtinPluginHost, bootstrapDesktop } from '../../../services/builtinPluginHost';
+import { builtinPluginHost, bootstrapDesktop } from '../../loader/builtinHost';
 
 const component = shallowRef<Component>();
 const parser = shallowRef<LyricsParser>();
@@ -19,10 +19,26 @@ provide(DESKTOP_PRESENTATION,presentation);
 provide(DESKTOP_CONTROLS,controls);
 provide(DESKTOP_WINDOW,desktopWindow);
 const failed = shallowRef(false);
+const failureMessage = shallowRef('');
 const closing = shallowRef(false);
 let disposed = false;
 let unlistenClose: WindowUnlisten | undefined;
 provide(LYRICS_PARSER, parser);
+
+function formatFailure(error: unknown): string {
+  if (error instanceof Error) return `${error.name}: ${error.message}`;
+  if (typeof error === 'string') return error;
+  if (error && typeof error === 'object') {
+    const detail = error as { code?: unknown; message?: unknown };
+    if (typeof detail.message === 'string') {
+      return typeof detail.code === 'string' ? `${detail.code}: ${detail.message}` : detail.message;
+    }
+    try { return JSON.stringify(error); }
+    catch { return '未知错误'; }
+  }
+  return String(error);
+}
+
 const session = createDesktopSession({...builtinPluginHost, bootstrapDesktop});
 void session.ready.then(surface => {
   if (disposed || closing.value) return;
@@ -32,8 +48,12 @@ void session.ready.then(surface => {
   presentation.value=surface?.presentation;
   component.value = surface?.component;
   if (!surface) failed.value = true;
-}, () => {
-  if (!disposed) failed.value = true;
+}, error => {
+  console.error('Desktop lyrics session failed to start', error);
+  if (!disposed) {
+    failureMessage.value = formatFailure(error);
+    failed.value = true;
+  }
   void session.dispose().catch(() => console.warn('Desktop lyrics cleanup failed'));
 });
 
@@ -79,6 +99,7 @@ onScopeDispose(() => {
   <component :is="component" v-if="component" />
   <main v-else-if="failed && !closing" class="desktop-lyrics-placeholder" role="status">
     <span>桌面歌词暂不可用</span>
+    <code>{{ failureMessage }}</code>
     <button type="button" @click="close">关闭</button>
   </main>
 </template>
@@ -91,5 +112,11 @@ onScopeDispose(() => {
   gap: 16px;
   height: 100vh;
   color: var(--smw-text-body, #eee);
+}
+.desktop-lyrics-placeholder code {
+  max-width: min(70vw, 720px);
+  overflow-wrap: anywhere;
+  color: var(--smw-text-secondary, #aaa);
+  font-size: 12px;
 }
 </style>

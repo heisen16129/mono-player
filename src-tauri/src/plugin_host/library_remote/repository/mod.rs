@@ -1,0 +1,12 @@
+pub(crate) mod collections_domain;
+pub(crate) mod favorites;
+pub(crate) mod library_directories;
+pub(crate) mod library_domain;
+pub(crate) mod library_queries;
+pub(crate) mod library_search;
+pub(crate) mod library_statistics;
+pub(crate) mod playlists;
+pub(crate) mod recent_played;
+pub(crate) mod scanned_tracks;
+pub(crate) mod track_mapping;
+pub(crate) mod schema;

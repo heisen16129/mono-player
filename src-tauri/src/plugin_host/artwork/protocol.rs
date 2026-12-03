@@ -4,14 +4,14 @@ use tauri::{http::{Request, Response, Method}, Manager};
 
 fn path(root: &Path, uri: &str) -> Option<PathBuf> {
     let url = tauri::Url::parse(uri).ok()?;
-    if url.fragment().is_some() || url.query_pairs().any(|(key, value)| key != "monoCoverVersion" || value.is_empty() || !value.bytes().all(|byte|byte.is_ascii_digit())) { return None; }
+    crate::plugin_host::artwork::covers::display::parts(uri)?;
     let raw = url.path().strip_prefix('/')?;
     let decoded = percent_encoding::percent_decode_str(raw).decode_utf8().ok()?;
     let mut parts = decoded.split('/');
     let area = parts.next()?;
     let name = parts.next()?;
     if parts.next().is_some() || name.contains(['\\', ':', '\0']) { return None; }
-    let (checked_area, checked_name) = crate::covers::display::parts(&format!("/{area}/{name}"))?;
+    let (checked_area, checked_name) = crate::plugin_host::artwork::covers::display::parts(&format!("/{area}/{name}"))?;
     Some(root.join(checked_area).join(checked_name))
 }
 
@@ -36,9 +36,9 @@ pub(crate) fn response_for_carrier(app:&tauri::AppHandle,allowed:bool,request:Re
         if !allowed { return Err(403); }
         if request.method() != Method::GET && request.method() != Method::HEAD { return Err(405); }
         let host = app.try_state::<super::super::commands::HostState>().ok_or(503u16)?;
-        let player = app.try_state::<crate::player::PlayerState>().ok_or(503u16)?;
+        let player = app.try_state::<crate::plugin_host::playback_remote::player::PlayerState>().ok_or(503u16)?;
         let cache = player.cache_dir().map_err(|_|503u16)?;
-        let root = crate::player::mono_cache_dir(&cache);
+        let root = crate::plugin_host::playback_remote::player::mono_cache_dir(&cache);
         let mut target = path(&root, &request.uri().to_string()).ok_or(404u16)?;
         let files = {
             let life = host.lifecycle.lock().map_err(|_|503u16)?;
@@ -47,7 +47,8 @@ pub(crate) fn response_for_carrier(app:&tauri::AppHandle,allowed:bool,request:Re
             let lease = life.authorize(&binding.plugin_id, &binding.instance_id, None).map_err(|_|503u16)?.lease();
             super::super::storage_files::managed_scope(root.clone(), &life, &registry).map_err(|_|503u16)?.bound_to(lease)
         };
-        if !files.exists(&target).map_err(|_|404u16)? {
+        let original=tauri::Url::parse(&request.uri().to_string()).ok().is_some_and(|url|url.query_pairs().any(|(key,value)|key=="original" && value=="1"));
+        if original || !files.exists(&target).map_err(|_|404u16)? {
             if let Some(original) = super::resolve::original(&root, &target) { target = original; }
         }
         let result = read(&files, &target)?;
@@ -69,3 +70,19 @@ fn reply(method:&Method,result:Result<(&'static str,Vec<u8>),u16>)->Response<Vec
 
 
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn image_request_accepts_original_and_retry_queries() {
+        let root=Path::new("cache");
+        for query in ["original=1", "original=1&_r=1", "original=1&_r=2&monoCoverVersion=3"] {
+            let uri=format!("http://mono-image.localhost/cover-thumbnails/cover.jpg?{query}");
+            assert_eq!(path(root,&uri),Some(root.join("cover-thumbnails").join("cover.jpg")));
+        }
+        for query in ["original=other", "_r=other", "path=outside"] {
+            assert!(path(root,&format!("http://mono-image.localhost/cover-thumbnails/cover.jpg?{query}")).is_none());
+        }
+    }
+}

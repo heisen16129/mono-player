@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.node-runtime",
+  "name": "Node.js 运行时",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [],
+  "modules": [{
+    "id": "runtime",
+    "runtime": "rust",
+    "entry": "compiled.rs",
+    "required": true,
+    "provides": [{ "serviceId": "mono.node-runtime", "version": "1.0.0" }],
+    "requires": [{ "serviceId": "mono.subprocess", "version": "^1.0.0" }]
+  }]
+}

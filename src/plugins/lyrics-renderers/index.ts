@@ -1,12 +1,15 @@
+import { registerPluginStyles } from '../../plugin-host/ui/styles';
+import pluginStyle0 from './styles/responsive-layout.css?inline';
+import pluginStyle1 from './styles/responsive.css?inline';
 import { withEmptyState } from '../empty-state/vue';
 import { withDefaultCover } from '../default-cover/vue';
 import type { Context } from '@deepseek-ai/cordis';
 import ClassicLyricsPreview from './components/ClassicLyricsPreview.vue';
 import ClassicLyricsRenderer from './ClassicRenderer.vue';
-import type { LyricsRendererPlugin } from '../../types/lyricsRenderer';
+import type { LyricsRendererPlugin } from './types/lyricsRenderer';
 import { observeExternalLyricsRenderers } from './externalPackages';
 import type {} from '../ui-slots';
-import { DEFAULT_LYRICS_RENDERER_ID, getLyricsRenderer, listLyricsRenderers, registerLyricsRenderer } from '../../lyrics-renderers/registry';
+import { DEFAULT_LYRICS_RENDERER_ID, getLyricsRenderer, listLyricsRenderers, registerLyricsRenderer } from './registry';
 
 const classicLyricsRenderer: LyricsRendererPlugin = {
   id: DEFAULT_LYRICS_RENDERER_ID,
@@ -25,8 +28,9 @@ const classicLyricsRenderer: LyricsRendererPlugin = {
 export const name = 'mono.lyrics-renderers';
 export const inject = ['mono.gateway', 'mono.empty-state', 'mono.default-cover', 'mono.slots'];
 export function apply(ctx: Context) {
+  registerPluginStyles(ctx, [{ css: pluginStyle0, order: 31 }, { css: pluginStyle1, order: 34 }]);
 
-  ctx.effect(() => registerLyricsRenderer({ ...classicLyricsRenderer, component: withEmptyState(withDefaultCover(classicLyricsRenderer.component, ctx, ['lyricsAnchorOffset']), ctx, ['lyricsAnchorOffset']) }, true));
+  ctx.effect(() => registerLyricsRenderer({ ...classicLyricsRenderer, component: withEmptyState(withDefaultCover(classicLyricsRenderer.component, ctx), ctx) }, true));
   ctx.provide('mono.lyrics.renderers', { get: getLyricsRenderer, list: listLyricsRenderers });
   ctx.effect(() => observeExternalLyricsRenderers(ctx));
 }

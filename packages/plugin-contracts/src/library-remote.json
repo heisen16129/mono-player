@@ -359,6 +359,62 @@
       "output": {
         "type": "object"
       }
+    },
+    "watchFolders": {
+      "input": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "roots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "watching": {
+                  "type": "boolean"
+                },
+                "error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "watching",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "roots",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "events": {
@@ -382,69 +438,69 @@
     "tools": [
       {
         "name": "mono.library-data__startScan",
-        "title": "扫描本地音乐",
-        "description": "扫描已在应用中授权的曲库文件夹，返回扫描任务 ID。",
+        "title": "\u626b\u63cf\u672c\u5730\u97f3\u4e50",
+        "description": "\u626b\u63cf\u5df2\u5728\u5e94\u7528\u4e2d\u6388\u6743\u7684\u66f2\u5e93\u6587\u4ef6\u5939\uff0c\u8fd4\u56de\u626b\u63cf\u4efb\u52a1 ID\u3002",
         "method": "startScan"
       },
       {
         "name": "mono.library-data__scanResult",
-        "title": "查看扫描进度",
-        "description": "读取本实例发起的扫描任务状态。",
+        "title": "\u67e5\u770b\u626b\u63cf\u8fdb\u5ea6",
+        "description": "\u8bfb\u53d6\u672c\u5b9e\u4f8b\u53d1\u8d77\u7684\u626b\u63cf\u4efb\u52a1\u72b6\u6001\u3002",
         "method": "scanResult"
       },
       {
         "name": "mono.library-data__cancelScan",
-        "title": "取消扫描",
-        "description": "取消本实例发起的扫描任务。",
+        "title": "\u53d6\u6d88\u626b\u63cf",
+        "description": "\u53d6\u6d88\u672c\u5b9e\u4f8b\u53d1\u8d77\u7684\u626b\u63cf\u4efb\u52a1\u3002",
         "method": "cancelScan"
       },
       {
         "name": "mono.library-data__list",
-        "title": "查看曲库歌曲",
+        "title": "\u67e5\u770b\u66f2\u5e93\u6b4c\u66f2",
         "method": "list",
-        "description": "读取曲库歌曲列表。"
+        "description": "\u8bfb\u53d6\u66f2\u5e93\u6b4c\u66f2\u5217\u8868\u3002"
       },
       {
         "name": "mono.library-data__search",
-        "title": "搜索本地歌曲",
+        "title": "\u641c\u7d22\u672c\u5730\u6b4c\u66f2",
         "method": "search",
-        "description": "搜索曲库歌曲。"
+        "description": "\u641c\u7d22\u66f2\u5e93\u6b4c\u66f2\u3002"
       },
       {
         "name": "mono.library-data__playlists",
-        "title": "查看歌单",
+        "title": "\u67e5\u770b\u6b4c\u5355",
         "method": "playlists",
-        "description": "读取歌单及歌曲。"
+        "description": "\u8bfb\u53d6\u6b4c\u5355\u53ca\u6b4c\u66f2\u3002"
       },
       {
         "name": "mono.library-data__favorites",
-        "title": "查看收藏歌曲",
+        "title": "\u67e5\u770b\u6536\u85cf\u6b4c\u66f2",
         "method": "favorites",
-        "description": "读取收藏歌曲。"
+        "description": "\u8bfb\u53d6\u6536\u85cf\u6b4c\u66f2\u3002"
       },
       {
         "name": "mono.library-data__latest",
-        "title": "查看最近添加",
+        "title": "\u67e5\u770b\u6700\u8fd1\u6dfb\u52a0",
         "method": "latest",
-        "description": "读取最近添加的歌曲。"
+        "description": "\u8bfb\u53d6\u6700\u8fd1\u6dfb\u52a0\u7684\u6b4c\u66f2\u3002"
       },
       {
         "name": "mono.library-data__recent",
-        "title": "查看最近播放",
+        "title": "\u67e5\u770b\u6700\u8fd1\u64ad\u653e",
         "method": "recent",
-        "description": "读取最近播放的歌曲。"
+        "description": "\u8bfb\u53d6\u6700\u8fd1\u64ad\u653e\u7684\u6b4c\u66f2\u3002"
       },
       {
         "name": "mono.library-data__statistics",
-        "title": "查看曲库统计",
+        "title": "\u67e5\u770b\u66f2\u5e93\u7edf\u8ba1",
         "method": "statistics",
-        "description": "读取曲库统计，包含歌手、专辑和歌曲数量。"
+        "description": "\u8bfb\u53d6\u66f2\u5e93\u7edf\u8ba1\uff0c\u5305\u542b\u6b4c\u624b\u3001\u4e13\u8f91\u548c\u6b4c\u66f2\u6570\u91cf\u3002"
       },
       {
         "name": "mono.library-data__directories",
-        "title": "查看本地音乐目录",
+        "title": "\u67e5\u770b\u672c\u5730\u97f3\u4e50\u76ee\u5f55",
         "method": "directories",
-        "description": "读取应用已登记的曲库目录。"
+        "description": "\u8bfb\u53d6\u5e94\u7528\u5df2\u767b\u8bb0\u7684\u66f2\u5e93\u76ee\u5f55\u3002"
       }
     ],
     "resources": []

@@ -4,7 +4,7 @@ import { SlidersHorizontal, X } from '@lucide/vue';
 
 defineProps<{
   title: string;
-  locale: import('../../../types/music').Locale;
+  locale: import('../../ui-language/types/locale').Locale;
 }>();
 defineEmits<{ close: [] }>();
 </script>

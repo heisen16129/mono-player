@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { uiText } from '../../ui-language/uiText';
 import { computed } from 'vue';
-import { t } from '../../../i18n';
-import type { Locale } from '../../../types/music';
+import { t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
 import { useBaseDialog } from '../../base-dialog/vue';
 const BaseDialog = useBaseDialog();
 import PlaylistCoverPicker from './PlaylistCoverPicker.vue';

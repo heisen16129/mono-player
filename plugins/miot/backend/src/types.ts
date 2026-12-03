@@ -168,10 +168,6 @@ export interface PluginConfig {
   volume_normalize: boolean; // 音量均衡：启用 EBU R128 loudnorm 滤镜统一歌曲音量（songloft-org/songloft#315）
   song_transition_offset: number; // 切歌偏移（秒）：负数提前切歌，正数推后切歌（songloft-org/songloft#315）
   external_search_enabled: boolean; // 是否启用外部搜索（全局总开关）
-  /** @deprecated 迁移到 external_search_sources[0]，仅读取用于兼容 */
-  external_search_url: string;      // 外部搜索 API 地址
-  /** @deprecated 迁移到 external_search_sources[0]，仅读取用于兼容 */
-  external_search_token: string;    // 外部搜索 Token 认证
   external_search_sources: ExternalSearchSource[]; // 外部搜索源列表，数组顺序即优先级
   external_search_playlist_id: string; // 外部搜索导入后追加到的歌单 ID，空串表示不追加
   external_search_timeout: number;     // 外部搜索超时（秒），默认 6

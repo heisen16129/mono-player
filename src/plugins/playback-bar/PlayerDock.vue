@@ -1,202 +1,21 @@
 <script setup lang="ts">
-import { SlotOutlet, useSlotOutlet } from '../ui-renderer/renderer';
-import { computed, ref } from 'vue';
+import { usePluginContext } from '../remote-client/vue';
+import type {} from './index';
+import { computed, onScopeDispose } from 'vue';
+import { SlotOutlet, useSlotOutlet } from '../ui-slots/renderer';
+import { usePlaybackClock } from '../playback/useClock';
 import { usePlayerStore } from '../../stores/player';
-import { usePlaybackNotifications } from '../../composables/usePlaybackNotifications';
-import { usePlayerDockControlBindings } from '../../composables/usePlayerDockControlBindings';
-import { usePlayerDockLabels } from '../../composables/usePlayerDockLabels';
-import { usePlayerDockCover } from '../../composables/usePlayerDockCover';
-import { usePlayerDockLifecycle } from '../../composables/usePlayerDockLifecycle';
-import { usePlayerDockProgress } from '../../composables/usePlayerDockProgress';
-import { usePlayerDockRuntime } from '../../composables/usePlayerDockRuntime';
-import { usePlayerDockTransportRequests } from '../../composables/usePlayerDockTransportRequests';
-import type { PlayerDockEmits, PlayerDockProps } from '../../types/playerDock';
-import type { PlayerDockController } from '../../types/playerDockController';
+import { useDockBackground } from '../track-cover/useDockBackground';
+import { formatDuration } from '../../utils/format';
+import type { PlayerDockProps, PlayerDockEmits } from './types/playerDock';
 import NowPlayingInfo from './components/NowPlayingInfo.vue';
-import { useNotifications } from '../../composables/useNotifications';
-
-const props = defineProps<PlayerDockProps>();
-
-const emit = defineEmits<PlayerDockEmits>();
-
-const player = usePlayerStore();
-const isPlaying = ref(false);
-const rustBackendActive = ref(false);
-const playbackRate = ref(1);
-
-const { notify } = useNotifications();
-const {
-  showOutputDeviceFallbackNotice,
-  showPlaybackError,
-  showPlaybackNotice,
-} = usePlaybackNotifications({
-  getLocale: () => player.settings.locale,
-  onPlaybackError: (message) => emit('playbackError', message),
-  onNotify: notify,
-});
-
-
-const {
-  currentTime,
-  progress,
-  totalDuration,
-  totalDurationLabel,
-  commitSeekAudio,
-  previewSeekAudio,
-  seekPlaybackTo,
-  setPlaybackTime,
-  startSmoothProgress,
-  stopSmoothProgress,
-  syncPlaybackTimeFromRust,
-  syncSmoothProgressBase,
-} = usePlayerDockProgress({
-  activeTrack: computed(() => props.activeTrack),
-  isPlaying,
-  isPreparingActiveTrack: computed(() => props.isPreparingActiveTrack),
-  playbackRate,
-  rustBackendActive,
-  onError: showPlaybackError,
-  onRequestInitialPlayback: (startTime) => emit('requestInitialPlayback', startTime),
-  onTimeChange: (value) => emit('timeChange', value),
-});
-
-const {
-  changePlaybackRate,
-  changeVolume,
-  isMuted,
-  toggleMute,
-  togglePlayback,
-  volume,
-} = usePlayerDockRuntime({
-  activeTrack: computed(() => props.activeTrack),
-  isPlaying,
-  isPreparingActiveTrack: computed(() => props.isPreparingActiveTrack),
-  playbackRate,
-  progress: {
-    setPlaybackTime,
-    startSmoothProgress,
-    stopSmoothProgress,
-    syncPlaybackTimeFromRust,
-    syncSmoothProgressBase,
-  },
-  restoreRequestId: computed(() => props.restoreRequestId),
-  restoreTime: computed(() => props.restoreTime),
-  rustBackendActive,
-  togglePlaybackRequestId: computed(() => props.togglePlaybackRequestId),
-  onOutputDeviceFallback: showOutputDeviceFallbackNotice,
-  onPlaybackError: showPlaybackError,
-  onPlaybackNotice: (message) => showPlaybackNotice(`播放失败：${message}`),
-  onPlaybackStateChange: (playing) => emit('playbackStateChange', playing),
-  onSeamlessAdvance: (track) => emit('seamlessAdvance', track),
-});
-
-const {
-  coverUrl,
-  dockStyle,
-  handleCoverError,
-  hasThemeBackground,
-} = usePlayerDockCover({
-  activeTrack: computed(() => props.activeTrack),
-});
-
-const {
-  lyricFormatLabel,
-  onlineQualityLabel,
-  playbackLabel,
-  playbackRateLabel,
-} = usePlayerDockLabels({
-  locale: () => player.settings.locale,
-  lyricFormat: () => props.lyricFormat,
-  lyricFormats: () => props.lyricFormats,
-  onlineQuality: () => props.activeTrack?.quality?.actualQuality ?? '',
-  onlineQualityOptions: () => props.activeTrack?.quality?.options ?? [],
-  playbackRate,
-});
-
-const {
-  requestFavoriteToggle,
-  requestNextTrack,
-  requestPlaybackModeToggle,
-  requestPreviousTrack,
-} = usePlayerDockTransportRequests({
-  onNext: () => emit('playNext'),
-  onPrevious: () => emit('playPrevious'),
-  onToggleFavorite: () => emit('toggleFavorite'),
-  onTogglePlaybackMode: () => emit('togglePlaybackMode'),
-});
-
-usePlayerDockLifecycle({
-  getSeekRequestId: () => props.seekRequestId,
-  getSeekTime: () => props.seekTime,
-  seekPlaybackTo,
-});
-
-const {
-  nowPlayingInfoProps,
-  playbackMetaControlProps,
-  transportControlProps,
-} = usePlayerDockControlBindings({
-  meta: {
-    activeTrack: () => props.activeTrack,
-    isActiveTrackDownloaded: () => props.isActiveTrackDownloaded,
-    isActiveTrackDownloading: () => props.isActiveTrackDownloading,
-    isMuted: () => isMuted.value,
-    isPlaying: () => isPlaying.value,
-    locale: () => player.settings.locale,
-    lyricFormat: () => props.lyricFormat,
-    lyricFormatLabel: () => lyricFormatLabel.value,
-    lyricFormats: () => props.lyricFormats,
-    onlineQuality: () => props.activeTrack?.quality?.actualQuality ?? '',
-    onlineQualityLabel: () => onlineQualityLabel.value,
-    onlineQualityOptions: () => props.activeTrack?.quality?.options ?? [],
-    playbackRate: () => playbackRate.value,
-    playbackRateLabel: () => playbackRateLabel.value,
-    showActiveTrackDownload: () => props.showActiveTrackDownload,
-    showLyricFormat: () => props.showLyricFormat,
-    showOnlineQuality: () => Boolean(props.activeTrack?.quality?.options.length),
-    volume: () => volume.value,
-  },
-  nowPlaying: {
-    activeTrack: () => props.activeTrack,
-    coverUrl: () => coverUrl.value,
-    currentTime: () => currentTime.value,
-    locale: () => player.settings.locale,
-    lyricsOpen: () => props.lyricsOpen,
-    totalDurationLabel: () => totalDurationLabel.value,
-  },
-  transport: {
-    activeTrack: () => props.activeTrack,
-    isFavorite: () => props.isFavorite,
-    isPlaying: () => isPlaying.value,
-    locale: () => player.settings.locale,
-    playbackMode: () => props.playbackMode,
-    playbackModeLabel: () => props.playbackModeLabel,
-  },
-});
-
-const playerDockController: PlayerDockController = {
-  controlsOutlet: useSlotOutlet(),
-  playbackMetaControlProps,
-  transportControlProps,
-  progress,
-  totalDuration,
-  togglePlayback,
-  requestNextTrack,
-  requestPreviousTrack,
-  requestFavoriteToggle,
-  requestPlaybackModeToggle,
-  previewSeekAudio,
-  commitSeekAudio,
-  changeVolume,
-  toggleMute,
-  changePlaybackRate,
-  downloadActiveTrack: () => emit('downloadActiveTrack'),
-  changeLyricFormat: (format) => emit('lyricFormatChange', format),
-  changeOnlineQuality: (quality) => emit('onlineQualityChange', quality),
-  openDesktopLyrics: () => emit('openDesktopLyrics'),
-};
-
-defineExpose({ getController: () => playerDockController });
+const props=defineProps<PlayerDockProps>(),emit=defineEmits<PlayerDockEmits>();
+onScopeDispose(usePluginContext()['mono.playback-bar.controls'].attach(useSlotOutlet()));
+const player=usePlayerStore(),{playbackTime}=usePlaybackClock();
+const {coverUrl,dockStyle,hasThemeBackground}=useDockBackground({activeTrack:computed(()=>props.activeTrack)});
+const nowPlayingInfoProps=computed(()=>({activeTrack:props.activeTrack,locale:player.settings.locale,lyricsOpen:props.lyricsOpen,
+  currentTime:playbackTime.value,totalDurationLabel:formatDuration(props.activeTrack?.duration??0),
+}));
 </script>
 
 <template>
@@ -209,11 +28,9 @@ defineExpose({ getController: () => playerDockController });
   >
     <NowPlayingInfo
       v-bind="nowPlayingInfoProps"
-      @cover-error="handleCoverError"
-      @open-lyrics="emit('openLyrics')"
     />
 
-    <SlotOutlet name="player.controls" :slot-props="{ scene: 'dock', controller: playerDockController, label: playbackLabel }" />
+    <SlotOutlet name="player.controls" :slot-props="{ scene: 'dock' }" />
   </footer>
 </template>
 

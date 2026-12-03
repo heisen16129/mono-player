@@ -1,11 +1,13 @@
+import { createTrackUpdates } from '../../models/trackUpdates';
+import { registerDurationMenu } from './menu';
+import { registerTrackMenuSetting } from './settings-ui';
 import type { Context } from '@deepseek-ai/cordis';
 import type { RemoteContext } from '../remote-client/service';
 import * as contract from '../../../packages/plugin-contracts/src/track-info-remote.json';
 import type { TrackInfoService } from './types';
-import type {} from '../file-operations';
 
 export const name = 'mono.track-info';
-export const inject = ['mono.remote-client', 'mono.file-operations'];
+export const inject = ['mono.remote-client'];
 export async function apply(ctx: Context) {
   const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods: Object.keys(contract.methods) });
   let active = true;
@@ -16,16 +18,29 @@ export async function apply(ctx: Context) {
     if (!active) throw new Error('Track information service has stopped');
     return result as T;
   };
+  const updates = createTrackUpdates();
+  ctx.effect(() => () => updates.dispose());
   const service: TrackInfoService = {
+    subscribeUpdates: updates.subscribe,
     readAudioInfo: request => call('readAudioInfo', request),
-    updateMetadata: request => call('updateMetadata', request),
-    refreshDuration: request => call('refreshDuration', request),
+    async updateMetadata(request) {
+      const result = await call<Awaited<ReturnType<TrackInfoService['updateMetadata']>>>('updateMetadata', request);
+      const { id, ...patch } = result;
+      updates.publish({ id, patch });
+      return result;
+    },
+    async refreshDuration(request) {
+      const result = await call<Awaited<ReturnType<TrackInfoService['refreshDuration']>>>('refreshDuration', request);
+      updates.publish({ id: request.id, patch: { duration: result.duration } });
+      return result;
+    },
     updateCover: request => call('updateCover', request),
     cropCover: request => call('cropCover', request),
     readCoverOriginal: path => call('readCoverOriginal', { path }),
-    revealFile: path => ctx['mono.file-operations'].revealFile(path),
   };
   ctx.provide('mono.track-info', service);
+  ctx.inject(['mono.slots'], registerTrackMenuSetting);
+  ctx.inject(['mono.slots', 'mono.track-info'], registerDurationMenu);
 }
 
 declare module '@deepseek-ai/cordis/lib/types/context' {

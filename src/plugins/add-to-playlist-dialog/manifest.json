@@ -57,6 +57,14 @@
         {
           "serviceId": "mono.base-dialog",
           "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.playlist-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.playlist-dialog.state",
+          "version": "^1.0.0"
         }
       ],
       "provides": [

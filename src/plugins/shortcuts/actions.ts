@@ -1,6 +1,6 @@
 import type { usePlayerStore } from '../../stores/player';
 import type { InAppShortcutActions } from './runtime';
-import { closeDesktopLyrics, isDesktopLyricsVisible, openSelectedDesktopLyrics } from '../../services/desktopLyricsOptions';
+import { closeDesktopLyrics, isDesktopLyricsVisible, openSelectedDesktopLyrics } from '../desktop-lyrics/services/desktopLyricsOptions';
 export function shortcutActions(player: ReturnType<typeof usePlayerStore>): InAppShortcutActions {
   let lastPrevious=0;
   const run=(operation:()=>void|Promise<unknown>)=>{Promise.resolve().then(operation).catch(error=>{player.error=error instanceof Error?error.message:String(error);});};
@@ -15,7 +15,7 @@ export function shortcutActions(player: ReturnType<typeof usePlayerStore>): InAp
     togglePlayback:()=>run(async()=>{if(!player.currentTrack)return;const playback=player.requirePlayback();if(await playback.isPlaying())await playback.pause(player.settings.fadePlayback);else await playback.resume();}),
     toggleDesktopLyrics:()=>run(async()=>{const playback=player.requirePlayback();if(await isDesktopLyricsVisible(playback))await closeDesktopLyrics(playback);else await openSelectedDesktopLyrics(playback);}),
     toggleFavorite:()=>run(()=>player.toggleFavorite(player.currentTrack)),
-    togglePlaybackMode:()=>run(()=>{player.togglePlaybackMode();}),
+    togglePlaybackMode:()=>run(()=>player.requirePlayback().mode.toggle()),
     volumeDown:()=>volume(-0.05),volumeUp:()=>volume(0.05),
   };
 }

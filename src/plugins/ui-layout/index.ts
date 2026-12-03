@@ -1,3 +1,6 @@
+import { registerPluginStyles } from '../../plugin-host/ui/styles';
+import pluginStyle0 from './styles/base.css?inline';
+import pluginStyle1 from './styles/theme-layout.css?inline';
 import type {} from '../../../packages/plugin-contracts/src/settings-remote';
 import type { RemoteContext } from '../remote-client/service';
 import type { Context } from '@deepseek-ai/cordis';
@@ -7,13 +10,14 @@ import { createLayoutService } from './model';
 import type { LayoutService, LibraryPanelService } from '../../../packages/plugin-contracts/src/ui-layout';
 import { createLibraryPanelService } from './panel';
 import { browserPanelEnvironment } from './platform';
-import { createBackgroundMedia } from '../../services/backgroundMedia';
+import { createBackgroundMedia } from '../../platform/backgroundMedia';
 import { withBackgroundMedia } from '../../composables/useBackgroundResource';
 import { createDesktopActions } from './desktop';
 
 export const name = 'mono.ui-layout';
-export const inject = ['mono.slots', 'mono.remote-client', 'mono.ui-theme'];
+export const inject = ['mono.slots', 'mono.remote-client', 'mono.theme-ui'];
 export async function apply(ctx: Context) {
+  registerPluginStyles(ctx, [{ css: pluginStyle0, order: 2 }, { css: pluginStyle1, order: 18 }]);
   await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.settings', methods: ['read', 'update', 'reset'], events: ['changed'] });
   const slots = ctx['mono.slots'];
   const layout = createLayoutService(slots, createDesktopActions(ctx));

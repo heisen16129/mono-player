@@ -71,6 +71,91 @@ var Buffer = {
   }
 };
 
+// plugins/huyao-kuwo/manifest.json
+var manifest_default = {
+  schemaVersion: 1,
+  apiVersion: 2,
+  id: "org.mono.huyao-kuwo",
+  name: "\u72D0\u5996\u9177\u6211",
+  version: "2.3.1",
+  minHostVersion: "0.1.0",
+  dataVersion: 1,
+  permissions: [
+    "runtime.host-js.execute",
+    "config.read"
+  ],
+  configSchema: {
+    fields: {
+      apiKey: {
+        type: "string",
+        title: "\u63A5\u53E3\u5BC6\u94A5",
+        default: "",
+        maxLength: 512
+      },
+      defaultQuality: {
+        type: "string",
+        title: "\u9ED8\u8BA4\u97F3\u8D28",
+        default: "lossless",
+        maxLength: 16,
+        options: [
+          {
+            id: "Standard",
+            name: "\u6807\u51C6 128 kbps",
+            available: true
+          },
+          {
+            id: "exhigh",
+            name: "\u9AD8\u54C1\u8D28 192 kbps",
+            available: true
+          },
+          {
+            id: "SQ",
+            name: "\u8D85\u9AD8\u54C1\u8D28 320 kbps",
+            available: true
+          },
+          {
+            id: "lossless",
+            name: "\u65E0\u635F",
+            available: true
+          },
+          {
+            id: "hires",
+            name: "\u9AD8\u89E3\u6790",
+            available: true
+          }
+        ]
+      }
+    }
+  },
+  modules: [
+    {
+      id: "service",
+      runtime: "host-js",
+      entry: "entry.mjs",
+      required: true,
+      provides: [
+        {
+          serviceId: "org.mono.huyao-kuwo.music",
+          version: "3.0.0"
+        },
+        {
+          serviceId: "org.mono.huyao-kuwo.lyrics",
+          version: "1.0.0"
+        },
+        {
+          serviceId: "org.mono.huyao-kuwo.covers",
+          version: "1.0.0"
+        }
+      ],
+      sourceContracts: {
+        "org.mono.huyao-kuwo.music": "music",
+        "org.mono.huyao-kuwo.lyrics": "lyrics-companion",
+        "org.mono.huyao-kuwo.covers": "covers"
+      }
+    }
+  ]
+};
+
 // plugins/huyao-kuwo/diagnostics.mjs
 var sensitive = /^(key|apiKey|token|accessToken|authorization|cookie|password|secret|signature|sign|sig)$/iu;
 function clean(value, secrets) {
@@ -158,10 +243,13 @@ function mediaUrl(value) {
 
 // plugins/huyao-kuwo/adapter.mjs
 var API = "https://api.yaohud.cn/api/music/kuwo";
-var qualities = [["Standard", "\u6807\u51C6 128 kbps"], ["exhigh", "\u9AD8\u54C1\u8D28 192 kbps"], ["SQ", "\u8D85\u9AD8\u54C1\u8D28 320 kbps"], ["lossless", "\u65E0\u635F"], ["hires", "\u9AD8\u89E3\u6790"]];
+var qualities = manifest_default.configSchema.fields.defaultQuality.options;
 function text(value, max = 1024) {
   const s = typeof value === "string" ? value : typeof value === "number" ? String(value) : "";
-  if (s.length > max || /[\u0000-\u001f]/u.test(s)) throw failure();
+  if (s.length > max || /[\u0000-\u001f]/u.test(s)) {
+    log("text.invalid", { type: typeof value, value, max, length: s.length });
+    throw failure();
+  }
   return s;
 }
 function artwork(value) {
@@ -241,12 +329,12 @@ function createProvider({ fetcher: fetcher2 = globalThis.fetch, getConfig } = {}
         encoded = Buffer.from(JSON.stringify({ id, title: fallbackTitle.join("") })).toString("base64url");
       }
       if (encoded.length > 256) return [];
-      return [{ id: encoded, title, artists: [text(song.singer || "\u672A\u77E5\u6B4C\u624B", 256)], album: text(song.album), duration: null, artwork: artwork(song.image), detail: song }];
+      return [{ id: encoded, title, artists: [text(song.singer || "\u672A\u77E5\u6B4C\u624B", Infinity)], album: text(song.album), duration: null, artwork: artwork(song.image), sourceRaw: song }];
     });
     if (Buffer.byteLength(JSON.stringify(tracks)) > 56 * 1024) throw failure();
     return { tracks, nextCursor: songs.length === limit && page < 100 ? Buffer.from(JSON.stringify({ queryHash, limit, page: page + 1 })).toString("base64url") : null };
   }
-  async function detail(trackId, quality, call, candidate) {
+  async function sourceRaw(trackId, quality, call, candidate) {
     const id = identity(trackId);
     if (candidate && String(candidate.rid) !== id.id) throw failure("INVALID_ARGUMENT");
     const payload = await api({ msg: candidate?.name ?? id.title, action: "song", id: candidate?.rid ?? id.id, size: quality }, call);
@@ -255,13 +343,13 @@ function createProvider({ fetcher: fetcher2 = globalThis.fetch, getConfig } = {}
   }
   async function defaultQuality() {
     const q = (await getConfig()).defaultQuality ?? "lossless";
-    if (!qualities.some(([id]) => id === q)) throw failure("INVALID_ARGUMENT");
+    if (!qualities.some((option) => option.id === q && option.available)) throw failure("INVALID_ARGUMENT");
     return q;
   }
   return {
     async resolveCover(track) {
       if (track.artwork) return { url: mediaUrl(track.artwork) };
-      const payload = await detail(track.id, await defaultQuality(), {}, track.detail);
+      const payload = await sourceRaw(track.id, await defaultQuality(), {}, track.sourceRaw);
       const url = artwork(payload.data?.picture);
       return url ? { url } : null;
     },
@@ -269,22 +357,22 @@ function createProvider({ fetcher: fetcher2 = globalThis.fetch, getConfig } = {}
       search: search2,
       async qualities({ trackId }) {
         identity(trackId);
-        return { options: qualities.map(([id, name]) => ({ id, name, available: true })), defaultQuality: await defaultQuality() };
+        return { options: qualities.map((option) => ({ ...option })), defaultQuality: await defaultQuality() };
       },
-      async resolve({ trackId, qualityId, detail: candidate }, call = {}) {
-        if (!qualities.some(([id]) => id === qualityId)) throw failure("INVALID_ARGUMENT");
-        const payload = await detail(trackId, qualityId, call, candidate);
+      async resolve({ trackId, qualityId, sourceRaw: candidate }, call = {}) {
+        if (!qualities.some((option) => option.id === qualityId && option.available)) throw failure("INVALID_ARGUMENT");
+        const payload = await sourceRaw(trackId, qualityId, call, candidate);
         const data = payload.data ?? {};
         const singer = candidate?.singer ?? data.artist ?? data.songname;
         const duration = Number(data.duration);
-        return { url: mediaUrl(data.vipmusic?.url), quality: { actualQuality: qualityId, options: qualities.map(([id, name]) => ({ id, name, available: true })) }, title: text(candidate?.name ?? identity(trackId).title), artists: typeof singer === "string" ? [singer] : null, album: typeof candidate?.album === "string" ? candidate.album : typeof data.album === "string" ? data.album : null, duration: data.duration != null && Number.isFinite(duration) && duration >= 0 ? duration : null, artwork: artwork(data.picture) };
+        return { url: mediaUrl(data.vipmusic?.url), quality: { actualQuality: qualityId, options: qualities.map((option) => ({ ...option })) }, title: text(candidate?.name ?? identity(trackId).title), artists: typeof singer === "string" ? [singer] : null, album: typeof candidate?.album === "string" ? candidate.album : typeof data.album === "string" ? data.album : null, duration: data.duration != null && Number.isFinite(duration) && duration >= 0 ? duration : null, artwork: artwork(data.picture) };
       }
     },
-    lyrics: { search: search2, async resolve({ trackId, detail: candidate }, call = {}) {
+    lyrics: { search: search2, async resolve({ trackId, sourceRaw: candidate }, call = {}) {
       check(call.signal);
       identity(trackId);
       if (candidate && String(candidate.rid) !== identity(trackId).id) throw failure("INVALID_ARGUMENT");
-      const payload = resolvedDetail?.trackId === trackId ? resolvedDetail.payload : await detail(trackId, await defaultQuality(), call, candidate);
+      const payload = resolvedDetail?.trackId === trackId ? resolvedDetail.payload : await sourceRaw(trackId, await defaultQuality(), call, candidate);
       const content = payload.data?.lyric?.lrc;
       if (typeof content !== "string" || !content.trim()) return null;
       const trimmed = content.trim();
@@ -346,8 +434,8 @@ function provider(config = {}) {
 }
 var search = ({ hostConfig, ...params }) => provider(hostConfig).music.search(params);
 var qualities2 = ({ hostConfig, track }) => provider(hostConfig).music.qualities({ trackId: track.id });
-var resolveMusic = ({ hostConfig, track, qualityId }) => provider(hostConfig).music.resolve({ trackId: track.id, detail: track.detail, qualityId });
-var resolveLyrics = ({ hostConfig, track }) => provider(hostConfig).lyrics.resolve({ trackId: track.id, detail: track.detail });
+var resolveMusic = ({ hostConfig, track, qualityId }) => provider(hostConfig).music.resolve({ trackId: track.id, sourceRaw: track.sourceRaw, qualityId });
+var resolveLyrics = ({ hostConfig, track }) => provider(hostConfig).lyrics.resolve({ trackId: track.id, sourceRaw: track.sourceRaw });
 var resolveCover = ({ hostConfig, track }) => provider(hostConfig).resolveCover(track);
 export {
   qualities2 as qualities,

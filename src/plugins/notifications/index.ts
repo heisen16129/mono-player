@@ -1,3 +1,4 @@
+import { listenForPlayerErrors } from './playerErrors';
 import type { Context } from '@deepseek-ai/cordis';
 import type {} from '../ui-slots';
 import type {} from '../timer';
@@ -11,6 +12,7 @@ export const inject = ['mono.slots', 'mono.timer'];
 export function apply(ctx: Context) {
   const notifications = createNotificationsService(createNotificationClock(ctx['mono.timer']));
   ctx.provide('mono.notifications', notifications);
+  ctx.effect(() => listenForPlayerErrors(notifications));
   ctx.effect(() => () => notifications.dispose());
   ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.overlay', target => target.register({
     kind: 'list', id: name, order: 30, component: Overlay, bindings: { notifications },

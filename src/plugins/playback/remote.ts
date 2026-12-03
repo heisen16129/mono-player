@@ -7,7 +7,7 @@ import { createPlaybackPlugin } from './index';
 import { decodeAudioFrame } from './audioFrameCodec';
 
 // Import only the UI adapter's methods; backend additions do not widen its permissions.
-const methods = ["readQueue", "setDesktopContent", "setDesktopClock", "takeDesktopAction", "isPlaying", "readState", "setMuted", "pause", "stop", "seek", "setVolume", "setSpeed", "insertNext", "append", "remove", "setPlaybackMode", "restoreQueue", "resume", "startQueue", "next", "previous", "changeQuality", "readSession", "defaultCacheDir", "systemTempCacheDir", "cacheStatus", "clearCache"] as const satisfies readonly (keyof typeof contract.methods)[];
+const methods = ["readCurrent", "readQueue", "setDesktopContent", "setDesktopClock", "takeDesktopAction", "isPlaying", "readState", "setMuted", "pause", "stop", "seek", "setVolume", "setSpeed", "insertNext", "append", "remove", "setPlaybackMode", "restoreQueue", "resume", "startQueue", "next", "previous", "changeQuality", "readSession", "defaultCacheDir", "systemTempCacheDir", "cacheStatus", "clearCache"] as const satisfies readonly (keyof typeof contract.methods)[];
 
 export function createRemotePlaybackPlugin(): Plugin<void> {
   return {
@@ -41,6 +41,7 @@ export function createRemotePlaybackPlugin(): Plugin<void> {
         takeDesktopAction: () => remote.takeDesktopAction({}),
         readQueue: async () => JSON.parse(await remote.readQueue<string>({})) as PlaybackQueueSnapshot, isPlaying: () => remote.isPlaying({}),
         readState:()=>remote.readState({}),
+        readCurrent:()=>remote.readCurrent({}),
         setMuted:async muted=>{await remote.setMuted({muted});},
         pause: async (fade = false) => { await remote.pause({ fade }); },
         stop: async (fade = false) => { await remote.stop({ fade }); },

@@ -223,7 +223,8 @@ fn serve(lifecycle: &Lifecycle, pages: &PageRegistry, label: &str, base: &str, r
         if !active.permissions.contains("services.call") { return None; }
         Some(format!(" http://127.0.0.1:{} ws://127.0.0.1:{}", connection.port, connection.port))
     }).unwrap_or_default();
-    let csp = format!("sandbox allow-scripts; default-src 'none'; script-src {prefix}; style-src {prefix} 'unsafe-inline'; img-src {prefix} data:; font-src {prefix}; connect-src {prefix}{local}; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
+    let image_sources=PAGE_IMAGE_SOURCES;
+    let csp = format!("sandbox allow-scripts; default-src 'none'; script-src {prefix}; style-src {prefix} 'unsafe-inline'; img-src {prefix} data:{image_sources}; font-src {prefix}; connect-src {prefix}{local}{image_sources}; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
     Response::builder().header("Content-Type",mime(&path)).header("Content-Length",body.len())
         .header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff")
         .header("Access-Control-Allow-Origin","*").header("Content-Security-Policy",csp)
@@ -283,3 +284,15 @@ fn browser_serve(life:&Lifecycle,pages:&PageRegistry,owner:&str,base:&str,reques
 
 
 
+
+// All plugin pages can display source URLs and host-provided image resources.
+const PAGE_IMAGE_SOURCES:&str=" http: https: mono-image: blob:";
+#[cfg(test)]
+mod image_tests {
+    #[test]
+    fn plugin_pages_share_remote_and_local_image_sources() {
+        for scheme in ["http:","https:","mono-image:","blob:"] {
+            assert!(super::PAGE_IMAGE_SOURCES.split_whitespace().any(|source|source==scheme));
+        }
+    }
+}

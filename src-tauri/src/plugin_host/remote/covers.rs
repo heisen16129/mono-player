@@ -20,7 +20,7 @@ pub(crate) fn validate(method:&str,value:&Value,output:bool)->Result<()> {
     if method!="resolve"{return Err(invalid());}
     let methods=methods();let schema=Schema::parse(&methods[method][if output{"output"}else{"input"}]).ok_or_else(invalid)?;
     if !schema.accepts(value){return Err(invalid());}
-    if !output {if value["trackId"].as_str().is_none_or(|id|id.chars().any(char::is_control)){return Err(invalid());}return Ok(());}
+    if !output {if value["track"]["id"].as_str().is_none_or(|id|id.chars().any(char::is_control)){return Err(invalid());}return Ok(());}
     let data=value["data"].as_str().ok_or_else(invalid)?;let bytes=STANDARD.decode(data).map_err(|_|invalid())?;
     if bytes.len()>32768 || STANDARD.encode(&bytes)!=data{return Err(invalid());}
     let format=image::guess_format(&bytes).map_err(|_|invalid())?;

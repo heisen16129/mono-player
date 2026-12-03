@@ -4,7 +4,7 @@ import App from './App.vue';
 import PluginDesktopLyricsOutlet from './plugin-host/desktop/components/PluginDesktopLyricsOutlet.vue';
 import TrayMenu from './plugin-host/tray/components/TrayMenu.vue';
 import './styles.css';
-import { traceStartup } from './services/startup';
+import { traceStartup } from './bootstrap/diagnostics';
 
 traceStartup('frontend-loaded');
 

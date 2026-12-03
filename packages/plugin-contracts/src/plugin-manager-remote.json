@@ -2,6 +2,25 @@
   "serviceId": "mono.plugin-manager-service",
   "version": "1.0.0",
   "methods": {
+    "isAvailable": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "pluginId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "pluginId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    },
     "snapshot": {
       "input": {
         "type": "object",

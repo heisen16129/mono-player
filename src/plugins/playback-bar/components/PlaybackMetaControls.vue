@@ -1,67 +1,6 @@
-<script setup lang="ts">
-import type { Locale, Track } from '../../../types/music';
-import type { PluginPlaybackQuality, PluginPlaybackQualityOption } from '../../../types/plugin';
-import DesktopLyricsEntryButton from './DesktopLyricsEntryButton.vue';
-import DockDownloadButton from './DockDownloadButton.vue';
-import PlaybackOptionControls from './PlaybackOptionControls.vue';
-
-defineProps<{
-  activeTrack: Track | null;
-  isActiveTrackDownloaded: boolean;
-  isActiveTrackDownloading: boolean;
-  isMuted: boolean;
-  isPlaying: boolean;
-  locale: Locale;
-  lyricFormat: string | null;
-  lyricFormatLabel: string;
-  lyricFormats: string[];
-  onlineQuality: PluginPlaybackQuality;
-  onlineQualityLabel: string;
-  onlineQualityOptions: PluginPlaybackQualityOption[];
-  playbackRate: number;
-  playbackRateLabel: string;
-  showActiveTrackDownload: boolean;
-  showLyricFormat: boolean;
-  showOnlineQuality: boolean;
-  volume: number;
-}>();
-
-const emit = defineEmits<{
-  downloadActiveTrack: [];
-  lyricFormatChange: [format: string];
-  onlineQualityChange: [quality: PluginPlaybackQuality];
-  openDesktopLyrics: [];
-  toggleMute: [];
-  updatePlaybackRate: [value: number];
-  updateVolume: [value: number];
-}>();
-</script>
-
 <template>
   <div class="playback-meta">
-    <slot name="actions" />
-    <DockDownloadButton
-      v-if="showActiveTrackDownload"
-      :is-downloaded="isActiveTrackDownloaded"
-      :is-downloading="isActiveTrackDownloading"
-      @download="emit('downloadActiveTrack')"
-    />
-    <PlaybackOptionControls
-      :lyric-format="lyricFormat"
-      :lyric-format-label="lyricFormatLabel"
-      :lyric-formats="lyricFormats"
-      :online-quality="onlineQuality"
-      :online-quality-label="onlineQualityLabel"
-      :online-quality-options="onlineQualityOptions"
-      :show-lyric-format="showLyricFormat"
-      :show-online-quality="showOnlineQuality"
-      @lyric-format-change="emit('lyricFormatChange', $event)"
-      @online-quality-change="emit('onlineQualityChange', $event)"
-    />
-    <DesktopLyricsEntryButton @open="emit('openDesktopLyrics')" />
-
-    <slot name="controls" />
-    <slot name="trailing-actions" />
+    <slot />
   </div>
 </template>
 

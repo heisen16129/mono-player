@@ -10,8 +10,7 @@
     "sleepTimerAction",
     "sleepTimerMinutes"
   ],
-  "mono.lyrics-page": [
-    "autoHideLyricsDock",
+  "mono.lyrics-page-ui": [
     "lyricFontSize",
     "useThemeLyricColor",
     "lyricFontColor",
@@ -36,14 +35,6 @@
   "mono.search-history": [
     "searchHistoryLimit"
   ],
-  "mono.settings-interface": [
-    "showTrackNumbers",
-    "showTrackCovers",
-    "enableLocalMetadataEditing",
-    "enableTrackMetadataEdit",
-    "enableTrackCoverEdit",
-    "enableTrackDurationRefresh"
-  ],
   "mono.ui-language": [
     "locale"
   ],
@@ -51,9 +42,34 @@
     "enableAppShortcuts",
     "appShortcuts"
   ],
-  "mono.local-lyric-priority": [
-    "localLyricFormatOrder",
-    "musicSearchProviderOrder",
+  "mono.local-lyrics-service": [
+    "localLyricFormatOrder"
+  ],
+  "mono.track-metadata": [
+    "enableTrackMetadataEdit"
+  ],
+  "mono.cover-editor": [
+    "enableTrackCoverEdit"
+  ],
+  "mono.track-info": [
+    "enableTrackDurationRefresh"
+  ],
+  "mono.track-table": [
+    "showTrackNumbers"
+  ],
+  "mono.track-cover": [
+    "showTrackCovers"
+  ],
+  "mono.online-search": [
+    "musicSearchProviderOrder"
+  ],
+  "mono.lyrics-search": [
     "lyricsSearchProviderOrder"
+  ],
+  "mono.playback-bar": [
+    "lyricsDockMode"
+  ],
+  "mono.scan-dialog": [
+    "autoScanEnabled"
   ]
 }

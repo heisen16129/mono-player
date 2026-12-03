@@ -1,0 +1,52 @@
+import { registerPluginStyles } from '../../plugin-host/ui/styles';
+import pluginStyle0 from './styles/theme-layout.css?inline';
+import pluginStyle1 from './styles/app-layout.css?inline';
+import pluginStyle2 from './styles/responsive.css?inline';
+import pluginStyle3 from './styles/document.css?inline';
+import { createLyricsPageActions } from './actions';
+import { lyricsPageEnvironment } from './actionsPlatform';
+import SettingsActions from './SettingsActions.vue';
+import FullscreenAction from './FullscreenAction.vue';
+import type {} from '../track-cover';
+import type {} from '../../../packages/plugin-contracts/src/settings-remote';
+import type { RemoteContext } from '../remote-client/service';
+import { withPluginContext } from '../remote-client/vue';
+import { withArtwork } from '../../composables/useArtworkResource';
+import type { Context } from '@deepseek-ai/cordis';
+import View from './Surface.vue';
+import LyricsRendererHost from './components/LyricsRendererHost.vue';
+import type {} from '../ui-slots';
+import { createLyricsPresentation } from './presentation';
+import type { LyricsPresentation } from '../../../packages/plugin-contracts/src/lyrics-presentation';
+import { createBackgroundMedia } from '../../platform/backgroundMedia';
+import { withBackgroundMedia } from '../../composables/useBackgroundResource';
+
+export const name = 'mono.lyrics-page-ui';
+export const inject = ['mono.slots', 'mono.remote-client'];
+export async function apply(ctx: Context) {
+  registerPluginStyles(ctx, [{ css: pluginStyle0, order: 4 }, { css: pluginStyle1, order: 21 }, { css: pluginStyle2, order: 38 }, { css: pluginStyle3, order: 125 }]);
+  await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings', methods:['read','update']});
+  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.wallpaper-engine-access', methods: ["listWallpaperEngineProjects", "startWallpaperEngineScene", "getWallpaperEngineSceneStatus", "stopWallpaperEngineScene"] });
+  const actions=createLyricsPageActions(lyricsPageEnvironment());
+  ctx.provide('mono.lyrics-page-ui.actions',actions);
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('window.controls.actions', slot => slot.register({
+    kind: 'list', id: name + '.fullscreen', order: 10, component: withPluginContext(FullscreenAction, ctx),
+  })));
+  ctx.effect(()=>()=>actions.dispose());
+  for(const slotName of ['settings.lyrics.actions','lyrics.menu.actions'])ctx.effect(()=>ctx['mono.slots'].whenDeclared(slotName,slot=>slot.register({kind:'list',id:name,order:10,component:withPluginContext(SettingsActions,ctx)})));
+  const presentation = createLyricsPresentation();
+  const surface = withPluginContext(withBackgroundMedia(View, createBackgroundMedia(ctx)), ctx);
+  ctx.provide('mono.lyrics-page-ui.presentation', presentation);
+  ctx.effect(() => () => presentation.dispose());
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('lyrics.page', target => target.register({
+    kind: 'single', component: withArtwork(surface, ctx), bindings: { presentation }, children: { 'lyrics.renderer': { kind: 'chain' }, 'lyrics.menu.actions': { kind: 'list' } },
+  })));
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('lyrics.renderer', target => target.register({
+    kind: 'chain', priority: -100, component: LyricsRendererHost,
+    select: owner => owner.plugin ? {} : null,
+  })));
+}
+
+declare module '@deepseek-ai/cordis/lib/types/context' {
+  interface Context { 'mono.lyrics-page-ui.presentation': LyricsPresentation }
+}

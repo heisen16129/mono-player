@@ -138,7 +138,7 @@ export class MinaHTTPClient {
    *   逐首搜云端曲库匹配真实 audioID（搜不到回退 customAudioId），使触屏音箱显示歌词。
    *   参考 xiaomusic：player_play_music 有兼容性风险，非兼容型号仍走 player_play_url。
    */
-  async playByUrl(deviceId: string, url: string, hardware = '', disabledModels?: string[], keepLight = false, customAudioId?: string, lyricsMode?: { enabled: boolean; songName?: string; metadata?: PlayMetadata }): Promise<boolean> {
+  async playByUrl(deviceId: string, url: string, hardware = '', disabledModels?: string[], keepLight = false, customAudioId?: string, lyricsMode?: { enabled: boolean; metadata?: PlayMetadata }): Promise<boolean> {
     const useMusicAPI = hardware ? needUsePlayMusicAPI(hardware, disabledModels) : false;
     if (isDebugLog()) {
       const disabled = Array.isArray(disabledModels) ? disabledModels.join(',') : '';
@@ -147,8 +147,8 @@ export class MinaHTTPClient {
     if (useMusicAPI) {
       const fallbackAudioId = customAudioId || DEFAULT_MUSIC_AUDIO_ID;
       if (lyricsMode?.enabled) {
-        const audioId = await this.searchAudioId(lyricsMode.metadata || lyricsMode.songName || '', fallbackAudioId);
-        const displayName = this.formatPlayMetadataForLog(lyricsMode.metadata || lyricsMode.songName || '');
+        const audioId = await this.searchAudioId(lyricsMode.metadata || { title: '', artist: '' }, fallbackAudioId);
+        const displayName = this.formatPlayMetadataForLog(lyricsMode.metadata || { title: '', artist: '' });
         songloft.log.info(`[MinaClient] touchscreen lyrics selected audioID=${audioId} fallbackAudioID=${fallbackAudioId} song=${displayName}`);
         // xiaomusic 的 continue_play 通过 _type=1 设置 audio_type=MUSIC；这是触屏歌词/封面的前提。
         const ok = await this.playByMusicURL(deviceId, url, true, audioId, 'play-music:lyrics');
@@ -182,11 +182,11 @@ export class MinaHTTPClient {
   /**
    * 搜索云端曲库匹配歌曲，返回真实 audioID（供触屏音箱拉取歌词/封面）
    * 参照 xiaomusic _get_audio_id：按「歌名完全相等 + 歌手包含匹配」精确命中
-   * @param target - 歌曲信息；字符串参数兼容旧的「歌名-歌手」格式
+   * @param target - 歌曲信息对象
    * @param fallbackAudioId - 默认封面/歌词 ID；无结果或失败时返回
    * @returns 匹配到的 audioID；无结果或失败返回 fallbackAudioId
    */
-  async searchAudioId(target: string | PlayMetadata, fallbackAudioId = DEFAULT_MUSIC_AUDIO_ID): Promise<string> {
+  async searchAudioId(target: PlayMetadata, fallbackAudioId = DEFAULT_MUSIC_AUDIO_ID): Promise<string> {
     let audioId = fallbackAudioId || DEFAULT_MUSIC_AUDIO_ID;
     const parsed = this.normalizePlayMetadata(target);
     const query = parsed.artist ? `${parsed.title}-${parsed.artist}` : parsed.title;
@@ -257,26 +257,11 @@ export class MinaHTTPClient {
     return audioId;
   }
 
-  private normalizePlayMetadata(target: string | PlayMetadata): PlayMetadata {
-    if (typeof target !== 'string') {
-      return {
-        title: (target.title || '').trim(),
-        artist: (target.artist || '').trim(),
-      };
-    }
-
-    const query = (target || '').trim();
-    const dashIdx = query.lastIndexOf('-');
-    if (dashIdx < 0) {
-      return { title: query, artist: '' };
-    }
-    return {
-      title: query.slice(0, dashIdx).trim(),
-      artist: query.slice(dashIdx + 1).trim(),
-    };
+  private normalizePlayMetadata(target: PlayMetadata): PlayMetadata {
+    return { title: (target.title || '').trim(), artist: (target.artist || '').trim() };
   }
 
-  private formatPlayMetadataForLog(target: string | PlayMetadata): string {
+  private formatPlayMetadataForLog(target: PlayMetadata): string {
     const metadata = this.normalizePlayMetadata(target);
     return metadata.artist ? `${metadata.title}-${metadata.artist}` : metadata.title;
   }

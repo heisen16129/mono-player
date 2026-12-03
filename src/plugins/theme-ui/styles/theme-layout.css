@@ -1,0 +1,4 @@
+.mono-window.has-theme-background .theme-view {
+  background: rgba(18, 32, 58, 0.08);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.22);
+}

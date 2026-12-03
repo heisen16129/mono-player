@@ -149,7 +149,6 @@ impl Registry{
   let mut events=BTreeMap::new();let mut event_metadata=serde_json::Map::new();
   for(topic,permissions)in &provider.event_policy{let permissions:Vec<_>=permissions.iter().map(String::as_str).collect();if let Ok(access)=access::authorize_runtime(db,lifecycle,consumer,module,&provider.binding,&provider.module,service,&provider.version,topic,&permissions,provider.runtime){events.insert(topic.clone(),access);event_metadata.insert(topic.clone(),json!({"schema":provider.event_metadata[topic],"permissions":permissions}));}}
   if methods.is_empty() && events.is_empty(){return Err(failure.unwrap_or_else(denied));}
-  if self.handles.len()>=256 || self.handles.values().filter(|handle|same(&handle.consumer,consumer)).count()>=16{return Err(HostError::new(ErrorCode::Conflict,"Remote service handle capacity is exhausted"));}
   let id=uuid::Uuid::new_v4().to_string();let descriptor=json!({"handle":id,"serviceId":service,"version":provider.version,"provider":{"pluginId":provider.binding.plugin_id,"instanceId":provider.binding.instance_id,"revision":provider.binding.revision,"moduleId":provider.module,"runtime":provider.runtime},"methods":metadata,"events":event_metadata});
   self.handles.insert(id,Handle{consumer:consumer.clone(),module:module.into(),methods,events});Ok(descriptor)
  }

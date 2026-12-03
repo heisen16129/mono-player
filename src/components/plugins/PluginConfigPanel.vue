@@ -5,8 +5,8 @@ import { settingsText } from '../../plugins/ui-language/settingsText';
 import { translations } from '../../plugins/ui-language/translations';
 import { computed,onMounted,onScopeDispose,ref,shallowRef } from 'vue';
 import type { ConfigSnapshot,ConfigValues } from '../../../packages/plugin-contracts/src/config';
-import type { HostPackage } from '../../services/pluginHostPackages';
-import { getHostPluginConfig,saveHostPluginConfig } from '../../services/pluginHostConfig';
+import type { HostPackage } from '../../plugin-host/package-management/packages';
+import { getHostPluginConfig,saveHostPluginConfig } from '../../plugin-host/config/access';
 
 const props = defineProps<{item:HostPackage}>();
 const emit = defineEmits<{close:[];saved:[]}>();
@@ -57,8 +57,8 @@ onScopeDispose(() => { disposed = true; });
       <label v-for="(field,key) in fields" :key="key">
         <span>{{ labels.t('settings.' + key + '.title', field.title) }}</span>
         <input v-if="field.type === 'boolean'" v-model="draft[key]" type="checkbox" />
-        <select v-else-if="field.type === 'string' && field.enum" v-model="draft[key]">
-          <option v-for="option in field.enum" :key="option" :value="option">{{ labels.t('settings.' + key + '.options.' + option, option) }}</option>
+        <select v-else-if="field.type === 'string' && field.options" v-model="draft[key]">
+          <option v-for="option in field.options" :key="option.id" :value="option.id" :disabled="!option.available">{{ labels.t('settings.' + key + '.options.' + option.id, option.name) }}</option>
         </select>
         <input v-else-if="field.type === 'number'" v-model.number="draft[key]" type="number" step="any" :min="field.minimum" :max="field.maximum" required />
         <input v-else v-model="draft[key]" :type="field.type === 'string' && field.secret ? 'password' : 'text'" autocomplete="off" />

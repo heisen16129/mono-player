@@ -98,8 +98,6 @@ export function registerConfigHandlers(
           volume_normalize: !!config.volume_normalize,
           song_transition_offset: config.song_transition_offset ?? 0,
           external_search_enabled: !!config.external_search_enabled,
-          external_search_url: config.external_search_url || '',
-          external_search_token: config.external_search_token || '',
           external_search_sources: config.external_search_sources || [],
           external_search_playlist_id: config.external_search_playlist_id ?? '',
           external_search_timeout: config.external_search_timeout ?? 6,
@@ -206,15 +204,7 @@ export function registerConfigHandlers(
         }
       }
 
-      // 更新 external_search_url
-      if (body.external_search_url !== undefined) {
-        config.external_search_url = typeof body.external_search_url === 'string' ? body.external_search_url.trim() : '';
-      }
 
-      // 更新 external_search_token
-      if (body.external_search_token !== undefined) {
-        config.external_search_token = typeof body.external_search_token === 'string' ? body.external_search_token.trim() : '';
-      }
 
       // 更新 external_search_sources（源列表，数组顺序即优先级）
       if (body.external_search_sources !== undefined) {

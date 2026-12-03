@@ -4,7 +4,7 @@
 
 import { CookieJar } from '../utils/cookie';
 import { getSetCookie, parseSetCookie } from '@songloft/plugin-sdk';
-import { fetchWithRedirects, fetchSync } from '../utils/http';
+import { fetchWithRedirects, httpFetch } from '../utils/http';
 import { md5, generateDeviceId } from '../utils/crypto';
 import {
   ACCOUNT_BASE_URL,

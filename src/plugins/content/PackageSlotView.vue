@@ -4,8 +4,8 @@ const ctx = usePluginContext();
 import { computed, onMounted, ref } from 'vue';
 import type { PackageSlotContribution } from '../../../packages/plugin-contracts/src/ui-slots';
 import type { ConfigSnapshot, ConfigValue } from '../../../packages/plugin-contracts/src/config';
-import type { HostPackage } from '../../services/pluginHostPackages';
-import { getHostPluginConfig, saveHostPluginConfig } from '../../services/pluginHostConfig';
+import type { HostPackage } from '../../plugin-host/package-management/packages';
+import { getHostPluginConfig, saveHostPluginConfig } from '../../plugin-host/config/access';
 import RendererSlotConfig from './RendererSlotConfig.vue';
 import PluginPackagePage from '../../components/plugins/PluginPackagePage.vue';
 
@@ -57,8 +57,8 @@ async function save(key: string, value: ConfigValue) {
       <label v-for="[key, field] in fields" :key="key">
         {{ field.title }}
         <input v-if="field.type === 'boolean'" type="checkbox" :checked="Boolean(snapshot?.value[key] ?? field.default)" @change="save(key, ($event.target as HTMLInputElement).checked)">
-        <select v-else-if="field.type === 'string' && field.enum" :value="snapshot?.value[key] ?? field.default" @change="save(key, ($event.target as HTMLSelectElement).value)">
-          <option v-for="option in field.enum" :key="option">{{ option }}</option>
+        <select v-else-if="field.type === 'string' && field.options" :value="snapshot?.value[key] ?? field.default" @change="save(key, ($event.target as HTMLSelectElement).value)">
+          <option v-for="option in field.options" :key="option.id" :value="option.id" :disabled="!option.available">{{ option.name }}</option>
         </select>
         <input v-else-if="field.type === 'number'" type="number" :min="field.minimum" :max="field.maximum" step="any"
           :value="snapshot?.value[key] ?? field.default" @change="save(key, ($event.target as HTMLInputElement).valueAsNumber)">

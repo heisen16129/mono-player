@@ -9,7 +9,8 @@ impl DomainOperation for List{
 }
 impl Adapter for List{
  fn execute(session:&Session<'_>,_:())->Result<Self::Output>{
-  session.query("SELECT manifest,revision,trust,desired,data_version,grants FROM plugin_host_packages ORDER BY id",[],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?,row.get(5)?)))?.into_iter().map(crate::plugin_host::repository::package::decode).collect()
+  let rows=session.query("SELECT manifest,revision,trust,desired,data_version,grants FROM plugin_host_packages ORDER BY id",[],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?,row.get(5)?)))?;
+  Ok(crate::plugin_host::repository::package::decode_list(rows))
  }
 }
 fn current(session:&Session<'_>,key:&PackageKey)->Result<Package>{
@@ -55,11 +56,51 @@ impl DomainOperation for Install{
 }
 impl Adapter for Install{
  fn execute(session:&Session<'_>,input:PackageInstall)->Result<()>{
-  if input.preserve_same && super::packages::get(session,&input.manifest.id)?.is_some_and(|package|package.revision==input.revision){return Ok(());}
+  if input.preserve_same && session.optional("SELECT revision FROM plugin_host_packages WHERE id=?1",[&input.manifest.id],|row|row.get::<_,String>(0))?.is_some_and(|revision|revision==input.revision){return Ok(());}
   let data_version=session.query("SELECT data_version FROM plugin_host_retained_data WHERE id=?1",[&input.manifest.id],|row|row.get::<_,u32>(0))?.into_iter().next().unwrap_or(input.manifest.data_version);
+  let previous=session.optional("SELECT manifest,revision,trust,desired,data_version,grants FROM plugin_host_packages WHERE id=?1",[&input.manifest.id],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?,row.get(5)?)))?;
+  let previous=crate::plugin_host::repository::package::decode_list(previous.into_iter().collect()).pop();
+  let retained=retained_node_grants(previous.as_ref(),&input.manifest,input.trust,data_version);
+  let desired=if retained.is_some(){"enabled"}else{"disabled"};
+  let grants=serde_json::to_string(&retained.unwrap_or_default()).map_err(|_|HostError::invalid("Invalid grants"))?;
   let manifest=serde_json::to_string(&input.manifest).map_err(|_|HostError::invalid("Invalid manifest"))?;
   let trust=match input.trust{crate::plugin_host::manifest::Trust::Builtin=>"builtin",crate::plugin_host::manifest::Trust::TrustedExternal=>"trusted-external",crate::plugin_host::manifest::Trust::Untrusted=>"untrusted"};
-  session.execute("INSERT INTO plugin_host_packages(id,manifest,revision,trust,desired,data_version,grants) VALUES(?1,?2,?3,?4,'disabled',?5,'[]') ON CONFLICT(id) DO UPDATE SET manifest=excluded.manifest,revision=excluded.revision,trust=excluded.trust,desired='disabled',grants='[]'",params![input.manifest.id,manifest,input.revision,trust,data_version])?;Ok(())
+  session.execute("INSERT INTO plugin_host_packages(id,manifest,revision,trust,desired,data_version,grants) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(id) DO UPDATE SET manifest=excluded.manifest,revision=excluded.revision,trust=excluded.trust,desired=excluded.desired,grants=excluded.grants",params![input.manifest.id,manifest,input.revision,trust,desired,data_version,grants])?;Ok(())
+ }
+}
+fn retained_node_grants(previous:Option<&Package>,next:&crate::models::plugin_host::Manifest,trust:crate::plugin_host::manifest::Trust,data_version:u32)->Option<Vec<String>>{
+ use crate::models::plugin_host::{DesiredState,Runtime};
+ let previous=previous?;
+ if previous.desired!=DesiredState::Enabled || previous.trust!=trust || previous.data_version!=data_version || data_version!=next.data_version
+  || !previous.manifest.modules.iter().any(|module|module.runtime==Runtime::Node) || !next.modules.iter().any(|module|module.runtime==Runtime::Node)
+  || next.permissions.iter().any(|permission|!previous.manifest.permissions.contains(permission)){return None;}
+ Some(previous.grants.iter().filter(|grant|next.permissions.contains(grant)).cloned().collect())
+}
+
+#[cfg(test)]
+mod node_update_tests {
+ use super::*;
+ use crate::{models::plugin_host::DesiredState,plugin_host::manifest::Trust};
+ fn enabled()->Package{
+  let manifest:crate::models::plugin_host::Manifest=serde_json::from_str(include_str!("../../../../../plugins/miot/manifest.json")).unwrap();
+  Package{grants:manifest.permissions.clone(),data_version:manifest.data_version,manifest,trust:Trust::Untrusted,revision:"old-revision".into(),desired:DesiredState::Enabled}
+ }
+ #[test]
+ fn node_update_retains_enablement_and_only_declared_grants(){
+  let previous=enabled();let mut next=previous.manifest.clone();next.version="2.1.14".into();next.permissions.retain(|permission|permission!="storage.write");
+  let grants=retained_node_grants(Some(&previous),&next,Trust::Untrusted,previous.data_version).unwrap();
+  assert_eq!(grants,next.permissions);assert!(!grants.contains(&"storage.write".into()));
+  let mut previous=previous;previous.grants.retain(|permission|permission!="config.read");
+  let grants=retained_node_grants(Some(&previous),&next,Trust::Untrusted,previous.data_version).unwrap();
+  assert!(!grants.contains(&"config.read".into()));
+ }
+ #[test]
+ fn new_permissions_disabled_packages_and_data_changes_require_authorization(){
+  let mut previous=enabled();let mut next=previous.manifest.clone();
+  assert!(retained_node_grants(None,&next,Trust::Untrusted,previous.data_version).is_none());
+  next.permissions.push("new.permission".into());assert!(retained_node_grants(Some(&previous),&next,Trust::Untrusted,previous.data_version).is_none());
+  next=previous.manifest.clone();next.data_version+=1;assert!(retained_node_grants(Some(&previous),&next,Trust::Untrusted,previous.data_version).is_none());
+  next=previous.manifest.clone();previous.desired=DesiredState::Disabled;assert!(retained_node_grants(Some(&previous),&next,Trust::Untrusted,previous.data_version).is_none());
  }
 }
 pub(crate) fn install(domains:&Domains,input:PackageInstall,control:&Control)->Result<()>{domains.run_immediate::<Install>(Owner::Host,input,control)}

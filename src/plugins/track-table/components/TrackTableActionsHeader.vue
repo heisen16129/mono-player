@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download, Heart } from '@lucide/vue';
+import { SlotOutlet } from '../../ui-slots/renderer';
 
 defineProps<{
   enableDownloadAction?: boolean;
@@ -11,8 +11,7 @@ defineProps<{
 <template>
   <span class="track-actions-head">
     <template v-if="!hideActionHeader">
-      <Heart v-if="showFavoriteAction !== false" :size="17" />
-      <Download v-if="enableDownloadAction" :size="17" />
+      <SlotOutlet name="track-table.header.actions" :slot-props="{ showFavoriteAction, enableDownloadAction }" />
     </template>
   </span>
 </template>

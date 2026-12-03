@@ -81,7 +81,7 @@
                 ],
                 "maxLength": 4096
               },
-              "detail": {
+              "sourceRaw": {
                 "type": [
                   "object",
                   "null"
@@ -105,14 +105,57 @@
     "input": {
       "type": "object",
       "required": [
-        "trackId"
+        "track"
       ],
       "additionalProperties": false,
       "properties": {
-        "trackId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+        "track": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "title": {
+              "type": "string"
+            },
+            "artists": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "album": {
+              "type": "string"
+            },
+            "duration": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9007199254740.99
+            },
+            "artwork": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4096
+            },
+            "sourceRaw": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            }
+          }
         }
       }
     },
@@ -165,27 +208,63 @@
     "input": {
       "type": "object",
       "required": [
-        "trackId",
+        "track",
         "qualityId"
       ],
       "additionalProperties": false,
       "properties": {
-        "trackId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 256
-        },
         "qualityId": {
           "type": "string",
           "minLength": 1,
           "maxLength": 256
         },
-        "detail": {
-          "type": [
-            "object",
-            "null"
+        "track": {
+          "type": "object",
+          "required": [
+            "id"
           ],
-          "additionalProperties": true
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "title": {
+              "type": "string"
+            },
+            "artists": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "album": {
+              "type": "string"
+            },
+            "duration": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9007199254740.99
+            },
+            "artwork": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4096
+            },
+            "sourceRaw": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            }
+          }
         }
       }
     },

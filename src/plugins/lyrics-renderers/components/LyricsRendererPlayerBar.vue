@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import type { LyricsRendererContext } from '../../../types/lyricsRenderer';
-import type { PlayerDockController } from '../../../types/playerDockController';
+import type { LyricsRendererContext } from '../types/lyricsRenderer';
+import { usePlaybackControlsView } from '../../playback-bar/useControlsView';
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
   context: LyricsRendererContext;
-  controller?: PlayerDockController | null;
   showProgress?: boolean;
   autoHidden?: boolean;
   setHovered?: (hovered: boolean) => void;
 }>();
+const controlsView=usePlaybackControlsView();
 </script>
 
 <template>
   <component
-    v-if="props.controller?.controlsOutlet"
-    :is="props.controller.controlsOutlet"
+    v-if="controlsView"
+    :is="controlsView"
     name="player.controls"
-    :slot-props="{ scene: 'lyrics', controller: props.controller, lyrics: props.context, showProgress: props.showProgress !== false, autoHidden, setHovered }"
+    :slot-props="{ scene: 'lyrics', showProgress: props.showProgress !== false, autoHidden, setHovered }"
   />
 </template>

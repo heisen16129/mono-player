@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { usePlayerStore } from '../../stores/player';
 import { usePluginContext } from '../remote-client/vue';
-import { useNotifications } from '../../composables/useNotifications';
+import { useNotifications } from '../notifications/composables/useNotifications';
 import type {} from './index';
-import type { Locale } from '../../types/music';
+import type { Locale } from './types/locale';
 import LanguageSelect from './LanguageSelect.vue';
 const player=usePlayerStore();
 const ctx=usePluginContext();

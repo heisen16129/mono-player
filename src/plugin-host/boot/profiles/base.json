@@ -1,7 +1,11 @@
 {
   "schemaVersion": 1,
   "entries": [
-    { "id": "mono.ui-theme", "name": "mono.ui-theme", "optional": false },
+    {
+      "id": "mono.theme-ui",
+      "name": "mono.theme-ui",
+      "optional": false
+    },
     {
       "id": "mono.connection",
       "name": "mono.connection",
@@ -33,8 +37,8 @@
       "optional": false
     },
     {
-      "id": "mono.file-operations",
-      "name": "mono.file-operations",
+      "id": "mono.file-operations-service",
+      "name": "mono.file-operations-service",
       "optional": false
     },
     {

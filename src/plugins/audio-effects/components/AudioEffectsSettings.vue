@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue';
 import { ChevronRight } from '@lucide/vue';
 import AudioEqualizerDialog from './AudioEqualizerDialog.vue';
-import { useEqualizer } from '../../../services/equalizer';
+import { useEqualizer } from '../services/equalizer';
 const { readEqualizer } = useEqualizer();
 import { selectedEqualizerName } from './equalizerModel';
 const open = ref(false);

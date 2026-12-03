@@ -3,7 +3,7 @@
   "apiVersion": 2,
   "id": "org.mono.miot",
   "name": "小爱音箱",
-  "version": "2.1.13",
+  "version": "2.1.20",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
   "permissions": [
@@ -33,9 +33,9 @@
       "runtime": "isolated-web",
       "entry": "ui/index.html",
       "loopbackConnection": { "serviceId": "org.mono.miot.control", "port": 17844 },
-      "uiSlots": [{ "id": "speaker", "slot": "player.controls.extra", "kind": "list",
+      "uiSlots": [{ "id": "speaker", "slot": "player.actions", "kind": "list",
         "label": "小爱音箱", "view": "page-dialog", "icon": "speaker",
-        "order": 15, "requiresBackground": true }],
+        "order": 70, "requiresBackground": true }],
       "required": true,
       "requires": [
         { "serviceId": "org.mono.miot.control", "version": "^1.0.0" },

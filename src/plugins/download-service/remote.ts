@@ -20,7 +20,7 @@ export function createRemoteDownloadsPlugin(): Plugin<void> {
         const pending=sourceClient??=(ctx as RemoteContext).remote.$mount({namespace:sourcesContract.serviceId,methods:['downloadMusic']});
         let source:Awaited<typeof pending>;
         try{source=await pending;}catch(error){if(sourceClient===pending)sourceClient=undefined;throw error;}
-        return source.downloadMusic({...(online?{sourceId,trackId}:{url:request.track.path}),downloadDir:request.downloadDir,track:request.track,qualityId:request.preferredQuality??null,qualityFallback:request.qualityFallback??null,lyricFormat:request.lyricFormat??null,trackLyrics:request.trackLyrics??null});
+        return source.downloadMusic({usePlaybackSource:request.usePlaybackSource??false,...(online?{sourceId,trackId}:{url:request.track.path}),downloadDir:request.downloadDir,track:request.track,qualityId:request.preferredQuality??null,qualityFallback:request.qualityFallback??null,lyricFormat:request.lyricFormat??null,trackLyrics:request.trackLyrics??null});
       }
       await ctx.plugin(createDownloadsPlugin({
         onEvent: async listener => {

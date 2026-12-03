@@ -8,6 +8,14 @@
         {
           "version": "1.0.0",
           "serviceId": "mono.slots"
+        },
+        {
+          "serviceId": "mono.pages",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "mono.slots.renderer",
+          "version": "1.0.0"
         }
       ],
       "runtime": "trusted-web",

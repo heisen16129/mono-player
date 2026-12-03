@@ -6,7 +6,7 @@ pub(super) fn reference(root:&Path,artwork:&str)->Option<PathBuf>{
     if let Ok(url)=tauri::Url::parse(artwork){
         if (url.scheme()=="mono-image" && url.host_str()==Some("localhost")) || (matches!(url.scheme(),"http"|"https") && url.host_str()==Some("mono-image.localhost")){
             if !url.username().is_empty() || url.password().is_some() || url.port().is_some(){return None;}
-            let (area,name)=crate::covers::display::parts(artwork)?;
+            let (area,name)=crate::plugin_host::artwork::covers::display::parts(artwork)?;
             return Some(root.join(area).join(name));
         }
     }

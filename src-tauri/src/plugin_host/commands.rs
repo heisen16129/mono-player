@@ -12,8 +12,7 @@ pub(crate) struct HostState {
     pub subprocess:Arc<super::subprocess::service::Service>,
     pub packages_root: Option<std::path::PathBuf>,
     pub lifecycle: Arc<Mutex<Lifecycle>>,
-    pub node:Arc<super::node::supervisor::Supervisor>,
-    pub profile_nodes:Mutex<super::profile::nodes::ManagedNodes>,
+    pub node_runtime:Arc<super::node_runtime::service::Service>,
     pub active_profile:Mutex<super::profile::ActiveProfile>,
     pub profile_watch:Mutex<Option<super::profile::watch::Subscription>>,
     pub remote_services:Arc<Mutex<super::remote::registry::Registry>>,
@@ -31,8 +30,6 @@ pub(crate) struct HostState {
     pub pages:Mutex<super::pages::PageRegistry>,
     pub trusted_ui:Mutex<super::trusted_ui::Registry>,
     pub deferred_pending:super::requests::Pending,
-    pub backend:Option<fn(&tauri::AppHandle,&crate::models::plugin_host::Request)->Result<Value>>,
-    pub deferred_backend:Option<super::requests::DeferredBackend>,
     pub library_remote_backend:Option<super::remote::builtin::Backend>,
     pub playback_remote_backend:Option<super::remote::builtin::Backend>,
     pub downloads_remote_backend:Option<super::remote::builtin::Backend>,
@@ -50,12 +47,10 @@ impl HostState {
         let catalog=Arc::new(Mutex::new(Some(domains.clone())));
         let remote_services=Arc::new(Mutex::default());
         let remote_calls=Arc::new(super::remote::calls::Calls::persistent(&domains));
-        let own_data=Arc::new(super::node::host_api::OwnData::with_events(&lifecycle,&remote_services,Some(&domains)));
-        let quota:Arc<super::runtime_quota::Quota>=Arc::default();let runtime_notifier:Arc<super::runtime_entries::Notifier>=Arc::default();
         let subprocess=Arc::new(super::subprocess::service::Service::default());
-        let node=Arc::new(super::node::supervisor::Supervisor::with_runtime(Arc::clone(&lifecycle),own_data,Arc::clone(&quota),Arc::clone(&runtime_notifier),subprocess.clone()));
+        let node_runtime=Arc::new(super::node_runtime::service::Service::new(lifecycle.clone(),&remote_services,Some(&domains),subprocess.clone()));
         let media_cache=Arc::new(super::remote::media_cache::Cache::persistent(&domains,packages_root.clone()));
-        super::runtime_maintenance::start(&node,&remote_services,&remote_calls,&media_cache);
+        super::runtime_maintenance::start(&node_runtime,&remote_services,&remote_calls,&media_cache);
         #[cfg(any(windows,target_os="linux",target_os="macos"))]
         super::runtime_maintenance::start_subprocess(&subprocess);
         Ok(Self {
@@ -63,31 +58,28 @@ impl HostState {
             subprocess,
             active_profile:Mutex::default(),
             profile_watch:Mutex::default(),
-            profile_nodes:Mutex::default(),
             file_selections:Arc::default(),
             file_targets:Mutex::default(),
             file_resources:Mutex::default(),
             reporting:Mutex::default(),
             packages_root: Some(packages_root),
-            node,
+            node_runtime,
             remote_services,
             remote_calls,
             resource_references:Mutex::default(),
             media_cache,
             lifecycle,
             catalog,
-            domains:Some(domains),pages:Mutex::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),backend:None,deferred_backend:None,
+            domains:Some(domains),pages:Mutex::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
 library_remote_backend:None,playback_remote_backend:None,downloads_remote_backend:None,sleep_timer_remote_backend:None,sources_remote_backend:None,track_info_remote_backend:None,local_lyrics_remote_backend:None,desktop_remote_backend:None,        })
     }
     pub fn unavailable()->Self{
         let lifecycle=Arc::new(Mutex::new(Lifecycle::default()));
         let remote_services=Arc::new(Mutex::default());
-        let own=Arc::new(super::node::host_api::OwnData::with_events(&lifecycle,&remote_services,None));
-        let quota:Arc<super::runtime_quota::Quota>=Arc::default();let runtime_notifier:Arc<super::runtime_entries::Notifier>=Arc::default();
         let subprocess=Arc::new(super::subprocess::service::Service::default());
         super::runtime_maintenance::start_subprocess(&subprocess);
-        let node=Arc::new(super::node::supervisor::Supervisor::with_runtime(lifecycle.clone(),own,quota.clone(),runtime_notifier.clone(),subprocess.clone()));
-        Self{subprocess,profile_watch:Mutex::default(),packages_root:None,lifecycle,node,profile_nodes:Mutex::default(),active_profile:Mutex::default(),remote_services,remote_calls:Arc::default(),resource_references:Mutex::default(),reporting:Mutex::default(),file_targets:Mutex::default(),file_resources:Mutex::default(),file_selections:Arc::default(),media_cache:Arc::default(),catalog:Arc::default(),domains:None,pages:Mutex::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),backend:None,deferred_backend:None,
+        let node_runtime=Arc::new(super::node_runtime::service::Service::new(lifecycle.clone(),&remote_services,None,subprocess.clone()));
+        Self{subprocess,profile_watch:Mutex::default(),packages_root:None,lifecycle,node_runtime,active_profile:Mutex::default(),remote_services,remote_calls:Arc::default(),resource_references:Mutex::default(),reporting:Mutex::default(),file_targets:Mutex::default(),file_resources:Mutex::default(),file_selections:Arc::default(),media_cache:Arc::default(),catalog:Arc::default(),domains:None,pages:Mutex::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
 library_remote_backend:None,playback_remote_backend:None,downloads_remote_backend:None,sleep_timer_remote_backend:None,sources_remote_backend:None,track_info_remote_backend:None,local_lyrics_remote_backend:None,desktop_remote_backend:None,        }
     }
 }
@@ -127,13 +119,9 @@ pub(crate) async fn plugin_host_bootstrap(
         let app = window.app_handle();
         let state = app.state::<HostState>();
         let (activations, profile) = bootstrap_entries(app, &state, scope, None)?;
-        if let Some(profile) = profile {
-            let result = (|| {
-                let packages = state.packages_root.as_ref().ok_or_else(|| HostError::new(ErrorCode::ServiceUnavailable, "Plugin packages are unavailable"))?;
-                let cache = app.path().app_cache_dir().map_err(|_| HostError::new(ErrorCode::ServiceUnavailable, "Plugin cache is unavailable"))?.join("plugin-node-programs");
-                state.profile_nodes.lock().map_err(|_| HostError::new(ErrorCode::ServiceUnavailable, "Profile runtime is unavailable"))?
-                    .reconcile(&state, &profile.nodes, packages, &cache, || super::node::assets::Assets::for_app(app), super::requests::Deadline::after(std::time::Duration::from_secs(30)))
-            })();
+        if profile.is_some() {
+            let deadline=super::requests::Deadline::after(std::time::Duration::from_secs(30));
+            let result=state.node_runtime.reconcile(app,&state,deadline);
             if let Err(error) = result { eprintln!("[plugin-host] Node profile reconciliation failed: {:?}", error.code); }
         }
         Ok(activations)
@@ -162,7 +150,8 @@ pub(crate) fn bootstrap_entries(app: &tauri::AppHandle, state: &HostState, scope
         let root = app.path().app_data_dir().map_err(|_|HostError::new(ErrorCode::Internal,"Application data directory unavailable"))?;
         let catalog=super::profile::ProfileCatalog::new(root);
         let files=catalog.files(&active_profile.pin(&catalog)?)?;
-        let profile = super::profile::resolve(&files, state.domains.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Plugin storage requires recovery"))?, state.packages_root.as_deref(), files.read()?)?;
+        let document=files.read_document()?;
+        let profile = super::profile::resolve(&files, state.domains.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Plugin storage requires recovery"))?, state.packages_root.as_deref(), document)?;
         use super::profile::packages::CatalogSource;
         builtins::validate_profile_snapshot(&state.domains.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Plugin storage requires recovery"))?.snapshot()?, &profile)?;
         if owner.is_none(){active_profile.pending=None;active_profile.graph=None;}

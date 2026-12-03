@@ -15,6 +15,7 @@ const style = computed(() => ({
   '--line-height': config.value.lineHeight,
   '--line-gap': `${config.value.lineGap}em`,
   '--lyric-focus': `${config.value.alignPosition}%`,
+  '--mono-lyric-strength': `${Math.max(0, Math.min(100, config.value.lyricFade))}%`,
 }));
 const lines = computed(() => snapshot.value?.lines ?? []);
 const hasTimedLyrics = computed(() => lines.value.some(line => line.time !== null));
@@ -68,7 +69,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 .panel { position: relative; min-height: 0; container-type: size; }
 .static-lyrics, .lyrics-status { padding-inline: 4px; color: var(--line-color, white); font-family: var(--font-family, inherit); font-size: var(--size); font-weight: var(--font-weight, 650); line-height: var(--line-height); opacity: var(--text-opacity, 1); }
 .lyrics-status { position: absolute; inset: var(--lyric-focus) 0 auto; margin: 0; transform: translateY(-50%); }
-.static-lyrics { height: 100%; overflow: auto; }
+.static-lyrics { color: color-mix(in srgb, var(--line-color, white) var(--mono-lyric-strength, 40%), transparent); height: 100%; overflow: auto; }
 .static-lyrics > div { margin-bottom: var(--line-gap); }
 @media(max-width: 540px) { .stage.with-cover { grid-template-columns: minmax(0, 1fr); } .album { display: none; } }
 @media(prefers-reduced-motion: reduce) { .cover { transition: none; } }

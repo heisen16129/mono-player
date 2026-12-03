@@ -1,0 +1,12 @@
+import { build as bundleNode } from 'esbuild';
+import { build as bundleUi } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import { mkdir, copyFile, readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('./', import.meta.url));
+const out = root + 'dist/source/';
+await mkdir(out + 'backend', { recursive: true });
+await bundleNode({ absWorkingDir: root, entryPoints: ['backend/service.mjs'], outfile: out + 'entry.mjs', bundle: true, platform: 'node', target: 'node24', format: 'esm' });
+for (const file of await readdir(root + 'backend')) if (file.endsWith('.py') || file === 'requirements.txt') await copyFile(root + 'backend/' + file, out + 'backend/' + file);
+await bundleUi({ root: root + 'ui', configFile: false, base: './', plugins: [vue()], build: { outDir: out + 'ui', emptyOutDir: true } });
+await copyFile(root + 'manifest.json', out + 'manifest.json');

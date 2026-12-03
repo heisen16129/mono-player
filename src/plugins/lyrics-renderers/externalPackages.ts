@@ -1,19 +1,19 @@
+import { usePlayerStore } from '../../stores/player';
 import { withPluginContext } from '../remote-client/vue';
-import { defineComponent, h, markRaw, shallowRef, watch, type PropType } from 'vue';
+import { computed, defineComponent, h, markRaw, type PropType } from 'vue';
 import type { Context } from '@deepseek-ai/cordis';
-import type {} from '../ui-plugin-manager/events';
+import type {} from '../plugin-manager-ui/events';
 import type { ConfigValues } from '../../../packages/plugin-contracts/src/config';
-import type { LyricsRendererContext, LyricsRendererPlugin } from '../../types/lyricsRenderer';
+import type { LyricsRendererContext, LyricsRendererPlugin } from './types/lyricsRenderer';
 import type { PluginConfig, PluginConfigField } from '../../types/plugin';
-import type { PlayerDockController } from '../../types/playerDockController';
-import { listHostPackages, type HostPackage } from '../../services/pluginHostPackages';
-import { getHostPluginConfig, saveHostPluginConfig } from '../../services/pluginHostConfig';
-import { registerLyricsRenderer, getLyricsRenderer } from '../../lyrics-renderers/registry';
+import { listHostPackages, type HostPackage } from '../../plugin-host/package-management/packages';
+import { getHostPluginConfig, saveHostPluginConfig } from '../../plugin-host/config/access';
+import { registerLyricsRenderer, getLyricsRenderer } from './registry';
 import PluginPackagePage from '../../components/plugins/PluginPackagePage.vue';
 import { matchSubtitleTracks } from './subtitleTracks';
 import LyricsRendererSurface from './components/LyricsRendererSurface.vue';
-import { useLyricsColors } from '../../composables/useLyricsColors';
-import { useLyricsAppearance } from '../../composables/useLyricsAppearance';
+import { useLyricsColors } from './composables/useLyricsColors';
+import { useLyricsAppearance } from './composables/useLyricsAppearance';
 import { fontFamily } from './appearance';
 import { lyricsBackgroundState } from './lyricsBackgroundState';
 import { packageLyricsStyles } from './packageLyricsStyles';
@@ -26,10 +26,10 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
   const options = Object.entries(configSchema?.fields ?? {}).filter(([, field]) => field.type !== 'string' || !field.secret);
   const fields: PluginConfigField[] = options.map(([key, field]) => ({
     key, label: field.title, defaultValue: field.default,
-    type: field.type === 'boolean' ? 'switch' : field.type === 'number' ? 'number' : field.enum ? 'select' : 'text',
+    type: field.type === 'boolean' ? 'switch' : field.type === 'number' ? 'number' : field.options ? 'select' : 'text',
     ...(field.type === 'number' ? { min: field.minimum, max: field.maximum,
       step: [field.minimum, field.maximum, field.default].some(value => value !== undefined && !Number.isInteger(value)) ? .01 : 1 } : {}),
-    ...(field.type === 'string' && field.enum ? { options: field.enum.map(value => ({ label: value, value })) } : {}),
+    ...(field.type === 'string' && field.options ? { options: field.options.filter(option => option.available).map(option => ({ label: option.name, value: option.id })) } : {}),
   }));
   const visibleConfig = (value: ConfigValues) => style ? style.read(value) : Object.fromEntries(options.map(([key, field]) => [key, value[key] ?? field.default]));
   const defaultBackgroundConfigKey = item.manifest.modules[0]?.uiSlots?.find(spec =>
@@ -41,7 +41,7 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
     thumbnailAccent: presentation?.thumbnailAccent,
     animationFields: presentation?.animationFields,
     id: style?.id ?? id, name: style?.name ?? name, description: name, ownsSurface: true,
-    thumbnailUrl: style?.thumbnailUrl,
+    thumbnailUrl: style?.thumbnailUrl ?? (presentation?.thumbnailWebp ? `data:image/webp;base64,${presentation.thumbnailWebp}` : undefined),
     previewComponent: markRaw(defineComponent({
       props: { readPreview: { type: Function as PropType<(canReadCover: boolean) => import('../../../packages/plugin-contracts/src/lyrics-style').LyricsStyleSnapshot>, required: true } },
       setup(props) {
@@ -73,36 +73,17 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
     component: markRaw(defineComponent({
       props: {
         context: { type: Object as PropType<LyricsRendererContext>, required: true },
-        playerDockController: Object as PropType<PlayerDockController | null>,
       },
       setup(props) {
+        const player = usePlayerStore();
         const appearance = useLyricsAppearance();
         const colors = useLyricsColors(true);
-        const cover = shallowRef<string | null>(null);
-        if (item.grants.includes('files.read')) watch(() => props.context.coverUrl, (url, _, cleanup) => {
-          cover.value = null;
-          if (!url) return;
-          const controller = new AbortController();
-          cleanup(() => controller.abort());
-          void (async () => {
-            const response = await fetch(url, { signal: controller.signal });
-            if (!response.ok) return;
-            const image = await createImageBitmap(await response.blob());
-            try {
-              if (controller.signal.aborted) return;
-              const canvas = document.createElement('canvas');
-              const scale = Math.min(1, 384 / Math.max(image.width, image.height));
-              canvas.width = Math.max(1, Math.round(image.width * scale));
-              canvas.height = Math.max(1, Math.round(image.height * scale));
-              canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
-              cover.value = canvas.toDataURL('image/jpeg', .78);
-            } finally { image.close(); }
-          })().catch(() => {});
-        }, { immediate: true });
+        const snapshotLines = computed(() => props.context.lines.map(({ text, time, words }) => ({ text, time, ...(style?.subtitleTracks ? matchSubtitleTracks(time, props.context.subtitleTracks) : {}), words: words?.map(({ text, time, duration }) => ({ text, time, duration })) })));
         const readLyrics = (canReadCover: boolean) => {
-          const { title, artist, album, currentTime, duration, isPlaying, activeLyricIndex, lyricTimeOffset, lines } = props.context;
+          const { title, artist, album, currentTime, duration, isPlaying, activeLyricIndex, lyricTimeOffset } = props.context;
           return { background: lyricsBackgroundState(appearance.settings.value, appearance.mediaFor(appearance.settings.value.backgroundMode).wallpaperProjectId), variant: style?.variant, title, artist, album, currentTime, duration, isPlaying, activeLyricIndex, lyricTimeOffset,
-            cover: canReadCover ? cover.value : null,
+            cover: canReadCover ? props.context.coverUrl : null,
+            associatedArtwork: canReadCover ? player.currentTrack?.associatedArtwork ?? null : null,
             typography: {
               fontFamily: fontFamily(appearance.settings.value.font, appearance.settings.value.customFont),
               fontSize: props.context.fontSize,
@@ -113,10 +94,10 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
               highlight: colors.highlight.value,
               glow: colors.glow.value,
             },
-            lines: lines.map(({ text, time, words }) => ({ text, time, ...(style?.subtitleTracks ? matchSubtitleTracks(time, props.context.subtitleTracks) : {}), words: words?.map(({ text, time, duration }) => ({ text, time, duration })) })) };
+            lines: snapshotLines.value };
         };
         return () => h(LyricsRendererSurface, {
-          context: props.context, playerDockController: props.playerDockController,
+          context: props.context,
           windowBackgroundOpacity: props.context.background.windowOpacity,
           edgeToEdge,
         }, { default: () => h('div', { style: {

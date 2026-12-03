@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { LyricsRendererBackgroundContext } from '../../../types/lyricsRenderer';
+import type { LyricsRendererBackgroundContext } from '../types/lyricsRenderer';
 import MonetBackground from '../backgrounds/MonetBackground.vue';
 import NomandMediaBackground from '../backgrounds/NomandMediaBackground.vue';
 import { useBackgroundTheme } from '../backgrounds/useBackgroundTheme';

@@ -20,12 +20,12 @@ pub(crate) fn validate_schema(schema:&ConfigSchema) -> Result<()> {
             || !key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') { return Err(invalid()); }
         let title = match field {
             ConfigField::Boolean {title,..} => title,
-            ConfigField::String {title,max_length,choices,..} => {
+            ConfigField::String {title,max_length,options,..} => {
                 if *max_length == 0 || *max_length > 4096 { return Err(invalid()); }
-                if let Some(choices) = choices {
-                    let unique:HashSet<_> = choices.iter().collect();
-                    if choices.is_empty() || choices.len() > 32 || unique.len() != choices.len()
-                        || choices.iter().any(|choice| choice.chars().count() > (*max_length).min(128)) { return Err(invalid()); }
+                if let Some(options) = options {
+                    let unique:HashSet<_> = options.iter().map(|option|&option.id).collect();
+                    if options.is_empty() || options.len() > 32 || unique.len() != options.len()
+                        || options.iter().any(|choice| choice.id.is_empty() || choice.name.trim().is_empty() || choice.name.chars().count()>128 || choice.id.chars().count() > (*max_length).min(128)) { return Err(invalid()); }
                 }
                 title
             },
@@ -49,8 +49,8 @@ pub(crate) fn validate_value(schema:&ConfigSchema,value:&Value) -> Result<()> {
         let value = input.get(key).ok_or_else(invalid)?;
         let valid = match field {
             ConfigField::Boolean {..} => value.is_boolean(),
-            ConfigField::String {max_length,choices,..} => value.as_str().is_some_and(|text| text.chars().count() <= *max_length
-                && choices.as_ref().map_or(true,|choices| choices.iter().any(|choice| choice == text))),
+            ConfigField::String {max_length,options,..} => value.as_str().is_some_and(|text| text.chars().count() <= *max_length
+                && options.as_ref().map_or(true,|options| options.iter().any(|option| option.id == text && option.available))),
             ConfigField::Number {minimum,maximum,..} => value.as_f64().is_some_and(|number| number.is_finite()
                 && minimum.as_ref().map_or(true,|min| min.as_f64().is_some_and(|min|number >= min))
                 && maximum.as_ref().map_or(true,|max| max.as_f64().is_some_and(|max|number <= max))),
@@ -58,4 +58,13 @@ pub(crate) fn validate_value(schema:&ConfigSchema,value:&Value) -> Result<()> {
         if !valid { return Err(invalid()); }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod option_tests {
+ use super::*;
+ fn schema()->ConfigSchema {serde_json::from_value(json!({"fields":{"quality":{"type":"string","title":"Quality","default":"320","options":[{"id":"320","name":"High","available":true},{"id":"999","name":"Lossless","available":false}]}}})).unwrap()}
+ #[test] fn options_validate_ids_and_availability(){let s=schema();assert!(validate_schema(&s).is_ok());assert!(validate_value(&s,&json!({"quality":"999"})).is_err());assert!(validate_value(&s,&json!({"quality":"unknown"})).is_err());}
+ #[test] fn unavailable_default_is_rejected(){let mut s=schema();if let ConfigField::String{default_value,..}=s.fields.get_mut("quality").unwrap(){*default_value="999".into();}assert!(validate_schema(&s).is_err());}
+ #[test] fn old_enum_structure_is_rejected(){assert!(serde_json::from_value::<ConfigSchema>(json!({"fields":{"quality":{"type":"string","title":"Quality","default":"320","enum":["320"]}}})).is_err());}
 }

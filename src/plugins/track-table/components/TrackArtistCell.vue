@@ -1,17 +1,15 @@
 <script setup lang="ts">
+import { useTrackLinks } from '../composables/useTrackLinks';
+const { artists } = useTrackLinks();
 defineProps<{
   artistNames: string[];
-  enableLink?: boolean;
 }>();
 
-defineEmits<{
-  openArtist: [artistName: string];
-}>();
 </script>
 
 <template>
   <span
-    v-if="enableLink"
+    v-if="artists"
     class="track-artist-cell track-artist-links"
     :title="artistNames.join(' & ')"
   >
@@ -20,7 +18,7 @@ defineEmits<{
       <button
         class="track-artist-link"
         type="button"
-        @click.stop="$emit('openArtist', artistName)"
+        @click.stop="artists?.open(artistName)"
       >
         {{ artistName }}
       </button>

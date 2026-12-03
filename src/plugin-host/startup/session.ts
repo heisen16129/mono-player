@@ -1,7 +1,7 @@
 import { withStorageContext } from '../storage-context';
 import { BuiltinRuntime } from '../loader/runtime';
 import { type Activation, type LifecycleBridge } from '../loader/types';
-import * as startupPlugin from '../../plugins/startup/page';
+import * as startupPlugin from '../../plugins/startup-ui/page';
 import { startupState } from './state';
 
 export function createStartupSession(bridge: LifecycleBridge & { bootstrap(): Promise<Activation[]> }) {
@@ -12,13 +12,13 @@ export function createStartupSession(bridge: LifecycleBridge & { bootstrap(): Pr
   const state = runtime.context.plugin(ctx => { ctx.provide('mono.startup-state', startupState); });
   const ready = (async () => {
     const activations = await bridge.bootstrap();
-    activation = activations.find(item => item.manifest.id === 'mono.startup');
+    activation = activations.find(item => item.manifest.id === 'mono.startup-ui');
     await state;
     if (!activation) return undefined;
     if (disposed) return undefined;
     mounted = true;
     await runtime.mount(activation, startupPlugin);
-    return disposed ? undefined : runtime.context['mono.startup.page'].component;
+    return disposed ? undefined : runtime.context['mono.startup-ui.page'].component;
   })();
   let stopping: Promise<void> | undefined;
   return {

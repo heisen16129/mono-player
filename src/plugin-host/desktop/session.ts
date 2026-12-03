@@ -15,7 +15,8 @@ export function createDesktopSession(bridge: LifecycleBridge & {
   let stopping: Promise<void> | undefined;
   const ready = (async () => {
     activation = (await bridge.bootstrapDesktop()).find(item => item.manifest.id === 'mono.desktop-lyrics');
-    if (!activation || disposed) return undefined;
+    if (!activation) throw new Error('Desktop lyrics activation was not returned by host bootstrap');
+    if (disposed) return undefined;
     mounted = true;
     await runtime.mount(activation,createRemoteDesktopLyricsPlugin());
     return disposed ? undefined : {

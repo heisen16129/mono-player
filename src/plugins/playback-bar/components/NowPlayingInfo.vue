@@ -1,33 +1,23 @@
 <script setup lang="ts">
-import type { Locale, Track } from '../../../types/music';
-import NowPlayingCoverButton from './NowPlayingCoverButton.vue';
+import type { Locale } from '../../ui-language/types/locale';
+import type { Track } from '../../../types/music';
+import { SlotOutlet } from '../../ui-slots/renderer';
 import NowPlayingTimePair from './NowPlayingTimePair.vue';
 import NowPlayingTrackInfo from './NowPlayingTrackInfo.vue';
 
 defineProps<{
   activeTrack: Track | null;
-  coverUrl: string;
   currentTime: number;
   locale: Locale;
   lyricsOpen: boolean;
   totalDurationLabel: string;
 }>();
 
-const emit = defineEmits<{
-  coverError: [];
-  openLyrics: [];
-}>();
 </script>
 
 <template>
   <div class="mini-now">
-    <NowPlayingCoverButton
-      :cover-url="coverUrl"
-      :locale="locale"
-      :lyrics-open="lyricsOpen"
-      @cover-error="emit('coverError')"
-      @open-lyrics="emit('openLyrics')"
-    />
+    <SlotOutlet name="player.cover" :slot-props="{ activeTrack, locale, lyricsOpen }" />
     <NowPlayingTrackInfo :active-track="activeTrack" :locale="locale" :lyrics-open="lyricsOpen" />
     <NowPlayingTimePair :current-time="currentTime" :total-duration-label="totalDurationLabel" />
   </div>

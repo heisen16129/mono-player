@@ -142,7 +142,9 @@
               "previous",
               "mode-shuffle",
               "mode-repeat",
-              "mode-fixed"
+              "mode-fixed",
+              "dismiss",
+              "ready"
             ]
           }
         },
@@ -220,38 +222,11 @@
           "type": "string"
         }
       }
-    },
-    "wallpaper": {
-      "input": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          }
-        },
-        "additionalProperties": false
-      },
-      "output": {
-        "type": "object"
-      }
-    },
-    "readWallpaperMode": {
-      "input": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      },
-      "output": {
-        "type": "boolean"
-      }
     }
   },
   "events": {
     "trayChanged": {
       "type": "null"
-    },
-    "wallpaperChanged": {
-      "type": "boolean"
     },
     "trayActionRequested": {
       "type": "string"

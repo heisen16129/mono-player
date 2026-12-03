@@ -30,9 +30,17 @@
         "title": "网络压缩",
         "default": "none",
         "maxLength": 8,
-        "enum": [
-          "none",
-          "gzip"
+        "options": [
+          {
+            "id": "none",
+            "name": "none",
+            "available": true
+          },
+          {
+            "id": "gzip",
+            "name": "gzip",
+            "available": true
+          }
         ]
       },
       "timeoutMs": {

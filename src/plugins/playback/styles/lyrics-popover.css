@@ -1,0 +1,15 @@
+.mono-window.lyrics-open :is(.quality-popover) {
+  --smw-text-primary: rgba(255, 255, 255, 0.96);
+  --smw-text-body: rgba(255, 255, 255, 0.9);
+  --smw-text-secondary: rgba(255, 255, 255, 0.68);
+  --smw-icon-muted: rgba(255, 255, 255, 0.66);
+  --smw-bg-hover: rgba(255, 255, 255, 0.1);
+  --smw-bg-selected: rgba(255, 255, 255, 0.16);
+  --smw-volume-text: rgba(255, 255, 255, 0.9);
+  border-color: var(--lyrics-glass-border);
+  border-radius: 8px;
+  color: var(--smw-text-body);
+  background: var(--lyrics-glass-bg);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
+  backdrop-filter: var(--lyrics-glass-filter);
+}

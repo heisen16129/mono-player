@@ -67,6 +67,15 @@ pub(crate) fn parse(bytes: &[u8], trust: Trust, host_version: &str) -> Result<Ma
 }
 
 pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) -> Result<()> {
+    if let Some(pack) = &manifest.language_pack {
+        if pack.locale.is_empty() || pack.locale.len() > 64 || pack.locale == "system"
+            || !pack.locale.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+            || pack.name.trim().is_empty() || pack.name.len() > 128
+            || pack.messages.is_empty()
+            || serde_json::to_vec(pack).map_or(true, |bytes| bytes.len() > 512 * 1024) {
+            return Err(HostError::invalid("Invalid language pack"));
+        }
+    }
     if manifest.schema_version != 1 || manifest.api_version != API_VERSION {
         return Err(HostError::new(
             ErrorCode::Unsupported,
@@ -186,7 +195,7 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
                     || !STANDARD.decode(encoded).is_ok_and(|bytes| bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP")))
                 || style.fields.len() > 96 || style.private_fields.len() > 16
                 || !manifest.config_schema.as_ref().and_then(|schema| schema.fields.get(&style.storage_key))
-                    .is_some_and(|field| matches!(field, crate::models::plugin_host::config::ConfigField::String { choices: None, .. }))
+                    .is_some_and(|field| matches!(field, crate::models::plugin_host::config::ConfigField::String { options: None, .. }))
             {
                 return Err(HostError::invalid("Invalid lyrics style declaration"));
             }
@@ -241,7 +250,7 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
                     || control.enabled_by.as_ref().is_some_and(|key| !style.fields.iter().any(|field|
                         field["key"].as_str() == Some(key) && field["defaultValue"].is_boolean()))
                     || !manifest.config_schema.as_ref().and_then(|schema| schema.fields.get(&control.storage_key))
-                        .is_some_and(|field| matches!(field, crate::models::plugin_host::config::ConfigField::String { choices: None, .. }))
+                        .is_some_and(|field| matches!(field, crate::models::plugin_host::config::ConfigField::String { options: None, .. }))
                 {
                     return Err(HostError::invalid("Invalid lyrics image control"));
                 }

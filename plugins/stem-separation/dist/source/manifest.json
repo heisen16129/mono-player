@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.stem-separation",
+  "name": "人声 / 伴奏分离",
+  "version": "2.0.7",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "runtime.node.execute",
+    "runtime.node.memory.4g",
+    "services.call",
+    "config.read",
+    "files.select",
+    "files.directory.open"
+  ],
+  "modules": [
+    {
+      "id": "service",
+      "runtime": "node",
+      "entry": "entry.mjs",
+      "required": true,
+      "serviceMode": "generic",
+      "privateServices": {
+        "org.mono.stem-separation.control": [
+          "page"
+        ]
+      },
+      "provides": [
+        {
+          "serviceId": "org.mono.stem-separation.control",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "page",
+      "runtime": "isolated-web",
+      "entry": "ui/index.html",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "org.mono.stem-separation.control",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.file-operations-access",
+          "version": "^1.0.0"
+        }
+      ],
+      "uiSlots": [
+        {
+          "id": "separation",
+          "slot": "mono.navigation-menu",
+          "kind": "list",
+          "label": "人声 / 伴奏分离",
+          "view": "page",
+          "order": 80,
+          "requiresBackground": true
+        },
+        {
+          "id": "content",
+          "slot": "main.page",
+          "kind": "keyed",
+          "view": "page",
+          "label": "人声 / 伴奏分离"
+        }
+      ]
+    }
+  ],
+  "configSchema": {
+    "fields": {
+      "pythonPath": {
+        "type": "string",
+        "title": "自定义 Python 路径（可选）",
+        "default": "",
+        "maxLength": 4096
+      },
+      "device": {
+        "type": "string",
+        "title": "计算设备",
+        "default": "auto",
+        "options": [
+          {
+            "id": "auto",
+            "name": "自动选择",
+            "available": true
+          },
+          {
+            "id": "cpu",
+            "name": "CPU",
+            "available": true
+          },
+          {
+            "id": "cuda",
+            "name": "NVIDIA GPU",
+            "available": true
+          },
+          {
+            "id": "mps",
+            "name": "Apple Silicon",
+            "available": true
+          }
+        ]
+      }
+    }
+  }
+}

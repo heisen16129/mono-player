@@ -11,4 +11,4 @@
 
 验证：前端类型检查、生产构建、Rust 检查及配置／消费者依赖一致性检查通过。
 
-启动故障修复：包装组件显式声明并转发 getController / lyricsAnchorOffset，挂载前返回 null，移除动态 Proxy 转发。内存组件挂载检查通过，覆盖首次渲染、父组件响应式读取、两个公开方法和卸载；类型检查与构建通过。
+包装组件按消费者声明转发公开方法，例如 lyricsAnchorOffset，挂载前返回 null。播放栏控制器由 mono.playback-bar.controller 服务提供，不再经过包装组件或 App 引用转发。

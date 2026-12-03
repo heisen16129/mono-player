@@ -16,17 +16,6 @@ function trackId(song, codec2) {
   if (value.length > 256) throw failure();
   return value;
 }
-function identity(value, codec2) {
-  try {
-    if (typeof value !== "string" || value.length > 256 || !/^[A-Za-z0-9_-]+$/.test(value)) throw Error();
-    const obj = JSON.parse(codec2.decode(value));
-    const keys = Object.keys(obj);
-    if (keys.length !== 1 || !["id", "mid"].includes(keys[0]) || typeof obj[keys[0]] !== "string" || !text(obj[keys[0]], 128)) throw Error();
-    return obj;
-  } catch {
-    throw failure("INVALID_ARGUMENT");
-  }
-}
 function duration(value) {
   if (typeof value !== "string") return null;
   const match = /^(\d+)\s*(?:分|:)\s*(\d+)秒?$/.exec(value.trim());
@@ -43,7 +32,7 @@ function artwork(value, codec2) {
   }
 }
 function project(song, codec2) {
-  return { id: trackId(song, codec2), title: text(song.song), artists: song.singer ? [text(song.singer, 256)] : [], album: text(song.album), artwork: artwork(song.cover, codec2), duration: duration(song.interval) };
+  return { id: trackId(song, codec2), title: text(song.song), artists: song.singer ? [text(song.singer, 256)] : [], album: text(song.album), artwork: artwork(song.cover, codec2), duration: duration(song.interval), sourceRaw: song };
 }
 function lyrics(data, codec2) {
   if (data == null) return null;
@@ -53,12 +42,11 @@ function lyrics(data, codec2) {
     const raw = data[format];
     if (typeof raw !== "string" || !raw.trim()) continue;
     const content = raw.trim();
-    if (Array.from(content).length > 12288 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(content)) throw failure();
+    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(content)) throw new Error(`\u6B4C\u8BCD ${format} \u5305\u542B\u65E0\u6548\u63A7\u5236\u5B57\u7B26`);
     items.push({ format, content });
   }
   if (!items.length) return null;
   const result = { lyrics: items, defaultFormat: items.some((v) => v.format === "yrc") ? "yrc" : items.some((v) => v.format === "lrc") ? "lrc" : "trans" };
-  if (codec2.byteLength(JSON.stringify(result)) > 56 * 1024) throw failure();
   return result;
 }
 
@@ -87,8 +75,10 @@ function createLyricsMethods(api, codec2) {
       if (codec2.byteLength(JSON.stringify(result)) > 56 * 1024) throw failure();
       return result;
     },
-    async resolve({ trackId: trackId2 }, call = {}) {
-      return lyrics(await api("lyric", identity(trackId2, codec2), call), codec2);
+    async resolve({ sourceRaw }, call = {}) {
+      const id = text(sourceRaw?.id, 128);
+      if (!id) throw failure("INVALID_ARGUMENT");
+      return lyrics(await api("lyric", { id }, call), codec2);
     }
   };
 }
@@ -106,17 +96,17 @@ async function request(path, params) {
   const query = Object.entries(params).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&");
   try {
     const response = JSON.parse(await globalThis.httpRequest(`${apiRoot}${path}?${query}`, JSON.stringify({ method: "GET" })));
-    if (response.status < 200 || response.status >= 300) throw failure();
+    if (response.status < 200 || response.status >= 300) throw new Error(`\u6B4C\u8BCD\u63A5\u53E3 HTTP ${response.status}`);
     const payload = JSON.parse(response.body);
-    if (payload?.code !== 200) throw failure();
+    if (payload?.code !== 200) throw new Error(`\u6B4C\u8BCD\u63A5\u53E3\u9519\u8BEF ${payload?.code ?? "unknown"}: ${payload?.message ?? payload?.msg ?? "\u672A\u63D0\u4F9B\u9519\u8BEF\u8BF4\u660E"}`);
     return payload.data;
-  } catch {
-    throw failure();
+  } catch (error) {
+    throw new Error(`\u963FQ\u6B4C\u8BCD\u8BF7\u6C42 ${path} \u5931\u8D25: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 var methods = createLyricsMethods(request, codec);
 var search = methods.search;
-var resolveLyrics = ({ track }) => methods.resolve({ trackId: track.id });
+var resolveLyrics = ({ track }) => methods.resolve({ sourceRaw: track.sourceRaw });
 export {
   resolveLyrics,
   search

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.workspace-view",
+  "name": "歌曲列表页面展示",
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call",
+    "files.read"
+  ],
+  "modules": [
+    {
+      "id": "page",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.artwork-service",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.track-table",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.default-cover",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.empty-state",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.folder-cover",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.search-input",
+          "version": "^1.0.0"
+        }
+      ],
+      "provides": [
+        {
+          "serviceId": "mono.workspace-view",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}

@@ -2,8 +2,8 @@
 import { onMounted, onScopeDispose, watch } from 'vue';
 import { useSourceSearch } from '../source-search-ui/useSourceSearch';
 import type { SourceSearchUIService, SourceSearchDialogHandle } from '../source-search-ui/types';
-import { artworkUrlDataUrl } from '../../utils/artwork';
-import { createArtworkResources } from '../../services/artworkResources';
+import { artworkUrlDataUrl } from '../../platform/images';
+import { createArtworkResources } from '../track-cover/services/artworkResources';
 import type { PluginSearchTrack } from '../../types/plugin';
 import {useSourcesService} from '../../plugin-host/ui/context';
 import { usePluginContext } from '../remote-client/vue';

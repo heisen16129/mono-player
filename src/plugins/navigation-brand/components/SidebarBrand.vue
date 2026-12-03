@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { t } from '../../../i18n';
-import type { Locale } from '../../../types/music';
+import { useLayoutService } from '../../../plugin-host/ui/context';
+import { t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
 import SidebarBrandCollapseButton from './SidebarBrandCollapseButton.vue';
 import SidebarBrandMark from './SidebarBrandMark.vue';
 
@@ -9,20 +10,22 @@ defineProps<{
   locale: Locale;
 }>();
 
-const emit = defineEmits<{
-  toggleCollapsed: [];
-}>();
+const layout = useLayoutService();
+function toggleCollapsed() {
+  const service = layout.value;
+  if (service) service.setSidebarCollapsed(!service.getSnapshot().sidebarCollapsed);
+}
 </script>
 
 <template>
   <div class="brand" :class="{ 'is-collapsed': collapsed }">
-    <SidebarBrandMark :collapsed="collapsed" @expand="emit('toggleCollapsed')" />
+    <SidebarBrandMark :collapsed="collapsed" @expand="toggleCollapsed()" />
     <strong class="sidebar-text">Mono Player</strong>
     <SidebarBrandCollapseButton
       class="brand-collapse-button"
       :class="{ 'is-hidden': collapsed }"
       :label="t(locale, 'collapseSidebar')"
-      @collapse="emit('toggleCollapsed')"
+      @collapse="toggleCollapsed()"
     />
   </div>
 </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppLayoutResizeHandle from './AppLayoutResizeHandle.vue';
 import type { StyleValue } from 'vue';
-import type { AppLayoutVariant } from '../../../composables/useAppLayoutVariant';
+import type { AppLayoutVariant } from '../composables/useAppLayoutVariant';
 
 withDefaults(defineProps<{
   resizingPanel: boolean;

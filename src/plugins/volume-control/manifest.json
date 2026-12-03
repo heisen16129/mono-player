@@ -2,11 +2,16 @@
   "schemaVersion": 1,
   "apiVersion": 2,
   "id": "mono.volume-control",
-  "name": "音量控制",
+  "name": "音量与输出设备",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
-  "permissions": [],
+  "permissions": [
+    "services.call",
+    "playback.read",
+    "playback.control",
+    "services.subscribe"
+  ],
   "modules": [
     {
       "id": "tab",
@@ -20,6 +25,14 @@
         },
         {
           "serviceId": "mono.playback",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.audio-output-service",
           "version": "^1.0.0"
         }
       ]

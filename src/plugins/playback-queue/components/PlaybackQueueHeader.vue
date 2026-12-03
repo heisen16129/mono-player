@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { LocateFixed } from '@lucide/vue';
-import { songCount, t } from '../../../i18n';
-import type { Locale, Track } from '../../../types/music';
+import { songCount, t } from '../../ui-language/i18n';
+import type { Locale } from '../../ui-language/types/locale';
+import type { Track } from '../../../types/music';
 
 const props = defineProps<{
   activeTrack: Track | null;

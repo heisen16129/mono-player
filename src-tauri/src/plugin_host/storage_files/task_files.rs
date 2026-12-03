@@ -53,8 +53,10 @@ impl Drop for TaskFiles{fn drop(&mut self){self.lease.store(false,Ordering::Rele
 impl PendingFile{
     pub(crate) fn publish_into(mut self,path:&Path)->io::Result<()>{
         if let Some(file)=self.file.take(){file.sync_all()?;drop(file);}
-        self.files.publish_new(&self.path,path)?;self.files.sync_directory()
+        self.files.publish_new(&self.path,path)?;
+        self.files.sync_directory()
     }
+
     pub(crate) fn set_permissions(&self,permissions:std::fs::Permissions)->io::Result<()>{self.file.as_ref().ok_or(io::ErrorKind::BrokenPipe)?.set_permissions(permissions)}
     pub(crate) fn replace_into(mut self,path:&Path)->io::Result<()>{
         if let Some(file)=self.file.take(){file.sync_all()?;drop(file);}

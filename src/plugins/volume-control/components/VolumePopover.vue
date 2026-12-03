@@ -13,7 +13,7 @@ defineEmits<{
 </script>
 
 <template>
-  <div class="volume-popover" @click.stop @pointerdown.stop>
+  <div data-window-no-drag class="volume-popover" @click.stop @pointerdown.stop>
     <VerticalRangeRail :label="volumeLabel" :max="100" :min="0" :percent="isMuted ? 0 : volume" :step="1" :value="isMuted ? 0 : volume" @change="$emit('change', $event)" />
     <span>{{ isMuted ? 0 : volume }}%</span>
   </div>

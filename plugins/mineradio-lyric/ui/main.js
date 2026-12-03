@@ -6,7 +6,7 @@ import { toLyrics } from './lyrics.mjs';
 import './stage.css';
 
 const status = document.querySelector('#mineradio-status');
-const presets = manifest.configSchema.fields.preset.enum.slice(0, 9);
+const presets = manifest.configSchema.fields.preset.options.slice(0, 9).map(option => option.id);
 const lifetime = new AbortController();
 const connection = connectPageHost({ signal: lifetime.signal });
 const requestFrame = requestAnimationFrame.bind(window);
@@ -154,6 +154,24 @@ async function start() {
     });
   }
 
+  const coverCache = new Map();
+  let coverService;
+  function associatedCover(url) {
+    if (!coverCache.has(url)) {
+      coverCache.set(url, null);
+      const service = coverService ??= client.remote.$mount({ namespace: 'mono.artwork-service', methods: ['readRemote'] }, { signal: lifetime.signal });
+      void service.then(api => api.readRemote({ url })).then(result => {
+        if (!lifetime.signal.aborted) coverCache.set(url, result.url);
+      }).catch(error => {
+        if (!lifetime.signal.aborted) {
+          console.warn('MineRadio 关联封面读取失败', error);
+          runtime.showMessage('关联封面加载失败：' + (error.message || String(error)));
+        }
+      });
+    }
+    return coverCache.get(url);
+  }
+
   async function refresh() {
     try {
       const snapshot = await client.request('lyrics.snapshot', {}, { signal: lifetime.signal });
@@ -166,9 +184,9 @@ async function start() {
         }
       }
       const key = JSON.stringify(snapshot.lines);
-      if (key !== lines || !lastSnapshot) {
-        snapshot.lyrics = toLyrics(snapshot.lines);
-      } else snapshot.lyrics = lastSnapshot.lyrics;
+      if (key !== lines || !lastSnapshot) snapshot.lyrics = toLyrics(snapshot.lines);
+      else snapshot.lyrics = lastSnapshot.lyrics;
+      if (snapshot.associatedArtwork) snapshot.cover = associatedCover(snapshot.associatedArtwork);
       runtime.update(snapshot);
       lines = key;
       lastSnapshot = snapshot;

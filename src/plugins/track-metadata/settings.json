@@ -1,0 +1,15 @@
+{
+  "namespace": "mono.track-metadata",
+  "defaults": {
+    "enableTrackMetadataEdit": false
+  },
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "enableTrackMetadataEdit": {
+        "type": "boolean"
+      }
+    }
+  }
+}

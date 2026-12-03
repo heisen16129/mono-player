@@ -1,112 +1,46 @@
 <script setup lang="ts">
+import { useNavigationState } from '../navigation/useState';
+import { useNotifications } from '../notifications/composables/useNotifications';
+import { computed, defineComponent, h, onScopeDispose, ref } from 'vue';
 import { useLayoutPanel } from '../../plugin-host/ui/context';
-import { computed, ref, watch } from 'vue';
-import { useSlotOutlet, useKeyedSlotEntry } from '../ui-renderer/renderer';
+import { usePluginContext } from '../remote-client/vue';
+import { useSlotOutlet, useKeyedSlotEntry } from '../ui-slots/renderer';
 import PluginSurfaceBoundary from '../../plugin-host/ui/components/PluginSurfaceBoundary.vue';
-import { useAppPageOutletBindings } from '../../composables/useAppPageOutletBindings';
-import { isLibraryHomeOutlet, isWorkspaceOutlet } from '../../composables/useAppPageOutletMode';
-import type { AppPageOutletEmits, AppPageOutletProps } from '../../types/appPageOutlet';
+import type { PageSelection } from '../ui-slots/pages';
+import type { AppPageOutletEmits } from './types/pageOutlet';
 
-const AppArtistsPageOutlet = useKeyedSlotEntry('main.page', 'page.artists');
-const AppDiscoverPageOutlet = useKeyedSlotEntry('main.page', 'page.discover');
-const AppDownloadsPageOutlet = useKeyedSlotEntry('main.page', 'page.downloads');
-const AppLibraryHomePageOutlet = useKeyedSlotEntry('main.page', 'page.library-home');
-const AppThemesPageOutlet = useKeyedSlotEntry('main.page', 'page.ui-theme');
-const AppPluginManagerPageOutlet = useKeyedSlotEntry('main.page', 'page.ui-plugin-manager');
-const AppWorkspacePageOutlet = useKeyedSlotEntry('main.page', 'page.workspace');
-
-const props = defineProps<AppPageOutletProps>();
-const PageSlot = useSlotOutlet();
-const selectedPanel = useLayoutPanel();
-const selectedPage = useKeyedSlotEntry('main.page', () => selectedPanel.value?.panelId);
-const pageSurfaceKey = computed(() => selectedPanel.value?.panelId ?? (
-  props.activeView === 'downloads' || isLibraryHomeOutlet(props.activeView, props.activeCollection, props.isLibraryPanelMode)
-    ? 'page.library-home' : props.activeView
-));
-const activePageSurface = computed(() => {
-  if (selectedPanel.value?.panelId) return selectedPage.value?.owner.token;
-  if(props.activeView==='downloads')return AppLibraryHomePageOutlet.value && AppDownloadsPageOutlet.value
-    ? [AppLibraryHomePageOutlet.value.owner.token, AppDownloadsPageOutlet.value.owner.token] : undefined;
-  if(isLibraryHomeOutlet(props.activeView,props.activeCollection,props.isLibraryPanelMode))return AppLibraryHomePageOutlet.value?.owner.token;
-  if(props.activeView==='discover')return AppDiscoverPageOutlet.value?.owner.token;
-  if(isWorkspaceOutlet(props.activeView,props.activeCollection,props.isLibraryPanelMode))return AppWorkspacePageOutlet.value?.owner.token;
-  if(props.activeView==='artists')return AppArtistsPageOutlet.value?.owner.token;
-  if(props.activeView==='themes')return AppThemesPageOutlet.value?.owner.token;
-  if(props.activeView==='plugins')return AppPluginManagerPageOutlet.value?.owner.token;
-  return undefined;
+const navigation = useNavigationState();
+const props = computed(() => ({activeArtistName:navigation.activeArtistName.value,activeCollection:navigation.activeCollection.value,
+  activeFolderPath:navigation.activeFolderPath.value,activeLibraryFilter:navigation.activeLibraryFilter.value,activePlaylistId:navigation.activePlaylistId.value,
+  activeView:navigation.activeView.value,isLibraryPanelMode:navigation.isLibraryPanelMode.value}));
+const { notify } = useNotifications();
+const emit = (event: keyof AppPageOutletEmits, message: string, variant?: 'success' | 'error') => { if (event === 'notify') notify(message, variant); };
+const pages = usePluginContext()['mono.pages'];
+const revision = ref(0);
+onScopeDispose(pages.subscribe(() => { revision.value++; }));
+const panel = useLayoutPanel();
+const selection = computed(() => {
+  void revision.value;
+  const context = { state: props.value, emit };
+  return panel.value?.panelId
+    ? pages.resolve(panel.value.panelId, context, panel.value.props)
+    : pages.select(context);
 });
-
-const emit = defineEmits<AppPageOutletEmits>();
-const openLibraryInAlbums = ref(false);
-watch(() => props.activeView, (view, previous) => {
-  if (previous !== 'artists' || (view !== 'library' && view !== 'downloads')) {
-    openLibraryInAlbums.value = false;
-  }
-}, { flush: 'sync' });
-
-function openAlbumsFromArtists() {
-  openLibraryInAlbums.value = true;
-  emit('returnToLocalLibrary');
+const selectedEntry = useKeyedSlotEntry('main.page', () => selection.value?.key);
+const PageSlot = useSlotOutlet();
+function renderPage(page: PageSelection): ReturnType<typeof h> {
+  return h(PageSlot, { name: 'main.page', entryKey: page.key, slotProps: page.props },
+    Object.fromEntries(Object.entries(page.children ?? {}).map(([name, child]) => [name, () => renderPage(child)])));
 }
-
-const {
-  artistsPageOutletListeners,
-  artistsPageOutletProps,
-  discoverPageOutletListeners,
-  discoverPageOutletProps,
-  downloadsPageOutletListeners,
-  downloadsPageOutletProps,
-  libraryHomePageOutletListeners,
-  libraryHomePageOutletProps,
-  pluginManagerPageOutletListeners,
-  workspacePageOutletListeners,
-  workspacePageOutletProps,
-} = useAppPageOutletBindings(props, emit);
+const Page = defineComponent({ setup: () => () => selection.value ? renderPage(selection.value) : null });
 </script>
-
 <template>
   <div class="app-page-outlet">
-    <PluginSurfaceBoundary :key="pageSurfaceKey" :reset-key="activePageSurface" :available="!!activePageSurface">
-    <PageSlot v-if="selectedPanel?.panelId" name="main.page" :entry-key="selectedPanel.panelId" :slot-props="selectedPanel.props" />
-    <PageSlot name="main.page" entry-key="page.library-home"
-      v-else-if="activeView === 'downloads' || isLibraryHomeOutlet(activeView, activeCollection, isLibraryPanelMode)"
-      :slot-props="{ ...libraryHomePageOutletProps, ...libraryHomePageOutletListeners, downloadsActive: activeView === 'downloads', openInAlbums: openLibraryInAlbums }"
-    >
-      <template v-if="activeView === 'downloads' && !openLibraryInAlbums" #detail>
-        <PageSlot name="main.page" entry-key="page.downloads" :slot-props="{ ...downloadsPageOutletProps, ...downloadsPageOutletListeners }" />
-      </template>
-    </PageSlot>
-
-    <PageSlot name="main.page" entry-key="page.discover"
-      v-else-if="activeView === 'discover'"
-      :slot-props="{ ...discoverPageOutletProps, ...discoverPageOutletListeners }"
-    />
-
-    <PageSlot name="main.page" entry-key="page.workspace"
-      v-else-if="isWorkspaceOutlet(activeView, activeCollection, isLibraryPanelMode)"
-      :slot-props="{ ...workspacePageOutletProps, ...workspacePageOutletListeners }"
-    />
-
-    <PageSlot name="main.page" entry-key="page.artists"
-      v-else-if="activeView === 'artists'"
-      :slot-props="{ ...artistsPageOutletProps, ...artistsPageOutletListeners, onOpenAlbums: openAlbumsFromArtists }"
-    />
-
-    <PageSlot name="main.page" entry-key="page.ui-theme" v-else-if="activeView === 'themes'" />
-    <PageSlot name="main.page" entry-key="page.ui-plugin-manager"
-      v-else-if="activeView === 'plugins'"
-      :slot-props="pluginManagerPageOutletListeners"
-    />
+    <PluginSurfaceBoundary :key="selection?.key" :reset-key="selectedEntry?.owner.token" :available="!!selectedEntry">
+      <Page />
     </PluginSurfaceBoundary>
   </div>
 </template>
-
 <style scoped>
-.app-page-outlet {
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
+.app-page-outlet { height:100%; min-width:0; min-height:0; overflow:hidden; }
 </style>
-

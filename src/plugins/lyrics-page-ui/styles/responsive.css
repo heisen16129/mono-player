@@ -1,0 +1,14 @@
+
+
+@media (max-width: 820px) {
+
+  .lyrics-view {
+    overflow: auto;
+    padding: 18px 18px 120px;
+  }
+
+  .lyrics-heading {
+    padding-top: 48px;
+  }
+
+}

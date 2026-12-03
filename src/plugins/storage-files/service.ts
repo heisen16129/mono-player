@@ -1,5 +1,5 @@
 import { Context, type Fiber } from '@deepseek-ai/cordis';
-import { Operations } from '../file-operations/service';
+import { Operations } from '../file-operations-service/service';
 import type { FileStorage, FileBucket, FileArea } from '../../../packages/plugin-contracts/src/storage-files';
 import type { RemoteNamespace } from '../../../packages/plugin-contracts/src/remote-client';
 import * as contract from '../../../packages/plugin-contracts/src/storage-files-remote.json';

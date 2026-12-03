@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { uiText } from '../../ui-language/uiText';
 import { onBeforeUnmount, toRef, watch } from 'vue';
-import { useTrackMetadataAudioInfo } from '../../../composables/useTrackMetadataAudioInfo';
-import { useTrackMetadataCoverPreview } from '../../../composables/useTrackMetadataCoverPreview';
-import { useTrackMetadataDisplayLabels } from '../../../composables/useTrackMetadataDisplayLabels';
-import { useTrackMetadataForm } from '../../../composables/useTrackMetadataForm';
-import { t } from '../../../i18n';
-import type { TrackMetadataDialogEmits, TrackMetadataDialogProps } from '../../../types/trackMetadataDialog';
+import { useTrackMetadataAudioInfo } from '../composables/useTrackMetadataAudioInfo';
+import { useTrackMetadataCoverPreview } from '../composables/useTrackMetadataCoverPreview';
+import { useTrackMetadataDisplayLabels } from '../composables/useTrackMetadataDisplayLabels';
+import { useTrackMetadataForm } from '../composables/useTrackMetadataForm';
+import { t } from '../../ui-language/i18n';
+import type { TrackMetadataDialogEmits, TrackMetadataDialogProps } from '../types/trackMetadataDialog';
 import { useBaseDialog } from '../../base-dialog/vue';
 const BaseDialog = useBaseDialog();
 import TrackMetadataDialogBody from './TrackMetadataDialogBody.vue';

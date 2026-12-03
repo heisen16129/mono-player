@@ -206,6 +206,8 @@ pub(crate) struct LyricsPresentation {
     pub edge_to_edge: Option<bool>,
     pub cover_thumbnail: Option<bool>,
     pub thumbnail_accent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail_webp: Option<String>,
     pub animation_fields: Option<Vec<String>>,
 }
 
@@ -250,7 +252,17 @@ pub(crate) struct DesktopCard { pub name: String, pub width: u32, pub height: u3
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct LanguagePack {
+    pub locale: String,
+    pub name: String,
+    pub messages: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Manifest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language_pack: Option<LanguagePack>,
     pub schema_version: u32,
     pub api_version: u32,
     pub id: String,

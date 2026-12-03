@@ -42,6 +42,7 @@ function isLoopbackAddress(host: string): boolean {
 
 /** 设备播放状态缓存（避免多调用方重复查询设备） */
 interface DeviceStatusCache {
+  playbackRevision?: number;
   volume: number;
   state: string;
   position: number;  // 秒
@@ -66,6 +67,7 @@ export function updateDeviceStatusCache(accountId: string, deviceId: string, dat
   const key = accountId + ':' + deviceId;
   const existing = deviceStatusCache.get(key);
   deviceStatusCache.set(key, {
+    playbackRevision: data.playbackRevision ?? existing?.playbackRevision,
     volume: data.volume ?? existing?.volume ?? -1,
     state: data.state ?? existing?.state ?? 'idle',
     position: data.position ?? existing?.position ?? 0,
@@ -182,6 +184,7 @@ export async function resolvePlayerStatus(
 ): Promise<Record<string, any>> {
   const manager = await playlistManagerMap.getOrCreate(account_id, device_id);
   const localStatus = manager.getStatus();
+  const playbackRevision = manager.getPlaybackRevision();
   const cacheKey = account_id + ':' + device_id;
   const now = Date.now();
 
@@ -194,6 +197,11 @@ export async function resolvePlayerStatus(
 
   // 检查设备状态缓存（4秒内直接复用，避免多调用方重复查询设备）
   const cached = deviceStatusCache.get(cacheKey);
+  if (cached && cached.playbackRevision !== playbackRevision) {
+    updateDeviceStatusCache(account_id, device_id, { playbackRevision, state: localStatus.state,
+      position: localStatus.position, duration: localStatus.duration, volume: cached.volume });
+    return { ...localStatus, is_playing: localStatus.state === 'playing', volume: cached.volume };
+  }
   if (cached && (now - cached.timestamp) < DEVICE_STATUS_TTL) {
     const external = externalPlaybackStatus(localStatus, {
       state: cached.state, position: cached.position, duration: cached.streamDuration,
@@ -271,7 +279,7 @@ export async function resolvePlayerStatus(
 
   // A voice command may change the local song while the cloud request is pending.
   const latest = manager.getStatus();
-  if (latest.current_song?.id !== localStatus.current_song?.id || latest.state !== localStatus.state
+  if (manager.getPlaybackRevision() !== playbackRevision || latest.current_song?.id !== localStatus.current_song?.id || latest.state !== localStatus.state
       || manager.getStreamSeekOffsetSec() !== seekOffset || manager.getPlaybackSpeed() !== speed
       || deviceStatusCache.get(cacheKey) !== cached) {
     return { ...latest, volume };
@@ -289,6 +297,7 @@ export async function resolvePlayerStatus(
   // 更新缓存。position 存设备原始的流内偏移（未加 seekOffset）：偏移会随下一次重推变化，
   // 缓存里留裸值、读取时再补，才不会在切歌/续播后拿到被旧偏移污染的位置。
   deviceStatusCache.set(cacheKey, {
+    playbackRevision,
     volume,
     state: realState,
     position: devicePosition >= 0 ? devicePosition : realPosition,

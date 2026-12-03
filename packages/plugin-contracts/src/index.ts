@@ -40,7 +40,7 @@ export interface ModuleManifest {
   desktopCard?: { name: string; width: number; height: number };
   /** Lists this isolated page as a selectable playback lyrics style. */
   lyricsRenderer?: boolean;
-  lyricsPresentation?: { edgeToEdge?: boolean; coverThumbnail?: boolean; thumbnailAccent?: string; animationFields?: string[] };
+  lyricsPresentation?: { edgeToEdge?: boolean; coverThumbnail?: boolean; thumbnailWebp?: string; thumbnailAccent?: string; animationFields?: string[] };
   sourceContracts?: Record<string, "music" | "lyrics" | "lyrics-companion" | "covers">;
   privateServices?: Record<string, string[]>;
   loopbackConnection?: { serviceId: string; port: number };
@@ -50,6 +50,7 @@ export interface ModuleManifest {
   desktopWallpaper?: boolean;
 }
 export interface PluginManifest {
+  languagePack?: { locale: string; name: string; messages: Record<string, Record<string, string>> };
   schemaVersion: 1;
   apiVersion: typeof HOST_API_VERSION;
   id: string;

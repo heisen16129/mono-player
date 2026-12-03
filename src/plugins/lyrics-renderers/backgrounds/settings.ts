@@ -1,5 +1,5 @@
 import {DEFAULT_LATENT_BACKGROUND_TUNING,DEFAULT_MONET_BACKGROUND_TUNING,DEFAULT_NOMAND_BACKGROUND_TUNING,DEFAULT_SORA_BACKGROUND_TUNING} from './folia/types';
-import type { LyricsBackgroundSource } from '../../../types/music';
+import type { LyricsBackgroundSource } from '../types/background';
 export const backgroundModes=[{id:'common',name:'通用'},{id:'monet',name:'莫奈'},{id:'nomand',name:'漫游'},{id:'latent',name:'隐现'},{id:'url',name:'嵌入'},{id:'sora',name:'空'}] as const;
 export type BackgroundMode=typeof backgroundModes[number]['id'];
 export const tuningDefaults={latent:DEFAULT_LATENT_BACKGROUND_TUNING,monet:DEFAULT_MONET_BACKGROUND_TUNING,nomand:DEFAULT_NOMAND_BACKGROUND_TUNING,sora:DEFAULT_SORA_BACKGROUND_TUNING};

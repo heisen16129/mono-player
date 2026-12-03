@@ -4,7 +4,7 @@ import type { CoreLibrary, LibraryDirectorySnapshot, LibraryScanProgress } from 
 import * as contract from '../../../packages/plugin-contracts/src/library-remote.json';
 import { createLibraryPlugin } from './index';
 
-const methods = ["list", "latest", "recent", "favorites", "playlists", "addFavorite", "removeFavorite", "createPlaylist", "renamePlaylist", "updatePlaylistCover", "deletePlaylist", "editPlaylistTracks", "search", "statistics", "directories", "setDirectories", "startScan", "scanResult", "cancelScan", "scanState"] as const satisfies readonly (keyof typeof contract.methods)[];
+const methods = ["list", "latest", "recent", "search", "statistics", "directories", "setDirectories", "startScan", "scanResult", "cancelScan", "scanState", "watchFolders"] as const satisfies readonly (keyof typeof contract.methods)[];
 type DataMethod = typeof methods[number];
 type LocalBackend = Omit<CoreLibrary, DataMethod | 'on' | 'onScanProgress'>;
 
@@ -14,7 +14,7 @@ export function createRemoteLibraryPlugin(backend: LocalBackend): Plugin<void> {
     name: 'mono.library',
     inject: ['mono.remote-client'],
     async apply(ctx: Context) {
-      const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods, events: Object.keys(contract.events) });
+      const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods, events: Object.keys(contract.events).filter(topic => topic !== 'playlistsChanged' && topic !== 'favoritesChanged') });
       const subscribe = async (topic: keyof typeof contract.events, listener: () => void | Promise<void>) => {
         let active = true;
         const subscription = await remote.$subscribe(topic, () => { if (active) return listener(); });
@@ -33,18 +33,12 @@ export function createRemoteLibraryPlugin(backend: LocalBackend): Plugin<void> {
           });
           return () => { active=false; revision++; stop(); };
         },
+        watchFolders: enabled => remote.watchFolders({enabled}),
         directories: () => remote.directories({}),
         setDirectories: async paths => JSON.parse(await remote.setDirectories<string>({ paths })) as LibraryDirectorySnapshot,
         startScan: paths => remote.startScan({ paths }), scanResult: jobId => remote.scanResult({ jobId }),
         cancelScan: jobId => remote.cancelScan({ jobId }), scanState: () => remote.scanState({}),
         list: () => remote.list({}), latest: () => remote.latest({}), recent: () => remote.recent({}),
-        favorites: () => remote.favorites({}), playlists: () => remote.playlists({}),
-        addFavorite: track => remote.addFavorite({ track }), removeFavorite: id => remote.removeFavorite({ id }),
-        createPlaylist: (name, tracks, cover) => remote.createPlaylist({ name, tracks, cover: cover ?? null }),
-        renamePlaylist: (id, name) => remote.renamePlaylist({ id, name }),
-        updatePlaylistCover: (id, cover) => remote.updatePlaylistCover({ id, cover }),
-        deletePlaylist: id => remote.deletePlaylist({ id }),
-        editPlaylistTracks: (id, tracks, add) => remote.editPlaylistTracks({ id, tracks, add }),
         search: query => remote.search({ query }), statistics: input => remote.statistics(input),
       }));
     },

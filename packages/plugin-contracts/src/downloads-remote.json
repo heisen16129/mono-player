@@ -230,6 +230,8 @@
         "status": {
           "type": "string",
           "enum": [
+            "queued",
+            "resolving",
             "downloading",
             "downloaded",
             "failed",

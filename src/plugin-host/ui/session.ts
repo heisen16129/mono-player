@@ -5,19 +5,19 @@ import { withStorageContext } from '../storage-context';
 import { bindHmrHost, type HmrHost } from '../hmr-context';
 import {observeApplicationServices,type ApplicationServices} from './services';
 import {createRemoteSourcesPlugin} from '../../plugins/sources/remote';
-import type {CoreSources} from '../../../packages/plugin-contracts/src/sources';
+import type {SourcesService} from '../../plugins/sources/types';
 import {createRemoteDownloadsPlugin} from '../../plugins/download-service/remote';
-import type {CoreDownloads} from '../../../packages/plugin-contracts/src/downloads';
+import type {DownloadService} from '../../plugins/download-service/types';
 import { BuiltinRuntime, BuiltinActivationError } from '../loader/runtime';
 import { type Activation, type LifecycleBridge } from '../loader/types';
 import { applicationPlugins, optionalApplicationPlugins } from '../../plugins/application';
 import type { SlotRegistry } from '../../../packages/plugin-contracts/src/ui-slots';
-import { createRemoteLocalLyricsPlugin } from '../../plugins/lyrics-local/remote';
+import { createRemoteLocalLyricsPlugin } from '../../plugins/local-lyrics-service/remote';
 import { createRemoteLyricsParserPlugin } from '../../plugins/lyrics-parser/remote';
 import { createRemoteLibraryPlugin } from '../../plugins/library/remote';
 import { createRemotePlaybackPlugin } from '../../plugins/playback/remote';
-import type {CorePlayback} from '../../../packages/plugin-contracts/src/playback';
-import type {CoreLibrary} from '../../../packages/plugin-contracts/src/library';
+import type { PlaybackService } from '../../plugins/playback/types';
+import type { LibraryService } from '../../plugins/library/types';
 import type { HostRequest } from '../../../packages/plugin-contracts/src';
 import type { LocalLyricsSource, LyricsParser } from '../../../packages/plugin-contracts/src/lyrics';
 import type { LibraryPanelService } from '../../../packages/plugin-contracts/src/ui-layout';
@@ -71,7 +71,7 @@ export function createApplicationSession(bridge: LifecycleBridge & {
         ? createRemotePlaybackPlugin()
         : activation.manifest.id === 'mono.library'
         ? createRemoteLibraryPlugin({})
-        : activation.manifest.id === 'mono.lyrics-local'
+        : activation.manifest.id === 'mono.local-lyrics-service'
         ? createRemoteLocalLyricsPlugin()
         : activation.manifest.id === 'mono.lyrics-parser'
           ? createRemoteLyricsParserPlugin()
@@ -92,7 +92,7 @@ export function createApplicationSession(bridge: LifecycleBridge & {
       await mount(activation);
     }
     const slots = runtime.context.get('mono.slots') as SlotRegistry | undefined;
-    if (!runtime.context.get('mono.ui-renderer') || !runtime.context.get('mono.slots') || !runtime.context.get('mono.layout') || !runtime.context.get('mono.layout.panel') || !runtime.context.get('mono.navigation')) {
+    if (!runtime.context.get('mono.slots.renderer') || !runtime.context.get('mono.slots') || !runtime.context.get('mono.layout') || !runtime.context.get('mono.layout.panel') || !runtime.context.get('mono.navigation')) {
       throw new Error('Application UI infrastructure did not become ready');
     }
     if (!slots?.resolveRoot().length) throw new Error('Application UI Host did not become ready');
@@ -121,12 +121,12 @@ export function createApplicationSession(bridge: LifecycleBridge & {
       const release=()=>{stop();observers.delete(release);};observers.add(release);return release;
     },
     get applicationContext():RemoteContext|undefined{return runtime.context.get('mono.application.context');},
-    get localLyricsSource(): LocalLyricsSource | undefined { return runtime.context.get('mono.lyrics.local'); },
+    get localLyricsSource(): LocalLyricsSource | undefined { return runtime.context.get('mono.local-lyrics-service'); },
     get lyricsParser(): LyricsParser | undefined { return runtime.context.get('mono.lyrics.parser'); },
-    get sources():CoreSources|undefined {return runtime.context.get('mono.sources');},
-    get downloads():CoreDownloads | undefined {return runtime.context.get('mono.downloads');},
-    get library():CoreLibrary | undefined { return runtime.context.get('mono.library'); },
-    get playback():CorePlayback | undefined { return runtime.context.get('mono.playback'); },
+    get sources():SourcesService|undefined {return runtime.context.get('mono.sources');},
+    get downloads():DownloadService | undefined {return runtime.context.get('mono.downloads');},
+    get library():LibraryService | undefined { return runtime.context.get('mono.library'); },
+    get playback():PlaybackService | undefined { return runtime.context.get('mono.playback'); },
     get libraryPanel():LibraryPanelService | undefined { return runtime.context.get('mono.layout.panel'); },
     dispose() {
       if (stopping) return stopping;

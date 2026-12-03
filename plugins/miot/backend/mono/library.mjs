@@ -48,7 +48,7 @@ export class Library {
     const id = this.songIds.indexOf(track.id) + 1;
     return { id, title: track.title, artist: (track.artists || []).join(' / '),
       album: track.album || '', duration: track.duration || 0, type: track.source.kind,
-      url: `/api/v1/songs/${id}/play`, cover_url: `/api/v1/songs/${id}/cover`,
+      url: `/api/v1/songs/${id}/play`, cover_url: track.artwork || '',
       lyric_url: `/api/v1/songs/${id}/lyric`, created_at: track.addedAt || '',
       source_data: JSON.stringify(track), plugin_entry_path: track.source.providerId || '' };
   }

@@ -3,7 +3,7 @@ import { uiText } from '../../ui-language/uiText';
 import { settingsText } from '../../ui-language/settingsText';
 import { ImagePlus, Search } from '@lucide/vue';
 import { ref, watch } from 'vue';
-import { SlotOutlet, useSlotAvailable } from '../../ui-renderer/renderer';
+import { SlotOutlet, useSlotAvailable } from '../../ui-slots/renderer';
 import MediaCropDialog from '../../../components/media/MediaCropDialog.vue';
 import CoverCropEditor from './CoverCropEditor.vue';
 

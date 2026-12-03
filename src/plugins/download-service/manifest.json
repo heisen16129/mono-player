@@ -43,6 +43,21 @@
         {
           "serviceId": "mono.music-source-service",
           "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.track-table",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.track-context-menu",
+          "version": "^1.0.0",
+          "optional": true
         }
       ]
     }

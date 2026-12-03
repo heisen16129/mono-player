@@ -85,7 +85,7 @@ export class GroupCoordinator {
     accountId: string,
     deviceId: string,
     url: string,
-    song?: string | PlayMetadata,
+    song?: PlayMetadata,
   ): Promise<void> {
     await this.forEachFollower(accountId, deviceId, 'playURL', async (m) => {
       await this.minaService.playURL(m.account_id, m.device_id, url, song);

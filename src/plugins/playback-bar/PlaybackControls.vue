@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import { usePlaybackTrack } from '../playback/useTrack';
+import { usePlaybackClock } from '../playback/useClock';
+import { usePlaybackControls } from '../playback/useControls';
+import { usePluginService } from '../remote-client/useService';
+import type {} from '../lyrics-page-ui';
 import { computed } from 'vue';
-import { ChevronsDown } from '@lucide/vue';
-import { SlotOutlet } from '../ui-renderer/renderer';
-import type { PlayerDockController } from '../../types/playerDockController';
-import type { LyricsRendererContext } from '../../types/lyricsRenderer';
+import { useArtworkResource } from '../../composables/useArtworkResource';
+import { decodeArtwork } from '../track-cover/services/decodeArtwork';
+import { ChevronsDown, Eye, MousePointer2, EyeOff } from '@lucide/vue';
+import { SlotOutlet } from '../ui-slots/renderer';
 import PlaybackMetaControls from './components/PlaybackMetaControls.vue';
 import PlaybackProgressBar from './components/PlaybackProgressBar.vue';
 import TransportControls from './components/TransportControls.vue';
@@ -13,8 +18,6 @@ import { usePlayerStore } from '../../stores/player';
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(defineProps<{
   scene: 'dock' | 'lyrics';
-  controller: PlayerDockController;
-  lyrics?: Pick<LyricsRendererContext, 'close' | 'currentTime' | 'duration' | 'label' | 'coverUrl' | 'title' | 'artist'>;
   label?: string;
   showProgress?: boolean;
   progressOnly?: boolean;
@@ -22,9 +25,29 @@ const props = withDefaults(defineProps<{
   setHovered?: (hovered: boolean) => void;
 }>(), { showProgress: true, progressOnly: false });
 const player = usePlayerStore();
-const meta = computed(() => props.controller.playbackMetaControlProps.value);
-const transport = computed(() => props.controller.transportControlProps.value);
-const actionProps = computed(() => ({ track: meta.value.activeTrack, isPlaying: meta.value.isPlaying, locale: meta.value.locale, scene: props.scene }));
+const displayModes = [
+  { id: 'always', label: '始终显示' },
+  { id: 'hover-tools', label: '下栏常显，上栏悬停显示' },
+  { id: 'hidden', label: '隐藏播放栏' },
+];
+const displayModeLabel = computed(() => displayModes.find(item => item.id === player.settings.lyricsDockMode)?.label ?? '');
+function cycleDisplayMode() {
+  const modes = ['always', 'hover-tools', 'hidden'] as const;
+  const index = modes.indexOf(player.settings.lyricsDockMode);
+  player.setLyricsDockMode(modes[(index + 1) % modes.length]);
+}
+const {activeTrack}=usePlaybackTrack(),{isAudioPlaying,playbackTime}=usePlaybackClock();
+const playback=usePlaybackControls(()=>activeTrack.value),presentation=usePluginService('mono.lyrics-page-ui.presentation');
+const { url: coverUrl, fail: handleCoverError } = useArtworkResource(
+  () => activeTrack.value?.associatedArtwork || activeTrack.value?.artwork,
+  () => activeTrack.value?.coverVersion,
+  () => activeTrack.value?.id,
+  () => props.scene === 'lyrics',
+  () => false,
+  decodeArtwork,
+);
+const transport=computed(()=>({activeTrack:activeTrack.value,isFavorite:player.isFavorite(activeTrack.value),isPlaying:isAudioPlaying.value,locale:player.settings.locale}));
+const actionProps=computed(()=>({track:activeTrack.value,isPlaying:isAudioPlaying.value,locale:player.settings.locale,scene:props.scene}));
 function formatTime(value: number | null | undefined) {
   if (!Number.isFinite(value)) return '--:--';
   const total = Math.max(0, Math.round(value as number));
@@ -36,70 +59,54 @@ function formatTime(value: number | null | undefined) {
   <PlaybackProgressBar
     v-if="progressOnly"
     class="lyrics-renderer-collapsed-progress"
-    :duration="controller.totalDuration.value"
-    :label="label || lyrics?.label || ''"
-    :value="controller.progress.value"
-    @input="controller.previewSeekAudio"
-    @change="controller.commitSeekAudio"
+    :label="label || activeTrack?.title || ''"
   />
   <component v-else :is="scene === 'lyrics' ? 'footer' : 'div'"
-    :class="[scene === 'lyrics' ? 'lyrics-renderer-player-bar' : 'playback-controls-dock', { 'auto-hidden': autoHidden }]"
+    :class="[scene === 'lyrics' ? 'lyrics-renderer-player-bar' : 'playback-controls-dock', { 'auto-hidden': autoHidden, 'tools-always-visible': player.settings.lyricsDockMode === 'always' }]"
     @pointerenter="setHovered?.(true)" @pointerleave="setHovered?.(false)">
     <PlaybackGlass v-if="scene === 'lyrics'" />
     <div v-if="showProgress" :class="scene === 'lyrics' ? 'floating-progress' : 'progress-wrapper'">
-      <span v-if="scene === 'lyrics'" class="lyrics-progress-time">{{ formatTime(lyrics?.currentTime) }}</span>
+      <span v-if="scene === 'lyrics'" class="lyrics-progress-time">{{ formatTime(playbackTime) }}</span>
       <PlaybackProgressBar
-        :duration="controller.totalDuration.value"
-        :label="label || lyrics?.label || ''"
-        :value="controller.progress.value"
-        @input="controller.previewSeekAudio"
-        @change="controller.commitSeekAudio"
+            :label="label || activeTrack?.title || ''"
       />
-      <span v-if="scene === 'lyrics'" class="lyrics-progress-time">{{ formatTime(lyrics?.duration) }}</span>
+      <span v-if="scene === 'lyrics'" class="lyrics-progress-time">{{ formatTime(activeTrack?.duration) }}</span>
     </div>
     <div v-if="scene === 'lyrics'" class="lyrics-renderer-now-playing">
-      <button class="lyrics-renderer-cover-button" type="button" aria-label="收起歌词页" @click="lyrics?.close()">
-        <img v-if="lyrics?.coverUrl" :src="lyrics.coverUrl" alt="">
+      <button class="lyrics-renderer-cover-button" type="button" aria-label="收起歌词页" @click="presentation?.close()">
+        <img v-if="coverUrl" :src="coverUrl" alt="" @error="handleCoverError">
         <ChevronsDown class="lyrics-renderer-cover-collapse-icon" :size="24" />
       </button>
-      <div class="lyrics-renderer-track-info"><span>{{ lyrics?.title }}</span><span>{{ lyrics?.artist }}</span></div>
+      <div class="lyrics-renderer-track-info"><span>{{ activeTrack?.title }}</span><span>{{ activeTrack?.artist?.join(' / ') }}</span></div>
     </div>
     <TransportControls
       v-bind="transport"
-      @next="controller.requestNextTrack"
-      @previous="controller.requestPreviousTrack"
-      @toggle-favorite="controller.requestFavoriteToggle"
-      @toggle-playback="controller.togglePlayback"
-      @toggle-playback-mode="controller.requestPlaybackModeToggle"
+      @toggle-playback="playback.toggle"
     />
-    <PlaybackMetaControls
-      v-bind="meta"
-      @download-active-track="controller.downloadActiveTrack"
-      @lyric-format-change="controller.changeLyricFormat"
-      @online-quality-change="controller.changeOnlineQuality"
-      @open-desktop-lyrics="controller.openDesktopLyrics"
-      @toggle-mute="controller.toggleMute"
-      @update-playback-rate="controller.changePlaybackRate"
-      @update-volume="controller.changeVolume"
-    >
-      <template #actions><SlotOutlet name="player.actions" :slot-props="actionProps" /></template>
-      <template #controls><SlotOutlet name="player.controls.extra" /></template>
-      <template #trailing-actions>
-        <button v-if="scene === 'lyrics'" type="button" class="icon-button auto-hide-toggle"
-          title="控制栏自动隐藏" aria-label="控制栏自动隐藏" :aria-pressed="player.settings.autoHideLyricsDock"
-          @click="player.setAutoHideLyricsDock(!player.settings.autoHideLyricsDock)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
-            <path d="M5 8h14M8 12h8M10 16h4" />
-          </svg>
-        </button>
-        <SlotOutlet name="player.trailing-actions" :slot-props="actionProps" />
-      </template>
+    <div v-if="scene === 'lyrics'" class="lyrics-lower-actions">
+      <button class="icon-button dock-display-toggle" type="button"
+        :title="`播放栏：${displayModeLabel}（点击切换）`" :aria-label="`播放栏：${displayModeLabel}，点击切换模式`"
+        @click="cycleDisplayMode">
+        <Eye v-if="player.settings.lyricsDockMode === 'always'" :size="18" aria-hidden="true" />
+        <MousePointer2 v-else-if="player.settings.lyricsDockMode === 'hover-tools'" :size="18" aria-hidden="true" />
+        <EyeOff v-else :size="18" aria-hidden="true" />
+      </button>
+      <SlotOutlet name="player.secondary-actions" :slot-props="actionProps" />
+    </div>
+    <PlaybackMetaControls :class="{ 'lyrics-tools': scene === 'lyrics' }">
+      <PlaybackGlass v-if="scene === 'lyrics'" />
+
+      <SlotOutlet name="player.actions" :slot-props="actionProps" />
+      <SlotOutlet v-if="scene === 'dock'" name="player.secondary-actions" :slot-props="actionProps" />
     </PlaybackMetaControls>
   </component>
 </template>
 
 <style scoped>
 .playback-controls-dock { display: contents; }
+.lyrics-lower-actions { display: flex; align-items: center; justify-content: end; gap: 6px; grid-column: 3; grid-row: 2; min-width: 0; padding-right: 4px; height: 38px; }
+.lyrics-lower-actions :deep(.icon-button) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; flex: 0 0 28px; width: 28px; min-width: 28px; height: 28px; min-height: 28px; margin: 0; padding: 0; border: 0; border-radius: 6px; color: var(--smw-text-body); line-height: 0; }
+.lyrics-lower-actions :deep(.icon-button svg) { width: 18px; height: 18px; stroke-width: 2; }
 .lyrics-renderer-collapsed-progress { top: auto; bottom: -7px; }
 
 .lyrics-renderer-player-bar {
@@ -201,13 +208,13 @@ function formatTime(value: number | null | undefined) {
 }
 
 .lyrics-renderer-player-bar {
-  left: max(16px, calc((100% - 820px) / 2));
-  right: max(16px, calc((100% - 820px) / 2));
+  left: max(16px, calc((100% - 480px) / 2));
+  right: max(16px, calc((100% - 480px) / 2));
   bottom: 16px;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 4px 10px;
+  gap: 2px 8px;
   min-height: 0;
-  padding: 5px clamp(16px, 4vw, 40px) 8px;
+  padding: 3px 16px 6px;
   border-radius: 50px;
 }
 .floating-progress {
@@ -223,22 +230,61 @@ function formatTime(value: number | null | undefined) {
 .floating-progress :deep(.dock-progress-wrap) { position: relative; top: auto; min-width: 0; }
 .floating-progress :deep(.dock-progress::-webkit-slider-runnable-track) { height: 4px; }
 .floating-progress :deep(.dock-progress::-webkit-slider-thumb) { margin-top: -3px; }
-.lyrics-renderer-player-bar .lyrics-renderer-now-playing { grid-template-columns: 40px minmax(0, 1fr); gap: 8px; }
-.lyrics-renderer-player-bar .lyrics-renderer-cover-button { width: 40px; height: 40px; border-radius: 8px; background: rgba(255, 255, 255, .1); }
+.lyrics-renderer-player-bar .lyrics-renderer-now-playing { grid-template-columns: 34px minmax(0, 1fr); gap: 6px; }
+.lyrics-renderer-player-bar .lyrics-renderer-cover-button { width: 34px; height: 34px; border-radius: 7px; background: rgba(255, 255, 255, .1); }
 .lyrics-renderer-player-bar .lyrics-renderer-cover-button img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .lyrics-renderer-player-bar .lyrics-renderer-cover-button:hover img,
 .lyrics-renderer-player-bar .lyrics-renderer-cover-button:focus-visible img { opacity: .35; }
 .lyrics-renderer-player-bar .lyrics-renderer-track-info { height: auto; gap: 3px; padding: 0; }
 .lyrics-renderer-player-bar .lyrics-renderer-track-info span:first-child { color: var(--smw-text-primary); font-weight: 650; }
-.lyrics-renderer-player-bar :deep(.transport) { position: relative; inset: auto; transform: none; gap: 5px; }
+.lyrics-renderer-player-bar :deep(.transport) { position: relative; inset: auto; transform: none; gap: 3px; }
 .lyrics-renderer-player-bar :deep(.play-button) {
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   color: rgba(255, 255, 255, .96);
   background: rgba(0, 0, 0, .10);
   box-shadow: inset 0 0 2px 1px rgba(255, 255, 255, .34), inset 0 0 10px 4px rgba(255, 255, 255, .13), 0 10px 30px rgba(0, 0, 0, .18);
 }
-.lyrics-renderer-player-bar :deep(.playback-meta) { flex-wrap: wrap; gap: 4px; }
+.lyrics-renderer-player-bar :deep(.playback-meta.lyrics-tools) {
+  position: absolute;
+  grid-column: auto;
+  grid-row: auto;
+  top: auto;
+  right: auto;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 40px);
+  box-sizing: border-box;
+  padding: 8px 12px;
+  isolation: isolate;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 160ms ease, visibility 160ms ease;
+}
+.lyrics-renderer-player-bar.tools-always-visible :deep(.playback-meta.lyrics-tools),
+.lyrics-renderer-player-bar:hover :deep(.playback-meta.lyrics-tools) {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.lyrics-renderer-player-bar :deep(.lyrics-tools)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 12px;
+}
 .lyrics-renderer-player-bar {
   transition: opacity .34s cubic-bezier(.16, 1, .3, 1), transform .46s cubic-bezier(.16, 1, .3, 1);
 }
@@ -248,10 +294,6 @@ function formatTime(value: number | null | undefined) {
   pointer-events: none;
 }
 .lyrics-renderer-player-bar.auto-hidden:not(:has(:focus-visible)) :deep(*) { pointer-events: none; }
-.auto-hide-toggle[aria-pressed=true] {
-  background: rgba(255, 255, 255, .14);
-  box-shadow: inset 0 0 5px rgba(255, 255, 255, .26);
-}
 @media (prefers-reduced-motion: reduce) {
   .lyrics-renderer-player-bar { transition: none; }
 }

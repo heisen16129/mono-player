@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useLayoutPanel } from '../../plugin-host/ui/context';
-import { useSlotOutlet } from '../ui-renderer/renderer';
+import { useSlotOutlet } from '../ui-slots/renderer';
 const WindowControls = useSlotOutlet();
 import { computed } from 'vue';
 import { usePlayerStore } from '../../stores/player';
@@ -20,10 +20,6 @@ defineProps<{
   lyricsTransitioning: boolean;
 }>();
 
-defineEmits<{
-  closeContextMenus: [];
-  requestClose: [];
-}>();
 </script>
 
 <template>
@@ -37,10 +33,8 @@ defineEmits<{
       'lyrics-desktop-transparent': lyricsDesktopTransparent,
       'has-theme-background': hasThemeBackground,
     }"
-    @click="$emit('closeContextMenus')"
-    @contextmenu="$emit('closeContextMenus')"
   >
-    <WindowControls v-if="ready" name="shell.window-controls" :slot-props="{ class: 'floating-window-controls', onRequestClose: () => $emit('requestClose') }" />
+    <WindowControls v-if="ready" name="shell.window-controls" :slot-props="{ class: 'floating-window-controls' }" />
     <slot name="overlays"></slot>
 
     <aside class="app-shell-menu">

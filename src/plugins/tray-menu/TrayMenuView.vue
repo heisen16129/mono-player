@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { Plug, Pause, Play, Settings, SkipBack, SkipForward, X } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { Plug, Settings, X } from '@lucide/vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import type { TrayMenuService, TrayState } from '../../../packages/plugin-contracts/src/tray';
 const props=defineProps<{service:TrayMenuService}>();
 import { usePluginContext } from '../remote-client/vue';
 import type { ThemeSnapshot } from '../../../packages/plugin-contracts/src/ui-theme';
 const ctx = usePluginContext();
+import { SlotOutlet } from '../ui-slots/renderer';
 import TrayMenuActionButton from './components/TrayMenuActionButton.vue';
-import TrayMenuNowPlayingButton from './components/TrayMenuNowPlayingButton.vue';
-import TrayMenuPlaybackModeSubmenu from './components/TrayMenuPlaybackModeSubmenu.vue';
 
 
 const fallbackState: TrayState = {
@@ -21,12 +20,14 @@ const fallbackState: TrayState = {
 const state = ref(fallbackState);
 const service=async()=>props.service;
 
-const title = computed(() => state.value.title || 'Mono Player');
-const artist = computed(() => state.value.artist || 'Mono Player');
-const playLabel = computed(() => (state.value.isPlaying ? '\u6682\u505c' : '\u64ad\u653e'));
-
 async function runAction(action: string, pluginId?: string) {
   await (await service()).action(action, pluginId);
+}
+
+function dismissOnEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  void runAction('dismiss');
 }
 
 async function refreshPlaybackState() {
@@ -48,15 +49,18 @@ async function refreshTrayState() {
 let stopState:(()=>Promise<void>)|undefined;
 let disposed = false;
 onMounted(async () => {
+  window.addEventListener('keydown', dismissOnEscape);
   const provider=await service();if(disposed)return;
   const stop=await provider.subscribe(()=>refreshPlaybackState());
   if(disposed){await stop();return;}stopState=stop;
   await refreshTrayState();
   if (disposed) return;
   window.addEventListener('focus', refreshTrayState);
+  await runAction('ready');
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', dismissOnEscape);
   disposed = true;
   void stopState?.().catch(()=>{});
   window.removeEventListener('focus', refreshTrayState);
@@ -65,31 +69,12 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="tray-menu-shell">
-    <TrayMenuNowPlayingButton :artist="artist" :title="title" @show="runAction('show')" />
+    <SlotOutlet name="tray.menu.sections" :slot-props="{ state }" />
 
     <div class="tray-menu-section">
-      <TrayMenuActionButton :label="playLabel" @action="runAction('toggle-play')">
-        <template #icon>
-          <Play v-if="!state.isPlaying" :size="15" fill="currentColor" />
-          <Pause v-else :size="15" fill="currentColor" />
-        </template>
-      </TrayMenuActionButton>
-      <TrayMenuActionButton label="上一首" @action="runAction('previous')">
-        <template #icon><SkipBack :size="15" fill="currentColor" /></template>
-      </TrayMenuActionButton>
-      <TrayMenuActionButton label="下一首" @action="runAction('next')">
-        <template #icon><SkipForward :size="15" fill="currentColor" /></template>
-      </TrayMenuActionButton>
-      <TrayMenuPlaybackModeSubmenu @action="runAction($event)" />
-    </div>
-
-    <div class="tray-menu-section">
-      <TrayMenuActionButton label="设置" @action="runAction('settings')">
-        <template #icon><Settings :size="15" /></template>
-      </TrayMenuActionButton>
       <TrayMenuActionButton v-for="item in state.menuItems" :key="item.pluginId + ':' + item.action"
         :label="item.label" @action="runAction(item.action, item.pluginId)">
-        <template #icon><Plug :size="15" /></template>
+        <template #icon><Settings v-if="item.action === 'settings'" :size="15" /><Plug v-else :size="15" /></template>
       </TrayMenuActionButton>
       <TrayMenuActionButton label="退出" @action="runAction('exit')">
         <template #icon><X :size="15" /></template>

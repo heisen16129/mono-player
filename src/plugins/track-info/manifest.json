@@ -9,8 +9,7 @@
   "permissions": [
     "services.call",
     "tracks.metadata.read",
-    "tracks.metadata.write",
-    "files.directory.open"
+    "tracks.metadata.write"
   ],
   "modules": [
     {
@@ -34,11 +33,12 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.file-operations",
-          "version": "^1.0.0"
+          "serviceId": "mono.slots",
+          "version": "^1.0.0",
+          "optional": true
         },
         {
-          "serviceId": "mono.file-operations-access",
+          "serviceId": "mono.track-context-menu",
           "version": "^1.0.0",
           "optional": true
         }

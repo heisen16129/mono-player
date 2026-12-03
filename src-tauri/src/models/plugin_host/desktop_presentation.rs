@@ -2,7 +2,7 @@ use super::{time::MediaSeconds,HostError,Result};
 use serde::{Deserialize,Serialize};
 #[derive(Debug,Deserialize,Serialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
-pub(crate) struct Track {pub id:i64,pub path:String,pub title:String,pub artist:Option<Vec<String>>,pub album:Option<String>,pub duration:Option<MediaSeconds>}
+pub(crate) struct Track {pub id:i64,pub path:String,pub title:String,pub artist:Option<Vec<String>>,pub album:Option<String>,pub duration:Option<MediaSeconds>,pub artwork:Option<String>}
 #[derive(Debug,Deserialize,Serialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
 pub(crate) struct Content {pub track:Option<Track>,pub lyric_content:Option<String>,pub lyric_format:Option<String>,pub lyric_color:String,#[serde(default)]pub lyric_glow_color:Option<String>}

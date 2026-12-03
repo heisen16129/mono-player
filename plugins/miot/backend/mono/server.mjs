@@ -111,11 +111,16 @@ async function media(req, res, url) {
   const match = /^\/api\/v1\/songs\/(-?\d+)\/(play|cover)$/.exec(url.pathname);
   if (match) {
     const trackId = await library.monoId(Number(match[1]));
-    const track = match[2] === 'cover' ? await mono.library.getTrack(trackId) : null;
-    const resource = match[2] === 'play' ? await mono.media.prepare(trackId) : track.artworkRef ? await mono.artwork.get(track.artworkRef) : null;
+    const resource = match[2] === 'play' ? await mono.media.prepare(trackId) : await mono.artwork.get(trackId);
     const source = resource?.url;
     if (!source) { res.writeHead(404); res.end(); return; }
-    await serveMedia(source, match[2] === 'cover' ? new URLSearchParams() : url.searchParams, req, res, ffmpeg); return;
+    const finished = match[2] === 'cover' ? new Promise(resolve => { res.once('finish', resolve); res.once('close', resolve); }) : null;
+    try {
+      await serveMedia(source, match[2] === 'cover' ? new URLSearchParams() : url.searchParams, req, res, ffmpeg);
+      if (finished) await finished;
+    }
+    finally { if (match[2] === 'cover') await resource.close(); }
+    return;
   }
   if (url.pathname === '/api/v1/proxy/transcode') {
     const source = proxySources.get(url.searchParams.get('id'));
@@ -262,12 +267,6 @@ try {
   throw error;
 }
 async function handleRequest(request) {
-      if (request.method === 'GET' && request.path === '/song-cover') {
-        const params = new URLSearchParams(request.query);
-        const trackId = await library.monoId(Number(params.get('id')));
-        const data = await mono.artwork.chunk(trackId, Number(params.get('offset') ?? 0));
-        return { statusCode: 200, body: JSON.stringify({ success: true, data }) };
-      }
       if (request.method === 'GET' && request.path === '/track-details') {
         const id = Number(new URLSearchParams(request.query).get('song_id'));
         const trackId = await library.monoId(id);

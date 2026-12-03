@@ -1,43 +1,17 @@
-import type { MaybeRefOrGetter } from 'vue';
-import { toValue } from 'vue';
-import { t } from '../../../i18n';
-import type { Locale, Track } from '../../../types/music';
+import { shallowRef, toValue, type MaybeRefOrGetter } from 'vue';
+import { selectTrack } from '../selection';
+import type { Track } from '../../../types/music';
+import type { TableMenuRequest } from '../types/contextMenu';
 
-interface TrackTableInteractionOptions {
-  enableContextMenu?: MaybeRefOrGetter<boolean | undefined>;
-  getLocale: () => Locale;
-  onOpenArtist: (artistName: string) => void;
-  onOpenTrackMenu: (track: Track, x: number, y: number) => void;
-  onPlayTrack: (track: Track) => void;
-  onSelectTrack: (track: Track) => void;
-}
-
-export function useTrackTableInteractions(options: TrackTableInteractionOptions) {
-  function handleTrackClick(event: MouseEvent, track: Track) {
-    if (event.detail >= 2) {
-      options.onPlayTrack(track);
-      return;
-    }
-
-    options.onSelectTrack(track);
+export function useTrackTableInteractions(options:{playTrack:(track:Track)=>Promise<void>;enableContextMenu:MaybeRefOrGetter<boolean|undefined>;menuContext:()=>string}) {
+  const menuRequest=shallowRef<TableMenuRequest|null>(null);
+  function handleTrackClick(event:MouseEvent,track:Track){
+    if(event.detail>=2){if(track.path)void options.playTrack(track);return;}selectTrack(track);
   }
-
-  function openTrackArtist(artistName: string) {
-    options.onOpenArtist(artistName.trim() || t(options.getLocale(), 'unknownArtist'));
+  function handleTrackContextMenu(event:MouseEvent,track:Track){
+    if(!toValue(options.enableContextMenu))return;
+    event.preventDefault();event.stopPropagation();selectTrack(track);
+    menuRequest.value={track,x:event.clientX,y:event.clientY,context:options.menuContext()};
   }
-
-  function handleTrackContextMenu(event: MouseEvent, track: Track) {
-    if (!toValue(options.enableContextMenu)) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    options.onSelectTrack(track);
-    options.onOpenTrackMenu(track, event.clientX, event.clientY);
-  }
-
-  return {
-    handleTrackClick,
-    handleTrackContextMenu,
-    openTrackArtist,
-  };
+  return {handleTrackClick,handleTrackContextMenu,menuRequest};
 }

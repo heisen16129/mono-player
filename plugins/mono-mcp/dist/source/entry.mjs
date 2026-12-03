@@ -24231,7 +24231,7 @@ async function startServer(config2, catalog, calls) {
     registerTools(server, directory, calls);
     registerResources(server, directory, calls);
     return server;
-  }, { legacy: "stateless", responseMode: "auto" });
+  }, { responseMode: "auto" });
   const handle = toNodeHandler(handler);
   const http = createServer((request, response) => {
     if (!active) {

@@ -20,9 +20,4 @@ export interface PlaybackQueueService {
   close(): void;
   locate(): Promise<void>;
   play(track: LibraryTrack): Promise<void>;
-  /** Host projection, separate from the authoritative playback queue. */
-  connect(play: (track: LibraryTrack) => void | Promise<void>): {
-    update(context: PlaybackQueueContext): void;
-    dispose(): void;
-  };
 }

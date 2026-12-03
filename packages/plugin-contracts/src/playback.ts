@@ -6,6 +6,7 @@ export interface CorePlayback {
   closeDesktopWindow():Promise<void>;
   isDesktopWindowVisible():Promise<boolean>;
   readQueue():Promise<PlaybackQueueSnapshot>;
+  readCurrent():Promise<import('./playback-events').PlaybackAdvanced | null>;
   setDesktopContent(content:import('./desktop-presentation').DesktopPresentationContent):Promise<{version:string}>;
   setDesktopClock(clock:import('./desktop-presentation').DesktopPresentationClock):Promise<void>;
   takeDesktopAction():Promise<DesktopAction|null>;

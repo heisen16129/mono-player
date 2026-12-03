@@ -11,7 +11,7 @@ export interface DownloadItem {
   sourceName: string;
   sourceId: string;
   artwork?: string | null;
-  status: 'downloading' | 'downloaded' | 'failed' | 'paused';
+  status: 'queued' | 'resolving' | 'downloading' | 'downloaded' | 'failed' | 'paused';
   progress: number;
   createdAt: number;
   downloadRequest?: {
@@ -30,7 +30,7 @@ export interface DownloadItem {
 
 export interface DownloadQueueEvent {
   taskId: string;
-  status: 'downloading' | 'downloaded' | 'failed' | 'paused' | 'removed';
+  status: 'queued' | 'resolving' | 'downloading' | 'downloaded' | 'failed' | 'paused' | 'removed';
   progress: number;
   filePath: string | null;
   lyricsPath: string | null;
@@ -55,6 +55,7 @@ export interface CoreDownloads {
 }
 
 export interface DownloadRequest {
+  usePlaybackSource?:boolean;
   downloadDir:string;
   track:Track;
   preferredQuality?:string|null;

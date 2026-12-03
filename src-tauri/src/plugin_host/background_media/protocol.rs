@@ -23,11 +23,11 @@ pub(crate) fn response_for_carrier(app:&tauri::AppHandle,allowed:bool,request:Re
         let route:Vec<_>=url.path().trim_start_matches('/').split('/').collect();
         let path=match route.as_slice(){
             ["project",id] if id.len()==16 && id.bytes().all(|byte|byte.is_ascii_hexdigit()) && url.query().is_none()=>{
-                let state=app.try_state::<crate::wallpaper_engine::WallpaperEngineState>().ok_or(503u16)?;
-                crate::wallpaper_engine::project_preview_path(&state,id).ok_or(404u16)?
+                let state=app.try_state::<crate::plugin_host::wallpaper_remote::wallpaper_engine::WallpaperEngineState>().ok_or(503u16)?;
+                crate::plugin_host::wallpaper_remote::wallpaper_engine::project_preview_path(&state,id).ok_or(404u16)?
             },
             ["configured",slot]=>{
-                let settings=crate::store::read_value(app,crate::settings::KEY).map_err(|_|503u16)?.unwrap_or_default();
+                let settings=crate::plugin_host::settings_remote::persistence::read(app).map_err(|_|503u16)?.unwrap_or_default();
                 configured_target(super::resolve::configured(&settings,slot).ok_or(404u16)?,&url).ok_or(404u16)?
             },
             ["configured",style,background,slot]=>{

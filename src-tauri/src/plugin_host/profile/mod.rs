@@ -1,10 +1,8 @@
 //! Host-owned profile composition. Documents cannot choose code or grant capabilities.
 pub(crate) mod packages;
-pub(crate) mod background_selection;
 pub(crate) mod commands;
 mod files;
 pub(crate) mod watch;
-pub(crate) mod nodes;
 pub(crate) mod native;
 mod include;
 mod bundles;
@@ -78,6 +76,23 @@ pub(crate) struct Entry {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Layer { schema_version: u32, entries: Vec<Entry> }
 
+#[cfg(test)]
+mod tests {
+    use super::Layer;
+
+    #[test]
+    fn builtin_profile_layers_deserialize() {
+        for source in [
+            include_str!("../../../../src/plugin-host/boot/profiles/base.json"),
+            include_str!("../../../../src/plugin-host/boot/profiles/all.json"),
+            include_str!("../../../../src/plugin-host/boot/profiles/minimal.json"),
+        ] {
+            let layer: Layer = serde_json::from_str(source).expect("valid builtin profile layer");
+            assert_eq!(layer.schema_version, 1);
+        }
+    }
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Profile {
@@ -132,14 +147,14 @@ fn validate_nodes(nodes: &[NodeEntry]) -> Result<()> {
 
 
 
-fn compose_base(document: Document, manifests: &[Manifest]) -> Result<Profile> {
+fn compose_base(document: Document, manifests: &[Manifest], profile_name: &str) -> Result<Profile> {
     if document.schema_version != 1 { return Err(invalid("Unsupported desktop profile version")); }
     if serde_json::to_vec(&document).map_err(|_| invalid("Invalid profile"))?.len() > MAX_BYTES {
         return Err(invalid("Profile exceeds 64 KiB"));
     }
     validate_nodes(&document.nodes)?;
     let mut entries = Vec::new();
-    for source in [include_str!("../../../../src/plugin-host/boot/profiles/base.json"), include_str!("../../../../src/plugin-host/boot/profiles/desktop.json")] {
+    for source in [include_str!("../../../../src/plugin-host/boot/profiles/base.json"), include_str!("../../../../src/plugin-host/boot/profiles/all.json")] {
         let layer: Layer = serde_json::from_str(source).map_err(|_| invalid("Invalid compiled profile layer"))?;
         if layer.schema_version != 1 { return Err(invalid("Unsupported compiled profile layer")); }
         entries.extend(layer.entries);
@@ -151,6 +166,26 @@ fn compose_base(document: Document, manifests: &[Manifest]) -> Result<Profile> {
         }
     }
     if ids.len() != manifests.len() { return Err(invalid("Profile and builtin module catalogs differ")); }
+    let builtin_profile = match profile_name {
+        "all" => None,
+        "minimal" => Some(include_str!("../../../../src/plugin-host/boot/profiles/minimal.json")),
+        _ => return Err(invalid("Unknown builtin profile")),
+    };
+    if let Some(source) = builtin_profile {
+        let layer: Layer = serde_json::from_str(source).map_err(|_| invalid("Invalid builtin profile layer"))?;
+        if layer.schema_version != 1 { return Err(invalid("Unsupported builtin profile layer")); }
+        let mut profile_ids = HashSet::new();
+        for patch in layer.entries {
+            if patch.id != patch.name || !profile_ids.insert(patch.id.clone()) {
+                return Err(invalid("Invalid builtin profile entry"));
+            }
+            let entry = entries.iter_mut().find(|entry| entry.id == patch.id)
+                .ok_or_else(|| invalid(format!("Unknown builtin profile entry: {}", patch.id)))?;
+            if patch.disabled && !entry.optional { return Err(invalid(format!("Required builtin profile entry cannot be disabled: {}", patch.id))); }
+            entry.disabled = patch.disabled;
+            if patch.config.is_some() { return Err(invalid("Builtin profile entries cannot define config")); }
+        }
+    }
     let mut patched = HashSet::new();
     for patch in &document.patches {
         if !patched.insert(&patch.id) { return Err(invalid(format!("Duplicate profile patch: {}", patch.id))); }
@@ -175,7 +210,7 @@ fn compose_base(document: Document, manifests: &[Manifest]) -> Result<Profile> {
     }
     let nodes = document.nodes.clone();
     let snapshot = serde_json::json!({"document":document,"files":[]});
-    Ok(Profile { name: "desktop".into(), include_id: "include", document, entries, host_entries, nodes, includes: Vec::new(), placements: Vec::new(), snapshot, bundles:Vec::new() })
+    Ok(Profile { name: profile_name.into(), include_id: "include", document, entries, host_entries, nodes, includes: Vec::new(), placements: Vec::new(), snapshot, bundles:Vec::new() })
 }
 
 pub(crate) fn resolve(files: &ProfileFiles, storage: &impl packages::CatalogSource, packages: Option<&std::path::Path>, document: Document) -> Result<Profile> {
@@ -198,7 +233,7 @@ fn validate_selection(profile: &Profile, storage: &impl packages::CatalogSource)
     let snapshot=storage.snapshot()?;
     for node in profile.nodes.iter().filter(|node| !node.disabled) {
         let package=snapshot.get(&node.id)?.ok_or_else(||crate::models::plugin_host::HostError::new(crate::models::plugin_host::ErrorCode::NotFound,"Plugin package is not installed"))?;
-        super::background::validate_node_package(package, &node.revision)?;
+        crate::plugin_host::node_runtime::background::validate_node_package(package, &node.revision)?;
     }
     Ok(())
 }

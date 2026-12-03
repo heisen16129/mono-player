@@ -1,4 +1,4 @@
-import type { Locale } from '../../types/music';
+import type { Locale } from './types/locale';
 export interface LanguagePreferences {locale:Locale}
 interface Backend {read():Promise<LanguagePreferences>;write(locale:Locale):Promise<LanguagePreferences>}
 export function createUiLanguage(backend:Backend,apply:(locale:Locale)=>void){

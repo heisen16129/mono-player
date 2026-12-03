@@ -1,29 +1,18 @@
 <script setup lang="ts">
-import type { TrackRowActionsEmits, TrackRowActionsProps } from '../types/trackTable';
-import TrackDownloadActionButton from './TrackDownloadActionButton.vue';
-import TrackFavoriteActionButton from './TrackFavoriteActionButton.vue';
+import type { TrackRowActionsProps } from '../types/trackTable';
+import { SlotOutlet } from '../../ui-slots/renderer';
 
 defineProps<TrackRowActionsProps>();
 
-defineEmits<TrackRowActionsEmits>();
 </script>
 
 <template>
   <span class="track-actions">
-    <TrackFavoriteActionButton
-      v-if="showFavoriteAction"
-      :is-favorite="isFavorite"
-      :label="toggleFavoriteLabel"
-      @toggle="$emit('toggleFavorite', track)"
-    />
-    <TrackDownloadActionButton
-      v-if="enableDownloadAction"
-      :can-download="canDownload"
-      :is-downloaded="isDownloaded"
-      :is-pending-download="isPendingDownload"
-      :label="downloadActionLabel"
-      @download="$emit('downloadTrack', track)"
-    />
+    <SlotOutlet name="track-table.row.actions" :slot-props="{
+      track, isFavorite, showFavoriteAction, label: toggleFavoriteLabel,
+      enableDownloadAction,
+    }" />
+
   </span>
 </template>
 
