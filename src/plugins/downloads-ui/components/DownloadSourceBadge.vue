@@ -18,6 +18,6 @@ defineProps<{
   color: #fff;
   background: var(--smw-button-primary);
   font-style: normal;
-  font-weight: 650;
+  font-weight: var(--smw-font-weight-medium);
 }
 </style>

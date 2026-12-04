@@ -58,7 +58,7 @@ async function openWallpaper() {
 }
 const page = ref<InstanceType<typeof PluginPackagePage>>();
 const acting = ref(false);
-const busy = computed(() => acting.value || snapshot.value.loading);
+const busy = computed(() => acting.value || (!snapshot.value.loaded && snapshot.value.loading));
 const permissionLabels: Record<string,string> = {
   'runtime.ui.execute':'在主界面运行宿主已审查的插件代码（与宿主相同权限）',
   'audio.process':'处理正在播放的音频',
@@ -167,7 +167,7 @@ onScopeDispose(() => { disposed=true; });
 </script>
 
 <template>
-  <section class="plugin-host-manager">
+  <section class="plugin-host-manager content-page">
     <header>
       <h1>{{ settingsText('ui.plugins') }}</h1>
       <button :disabled="busy || !!opened" @click="install">{{ settingsText('ui.install.package') }}</button>
@@ -210,7 +210,7 @@ onScopeDispose(() => { disposed=true; });
           :label="settingsText('plugin.config.title')" :close-label="settingsText('plugin.config.close')"
           width="min(600px, calc(100vw - 32px))" max-height="calc(100vh - 40px)" overflow="auto"
           @close="configuring = undefined">
-          <PluginConfigPanel :item="configuring" @close="configuring = undefined"
+          <PluginConfigPanel class="standalone-config" :item="configuring" @close="configuring = undefined"
             @saved="notify('插件设置已保存。','success')" />
         </BaseDialog>
       </Teleport>
@@ -277,18 +277,19 @@ onScopeDispose(() => { disposed=true; });
 </template>
 
 <style scoped>
-.plugin-host-manager { height: 100%; overflow: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.plugin-host-manager { height: 100%; overflow: auto; padding-block: 24px; display: flex; flex-direction: column; gap: 16px; }
 header, article { display: flex; align-items: center; gap: 12px; }
 header h1, article > div { flex: 1; }
-h1 { font-size: 22px; } h2 { font-size: 16px; }
+h1 { font: var(--smw-font-page-title); } h2, h3, article strong { font: var(--smw-font-section-title); }
 article, form { padding: 16px; border: 1px solid var(--border-color, #8884); border-radius: 8px; }
 .permission-form, .uninstall-form { border: 0; }
 .permission-form { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; padding: 0; }
 .permission-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
 .permission-form footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--smw-border); }
 .uninstall-form footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-p { font-size: 13px; opacity: .75; margin: 6px 0; }
-button { padding: 6px 12px; border: 1px solid var(--border-color, #8884); border-radius: 6px; }
+p { font: var(--smw-font-caption); opacity: .75; margin: 6px 0; }
+button { padding: 6px 12px; border: 1px solid var(--border-color, #8884); border-radius: 6px; font: var(--smw-font-control); }
+select { font: var(--smw-font-control); }
 button:disabled { opacity: .45; }
 .plugin-switch {
   flex: 0 0 36px;
@@ -317,7 +318,7 @@ button:disabled { opacity: .45; }
 }
 .plugin-switch:disabled { cursor: default; }
 .permission-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0; }
-.permission-actions span { font-size:13px; opacity:.75; }
+.permission-actions span { font: var(--smw-font-body); opacity:.75; }
 label { display: block; margin: 12px 0; }
 input { margin-right: 8px; }
 .package-content { flex: 1; min-height: 300px; }

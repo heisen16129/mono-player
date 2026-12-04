@@ -12,7 +12,7 @@ const SlotBoundary = defineComponent({
     const failed = ref(false);
     onErrorCaptured((error, _instance, info) => { console.error('Slot contribution failed', info, error); failed.value = true; return false; });
     return () => failed.value
-      ? h('section', { role: 'alert' }, [h('p', '此界面暂时无法显示。'), h('button', { onClick: () => { failed.value = false; } }, '重新显示')])
+      ? h('section', { role: 'alert' }, [h('p', '此界面暂时无法显示。'), h('button', { style: { font: 'var(--smw-font-control, 600 13px/18px system-ui, sans-serif)' }, onClick: () => { failed.value = false; } }, '重新显示')])
       : slots.default?.()[0];
   },
 });

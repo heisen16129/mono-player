@@ -157,6 +157,7 @@ defineExpose({
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .track-rows {
@@ -171,7 +172,7 @@ defineExpose({
 }
 
 .track-table-wide {
-  padding: 0 8px 24px;
+  padding: 0 0 24px;
 }
 
 .track-head,
@@ -224,7 +225,7 @@ defineExpose({
 .track-table-wide .track-head {
   border-radius: 0;
   color: var(--smw-text-primary);
-  font-weight: 620;
+  font-weight: var(--smw-font-weight-semibold);
 }
 
 .track-table-wide .track-row:hover {

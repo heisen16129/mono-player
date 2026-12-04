@@ -56,7 +56,7 @@ function selectDownloadTab(tab: string | null) {
 </script>
 
 <template>
-  <section class="download-manager-view" @click="closeDownloadContextMenu">
+  <section class="download-manager-view content-page" @click="closeDownloadContextMenu">
     <DownloadItemContextMenu
       v-if="downloadContextMenu"
       :menu="downloadContextMenu"
@@ -79,7 +79,7 @@ function selectDownloadTab(tab: string | null) {
   min-height: 0;
   box-sizing: border-box;
   overflow: hidden;
-  padding: 22px 20px 24px;
+  padding-block: 22px 24px;
   background: var(--smw-bg-workspace);
 }
 </style>

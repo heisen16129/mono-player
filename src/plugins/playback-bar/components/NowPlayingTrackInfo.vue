@@ -5,6 +5,7 @@ import type { Locale } from '../../ui-language/types/locale';
 import type { Track } from '../../../types/music';
 import { artistNames } from '../../../utils/artist';
 import { usePluginService } from '../../remote-client/useService';
+import { useMarqueeLinkHover } from '../../../composables/useMarqueeLinkHover';
 import type {} from '../../artists-ui';
 
 const props = defineProps<{
@@ -19,6 +20,9 @@ const artistRef = ref<HTMLElement | null>(null);
 const artistTextRef = ref<HTMLElement | null>(null);
 const isTitleOverflowing = ref(false);
 const isArtistOverflowing = ref(false);
+const { updatePointer: updateArtistPointer, refresh: refreshArtistHover, clear: clearArtistHover } = useMarqueeLinkHover(
+  () => artistRef.value, () => isArtistOverflowing.value, '.artist-link',
+);
 const titleMarqueeDistance = ref('0px');
 const artistMarqueeDistance = ref('0px');
 const titleMarqueeDuration = ref('8s');
@@ -49,6 +53,7 @@ function measureTextOverflow() {
   isArtistOverflowing.value = artist.overflowing;
   artistMarqueeDistance.value = artist.distance;
   artistMarqueeDuration.value = artist.duration;
+  void nextTick(refreshArtistHover);
 }
 
 watch(
@@ -85,6 +90,10 @@ onBeforeUnmount(() => {
         ref="artistRef"
         :class="{ 'is-overflowing': isArtistOverflowing }"
         :style="{ '--artist-marquee-distance': artistMarqueeDistance, '--artist-marquee-duration': artistMarqueeDuration }"
+        @pointerenter="updateArtistPointer"
+        @pointermove="updateArtistPointer"
+        @pointerleave="clearArtistHover"
+        @pointercancel="clearArtistHover"
       >
         <span class="artist-marquee-track">
           <span ref="artistTextRef" class="artist-marquee-text">
@@ -120,10 +129,10 @@ onBeforeUnmount(() => {
   background: transparent;
   color: inherit;
   font: inherit;
-  cursor: pointer;
+  cursor: inherit;
 }
 
-.artist-link:hover,
+.artist-link.is-hovered,
 .artist-link:focus-visible {
   text-decoration-line: underline;
   text-decoration-style: dotted;
@@ -132,8 +141,12 @@ onBeforeUnmount(() => {
   text-underline-offset: 4px;
 }
 
-.artist-link:hover {
+.artist-link.is-hovered {
   color: var(--smw-button-primary);
+}
+
+.track-info small.has-hovered-link {
+  cursor: pointer;
 }
 
 .artist-link:focus-visible {
@@ -177,9 +190,15 @@ onBeforeUnmount(() => {
   min-width: 0;
   overflow: hidden;
   color: var(--smw-text-primary);
-  font-size: 14px;
-  line-height: 1.2;
+  font: var(--smw-font-nav);
+  font-weight: var(--smw-font-weight-bold);
   white-space: nowrap;
+}
+
+.track-info strong.is-overflowing,
+.track-info small.is-overflowing {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
 }
 
 .title-marquee-track,
@@ -238,8 +257,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   overflow: hidden;
   color: var(--smw-text-secondary);
-  font-size: 13px;
-  line-height: 1.2;
+  font: var(--smw-font-caption);
   white-space: nowrap;
 }
 </style>

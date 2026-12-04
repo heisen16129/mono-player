@@ -6,10 +6,20 @@
 
 当前从插件管理打开控制界面。旧账号和设置需重新录入。在线搜索结果可用于本次后台会话，不写入 Mono 曲库。播放栏弹窗、远程封面和实体音箱播放还需验证或继续适配。
 
+页面每次打开时通过现有主题服务读取一次当前配色，应用于按钮、文字、背景和边框。页面打开期间不订阅主题变化；关闭后重新打开，才读取最新配色。
+
+首页的设备、刷新、设置按钮位于歌单选择行，在「继续播放」右侧；页面内不再显示重复标题和设备状态行。
+
+收藏状态和收藏操作按 Mono 的收藏歌单标记识别目标，不再将编号为 1 的「全部歌曲」误作收藏歌单。
+
+首次起播或重推音频时，进度在音箱返回实际推进的位置后才开始补算；原流续播收到音箱有效的播放状态和位置后即可结束等待。缓冲期间每秒核对一次设备状态，确认播放后沿用 4 秒缓存，并保留自动切歌计时的校准保护。
+
+播放栏和全屏播放器在准备音频、等待音箱缓冲时显示转圈；播放中显示暂停图标（‖），暂停时显示播放图标（▶），点击切换播放与暂停。
+
 在仓库根目录运行：
 
 ```powershell
 npm ci --prefix plugins/miot
 node plugins/miot/build.mjs
-node scripts/pack-plugin.mjs plugins/miot/dist/source plugins/miot/org.mono.miot-2.1.4.mono-plugin
+node scripts/pack-plugin.mjs plugins/miot/dist/source plugins/miot/org.mono.miot-2.1.29.mono-plugin
 ```

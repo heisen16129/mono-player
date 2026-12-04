@@ -36,7 +36,7 @@ defineSlots<TrackTableHeaderSlots>();
   background: var(--smw-bg-workspace);
   box-shadow: 0 -16px 0 0 var(--smw-bg-workspace);
   color: var(--smw-text-body);
-  font-size: 13px;
+  font: var(--smw-font-control);
 }
 
 .track-head > span {

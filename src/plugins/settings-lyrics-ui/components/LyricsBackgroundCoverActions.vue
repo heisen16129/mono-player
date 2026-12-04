@@ -46,6 +46,6 @@ function cropCover(image: string) {
 
 <style scoped>
 .cover-actions { display: flex; flex-wrap: wrap; gap: 5px; }
-button { min-height: 28px; border: 1px solid var(--smw-border); border-radius: 7px; padding: 0 var(--background-action-padding, 6px); background: var(--smw-bg-input); color: var(--smw-text-primary); font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer; }
+button { min-height: 28px; border: 1px solid var(--smw-border); border-radius: 7px; padding: 0 var(--background-action-padding, 6px); background: var(--smw-bg-input); color: var(--smw-text-primary); font: var(--smw-font-control);  white-space: nowrap; cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
 </style>

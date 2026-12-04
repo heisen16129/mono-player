@@ -66,8 +66,7 @@ defineEmits<{
 
 .sleep-timer-status strong {
   color: var(--smw-text-primary);
-  font-size: 15px;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
 }
 
 .sleep-timer-status header button {
@@ -85,7 +84,7 @@ defineEmits<{
 .sleep-timer-status p {
   margin: 0;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 
 </style>

@@ -17,5 +17,6 @@ defineProps<{
   color: var(--smw-text-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
+  font: var(--smw-font-caption);
 }
 </style>

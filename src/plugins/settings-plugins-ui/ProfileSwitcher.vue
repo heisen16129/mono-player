@@ -65,9 +65,9 @@ onScopeDispose(() => { active = false; void closeChanges?.().catch(() => {}); })
         <button type="button" :disabled="busy || chosen === status.selected" @click="apply">{{ settingsText('use.next.launch') }}</button>
         <p v-if="status.current !== status.selected" role="status">{{ settingsText('restart.the.app.to.use') }} {{ status.selected }}</p>
       </template>
-      <small v-else-if="busy" role="status">{{ settingsText('loading.profiles') }}</small>
+      <small v-else-if="busy || !error" role="status">{{ settingsText('loading.profiles') }}</small>
       <p v-if="error" role="alert">{{ error }}</p>
-      <button v-if="!status && !busy" type="button" @click="load">{{ settingsText('retry') }}</button>
+      <button v-if="!status && !busy && error" type="button" @click="load">{{ settingsText('retry') }}</button>
     </div>
   </details>
 </template>
@@ -75,10 +75,11 @@ onScopeDispose(() => { active = false; void closeChanges?.().catch(() => {}); })
 <style scoped>
 .profile-switcher { min-width: 0; border: 1px solid var(--smw-border); border-radius: 8px; }
 .profile-body { display: grid; gap: 10px; padding: 12px; }
-p { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
-select, input { box-sizing: border-box; min-width: 0; width: 65%; padding: 7px 10px; border: 1px solid var(--smw-border); border-radius: 6px; background: var(--smw-bg-input); color: var(--smw-text-body); }
-button { padding: 7px 10px; border: 1px solid var(--smw-border); border-radius: 6px; background: var(--smw-bg-input); color: var(--smw-text-body); cursor: pointer; }
+p { margin: 0; font: var(--smw-font-body); overflow-wrap: anywhere; }
+strong { font-weight: var(--smw-font-weight-semibold); }
+label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: var(--smw-font-body); }
+select, input { box-sizing: border-box; min-width: 0; width: 65%; padding: 7px 10px; border: 1px solid var(--smw-border); border-radius: 6px; background: var(--smw-bg-input); color: var(--smw-text-body); font: var(--smw-font-control); }
+button { padding: 7px 10px; border: 1px solid var(--smw-border); border-radius: 6px; background: var(--smw-bg-input); color: var(--smw-text-body); font: var(--smw-font-control); cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
-small { color: var(--smw-text-secondary); font-size: 11px; }
+small { color: var(--smw-text-secondary); font: var(--smw-font-caption); }
 </style>

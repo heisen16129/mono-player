@@ -108,7 +108,7 @@ pub(crate) fn prepare(app:&tauri::AppHandle,binding:&Binding,request:&mut Downlo
 }
 fn cover(state:&HostState,consumer:&Binding,provider:&str,track:&str,raw:Option<&Value>,deadline:Deadline,parent:&Ticket,check:&dyn Fn()->Result<()>)->Result<Option<String>>{
  check()?;
- let access=(||{let storage=state.catalog.lock().map_err(|_|unavailable())?;let life=state.lifecycle.lock().map_err(|_|unavailable())?;state.remote_services.lock().map_err(|_|unavailable())?.capture_download_cover(storage.as_ref().ok_or_else(unavailable)?,&life,consumer,provider)})();
+ let access=(||{let db=state.domains.as_ref().ok_or_else(unavailable)?;let life=state.lifecycle.lock().map_err(|_|unavailable())?;state.remote_services.lock().map_err(|_|unavailable())?.capture_download_cover(db,&life,consumer,provider)})();
  let access=match access{Err(error) if error.code==ErrorCode::Unsupported=>return Ok(None),value=>value?};
  let ticket=state.remote_calls.start(consumer,&access.consumer_module,&uuid::Uuid::new_v4().to_string(),provider)?.inherit_cancellation(parent);
  let value=match invoke::call(state,&access,crate::plugin_host::remote::sources::track_params(track,raw),deadline,&ticket,&Scope::default()){Err(error) if error.code==ErrorCode::NotFound=>return Ok(None),value=>value?};

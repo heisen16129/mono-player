@@ -41,7 +41,7 @@ defineProps<{
 .setting-group p {
   margin: 0;
   color: var(--smw-text-body);
-  font-size: 13px;
+  font: var(--smw-font-section-title);
 }
 
 .cache-management-row {
@@ -53,6 +53,6 @@ defineProps<{
 
 .cache-cleanup-message {
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 </style>

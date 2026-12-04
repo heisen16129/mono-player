@@ -10,6 +10,6 @@ defineEmits<{ open: [path: string] }>();
 <style scoped>
 .playlist-row { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 58px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; text-align: left; }
 .playlist-row:hover, .playlist-row.selected { background: var(--smw-bg-selected); }
-.playlist-row strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 520; }
-.playlist-row small { color: var(--smw-text-secondary); font-size: 13px; }
+.playlist-row strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--smw-font-nav);  }
+.playlist-row small { color: var(--smw-text-secondary); font: var(--smw-font-caption); }
 </style>

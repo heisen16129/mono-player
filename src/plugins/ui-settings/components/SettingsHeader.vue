@@ -44,9 +44,7 @@ defineEmits<{ close: [] }>();
 
 h1 {
   margin: 0;
-  font-size: 18px;
-  line-height: 1.4;
-  font-weight: 700;
+  font: var(--smw-font-panel-title);
 }
 
 .settings-close {

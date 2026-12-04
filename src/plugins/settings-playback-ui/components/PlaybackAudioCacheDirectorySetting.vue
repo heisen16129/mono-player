@@ -41,7 +41,7 @@ defineProps<{
 .field-row span {
   margin: 0;
   color: var(--smw-text-body);
-  font-size: 13px;
+  font: var(--smw-font-body);
 }
 
 .wide-field {
@@ -86,5 +86,5 @@ defineProps<{
   flex-wrap: wrap;
   gap: 6px;
 }
-.directory-actions > button { flex: 1; font-size: 11px; }
+.directory-actions > button { flex: 1; font: var(--smw-font-control); }
 </style>

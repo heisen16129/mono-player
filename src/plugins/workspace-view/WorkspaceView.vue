@@ -51,7 +51,7 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
 </script>
 
 <template>
-  <section class="workspace" :class="{ 'favorites-workspace': isWideCollection }">
+  <section class="workspace content-page" :class="{ 'favorites-workspace': isWideCollection }">
     <WorkspaceSearchToolbar
       :model-value="modelValue"
       :placeholder="t(player.settings.locale, 'searchPlaceholder')"

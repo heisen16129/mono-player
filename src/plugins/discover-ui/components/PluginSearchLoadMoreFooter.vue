@@ -36,7 +36,7 @@ const emit = defineEmits<{
   min-height: 42px;
   margin: 0;
   color: var(--smw-text-secondary);
-  font-size: 13px;
+  font: var(--smw-font-caption);
 }
 
 .plugin-load-more-error {
@@ -47,6 +47,6 @@ const emit = defineEmits<{
   width: 100%;
   min-height: 46px;
   color: var(--smw-text-secondary);
-  font-size: 13px;
+  font: var(--smw-font-body);
 }
 </style>

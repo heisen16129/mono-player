@@ -43,7 +43,7 @@ const emit = defineEmits<{
   min-height: 34px;
   padding: 0 8px;
   color: var(--smw-text-body);
-  font-size: 12px;
+  font: var(--smw-font-body);
 }
 
 .scan-folder-row:hover {

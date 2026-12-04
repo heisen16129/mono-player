@@ -53,19 +53,19 @@ function link(key: string) {
 </template>
 
 <style scoped>
-h4 { margin: 0; font-size: 12px; font-weight: 600; }
+h4 { margin: 0; font: var(--smw-font-section-title);  }
 .color-body { border: 1px solid var(--smw-border); border-radius: 13px; background: var(--smw-bg-panel); }
 .color-row + .color-row, .palette-section { border-top: 1px solid var(--smw-border); }
 .palette-section { display: grid; gap: 9px; padding: 12px 15px; }
 .palette { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .swatch { aspect-ratio: 8 / 5; border: 1px solid var(--smw-border); border-radius: 7px; cursor: pointer; }
-.auto { color: var(--smw-text-primary); background: var(--smw-bg-input); font: inherit; font-size: 11px; font-weight: 650; }
+.auto { color: var(--smw-text-primary); background: var(--smw-bg-input); font: var(--smw-font-control);   }
 .swatch[aria-pressed=true] { outline: 1px solid var(--smw-button-primary); outline-offset: 1px; }
 .auto[aria-pressed=true] { background: var(--smw-bg-selected); }
 .color-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 54px; padding: 7px 15px; }
 .color-row > span:not(.color-swatch) { display: grid; gap: 2px; }
-strong { font-size: 12px; } small { font-size: 11px; color: var(--smw-text-secondary); }
-.source-action { display: inline-grid; place-items: center; min-height: 28px; padding: 0 10px; border: 1px solid var(--smw-border); border-radius: 7px; color: var(--smw-text-body); background: var(--smw-bg-input); font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
+strong { font: var(--smw-font-nav); } small { font: var(--smw-font-caption); color: var(--smw-text-secondary); }
+.source-action { display: inline-grid; place-items: center; min-height: 28px; padding: 0 10px; border: 1px solid var(--smw-border); border-radius: 7px; color: var(--smw-text-body); background: var(--smw-bg-input); font: var(--smw-font-control);   cursor: pointer; }
 .source-action:hover { border-color: var(--smw-border-strong); background: var(--smw-bg-hover); }
 button:focus-visible { outline: 2px solid var(--smw-button-primary); outline-offset: 2px; }
 </style>

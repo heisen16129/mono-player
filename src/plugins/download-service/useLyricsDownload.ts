@@ -22,15 +22,6 @@ function localTrackFolder(path: string) {
   return separatorIndex > 0 ? normalizedPath.slice(0, separatorIndex) : '';
 }
 
-function lyricsDownloadTitle(track: Track) {
-  const title = track.title.trim();
-  const artist = artistLabel(track.artist, '').trim();
-  if (!artist || title.endsWith(` - ${artist}`)) {
-    return title;
-  }
-  return `${title} - ${artist}`;
-}
-
 export function useLyricsDownload() {
   const player = usePlayerStore(), { activeTrack } = usePlaybackTrack();
   const downloads = usePluginService('mono.downloads'), {notify:onNotify} = useNotifications();
@@ -84,8 +75,8 @@ export function useLyricsDownload() {
       if(!service)throw new Error('下载服务不可用');
       await service.saveLyrics({
         downloadDir,
-        title: lyricsDownloadTitle(track),
-        artist: null,
+        title: track.title,
+        artist: artistLabel(track.artist, ''),
         lyrics: rawLyrics,
         format,
       });

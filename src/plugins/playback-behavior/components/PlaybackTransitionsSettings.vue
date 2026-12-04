@@ -48,7 +48,7 @@ const emit = defineEmits<{
 .setting-group p {
   margin: 0;
   color: var(--smw-text-body);
-  font-size: 13px;
+  font: var(--smw-font-section-title);
 }
 
 .option-list {
@@ -65,7 +65,6 @@ const emit = defineEmits<{
 .setting-group .transition-options :deep(.option-row:has(input[type='checkbox'])) {
   gap: 4px;
   padding: 8px 6px;
-  font-size: 11px;
 }
 
 .setting-group .transition-options :deep(.option-row:has(input[type='checkbox']):last-child:nth-child(odd)) {

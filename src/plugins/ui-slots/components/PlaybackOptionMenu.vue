@@ -87,8 +87,7 @@ function closeControlPopover() {
   color: var(--smw-button-primary-text, #fff);
   background: var(--smw-button-primary);
   box-shadow: 0 6px 14px color-mix(in srgb, var(--smw-button-primary) 22%, transparent);
-  font: inherit;
-  line-height: 1;
+  font: var(--smw-font-control);
   white-space: nowrap;
   cursor: pointer;
 }

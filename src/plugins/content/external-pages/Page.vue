@@ -32,7 +32,7 @@ async function switchInterface() {
 </script>
 
 <template>
-  <div class="external-page">
+  <div class="external-page content-page">
     <button v-if="useAsInterface" class="use-interface" :disabled="switching" @click.stop="switchInterface">{{ switching ? '正在切换界面…' : '使用此插件替换整套界面' }}</button>
     <p v-if="error" role="alert">{{ error }}</p>
     <PluginPackagePage ref="page" class="page-body" :key="`${pluginId}:${expectedRevision}:${pageAttempt}`" :plugin-id="pluginId" :expected-revision="expectedRevision" />
@@ -41,6 +41,6 @@ async function switchInterface() {
 
 <style scoped>
 .external-page { height: 100%; display: flex; flex-direction: column; min-height: 0; }
-.use-interface { align-self: flex-end; margin: 6px 12px; padding: 6px 12px; cursor: pointer; }
+.use-interface { align-self: flex-end; margin: 6px 12px; padding: 6px 12px; font: var(--smw-font-control); cursor: pointer; }
 .page-body { flex: 1; min-height: 0; }
 </style>

@@ -98,21 +98,21 @@ async function commitSlider(key: string, value: number) {
 <style scoped>
 @import './lyricsSlider.css';
 .style-tab-panel { display: grid; gap: 16px; }
-.expanded-animation-section h3 { margin: 0 4px 10px; font-size: 12px; color: var(--smw-text-secondary); }
+.expanded-animation-section h3 { margin: 0 4px 10px; font: var(--smw-font-section-title); color: var(--smw-text-secondary); }
 .inline-options { display: flex; flex-wrap: wrap; gap: 4px; }
 .inline-options { padding: 3px; border-radius: 8px; background: var(--smw-bg-input); }
 .inline-options button { padding-inline: 10px; min-width: 32px; white-space: nowrap; }
-.hint{font-size:12px;line-height:1.7;color:var(--smw-text-secondary)}
-.row{padding:16px;font-size:12px;min-width:0}.row:not(.slider-row){display:flex;align-items:center;justify-content:space-between;gap:14px}
+.hint{font: var(--smw-font-caption);color:var(--smw-text-secondary)}
+.row{padding:16px;font: var(--smw-font-body);min-width:0}.row:not(.slider-row){display:flex;align-items:center;justify-content:space-between;gap:14px}
 .row.color-row:not(.slider-row) { justify-content: flex-start; gap: 10px; }
 .row+.row{border-top:1px solid var(--smw-border)}
 .row span{display:grid;gap:5px}.row small{color:var(--smw-text-secondary)}
-.row.slider-row{justify-content:stretch;padding:12px 15px}.row.slider-row small{font-size:11px}
+.row.slider-row{justify-content:stretch;padding:12px 15px}.row.slider-row small{font: var(--smw-font-caption);}
 .row input[role=switch]{appearance:none;flex:none;width:36px;height:20px;margin:0;border:1px solid var(--smw-border);border-radius:999px;background:var(--smw-bg-selected);cursor:pointer;display:grid;align-items:center;padding:2px}.row input[role=switch]::before{content:'';width:14px;height:14px;border-radius:50%;background:var(--smw-text-secondary);transition:transform .2s ease}.row input[role=switch]:checked{background:var(--smw-button-primary)}.row input[role=switch]:checked::before{transform:translateX(16px);background:white}
 .row select,.row input:not([type=checkbox]):not([type=range]){max-width:55%;padding:6px 8px;border:1px solid var(--smw-border);border-radius:7px;background:var(--smw-bg-input);color:inherit;font:inherit}
 .group{border:1px solid var(--smw-border);background:var(--smw-bg-panel);border-radius:13px;overflow:hidden}
 .row.mode-options { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
-.mode-options button { padding: 6px 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.mode-options button { padding: 6px 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; font: var(--smw-font-control); cursor: pointer; }
 .mode-options button[aria-pressed=true] { border-color: var(--smw-border); background: var(--smw-bg-selected); }
 </style>
 

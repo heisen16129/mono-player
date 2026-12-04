@@ -49,11 +49,12 @@ defineEmits<{
   background: transparent;
   white-space: nowrap;
   cursor: pointer;
+  font: var(--smw-font-control);
 }
 
 .settings-tabs button.active {
   color: var(--smw-button-primary);
-  font-weight: 680;
+  font-weight: var(--smw-font-weight-semibold);
 }
 
 .settings-tabs button.active::after {
@@ -69,6 +70,5 @@ defineEmits<{
 
 .settings-tabs button {
   height: 34px;
-  font-size: 15px;
 }
 </style>

@@ -257,7 +257,7 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
   border-radius: 6px;
   background: var(--smw-bg-panel);
   color: var(--smw-text-body);
-  font-size: 13px;
+  font: var(--smw-font-caption);
 }
 .wallpaper-error button { flex-shrink: 0; cursor: pointer; }
 .wallpaper-error span { min-width: 0; overflow-wrap: anywhere; }

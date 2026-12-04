@@ -57,8 +57,7 @@ summary {
   padding-right: 20px;
   list-style: none;
   color: var(--smw-text-primary);
-  font-size: 13px;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
   cursor: pointer;
 }
 
@@ -82,7 +81,6 @@ summary::after { content: '▸'; position: absolute; right: 0; top: 0; }
   grid-column: auto;
   gap: 4px;
   padding: 8px 6px;
-  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -98,7 +96,7 @@ summary::after { content: '▸'; position: absolute; right: 0; top: 0; }
 .setting-group p {
   margin: 0;
   color: var(--smw-text-body);
-  font-size: 13px;
+  font: var(--smw-font-section-title);
 }
 
 .option-list {
@@ -113,8 +111,7 @@ summary::after { content: '▸'; position: absolute; right: 0; top: 0; }
   align-items: center;
   min-height: 20px;
   color: var(--smw-text-body);
-  font-size: 14px;
-  line-height: 1.2;
+  font: var(--smw-font-control);
 }
 
 .option-row input[type="checkbox"] {

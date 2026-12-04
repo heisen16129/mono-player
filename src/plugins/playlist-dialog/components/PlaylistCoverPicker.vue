@@ -79,8 +79,8 @@ const { url: coverUrl } = useArtworkResource(() => props.cover);
   height: 42px;
   place-items: center;
   border-radius: 999px;
-  color: var(--smw-button-primary-text);
-  background: var(--smw-button-primary);
+  color: var(--smw-button-primary);
+  background: var(--smw-bg-selected);
 }
 
 .playlist-cover-clear {

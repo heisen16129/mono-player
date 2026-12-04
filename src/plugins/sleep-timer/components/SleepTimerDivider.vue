@@ -16,11 +16,15 @@ import { uiText } from '../../ui-language/uiText';
   align-items: center;
   gap: 18px;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 
 .sleep-timer-or span {
   height: 1px;
   background: var(--smw-border-soft);
+}
+
+.sleep-timer-or small {
+  font: var(--smw-font-caption);
 }
 </style>

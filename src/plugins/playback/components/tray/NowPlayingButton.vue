@@ -41,12 +41,11 @@ const emit = defineEmits<{
 
 .tray-menu-now strong {
   color: var(--smw-text-primary);
-  font-size: 13px;
-  font-weight: 700;
+  font: var(--smw-font-nav);
 }
 
 .tray-menu-now span {
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 </style>

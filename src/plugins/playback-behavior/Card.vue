@@ -60,8 +60,7 @@ summary {
   padding-right: 20px;
   list-style: none;
   color: var(--smw-text-primary);
-  font-size: 13px;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
   cursor: pointer;
 }
 
@@ -76,7 +75,6 @@ summary::after { content: '▸'; position: absolute; right: 0; top: 0; }
 }
 
 .playback-behavior-body :deep(.setting-group > p) {
-  font-size: 12px;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
 }
 </style>

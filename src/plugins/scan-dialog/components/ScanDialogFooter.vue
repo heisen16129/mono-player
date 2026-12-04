@@ -46,9 +46,8 @@ const emit = defineEmits<{
   min-width: 0;
   margin: 0 auto 0 0;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
   overflow-wrap: anywhere;
-  line-height: 1.5;
 }
 
 .scan-dialog-actions button { flex-shrink: 0; }

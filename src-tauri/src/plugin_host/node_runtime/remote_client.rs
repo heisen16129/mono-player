@@ -17,8 +17,7 @@ fn authorize(db:&impl crate::plugin_host::repository::Catalog,life:&crate::plugi
 pub(crate) fn dispatch(state:&HostState,binding:&Binding,module:&str,request:&Request,deadline:Deadline,sink:super::host_api::EventSink)->Result<Value>{
     deadline.check()?;
     let prepared={
-        let storage=state.catalog.try_lock().map_err(|_|HostError::new(ErrorCode::Conflict,"Service storage is busy"))?;
-        let db=storage.as_ref().ok_or_else(unavailable)?;
+        let db = state.domains.as_ref().ok_or_else(unavailable)?;
         let life=state.lifecycle.try_lock().map_err(|_|HostError::new(ErrorCode::Conflict,"Service lifecycle is busy"))?;
         authorize(db,&life,binding,module)?;
         if request.method=="services.cancel"{
@@ -41,7 +40,7 @@ pub(crate) fn dispatch(state:&HostState,binding:&Binding,module:&str,request:&Re
     match prepared{
         Prepared::Immediate(value)=>Ok(value),
         Prepared::Call{access,params,delegation,operation_id,module,handle,request_id,resource,durable}=>{
-            let _permit=Permit::acquire(&state.deferred_pending,&binding.instance_id)?;
+            let _permit=Permit::acquire(&state.deferred_pending,&binding,&access.method)?;
             let ticket=if durable{state.remote_calls.start_durable(binding,&module,&request_id,&handle,operation_id.as_deref().ok_or_else(||HostError::invalid("Missing operation identifier"))?,&access)?}
                 else{state.remote_calls.start_operation(binding,&module,&request_id,&handle,operation_id.as_deref())?};
             if resource{remote::invoke::prepare_resource(state,&access,params,deadline,&ticket,&module)}

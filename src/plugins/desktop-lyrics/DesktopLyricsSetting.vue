@@ -88,16 +88,16 @@ onBeforeUnmount(() => { disposed = true; appearanceUnlisten?.(); clearInterval(v
 <style scoped>
 .desktop-setting{min-width:0;border:1px solid var(--smw-border);border-radius:8px}
 .desktop-options{display:grid;gap:12px}
-.appearance-control{display:grid;grid-template-columns:104px minmax(0,1fr) 42px;align-items:center;gap:10px;min-height:36px;font-size:13px;color:var(--smw-text-body)}
+.appearance-control{display:grid;grid-template-columns:104px minmax(0,1fr) 42px;align-items:center;gap:10px;min-height:36px;font:var(--smw-font-body);color:var(--smw-text-body)}
 .appearance-control input[type=range]{width:100%;min-width:0;margin:0;accent-color:var(--smw-button-primary)}
 .appearance-control output{text-align:right;font-variant-numeric:tabular-nums}
 .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.toggle-button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:38px;text-align:center;color:var(--smw-text-secondary);font-size:12px;line-height:1.4;transition:background 150ms ease,border-color 150ms ease,box-shadow 150ms ease}
+.toggle-button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:38px;text-align:center;color:var(--smw-text-secondary);font:var(--smw-font-control);transition:background 150ms ease,border-color 150ms ease,box-shadow 150ms ease}
 .toggle-button i{display:none}
-button,select{padding:8px 10px;max-width:100%;border:1px solid var(--smw-border);border-radius:8px;background:var(--smw-bg-input);color:var(--smw-text-body);font:inherit;font-size:13px;cursor:pointer}
+button,select{padding:8px 10px;max-width:100%;border:1px solid var(--smw-border);border-radius:8px;background:var(--smw-bg-input);color:var(--smw-text-body);font:var(--smw-font-control);cursor:pointer}
 button:hover:not(:disabled){background:var(--smw-bg-hover)}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible,select:focus-visible{outline:2px solid var(--smw-button-primary);outline-offset:2px}
-p{margin:0;font-size:12px;line-height:1.6;color:var(--smw-text-secondary)}
+p{margin:0;font:var(--smw-font-caption);color:var(--smw-text-secondary)}
 </style>
 

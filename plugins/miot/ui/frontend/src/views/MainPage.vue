@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import AppBar from './AppBar.vue';
 import DevicePicker from './DevicePicker.vue';
 import MiotScrollbar from './MiotScrollbar.vue';
 import PlayerBar from './PlayerBar.vue';
@@ -12,7 +11,7 @@ import SlListView from '../ui/SlListView.vue';
 import SlSelect from '../ui/SlSelect.vue';
 import { openSelect } from '../ui/selectState';
 import { navigation, openPage } from '../runtime';
-import { confirmAction, currentDevice, deviceName, lastPlayedSong, messageOf, playlistLabel, playSong, refreshAll, removeSongFromPlaylist, resumePlaylist, selectPlaylist, state, visibleSongs } from '../store';
+import { confirmAction, currentDevice, lastPlayedSong, messageOf, playlistLabel, playSong, refreshAll, removeSongFromPlaylist, resumePlaylist, selectPlaylist, state, visibleSongs } from '../store';
 import type { SelectOption, Song } from '../types';
 
 const search = ref('');
@@ -313,16 +312,6 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="miot-main-appbar">
-    <div class="miot-main-appbar-inner">
-      <AppBar title="MIoT 智能音箱" :subtitle="state.deviceConnecting ? '正在连接音箱…' : currentDevice ? `${deviceName(currentDevice)} · ${state.player.is_playing ? '播放中' : '待机'}` : '请选择播放设备'">
-        <SlButton variant="icon" icon="speaker_group" title="选择设备" @click="openDevicePicker" />
-        <SlButton variant="icon" icon="refresh" title="刷新" :disabled="state.refreshing" @click="refreshAll" />
-        <SlButton variant="icon" icon="settings" title="设置" @click="openPage('settings')" />
-      </AppBar>
-    </div>
-  </div>
-
   <main class="miot-page miot-page-with-player">
 
     <div v-if="noServerHint" class="status-panel">
@@ -337,17 +326,22 @@ onUnmounted(() => {
       <div class="toolbar-field">
         <SlSelect :model-value="state.selectedPlaylistId" :options="playlistOptions" placeholder="全部歌曲" searchable search-placeholder="搜索歌单" aria-label="选择歌单" @update:model-value="onPlaylist" />
       </div>
-      <!-- 有上次播放记录才出现：从这个歌单自己的进度接着播，不受中间切过别的歌单影响 -->
-      <SlButton
-        v-if="canResume"
-        class="playlist-resume"
-        variant="tonal"
-        icon="play_arrow"
-        label="继续播放"
-        :disabled="state.playerBusy"
-        :title="resumeTitle"
-        @click="resume"
-      />
+      <div class="toolbar-actions">
+        <!-- 有上次播放记录才出现：从这个歌单自己的进度接着播，不受中间切过别的歌单影响 -->
+        <SlButton
+          v-if="canResume"
+          class="playlist-resume"
+          variant="tonal"
+          icon="play_arrow"
+          label="继续播放"
+          :disabled="state.playerBusy"
+          :title="resumeTitle"
+          @click="resume"
+        />
+        <SlButton variant="icon" icon="speaker_group" title="选择设备" @click="openDevicePicker" />
+        <SlButton variant="icon" icon="refresh" title="刷新" :disabled="state.refreshing" @click="refreshAll" />
+        <SlButton variant="icon" icon="settings" title="设置" @click="openPage('settings')" />
+      </div>
     </div>
 
     <div v-if="state.selectedPlaylistId" class="search-bar">
@@ -389,6 +383,8 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.miot-page { padding-top: calc(16px + var(--sl-safe-top, 0px)); }
+
 .has-custom-scrollbar :deep(.sl-list-view-html) {
   scrollbar-width: none;
 }
@@ -406,6 +402,14 @@ onUnmounted(() => {
 .toolbar-field {
   flex: 1 1 220px;
   min-width: 0;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 
 .playlist-resume {

@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useSongCover } from '../covers';
 import { navigation, openPage } from '../runtime';
-import { currentDevice, displayPlayerPosition, notify, playerCommand, seekPlayer, setPlayMode, setVolume, state } from '../store';
+import { currentDevice, displayPlayerPosition, notify, playerBuffering, playerCommand, seekPlayer, setPlayMode, setVolume, state } from '../store';
 import { get, messageOf, post, query } from '../api';
 import type { SleepTimerStatus } from '../types';
 import SlButton from '../ui/SlButton.vue';
@@ -189,7 +189,8 @@ async function cancelSleepTimer(): Promise<void> {
             player-icon
             :icon-size="isWide ? 24 : 26"
             :icon="state.player.is_playing ? 'pause' : 'play_arrow'"
-            :title="state.player.is_playing ? '暂停' : '播放'"
+            :loading="playerBuffering"
+            :title="playerBuffering ? '正在缓冲' : state.player.is_playing ? '暂停' : '播放'"
             :disabled="!currentDevice || state.playerBusy"
             @click="playerCommand('/player/toggle')"
           />

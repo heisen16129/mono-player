@@ -9,7 +9,7 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
     let params=crate::plugin_host::remote::sources::track_params(&input.track_id,input.source_raw.as_ref());
     let host=app.state::<HostState>();
     authorized_all(&host.lifecycle,binding,&["sources.covers.read"],||context.check())?;
-    let capture=||{let storage=host.catalog.lock().map_err(|_|unavailable())?;let life=host.lifecycle.lock().map_err(|_|unavailable())?;host.remote_services.lock().map_err(|_|unavailable())?.capture_cover_source(storage.as_ref().ok_or_else(unavailable)?,&life,binding,provider)};
+    let capture=||{let db=host.domains.as_ref().ok_or_else(unavailable)?;let life=host.lifecycle.lock().map_err(|_|unavailable())?;host.remote_services.lock().map_err(|_|unavailable())?.capture_cover_source(db,&life,binding,provider)};
     let access=capture()?;
     let ticket=host.remote_calls.start(binding,&access.consumer_module,&request.request_id,provider)?;
     let value=invoke::call(&host,&access,params,deadline,&ticket,&Scope::default())?;let url=covers::resolved_url(&value,access.runtime)?;

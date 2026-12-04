@@ -73,7 +73,7 @@ onMounted(refresh);
 <template>
   <Teleport to="body">
     <div class="wallpaper-picker-backdrop" @click.self="emit('close')">
-      <section class="wallpaper-picker" role="dialog" aria-modal="true" :aria-label="settingsText('wallpaper.engine.library')">
+      <section class="wallpaper-picker settings-typography" role="dialog" aria-modal="true" :aria-label="settingsText('wallpaper.engine.library')">
         <header>
           <span>
             <strong>{{ settingsText('wallpaper.engine.library') }}</strong>
@@ -131,8 +131,7 @@ onMounted(refresh);
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.48);
-  backdrop-filter: blur(8px);
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .wallpaper-picker {
@@ -159,10 +158,10 @@ header,
 
 header { justify-content: space-between; }
 header > span { display: grid; gap: 2px; }
-header strong { font-size: 15px; }
+header strong { font: var(--smw-font-panel-title); }
 header small,
 .picker-toolbar > span,
-.project-copy small { color: var(--smw-text-secondary); font-size: 11px; }
+.project-copy small { color: var(--smw-text-secondary); font: var(--smw-font-caption); }
 
 header button,
 .picker-toolbar button {
@@ -176,10 +175,12 @@ header button,
   border-radius: 7px;
   color: inherit;
   background: var(--smw-bg-input);
+  font: var(--smw-font-control);
   cursor: pointer;
 }
 
 header button { width: 32px; padding: 0; }
+.picker-toolbar button { font: var(--smw-font-dialog-action); }
 .picker-toolbar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .picker-toolbar button:disabled { opacity: .5; }
 .spinning { animation: spin .8s linear infinite; }
@@ -212,9 +213,9 @@ header button { width: 32px; padding: 0; }
 .project-item.disabled { opacity: .46; cursor: default; }
 .project-preview { position: relative; display: grid; aspect-ratio: 16 / 10; place-items: center; overflow: hidden; border-radius: 6px; background: var(--smw-bg-input); }
 .project-preview > span { color: var(--smw-text-secondary); font-size: 18px; font-weight: 760; }
-.project-preview small { position: absolute; right: 5px; bottom: 5px; padding: 2px 5px; border-radius: 4px; color: #fff; background: rgba(0, 0, 0, .68); font-size: 9px; }
+.project-preview small { position: absolute; right: 5px; bottom: 5px; padding: 2px 5px; border-radius: 4px; color: #fff; background: rgba(0, 0, 0, .68); font: var(--smw-font-caption); }
 .project-copy { display: grid; min-width: 0; gap: 2px; }
-.project-copy strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.project-copy strong { overflow: hidden; font: var(--smw-font-nav); text-overflow: ellipsis; white-space: nowrap; }
 .picker-status { margin: 0; padding: 34px 16px; color: var(--smw-text-secondary); text-align: center; }
 .picker-status.error { color: var(--smw-danger, #d14343); }
 

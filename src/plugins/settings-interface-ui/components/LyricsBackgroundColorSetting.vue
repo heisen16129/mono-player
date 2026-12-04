@@ -47,10 +47,11 @@ function applyCoverColor(color: string) {
 
 <style scoped>
 .background-color-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 56px; padding: 7px 8px; }
-.color-copy { display: grid; min-width: 0; gap: 2px; font-size: 12px; }
-.color-copy small { font-size: 11px; line-height: 1.6; color: var(--smw-text-secondary); }
+.color-copy { display: grid; min-width: 0; gap: 2px; font: var(--smw-font-body); }
+.color-copy strong { font: var(--smw-font-nav); }
+.color-copy small { font: var(--smw-font-caption);  color: var(--smw-text-secondary); }
 .color-actions { display: flex; flex-wrap: wrap; gap: 5px; }
-.color-actions button { min-height: 28px; padding: 0 var(--background-action-padding, 10px); border: 1px solid var(--smw-border); border-radius: 7px; color: var(--smw-text-primary); background: var(--smw-bg-input); font: inherit; font-size: 11px; cursor: pointer; }
+.color-actions button { min-height: 28px; padding: 0 var(--background-action-padding, 10px); border: 1px solid var(--smw-border); border-radius: 7px; color: var(--smw-text-primary); background: var(--smw-bg-input); font: var(--smw-font-control);  cursor: pointer; }
 .color-actions button[aria-pressed=true] { border-color: var(--smw-border-strong); background: var(--smw-bg-selected); }
 .color-actions button:disabled { opacity: .45; cursor: default; }
 </style>

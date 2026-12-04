@@ -59,15 +59,14 @@ defineEmits<{
   border: 0;
   color: var(--smw-text-secondary);
   background: transparent;
-  font: inherit;
-  font-size: 14px;
+  font: var(--smw-font-control);
   white-space: nowrap;
   cursor: pointer;
 }
 
 .lyrics-provider-tabs button.active {
   color: var(--smw-text-primary);
-  font-weight: 620;
+  font-weight: var(--smw-font-weight-semibold);
 }
 
 .lyrics-provider-tabs button.active::after {

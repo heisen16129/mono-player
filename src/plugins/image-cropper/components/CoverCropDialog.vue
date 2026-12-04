@@ -75,5 +75,5 @@ async function confirm() {
 </template>
 
 <style scoped>
-.cover-crop-error { font-size: 12px; text-align: center; }
+.cover-crop-error { font: var(--smw-font-caption); text-align: center; }
 </style>

@@ -19,13 +19,11 @@ defineProps<{
   gap: 5px;
   margin: 0;
   color: var(--smw-text-primary);
-  font-size: 16px;
-  font-weight: 560;
+  font: var(--smw-font-panel-title);
 }
 
 .add-playlist-title span {
   color: var(--smw-text-secondary);
-  font-size: 12px;
-  font-weight: 420;
+  font: var(--smw-font-caption);
 }
 </style>

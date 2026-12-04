@@ -32,10 +32,10 @@ onMounted(async () => {
 
 <template>
  <Teleport to="body">
-  <BaseDialog class="use-app-theme" title="选择自定义字体" label="选择自定义字体" close-label="关闭字体选择"
+  <BaseDialog class="use-app-theme settings-typography" title="选择自定义字体" label="选择自定义字体" close-label="关闭字体选择"
    width="min(562px, calc(100vw - 32px))" max-height="min(640px, calc(100vh - 40px))"
    grid-template-rows="auto minmax(0, 1fr)" overflow="hidden" :z-index="185" close-on-overlay
-   overlay-background="rgba(0,0,0,.34)" overlay-backdrop-filter="blur(5px)" @close="emit('close')">
+   @close="emit('close')">
    <div class="font-picker" @keydown.esc.stop="emit('close')">
     <p class="hint">从系统已安装的字体中选择。</p>
     <label class="search"><Search :size="15" aria-hidden="true" /><input ref="searchInput" v-model="query" type="search" placeholder="搜索字体" aria-label="搜索字体"></label>
@@ -59,15 +59,16 @@ onMounted(async () => {
 
 <style scoped>
 .font-picker { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 14px 20px 20px; overflow: auto; }
-.hint, small { margin: 0; font-size: 12px; color: var(--smw-text-secondary); }
+.hint, small { margin: 0; font: var(--smw-font-caption); color: var(--smw-text-secondary); }
 .search { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--smw-border); border-radius: 8px; background: var(--smw-bg-input); color: var(--smw-text-secondary); }
 .search:focus-within { border-color: var(--smw-button-primary); }
 .search input { flex: 1; min-width: 0; padding: 8px 0; border: 0; outline: 0; background: transparent; color: var(--smw-text-primary); font: inherit; }
-.current { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--smw-bg-panel); font-size: 13px; }
+.current { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--smw-bg-panel); font: var(--smw-font-body); }
+.current strong { font: var(--smw-font-nav); }
 .font-results { min-height: 0; max-height: 360px; overflow: auto; }
-button { border: 1px solid var(--smw-border); border-radius: 8px; padding: 8px 12px; background: var(--smw-bg-input); color: var(--smw-text-primary); font: inherit; cursor: pointer; }
+button { border: 1px solid var(--smw-border); border-radius: 8px; padding: 8px 12px; background: var(--smw-bg-input); color: var(--smw-text-primary); font: var(--smw-font-body); cursor: pointer; }
 .font-results button { display: grid; gap: 4px; width: 100%; border-color: transparent; background: transparent; text-align: left; }
 .font-results button:hover, .font-results button[aria-pressed=true] { background: var(--smw-bg-selected); }
 button:focus-visible { outline: 2px solid var(--smw-button-primary); outline-offset: -2px; }
-form button { margin-top: 8px; }
+form button { margin-top: 8px; font: var(--smw-font-dialog-action); }
 </style>

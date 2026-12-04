@@ -61,7 +61,7 @@ const defaults = ['lrc', 'yrc', 'qrc', 'krc', 'trans', 'txt'];
 const dragging = ref('');
 const draft = ref<string[] | null>(null);
 const formats = ref<HTMLElement>();
-const floating = ref({ x: 0, y: 0, width: 0, height: 0, offsetX: 0, offsetY: 0, index: 0 });
+const floating = ref({ x: 0, y: 0, width: 0, height: 0, offsetX: 0, offsetY: 0, index: 0, font: '' });
 const providerNames = computed(() => new Map(providers.value.map(provider => [provider.pluginId ?? provider.id, provider.name])));
 const providerOrder = computed(() => [...new Set([...saved.value.filter(id => providerNames.value.has(id)), ...providerNames.value.keys()])]);
 const order = computed(() => draft.value ?? (props.capability ? providerOrder.value : saved.value.length ? saved.value : defaults));
@@ -87,7 +87,7 @@ function start(event: PointerEvent, format: string) {
   dragging.value = format;
   draft.value = [...order.value];
   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  floating.value = { x: rect.left, y: rect.top, width: rect.width, height: rect.height, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, index: order.value.indexOf(format) + 1 };
+  floating.value = { x: rect.left, y: rect.top, width: rect.width, height: rect.height, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, index: order.value.indexOf(format) + 1, font: getComputedStyle(event.currentTarget as HTMLElement).font };
   formats.value?.setPointerCapture(event.pointerId);
 }
 function move(event: PointerEvent) {
@@ -126,13 +126,13 @@ function finish(commit: boolean) {
     </div>
   </details>
   <Teleport to="body">
-    <div v-if="dragging" class="floating-format" :style="{ left: `${floating.x}px`, top: `${floating.y}px`, width: `${floating.width}px`, height: `${floating.height}px` }"><span>{{ floating.index }}</span> {{ itemLabel(dragging) }} <span aria-hidden="true">⠿</span></div>
+    <div v-if="dragging" class="floating-format" :style="{ left: `${floating.x}px`, top: `${floating.y}px`, width: `${floating.width}px`, height: `${floating.height}px`, font: floating.font }"><span>{{ floating.index }}</span> {{ itemLabel(dragging) }} <span aria-hidden="true">⠿</span></div>
   </Teleport>
 </template>
 
 <style scoped>
 .priority-setting { min-width: 0; padding: 12px; border: 1px solid var(--smw-border); border-radius: 12px; background: var(--smw-bg-panel); }
-summary { position: relative; padding-right: 20px; list-style: none; color: var(--smw-text-primary); font-size: 13px; cursor: pointer; font-weight: 650; }
+summary { position: relative; padding-right: 20px; list-style: none; color: var(--smw-text-primary); font: var(--smw-font-section-title); cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: '▸'; position: absolute; right: 0; top: 0; }
 .priority-setting[open] > summary::after { content: '▾'; }
@@ -140,10 +140,10 @@ summary::after { content: '▸'; position: absolute; right: 0; top: 0; }
 .formats { display: flex; flex-wrap: wrap; gap: 6px; }
 .sorting .format-move { transition: transform 180ms cubic-bezier(.2,.8,.2,1); }
 @media (prefers-reduced-motion: reduce) { .format-move { transition: none; } }
-button { box-sizing: border-box; min-height: 34px; border: 1px solid var(--smw-border); border-radius: 8px; background: transparent; color: inherit; padding: 6px 8px; font: 13px/20px monospace; cursor: pointer; }
+button { box-sizing: border-box; min-height: 34px; border: 1px solid var(--smw-border); border-radius: 8px; background: transparent; color: inherit; padding: 6px 8px; font: var(--smw-font-control); cursor: pointer; }
 .formats button[data-lyric-format] { cursor: grab; touch-action: none; user-select: none; }
 .formats button.dragging { opacity: .6; cursor: grabbing; }
-.floating-format { position: fixed; z-index: 2147483647; pointer-events: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--smw-border); border-radius: 8px; background: var(--smw-bg, var(--bg-color, #f7faff)); color: var(--smw-text, inherit); box-shadow: 0 6px 18px #0003; font-family: monospace; font-size: 13px; transform: scale(1.04); }
+.floating-format { position: fixed; z-index: 2147483647; pointer-events: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--smw-border); border-radius: 8px; background: var(--smw-bg, var(--bg-color, #f7faff)); color: var(--smw-text, inherit); box-shadow: 0 6px 18px #0003; font: var(--smw-font-control); transform: scale(1.04); }
 .formats button[data-lyric-format]:active { cursor: grabbing; }
 .formats span { opacity: .55; }
 </style>

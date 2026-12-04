@@ -35,6 +35,6 @@ async function restore() {
 
 <style scoped>
 .external-interface { position: relative; height: 100vh; overflow: hidden; }
-.restore-interface { position: absolute; top: 8px; left: 8px; z-index: 100; padding: 7px 12px; border: 1px solid #8886; border-radius: 20px; background: #211e1be6; color: #fff; cursor: pointer; }
+.restore-interface { position: absolute; top: 8px; left: 8px; z-index: 100; padding: 7px 12px; border: 1px solid #8886; border-radius: 20px; background: #211e1be6; color: #fff; font: var(--smw-font-control); cursor: pointer; }
 .restore-error { position: absolute; top: 44px; left: 8px; z-index: 100; padding: 8px; background: #211e1be6; color: #fff; }
 </style>

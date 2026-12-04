@@ -24,6 +24,7 @@ withDefaults(
     trailingIcon?: string;
     variant?: 'filled' | 'outlined' | 'text' | 'icon' | 'tonal';
     disabled?: boolean;
+    loading?: boolean;
     title?: string;
     block?: boolean;
     type?: 'button' | 'submit';
@@ -37,16 +38,34 @@ defineEmits<{ click: [MouseEvent] }>();
   <button
     class="sl-button"
     :class="[`sl-button-${variant}`, { 'sl-button-block': block }]"
-    :disabled="disabled"
+    :disabled="disabled || loading"
+    :aria-busy="loading || undefined"
     :title="title"
     :aria-label="variant === 'icon' ? label || title : undefined"
     :type="type"
     @click="$emit('click', $event)"
   >
     <span class="sl-button-content">
-      <SlIcon v-if="icon" :name="icon" :size="iconSize ?? (variant === 'icon' ? 22 : 18)" :player-icon="playerIcon" />
+      <span v-if="loading" class="sl-button-spinner" aria-hidden="true" :style="{ fontSize: `${iconSize ?? (variant === 'icon' ? 22 : 18)}px` }" />
+      <SlIcon v-else-if="icon" :name="icon" :size="iconSize ?? (variant === 'icon' ? 22 : 18)" :player-icon="playerIcon" />
       <span v-if="label && variant !== 'icon'" class="sl-button-label">{{ label }}</span>
       <SlIcon v-if="trailingIcon" :name="trailingIcon" :size="18" />
     </span>
   </button>
 </template>
+
+<style scoped>
+.sl-button[aria-busy='true'] { opacity: 1; }
+.sl-button-spinner {
+  display: block;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: sl-button-spin .8s linear infinite;
+}
+@keyframes sl-button-spin { to { transform: rotate(360deg); } }
+</style>

@@ -38,8 +38,7 @@ button {
   border-radius: 7px;
   color: var(--smw-text-secondary);
   background: transparent;
-  font: inherit;
-  line-height: 1;
+  font: var(--smw-font-control);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -54,6 +53,6 @@ button:focus-visible {
 button.is-active {
   color: var(--smw-button-primary);
   background: color-mix(in srgb, var(--smw-button-primary) 12%, transparent);
-  font-weight: 700;
+  font-weight: var(--smw-font-weight-semibold);
 }
 </style>

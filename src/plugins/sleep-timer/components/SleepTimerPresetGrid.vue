@@ -47,8 +47,7 @@ const emit = defineEmits<{
 }
 
 .sleep-timer-presets strong {
-  font-size: 15px;
-  font-weight: 650;
+  font: var(--smw-font-panel-title);
 }
 
 .sleep-timer-presets button.is-active {
@@ -59,7 +58,7 @@ const emit = defineEmits<{
 
 .sleep-timer-presets span {
   color: currentColor;
-  font-size: 12px;
+  font: var(--smw-font-caption);
   opacity: 0.76;
 }
 </style>

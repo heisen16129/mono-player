@@ -40,7 +40,7 @@ defineEmits<{
   border: 1px solid transparent;
   border-radius: 8px;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-control);
 }
 
 :deep(.settings-tabs button:hover) {

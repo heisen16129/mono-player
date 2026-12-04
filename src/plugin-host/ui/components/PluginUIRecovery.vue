@@ -53,8 +53,9 @@ async function restore() {
   gap: 16px;
   background: var(--smw-startup-bg, var(--smw-bg-canvas, #f7faff));
   color: var(--smw-text-primary, #1d1d1f);
+  font: var(--smw-font-body, 400 14px/20px system-ui, sans-serif);
 }
-.plugin-ui-recovery h1 { font-size: 20px; }
+.plugin-ui-recovery h1 { font: var(--smw-font-page-title, 600 28px/36px system-ui, sans-serif); }
 .recovery-window-drag {
   position: absolute;
   top: 0;
@@ -62,7 +63,7 @@ async function restore() {
   right: 112px;
   height: 40px;
 }
-.plugin-ui-recovery p { font-size: 14px; color: var(--smw-text-secondary, #86868b); }
+.plugin-ui-recovery p { font: var(--smw-font-body, 400 14px/20px system-ui, sans-serif); color: var(--smw-text-secondary, #86868b); }
 .plugin-ui-recovery button {
   padding: 8px 16px;
   cursor: pointer;
@@ -70,6 +71,7 @@ async function restore() {
   background: var(--smw-bg-input, #fff);
   border: 1px solid var(--smw-border, #e2edf8);
   border-radius: 6px;
+  font: var(--smw-font-control, 600 13px/18px system-ui, sans-serif);
 }
 .plugin-ui-recovery button:hover:not(:disabled) {
   background: var(--smw-bg-hover, #f1f7ff);

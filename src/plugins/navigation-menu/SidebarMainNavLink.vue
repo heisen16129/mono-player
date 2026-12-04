@@ -37,9 +37,7 @@ a {
   border-radius: 8px;
   color: var(--smw-text-body);
   background: transparent;
-  font-size: 14px;
-  font-weight: 520;
-  font-family: inherit;
+  font: var(--smw-font-nav);
   text-decoration: none;
   text-align: left;
   cursor: pointer;

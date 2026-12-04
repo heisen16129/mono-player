@@ -43,7 +43,6 @@ defineEmits<{
 
 .volume-popover span {
   color: var(--smw-volume-text);
-  font-size: 11px;
-  line-height: 1;
+  font: var(--smw-font-caption);
 }
 </style>

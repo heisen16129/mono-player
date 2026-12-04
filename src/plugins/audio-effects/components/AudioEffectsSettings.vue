@@ -24,10 +24,10 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.equalizer-option small { display:block; margin-top:3px; font-size:11px; font-weight:400; color:var(--smw-text-secondary); }
+.equalizer-option small { display:block; margin-top:3px; font:var(--smw-font-caption); color:var(--smw-text-secondary); }
 .effects-options { margin-top:0; }
-.equalizer-option { display:flex; align-items:center; justify-content:space-between; gap:16px; width:100%; padding:12px; border:1px solid var(--smw-border); border-radius:9px; background:var(--smw-bg-input); color:var(--smw-text-primary); text-align:left; font:inherit; cursor:pointer; }
-.equalizer-option strong { font-size:12px; font-weight:600; }
+.equalizer-option { display:flex; align-items:center; justify-content:space-between; gap:16px; width:100%; padding:12px; border:1px solid var(--smw-border); border-radius:9px; background:var(--smw-bg-input); color:var(--smw-text-primary); text-align:left; font:var(--smw-font-body); cursor:pointer; }
+.equalizer-option strong { font:var(--smw-font-nav); }
 .equalizer-option:hover { background:var(--smw-bg-selected); }
 .equalizer-option:focus-visible { outline:2px solid var(--smw-button-primary); outline-offset:3px; }
 </style>

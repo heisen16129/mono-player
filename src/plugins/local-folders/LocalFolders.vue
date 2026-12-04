@@ -23,6 +23,6 @@ const localFolders = computed(() => player.libraryStatistics.folders.map((folder
 </template>
 <style scoped>
 .folders { display: grid; gap: 8px; overflow: auto; }
-.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--smw-text-secondary); font-size: 13px; }
-:deep(.empty-folder-note) { margin: 4px 8px 0; color: var(--smw-text-secondary); font-size: 12px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--smw-text-secondary); font: var(--smw-font-caption); }
+:deep(.empty-folder-note) { margin: 4px 8px 0; color: var(--smw-text-secondary); font: var(--smw-font-caption); }
 </style>

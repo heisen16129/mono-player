@@ -14,7 +14,7 @@ defineProps<{
 time {
   padding-right: 4px;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
   font-variant-numeric: tabular-nums;
 }
 </style>

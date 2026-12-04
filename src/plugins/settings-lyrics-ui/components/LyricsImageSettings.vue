@@ -85,13 +85,13 @@ onMounted(() => void run());
 
 <style scoped>
 @import './lyricsAssetActions.css';
-.asset-row { padding: 16px; font-size: 12px; }
+.asset-row { padding: 16px; font: var(--smw-font-body); }
 .asset-row + .asset-row { border-top: 1px solid var(--smw-border); }
 .actions,.pictures { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
 .actions { justify-content:flex-end; }
 .asset-row:not(:has(> span)) .actions { margin-top:0; }
 .source-options { display:flex; gap:4px; margin-top:10px; padding:3px; border-radius:8px; background:var(--smw-bg-input); }
-.source-options button { flex:1 1 0; min-width:0; padding:6px 0; white-space:nowrap; border:1px solid transparent; border-radius:6px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.source-options button { flex:1 1 0; min-width:0; padding:6px 0; white-space:nowrap; border:1px solid transparent; border-radius:6px; background:transparent; color:inherit; font: var(--smw-font-control); cursor:pointer; }
 .source-options button[aria-pressed=true] { border-color:var(--smw-border); background:var(--smw-bg-selected); }
 .pictures span { display:grid; place-items:center; width:52px; aspect-ratio:1; overflow:hidden; border-radius:8px; background:var(--smw-bg-selected); color:var(--smw-text-secondary); }
 .pictures.slots { display:grid; grid-template-columns:repeat(var(--preview-columns),minmax(0,1fr)); }

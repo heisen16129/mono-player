@@ -1,5 +1,6 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
 import type { Track } from '../../../types/music';
+import { useFixedDurationScroll } from '../../../composables/useFixedDurationScroll';
 
 const BUFFER_ROWS = 8;
 
@@ -7,6 +8,7 @@ export function useTrackTableVirtualScroll(options: {
   tracks: MaybeRefOrGetter<Track[]>;
   rowHeight: MaybeRefOrGetter<number>;
 }) {
+  const { scrollTo, cancel } = useFixedDurationScroll();
   const rowsElement = ref<HTMLElement>();
   const viewport = ref({ offset: 0, height: 0 });
   let scroller: HTMLElement | undefined, scrollTarget: HTMLElement | Window | undefined;
@@ -36,18 +38,18 @@ export function useTrackTableVirtualScroll(options: {
     if (frame !== undefined) return;
     frame = requestAnimationFrame(() => { frame = undefined; measure(); });
   }
-  function scrollToIndex(index: number, behavior: ScrollBehavior, center = false) {
+  function scrollToIndex(index: number, center = false) {
     if (!rowsElement.value || !scroller || !scrollTarget) return;
     const size = toValue(options.rowHeight);
     const bodyTop = rowsElement.value.getBoundingClientRect().top - viewportTop() + scroller.scrollTop;
     const top = Math.max(0, bodyTop + index * size - (center ? (viewportHeight() - size) / 2 : 0));
-    scrollTarget.scrollTo({ top, behavior });
+    scrollTo(scroller, top);
     measure();
   }
   async function scrollToTrack(trackId: number) {
     await nextTick();
     const index = toValue(options.tracks).findIndex(track => track.id === trackId);
-    if (index >= 0) scrollToIndex(index, 'smooth', true);
+    if (index >= 0) scrollToIndex(index, true);
   }
 
   onMounted(() => {
@@ -64,7 +66,10 @@ export function useTrackTableVirtualScroll(options: {
   });
   watch(() => toValue(options.tracks), (tracks, previous) => {
     // Keep the position for metadata updates and appended search results.
-    if (tracks.length < previous.length || tracks[0]?.id !== previous[0]?.id) scrollTarget?.scrollTo({ top: 0, behavior: 'auto' });
+    if (tracks.length < previous.length || tracks[0]?.id !== previous[0]?.id) {
+      cancel();
+      scrollTarget?.scrollTo({ top: 0, behavior: 'instant' });
+    }
     measure();
   }, { flush: 'post' });
   watch(() => toValue(options.rowHeight), scheduleMeasure, { flush: 'post' });

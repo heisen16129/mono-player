@@ -112,8 +112,7 @@ function shortcutText() {
 
 .settings-section h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 720;
+  font: var(--smw-font-section-title);
 }
 
 .setting-group {
@@ -124,7 +123,7 @@ function shortcutText() {
 .setting-group p {
   margin: 0;
   color: var(--smw-text-body);
-  font-size: 13px;
+  font: var(--smw-font-section-title);
 }
 
 .option-row {
@@ -133,8 +132,7 @@ function shortcutText() {
   align-items: center;
   min-height: 20px;
   color: var(--smw-text-body);
-  font-size: 14px;
-  line-height: 1.2;
+  font: var(--smw-font-control);
 }
 
 .option-row input[type="checkbox"] {
@@ -160,13 +158,12 @@ function shortcutText() {
 .shortcut-action {
   min-width: 0;
   color: var(--smw-text-body);
-  font-size: 13px;
-  line-height: 1.35;
+  font: var(--smw-font-body);
 }
 
 .shortcut-note {
   color: var(--smw-text-muted);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 
 .shortcut-note.is-warning {

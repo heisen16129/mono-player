@@ -56,16 +56,30 @@ fn authorized(package: &super::repository::Package) -> bool {
 pub(crate) fn ensure_registered(
     state: &HostState,
     db: &super::storage::domain::Domains,
-    life: &mut Lifecycle,
-    registry: &mut Registry,
 ) -> Result<()> {
     let control = Control::new(Deadline::after(std::time::Duration::from_secs(5)));
-    for package in package_catalog::list(db, &control)? {
-        if supports(&package.manifest) && authorized(&package) {
-            let id = package.manifest.id.clone();
-            if let Err(error) = register(state, db, life, registry, package) {
-                eprintln!("[host-js] {id}: {}", error.message);
-            }
+    let packages = package_catalog::list(db, &control)?;
+    let instances = state.lifecycle.lock().map_err(|_| unavailable())?.snapshot();
+    let missing = packages.into_iter().filter(|package| {
+        supports(&package.manifest) && authorized(package) && !instances.iter().any(|instance| {
+            instance.host_owned && instance.plugin_id == package.manifest.id
+        })
+    }).collect::<Vec<_>>();
+    if missing.is_empty() {
+        return Ok(());
+    }
+
+    let _catalog = state.catalog.lock().map_err(|_| unavailable())?;
+    let mut life = state.lifecycle.lock().map_err(|_| unavailable())?;
+    let mut registry = state.remote_services.lock().map_err(|_| unavailable())?;
+    for candidate in missing {
+        let id = &candidate.manifest.id;
+        let Some(package) = package_catalog::get(db, id, &control)? else { continue };
+        if package.revision != candidate.revision || !supports(&package.manifest) || !authorized(&package) {
+            continue;
+        }
+        if let Err(error) = register(state, db, &mut life, &mut registry, package) {
+            eprintln!("[host-js] {id}: {}", error.message);
         }
     }
     Ok(())

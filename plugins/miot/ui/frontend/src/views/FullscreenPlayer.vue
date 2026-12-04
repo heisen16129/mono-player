@@ -14,7 +14,7 @@ import SlIcon from '../ui/SlIcon.vue';
 import { closePage, navigation } from '../runtime';
 import { get, messageOf, post, query } from '../api';
 import type { SleepTimerStatus } from '../types';
-import { confirmAction, displayPlayerPosition, notify, playerCommand, seekPlayer, setPlayMode, setPlaybackSpeed, setVolume, state } from '../store';
+import { confirmAction, displayPlayerPosition, notify, playerBuffering, playerCommand, seekPlayer, setPlayMode, setPlaybackSpeed, setVolume, state } from '../store';
 
 interface MonoTrackDetails { lyrics?: { lyrics: { format: LyricsFormat; content: string }[] } }
 const coverSong = computed(() => state.player.current_song);
@@ -350,7 +350,8 @@ watch(activeLyric, centerActiveLyric);
               player-icon
               :icon-size="32"
               :icon="state.player.is_playing ? 'pause' : 'play_arrow'"
-              :title="state.player.is_playing ? '暂停' : '播放'"
+              :loading="playerBuffering"
+              :title="playerBuffering ? '正在缓冲' : state.player.is_playing ? '暂停' : '播放'"
               :disabled="state.playerBusy"
               @click="playerCommand('/player/toggle')"
             />
@@ -371,7 +372,8 @@ watch(activeLyric, centerActiveLyric);
               player-icon
               :icon-size="46"
               :icon="state.player.is_playing ? 'pause' : 'play_arrow'"
-              :title="state.player.is_playing ? '暂停' : '播放'"
+              :loading="playerBuffering"
+              :title="playerBuffering ? '正在缓冲' : state.player.is_playing ? '暂停' : '播放'"
               :disabled="state.playerBusy"
               @click="playerCommand('/player/toggle')"
             />

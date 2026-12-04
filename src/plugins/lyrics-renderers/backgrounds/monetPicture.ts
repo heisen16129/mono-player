@@ -37,10 +37,13 @@ async function paint(source: string, tuning: MonetBackgroundTuning, colors: Them
   }
 }
 
-export function getMonetPicture(key: string, source: string, tuning: MonetBackgroundTuning, theme: Theme) {
+export function getMonetPicture(key: string, source: string, tuning: MonetBackgroundTuning, theme: Theme, samplingSource?: (url: string) => Promise<string>) {
   const cached = pictures.get(key);
   if (cached) pictures.delete(key);
-  const picture = cached ?? paint(source, { ...tuning }, { ...theme }).catch(error => {
+  const paintTuning = { ...tuning };
+  const colors = { ...theme };
+  const picture = cached ?? (samplingSource ? samplingSource(source) : Promise.resolve(source))
+    .then(url => paint(url, paintTuning, colors)).catch(error => {
     if (pictures.get(key) === picture) pictures.delete(key);
     throw error;
   });

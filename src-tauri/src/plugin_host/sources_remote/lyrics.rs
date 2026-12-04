@@ -4,8 +4,8 @@ fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Downlo
 pub(crate) fn resolve_download(state:&HostState,consumer:&Binding,provider:&str,track:&str,raw:Option<&serde_json::Value>,deadline:Deadline,parent:&Ticket,check:&dyn Fn()->Result<()>)->Result<Option<TrackLyrics>>{
  check()?;
  let access=(||{
-  let storage=state.catalog.lock().map_err(|_|unavailable())?;let life=state.lifecycle.lock().map_err(|_|unavailable())?;
-  state.remote_services.lock().map_err(|_|unavailable())?.capture_download_lyrics(storage.as_ref().ok_or_else(unavailable)?,&life,consumer,provider)
+  let db=state.domains.as_ref().ok_or_else(unavailable)?;let life=state.lifecycle.lock().map_err(|_|unavailable())?;
+  state.remote_services.lock().map_err(|_|unavailable())?.capture_download_lyrics(db,&life,consumer,provider)
  })();
  let access=match access{Err(error) if error.code==ErrorCode::Unsupported=>return Ok(None),value=>value?};
  let request=uuid::Uuid::new_v4().to_string();

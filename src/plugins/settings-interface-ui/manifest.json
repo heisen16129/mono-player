@@ -20,6 +20,10 @@
       "required": true,
       "requires": [
         {
+          "serviceId": "mono.base-dialog",
+          "version": "^1.0.0"
+        },
+        {
           "serviceId": "mono.remote-client",
           "version": "^1.0.0"
         },

@@ -29,7 +29,7 @@ function selectSettingsTab(tab: string | null) {
 </script>
 
 <template>
-  <section class="settings-view settings-folds">
+  <section class="settings-view settings-folds settings-typography">
     <SettingsHeader :title="t(locale, 'preferences')" :locale="locale" @close="$emit('close')" />
     <div class="settings-body">
       <SettingsTabs class="settings-tab-bar" :label="t(locale, 'settings')" :items="settingsTabItems" :model-value="activeTab" @select="selectSettingsTab" />
@@ -97,8 +97,7 @@ function selectSettingsTab(tab: string | null) {
 
 .settings-section h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 720;
+  font: var(--smw-font-section-title);
 }
 
 .settings-content :deep(.settings-section) {
@@ -110,9 +109,8 @@ function selectSettingsTab(tab: string | null) {
 .settings-content > :deep(.settings-section > h2) {
   display: none;
   margin: 0 0 2px;
-  font-size: 13px;
+  font: var(--smw-font-section-title);
   color: var(--smw-text-secondary);
-  font-weight: 600;
 }
 
 .settings-content :deep(.settings-section > .setting-group) {
@@ -124,7 +122,7 @@ function selectSettingsTab(tab: string | null) {
 }
 
 .settings-content :deep(.setting-group > p) {
-  font-weight: 650;
+  font: var(--smw-font-section-title);
 }
 
 .settings-content :deep(.option-list),
@@ -147,9 +145,8 @@ function selectSettingsTab(tab: string | null) {
   border: 1px solid var(--smw-border);
   border-radius: 8px;
   background: var(--smw-bg-input);
-  color: var(--smw-text-secondary);
-  font-size: 12px;
-  line-height: 1.4;
+  color: var(--smw-text-body);
+  font: var(--smw-font-control);
   text-align: center;
   cursor: pointer;
   transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
@@ -178,8 +175,12 @@ function selectSettingsTab(tab: string | null) {
   border-color: var(--smw-border-strong);
   background: var(--smw-bg-selected);
   color: var(--smw-text-primary);
-  font-weight: 650;
+  font-weight: var(--smw-font-weight-medium);
   box-shadow: none;
+}
+
+.settings-view .settings-content :deep(button[aria-pressed='true']) {
+  font-weight: var(--smw-font-weight-medium);
 }
 
 .settings-content :deep(.option-row:has(input:focus-visible)) {

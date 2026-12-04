@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useArtworkDominantColor } from '../../../composables/useArtworkDominantColor';
+import { useArtworkResources } from '../../../composables/useArtworkResource';
 import { buildMonetDriftTrack } from './folia/monetBackgroundDrift';
 import { getMonetPicture, monetPictureKey } from './monetPicture';
 import type { MonetBackgroundTuning,Theme } from './folia/types';
@@ -8,6 +9,7 @@ import type { LyricsBackgroundSettings } from '../types/background';
 const props=defineProps<{source:string;coverUrl?:string|null;video?:boolean;solidColor?:string;tuning:MonetBackgroundTuning;theme:Theme;paused:boolean;reduced:boolean;crop?:Pick<LyricsBackgroundSettings,'positionX'|'positionY'|'scale'>}>();
 const emit=defineEmits<{error:[message:string]}>();
 const picture=ref(''),drift=ref<HTMLElement>();
+const artworkResources = useArtworkResources();
 const coverWash = useArtworkDominantColor(() => props.coverUrl, () => props.tuning.backgroundWashColorMode === 'cover');
 const paintTuning = computed(() => props.tuning.backgroundWashColorMode === 'cover' ? {
  ...props.tuning,
@@ -71,7 +73,8 @@ watch([pictureSource, pictureKey], ([source, key], [previousSource], cleanup) =>
  async function loadPicture() {
   let url = '';
   try {
-   const result = await getMonetPicture(key, source, paintTuning.value, props.theme);
+   const result = await getMonetPicture(key, source, paintTuning.value, props.theme,
+    artworkResources ? url => artworkResources.samplingSource(url) : undefined);
    if (!current) return;
    url = URL.createObjectURL(result);
    const processed = new Image();
@@ -81,7 +84,10 @@ watch([pictureSource, pictureKey], ([source, key], [previousSource], cleanup) =>
    replacePicture(url);
    emit('error', '');
   } catch (error) {
-   if (current) emit('error', String(error));
+   if (current) {
+    replacePicture();
+    emit('error', String(error));
+   }
   } finally {
    if (url && picture.value !== url) URL.revokeObjectURL(url);
   }

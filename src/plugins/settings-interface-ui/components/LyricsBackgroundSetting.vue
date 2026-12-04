@@ -345,8 +345,7 @@ function resetSlider(key: 'windowOpacity' | 'opacity' | 'blur' | 'positionX' | '
 .panel-heading strong,
 .source-copy strong {
   overflow: hidden;
-  font-size: 13px;
-  line-height: 1.25;
+  font: var(--smw-font-section-title);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -355,8 +354,7 @@ function resetSlider(key: 'windowOpacity' | 'opacity' | 'blur' | 'positionX' | '
 .source-copy small {
   overflow: hidden;
   color: var(--smw-text-secondary);
-  font-size: 11px;
-  line-height: 1.3;
+  font: var(--smw-font-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -436,9 +434,7 @@ function resetSlider(key: 'windowOpacity' | 'opacity' | 'blur' | 'positionX' | '
   border-radius: 7px;
   color: var(--smw-text-body);
   background: var(--smw-bg-input);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 650;
+  font: var(--smw-font-control);
   cursor: pointer;
 }
 
@@ -488,11 +484,11 @@ function resetSlider(key: 'windowOpacity' | 'opacity' | 'blur' | 'positionX' | '
   border: 1px solid var(--smw-border);
   border-radius: 8px;
   background: var(--smw-bg-canvas);
-  font-size: 12px;
+  font: var(--smw-font-body);
 }
 
 .slider-row > span {
-  font-weight: 620;
+  font-weight: var(--smw-font-weight-medium);
 }
 
 .slider-row input {
@@ -505,7 +501,7 @@ function resetSlider(key: 'windowOpacity' | 'opacity' | 'blur' | 'positionX' | '
 
 .slider-row output {
   color: var(--smw-text-secondary);
-  font-size: 11px;
+  font: var(--smw-font-caption);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -532,7 +528,7 @@ function resetSlider(key: 'windowOpacity' | 'opacity' | 'blur' | 'positionX' | '
 
     .slider-row {
     grid-template-columns: minmax(88px, 1fr) 44px 28px;
-  }
+}
 
   .slider-row input {
     grid-column: 1 / -1;

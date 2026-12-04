@@ -95,7 +95,7 @@ function handleKeydown(event: KeyboardEvent) {
   min-width: 0;
   gap: 6px;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-body);
 }
 
 .metadata-field-label {
@@ -175,9 +175,7 @@ function handleKeydown(event: KeyboardEvent) {
   border-radius: 999px;
   color: color-mix(in srgb, var(--smw-button-primary) 84%, var(--smw-text-primary));
   background: color-mix(in srgb, var(--smw-button-primary) 10%, var(--smw-bg-selected));
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 20px;
+  font: var(--smw-font-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

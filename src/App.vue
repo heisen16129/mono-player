@@ -122,7 +122,7 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
   border: 1px solid var(--smw-border, #d8e2ed);
   border-radius: 8px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
-  font-size: 13px;
+  font: var(--smw-font-body, 400 14px/20px system-ui, sans-serif);
 }
 .mono-connection-shield {
   position: fixed;
@@ -136,6 +136,7 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
   background: transparent;
   border: 1px solid var(--smw-border, #d8e2ed);
   border-radius: 6px;
+  font: var(--smw-font-control, 600 13px/18px system-ui, sans-serif);
   cursor: pointer;
 }
 </style>

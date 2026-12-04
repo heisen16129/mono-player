@@ -138,7 +138,7 @@ onBeforeUnmount(() => {
         tabindex="-1"
         :aria-label="settingsText('pick.a.color.from.artwork')"
       >
-        <header class="cover-color-header">
+        <header class="cover-color-header settings-typography">
           <span>
             <strong>{{ settingsText('cover') }}</strong>
             <small>{{ settingsText('choose.any.color.directly.from.the.artwork') }}</small>
@@ -148,7 +148,7 @@ onBeforeUnmount(() => {
           </button>
         </header>
 
-        <div class="cover-color-content">
+        <div class="cover-color-content settings-typography">
           <div class="cover-canvas-wrap" :class="{ loading: isLoading, failed: loadError }">
             <canvas
               ref="canvas"
@@ -195,9 +195,9 @@ onBeforeUnmount(() => {
         </div>
 
         <footer class="cover-color-actions">
-          <button type="button" @click="emit('close')">{{ settingsText('cancel') }}</button>
-          <button type="button" @click="emit('confirm', '')">{{ settingsText('automatic') }}</button>
-          <button class="primary" type="button" :disabled="Boolean(loadError)" @click="emit('confirm', draftColor)">
+          <button class="secondary-button" type="button" @click="emit('close')">{{ settingsText('cancel') }}</button>
+          <button class="secondary-button" type="button" @click="emit('confirm', '')">{{ settingsText('automatic') }}</button>
+          <button class="confirm-button" type="button" :disabled="Boolean(loadError)" @click="emit('confirm', draftColor)">
             {{ settingsText('use.color') }}
           </button>
         </footer>
@@ -209,13 +209,12 @@ onBeforeUnmount(() => {
 <style scoped>
 .cover-color-mask {
   position: fixed;
-  inset: 0 0 var(--player-height) 0;
+  inset: 0;
   z-index: 181;
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(15, 23, 42, 0.32);
-  backdrop-filter: blur(5px);
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .cover-color-dialog {
@@ -246,13 +245,13 @@ onBeforeUnmount(() => {
 
 .cover-color-header strong {
   color: var(--smw-text-primary);
-  font-size: 16px;
+  font: var(--smw-font-panel-title);
 }
 
 .cover-color-header small,
 .recommended-colors > small {
   color: var(--smw-text-secondary);
-  font-size: 11px;
+  font: var(--smw-font-caption);
 }
 
 .cover-color-header button {
@@ -312,7 +311,7 @@ onBeforeUnmount(() => {
   padding: 20px;
   color: var(--smw-text-secondary);
   background: var(--smw-bg-input);
-  font-size: 12px;
+  font: var(--smw-font-caption);
   text-align: center;
 }
 
@@ -346,12 +345,12 @@ onBeforeUnmount(() => {
 
 .selected-color small {
   color: var(--smw-text-secondary);
-  font-size: 11px;
+  font: var(--smw-font-caption);
 }
 
 .selected-color strong {
   color: var(--smw-text-primary);
-  font-size: 14px;
+  font: var(--smw-font-nav);
   font-variant-numeric: tabular-nums;
 }
 
@@ -397,8 +396,7 @@ onBeforeUnmount(() => {
   gap: 7px;
   margin: 0;
   color: var(--smw-text-secondary);
-  font-size: 12px;
-  line-height: 1.5;
+  font: var(--smw-font-caption);
 }
 
 .cover-color-side p svg {
@@ -415,31 +413,9 @@ onBeforeUnmount(() => {
 }
 
 .cover-color-actions button {
-  min-height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--smw-border);
-  border-radius: 7px;
-  color: var(--smw-text-body);
-  background: var(--smw-bg-input);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.cover-color-actions button:hover:not(:disabled) {
-  background: var(--smw-bg-hover);
-}
-
-.cover-color-actions button.primary {
-  border-color: var(--smw-button-primary);
-  color: var(--smw-button-primary-text, #ffffff);
-  background: var(--smw-button-primary);
-}
-
-.cover-color-actions button:disabled {
-  cursor: default;
-  opacity: 0.45;
+  --button-min-height: 34px;
+  --button-padding-x: 14px;
+  --button-radius: 7px;
 }
 
 .cover-color-header button:focus-visible,

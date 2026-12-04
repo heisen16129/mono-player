@@ -13,6 +13,6 @@ defineProps<{
 <style scoped>
 :deep(.download-empty) {
   min-height: 220px;
-  font-size: 13px;
+  font: var(--smw-font-body);
 }
 </style>

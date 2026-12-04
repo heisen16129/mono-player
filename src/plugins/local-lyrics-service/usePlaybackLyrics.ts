@@ -96,6 +96,18 @@ export function useLocalLyricsLoader({
     { immediate: true, flush: 'sync' },
   );
 
+  watch(
+    () => activeTrack.value,
+    (track, previous) => {
+      if (!track || !previous?.associatedLyrics?.lyrics.length || track.associatedLyrics?.lyrics.length
+        || track.id !== previous.id || localLyricsRequestKey(track) !== localLyricsRequestKey(previous)
+        || onlineActiveTrack.value || isRemoteTrack(track)) return;
+      localLyricsRequests.delete(localLyricsRequestKey(track));
+      void loadLocalTrackLyricsInBackground(track);
+    },
+    { flush: 'post' },
+  );
+
   return {
     playbackLyricMetadata,
   };

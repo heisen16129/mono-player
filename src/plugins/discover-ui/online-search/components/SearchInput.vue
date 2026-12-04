@@ -6,7 +6,6 @@ import SearchHistoryPopover from './SearchHistoryPopover.vue';
 
 const props = withDefaults(defineProps<{
   disabled?: boolean;
-  enterHint?: string;
   iconSize?: number;
   modelValue: string;
   placeholder: string;
@@ -15,7 +14,6 @@ const props = withDefaults(defineProps<{
   showEnterHint?: boolean;
 }>(), {
   disabled: false,
-  enterHint: '',
   iconSize: 16,
   rootClass: 'search-field top-search',
   searchHistory: () => [],
@@ -103,7 +101,7 @@ defineExpose({
         @focus="handleFocus"
         @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       />
-      <SearchEnterHint v-if="showEnterHint" :hint="enterHint" />
+      <SearchEnterHint v-if="showEnterHint" />
       <slot name="after" />
     </form>
 
@@ -151,7 +149,7 @@ defineExpose({
   outline: 0;
   color: var(--smw-text-primary);
   background: transparent;
-  font-size: 14px;
+  font: var(--smw-font-body);
 }
 
 .search-field input::placeholder {
@@ -223,8 +221,7 @@ defineExpose({
   box-shadow: none;
   color: var(--smw-text-primary);
   background: transparent;
-  font: inherit;
-  font-size: 14px;
+  font: var(--smw-font-body);
 }
 
 .plugin-search-input input:focus,

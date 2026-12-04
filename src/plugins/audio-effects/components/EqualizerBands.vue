@@ -33,10 +33,10 @@ const curve = computed(() => {
 </template>
 
 <style scoped>
-.band-box { display:flex; position:relative; padding:16px 44px 14px 20px; background:var(--smw-bg-panel); border:1px solid var(--smw-border-soft); border-radius:14px; color:var(--smw-text-secondary); font:10px monospace; }
+.band-box { display:flex; position:relative; padding:16px 44px 14px 20px; background:var(--smw-bg-panel); border:1px solid var(--smw-border-soft); border-radius:14px; color:var(--smw-text-secondary); font:var(--smw-font-caption); font-variant-numeric:tabular-nums; }
 .scale { width:46px; flex-shrink:0; display:flex; flex-direction:column; justify-content:space-between; padding:22px 0 22px; }
 .chart { flex:1; min-width:0; }
-.values,.frequencies { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); text-align:center; line-height:12px; }
+.values,.frequencies { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); text-align:center; }
 .values { margin-bottom:8px; }
 .frequencies { margin-top:8px; }
 .stage { height:236px; display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); position:relative; }
@@ -53,6 +53,6 @@ const curve = computed(() => {
 .fader input::-webkit-slider-runnable-track { width:4px; background:transparent; }
 .fader input::-webkit-slider-thumb { appearance:none; width:16px; height:16px; border:0; border-radius:50%; background:var(--smw-text-primary); margin-left:-6px; }
 .fader input:focus-visible { outline:2px solid var(--accent,var(--smw-button-primary)); outline-offset:3px; }
-.unit { position:absolute; right:22px; bottom:14px; line-height:12px; }
+.unit { position:absolute; right:22px; bottom:14px; }
 @media(max-width:620px) { .band-box{padding-right:20px;padding-left:10px}.scale{width:38px}.stage{height:180px}.unit{right:5px} }
 </style>

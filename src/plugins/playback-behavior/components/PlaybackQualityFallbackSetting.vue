@@ -40,7 +40,7 @@ const emit = defineEmits<{
 .setting-group p {
   margin: 0;
   color: var(--smw-text-body);
-  font-size: 13px;
+  font: var(--smw-font-section-title);
 }
 
 .inline-options {
@@ -55,8 +55,7 @@ const emit = defineEmits<{
   align-items: center;
   min-height: 20px;
   color: var(--smw-text-body);
-  font-size: 14px;
-  line-height: 1.2;
+  font: var(--smw-font-control);
 }
 
 .option-row input[type="radio"] {

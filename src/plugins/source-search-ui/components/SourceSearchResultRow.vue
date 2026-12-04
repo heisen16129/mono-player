@@ -57,6 +57,6 @@ const emit = defineEmits<{
 
 .lyrics-search-resolving {
   color: var(--smw-text-secondary);
-  font-size: 13px;
+  font: var(--smw-font-caption);
 }
 </style>

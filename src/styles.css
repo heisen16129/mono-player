@@ -10,7 +10,9 @@ body {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 
@@ -214,8 +216,9 @@ button:disabled {
   border: 1px solid transparent;
   border-radius: var(--button-radius, 8px);
   font: inherit;
-  font-size: var(--button-font-size, 13px);
-  font-weight: var(--button-font-weight, 600);
+  font-size: var(--button-font-size, var(--smw-text-control-size));
+  font-weight: var(--button-font-weight, var(--smw-font-weight-semibold));
+  line-height: var(--smw-text-control-line-height);
   white-space: nowrap;
   cursor: pointer;
   transition: border-color 140ms ease, background 140ms ease, color 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
@@ -268,7 +271,7 @@ button:disabled {
 .secondary-button.compact {
   --button-min-height: 30px;
   --button-padding-x: 10px;
-  --button-font-size: 12px;
+  --button-font-size: var(--smw-text-control-size);
 }
 
 .confirm-button {

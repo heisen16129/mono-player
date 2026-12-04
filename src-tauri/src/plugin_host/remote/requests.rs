@@ -18,8 +18,7 @@ pub(crate) enum Prepared{Immediate(Value),Call{access:Access,params:Value,delega
 fn invalid()->HostError{HostError::invalid("Invalid remote service request")}
 fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Remote service registry is unavailable")}
 pub(crate) fn operation_status(state:&HostState,lifecycle:&Lifecycle,binding:&Binding,request:&Request)->Result<Value>{
- let storage=state.catalog.try_lock().map_err(|_|HostError::new(ErrorCode::Conflict,"Operation storage is busy"))?;
- let db=storage.as_ref().ok_or_else(unavailable)?;
+ let db = state.domains.as_ref().ok_or_else(unavailable)?;
  let module=consumer_module(state,db,lifecycle,binding)?;
  let params:Status=serde_json::from_value(request.params.clone()).map_err(|_|invalid())?;state.remote_calls.status(binding,&module,&params.handle,&params.operation_id)
 }

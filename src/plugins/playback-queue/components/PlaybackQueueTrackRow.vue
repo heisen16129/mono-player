@@ -85,7 +85,7 @@ const emit = defineEmits<{
   display: grid;
   place-items: center;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 
 .queue-cover {

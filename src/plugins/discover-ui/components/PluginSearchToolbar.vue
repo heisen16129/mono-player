@@ -43,7 +43,6 @@ function submitSearch(keyword = searchText.value) {
       <PluginSearchInput
         v-model="searchText"
         placeholder="搜索歌曲 / 歌手 / 专辑"
-        enter-hint="按 Enter 搜索"
         :search-history="searchHistory"
         @clear-search-history="$emit('clearSearchHistory')"
         @remove-search-history="$emit('removeSearchHistory', $event)"
@@ -68,7 +67,7 @@ function submitSearch(keyword = searchText.value) {
   display: grid;
   width: min(980px, 100%);
   gap: 18px;
-  margin: 0 0 0 22px;
+  margin: 0;
 }
 
 .plugin-search-header {
@@ -78,14 +77,12 @@ function submitSearch(keyword = searchText.value) {
 .result-title {
   margin: 0;
   color: var(--smw-text-primary);
-  font-size: 20px;
-  font-weight: 760;
+  font: var(--smw-font-panel-title);
 }
 
 @media (max-width: 980px) {
   .plugin-search-top {
     width: 100%;
-    margin-left: 0;
   }
 }
 </style>

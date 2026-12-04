@@ -49,14 +49,13 @@ defineEmits<{
   border: 0;
   color: var(--smw-text-secondary);
   background: transparent;
-  font: inherit;
-  font-size: 15px;
+  font: var(--smw-font-control);
   cursor: pointer;
 }
 
 .download-tabs button.active {
   color: var(--smw-text-primary);
-  font-weight: 700;
+  font-weight: var(--smw-font-weight-semibold);
 }
 
 .download-tabs button.active::after {

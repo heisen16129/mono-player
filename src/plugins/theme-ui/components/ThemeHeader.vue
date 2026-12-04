@@ -19,8 +19,6 @@ defineProps<{
 
 :deep(.theme-view-title) {
   color: var(--smw-text-primary);
-  font-size: 18px;
-  font-weight: 720;
-  line-height: 1.2;
+  font: var(--smw-font-page-title);
 }
 </style>

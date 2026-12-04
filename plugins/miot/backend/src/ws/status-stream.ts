@@ -6,8 +6,8 @@
 //   - 无订阅者时不启循环，避免无人观看时 24/7 空拉云端
 //   - 状态与 HTTP 端点共用 `resolvePlayerStatus`，两条链路结果不漂移
 //
-// 真实打云端的频率仍由 playlist.ts 的 4s 设备缓存 + in-flight 去重收敛，
-// WS 不额外增加对云端的压力，仅消除前端↔插件的每秒请求开销。
+// 真实打云端的频率由 playlist.ts 的设备缓存（缓冲时 1s，播放确认后 4s）与 in-flight 去重收敛，
+// 同设备的状态订阅共用查询，避免按客户端数量重复请求云端。
 
 import { parseQuery } from '@songloft/plugin-sdk';
 import type { WebSocketRequest, InboundWebSocket } from '@songloft/plugin-sdk';

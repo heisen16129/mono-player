@@ -16,9 +16,7 @@ defineProps<{
 .metadata-dialog-title h2 {
   margin: 0;
   color: var(--smw-text-primary);
-  font-size: 17px;
-  font-weight: 650;
-  line-height: 1.25;
+  font: var(--smw-font-panel-title);
 }
 
 .metadata-dialog-title p {
@@ -26,7 +24,7 @@ defineProps<{
   margin: 5px 0 0;
   overflow: hidden;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

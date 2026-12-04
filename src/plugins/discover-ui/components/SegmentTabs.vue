@@ -50,8 +50,7 @@ defineEmits<{
   border-radius: 999px;
   color: var(--smw-text-primary);
   background: var(--smw-bg-input);
-  font: inherit;
-  font-size: 13px;
+  font: var(--smw-font-control);
   cursor: pointer;
 }
 

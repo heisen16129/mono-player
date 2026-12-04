@@ -54,8 +54,7 @@ const emit = defineEmits<{
   border: 0;
   color: var(--smw-text-body);
   background: transparent;
-  font: inherit;
-  font-size: 14px;
+  font: var(--smw-font-nav);
   text-align: left;
   cursor: pointer;
 }

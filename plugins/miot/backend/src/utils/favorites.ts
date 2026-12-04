@@ -5,11 +5,12 @@ interface FavoritePlaylist {
   type: string;
   name: string;
   labels?: string[];
+  is_favorite?: boolean;
 }
 
 /**
- * 定位宿主内置的歌曲收藏歌单。内置歌单的稳定身份是 id=1；名称可能被用户修改，
+ * Mono 的歌单编号由适配层映射，收藏歌单使用宿主标记识别，不依赖编号或名称。
  */
 export function findFavoritesPlaylist<T extends FavoritePlaylist>(playlists: T[]): T | undefined {
-  return playlists.find(playlist => playlist.id === 1 && playlist.type === 'normal');
+  return playlists.find(playlist => playlist.is_favorite === true && playlist.type === 'normal');
 }

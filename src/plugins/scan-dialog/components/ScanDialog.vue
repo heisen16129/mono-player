@@ -68,7 +68,7 @@ defineEmits<{
   gap: 14px;
   padding: 14px 18px;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 
 .scan-folder-list {

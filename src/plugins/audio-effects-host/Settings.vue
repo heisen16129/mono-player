@@ -28,5 +28,5 @@ onUnmounted(()=>{stopped=true;void unsubscribe?.();});
  </details>
 </template>
 <style scoped>
-.audio-host-settings{padding:12px;border:1px solid var(--smw-border);border-radius:12px;background:var(--smw-bg-panel);color:var(--smw-text-primary)}summary{position:relative;padding-right:24px;list-style:none;cursor:pointer;font-size:13px;font-weight:650}summary::-webkit-details-marker{display:none}summary small,.status{display:block;margin-top:3px;font-size:11px;font-weight:400;color:var(--smw-text-secondary)}.host-options{display:grid;gap:10px;margin-top:12px}[role=alert]{font-size:12px;color:var(--smw-text-secondary)}
+.audio-host-settings{padding:12px;border:1px solid var(--smw-border);border-radius:12px;background:var(--smw-bg-panel);color:var(--smw-text-primary)}summary{position:relative;padding-right:24px;list-style:none;cursor:pointer;font: var(--smw-font-section-title);}summary::-webkit-details-marker{display:none}summary small,.status{display:block;margin-top:3px;font: var(--smw-font-caption);color:var(--smw-text-secondary)}.host-options{display:grid;gap:10px;margin-top:12px}[role=alert]{font: var(--smw-font-caption);color:var(--smw-text-secondary)}
 </style>

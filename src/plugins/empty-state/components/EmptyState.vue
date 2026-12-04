@@ -22,13 +22,12 @@ withDefaults(defineProps<{
   place-items: center;
   margin: 0;
   color: var(--smw-text-secondary);
-  font-size: 14px;
+  font: var(--smw-font-body);
   text-align: center;
 }
 
 .empty-state-view p {
   max-width: 540px;
   margin: 0;
-  line-height: 1.6;
 }
 </style>

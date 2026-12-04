@@ -19,7 +19,7 @@ defineProps<{
   <div class="mini-now">
     <SlotOutlet name="player.cover" :slot-props="{ activeTrack, locale, lyricsOpen }" />
     <NowPlayingTrackInfo :active-track="activeTrack" :locale="locale" :lyrics-open="lyricsOpen" />
-    <NowPlayingTimePair :current-time="currentTime" :total-duration-label="totalDurationLabel" />
+    <NowPlayingTimePair class="mini-now-time" :current-time="currentTime" :total-duration-label="totalDurationLabel" />
   </div>
 </template>
 
@@ -27,10 +27,15 @@ defineProps<{
 .mini-now {
   display: grid;
   grid-column: 1;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-columns: 52px minmax(0, 180px) max-content;
+  justify-content: start;
   gap: 12px;
   align-items: center;
   min-width: 0;
+}
+
+.mini-now-time {
+  margin-left: 12px;
 }
 
 </style>

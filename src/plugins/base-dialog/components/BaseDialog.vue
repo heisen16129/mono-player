@@ -10,7 +10,7 @@ withDefaults(defineProps<BaseDialogProps>(), {
   gridTemplateRows: 'none',
   headerPadding: '16px 18px 14px',
   maxHeight: 'none',
-  overlayBackground: 'transparent',
+  overlayBackground: 'rgba(0, 0, 0, 0.45)',
   overlayBackdropFilter: 'none',
   overflow: 'visible',
   panelClass: '',
@@ -130,6 +130,9 @@ function canScrollWheelTarget(target: HTMLElement, deltaY: number) {
         <slot name="header">
           <h2>{{ title }}</h2>
         </slot>
+        <div v-if="$slots['header-actions']" class="base-dialog-header-actions" @pointerdown.stop>
+          <slot name="header-actions" />
+        </div>
         <button class="icon-button" type="button" :aria-label="closeLabel" :disabled="closeDisabled" @click="$emit('close')">
           <X :size="18" />
         </button>
@@ -143,7 +146,7 @@ function canScrollWheelTarget(target: HTMLElement, deltaY: number) {
 <style scoped>
 .base-dialog-overlay {
   position: fixed;
-  inset: 0 0 var(--player-height) 0;
+  inset: 0;
   z-index: var(--base-dialog-z-index, 120);
   display: grid;
   place-items: center;
@@ -187,8 +190,15 @@ function canScrollWheelTarget(target: HTMLElement, deltaY: number) {
 .base-dialog-head h2 {
   margin: 0;
   color: var(--smw-text-primary);
-  font-size: 17px;
-  font-weight: 650;
+  font: var(--smw-font-panel-title);
+}
+
+.base-dialog-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  cursor: default;
 }
 
 .base-dialog-head :is(form, input, textarea, select) {
@@ -223,7 +233,6 @@ function canScrollWheelTarget(target: HTMLElement, deltaY: number) {
   --smw-bg-input: rgba(22, 22, 24, 0.85);
   --smw-bg-hover: rgba(255, 255, 255, 0.1);
   --smw-bg-selected: rgba(255, 255, 255, 0.16);
-  background: rgba(0, 0, 0, 0.08);
 }
 
 :global(body:has(.mono-window.lyrics-open) .base-dialog-overlay:not(.use-app-theme) > .base-dialog) {

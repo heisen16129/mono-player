@@ -51,6 +51,6 @@ defineExpose({ close });
 <style scoped>
 .package-page-shell { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; }
 .package-frame { flex: 1; min-height: 0; }
-button { align-self: flex-start; margin: 0 24px 24px; padding: 6px 12px; border: 1px solid var(--border-color, #8884); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+button { align-self: flex-start; margin: 0 24px 24px; padding: 6px 12px; border: 1px solid var(--border-color, #8884); border-radius: 6px; background: transparent; color: inherit; font: var(--smw-font-control); cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
 </style>

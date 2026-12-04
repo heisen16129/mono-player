@@ -44,21 +44,25 @@ pub(crate) struct Permit {
     instance_id: String,
 }
 impl Permit {
-    pub(crate) fn acquire(pending: &Pending, instance_id: &str) -> Result<Self> {
+    pub(crate) fn acquire(pending: &Pending, binding: &Binding, method: &str) -> Result<Self> {
         let mut counts = pending
             .lock()
             .map_err(|_| HostError::new(ErrorCode::Internal, "Service queue is unavailable"))?;
-        let count = counts.entry(instance_id.into()).or_default();
+        let count = counts.entry(binding.instance_id.clone()).or_default();
         if *count >= 16 {
+            eprintln!(
+                "[service-requests] limit reached plugin={} instance={} method={} pending={}",
+                binding.plugin_id, binding.instance_id, method, count,
+            );
             return Err(HostError::new(
                 ErrorCode::Conflict,
-                "Too many pending service requests",
+                format!("Too many pending service requests (plugin={}, method={}, pending={})", binding.plugin_id, method, count),
             ));
         }
         *count += 1;
         Ok(Self {
             pending: Arc::clone(pending),
-            instance_id: instance_id.into(),
+            instance_id: binding.instance_id.clone(),
         })
     }
 }
@@ -132,10 +136,11 @@ fn prepare(
         let raw=serde_json::to_vec(&request).map_err(|_|HostError::invalid("Invalid request"))?;
         return Ok(Dispatch::Immediate(gateway::dispatch_with(&lifecycle,&binding,&raw,|request|if request.method=="services.operations.status"{super::remote::requests::operation_status(state,&lifecycle,&binding,request)}else{super::remote::requests::operation_history(state,&lifecycle,&binding,request)})?));
     }
-    let storage = state
-        .catalog
-        .lock()
-        .map_err(|_| HostError::new(ErrorCode::Internal, "Host storage is unavailable"))?;
+    let storage = if request["method"].as_str().is_some_and(|method| method.starts_with("services.")) {
+        None
+    } else {
+        Some(state.catalog.lock().map_err(|_| HostError::new(ErrorCode::Internal, "Host storage is unavailable"))?)
+    };
     let lifecycle = state
         .lifecycle
         .lock()
@@ -150,7 +155,7 @@ fn prepare(
     let mut remote=None;
     let value = gateway::dispatch_with(&lifecycle, &binding, &raw, |request| {
         if matches!(request.method.as_str(),"services.resources.read"|"services.resources.prepare"|"services.resources.release"|"services.resolve"|"services.call"|"services.release"|"services.events.subscribe"|"services.events.activate"|"services.events.ack"|"services.events.unsubscribe"|"services.operations.status"){
-            let storage=storage.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Plugin storage requires recovery"))?;
+            let storage=state.domains.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Plugin storage requires recovery"))?;
             if request.method=="services.events.subscribe" {let module=super::remote::requests::consumer_module(state,storage,&lifecycle,&binding)?;
             state.remote_services.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Event registry unavailable"))?.bind_event_sink(&binding,&module,caller.event_sink(&binding.instance_id));}
             return match super::remote::requests::prepare(state,storage,&lifecycle,&binding,request)?{
@@ -167,7 +172,7 @@ fn prepare(
         Err(HostError::new(ErrorCode::NotFound, "Unknown host method"))
     })?;
     drop(lifecycle);drop(storage);
-    if let Some((access,params,delegation,operation_id,module,handle,request_id,resource,durable))=remote{let permit=Permit::acquire(&state.deferred_pending,&binding.instance_id)?;let ticket=if durable{state.remote_calls.start_durable(&binding,&module,&request_id,&handle,operation_id.as_deref().ok_or_else(||HostError::invalid("Durable operation identifier is missing"))?,&access)?}else{state.remote_calls.start_operation(&binding,&module,&request_id,&handle,operation_id.as_deref())?};return Ok(Dispatch::Remote(access,params,delegation,ticket,permit,Deadline::after(Duration::from_secs(30)),if resource{Some(module)}else{None}));}
+    if let Some((access,params,delegation,operation_id,module,handle,request_id,resource,durable))=remote{let permit=Permit::acquire(&state.deferred_pending,&binding,&access.method)?;let ticket=if durable{state.remote_calls.start_durable(&binding,&module,&request_id,&handle,operation_id.as_deref().ok_or_else(||HostError::invalid("Durable operation identifier is missing"))?,&access)?}else{state.remote_calls.start_operation(&binding,&module,&request_id,&handle,operation_id.as_deref())?};return Ok(Dispatch::Remote(access,params,delegation,ticket,permit,Deadline::after(Duration::from_secs(30)),if resource{Some(module)}else{None}));}
     Ok(Dispatch::Immediate(value))
 }
 

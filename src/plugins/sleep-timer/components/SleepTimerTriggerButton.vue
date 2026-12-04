@@ -40,8 +40,7 @@ const emit = defineEmits<{
   border-radius: 8px;
   color: var(--smw-text-body);
   background: transparent;
-  font: inherit;
-  font-size: 12px;
+  font: var(--smw-font-control);
   cursor: pointer;
 }
 
@@ -64,6 +63,6 @@ const emit = defineEmits<{
 }
 
 .sleep-timer-button.is-active span {
-  font-weight: 650;
+  font-weight: var(--smw-font-weight-semibold);
 }
 </style>

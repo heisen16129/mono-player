@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { openPluginPage } from '../navigation/open';
 import { Disc3, Music2, UserRound } from '@lucide/vue';
 import { useScrollingState } from '../../composables/useScrollingState';
+import { useAlbumListVirtualScroll } from './composables/useAlbumListVirtualScroll';
 import { songCount, t } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
 import { usePlaybackTrack } from '../playback/useTrack';
@@ -23,7 +24,8 @@ const LibraryContentLayout = ctx['mono.library-content-layout'].component;
 const player = usePlayerStore();
 const modelValue = computed(() => player.query);
 const favoriteTrackIds = computed(() => player.favoriteTrackIds);
-const selectedName = ctx['mono.albums-ui'].selectedName;
+const albumState = ctx['mono.albums-ui'];
+const selectedName = albumState.selectedName;
 const { isScrolling, showScrolling } = useScrollingState();
 
 const albums = computed(() => player.libraryStatistics.albums);
@@ -31,12 +33,7 @@ const albums = computed(() => player.libraryStatistics.albums);
 const selected = computed(() => albums.value.find(album => album.name === selectedName.value) ?? albums.value[0]);
 const trackTableRef = ref<InstanceType<typeof TrackTable> | null>(null);
 const actionState = computed(() => trackTableRef.value?.getActionState?.() ?? { canPlayAll: false, canLocateCurrentTrack: false });
-const albumList = shallowRef<HTMLElement | null>(null);
-watch(() => selected.value?.name, async (name) => {
-  if (!name) return;
-  await nextTick();
-  albumList.value?.querySelector<HTMLElement>('button.selected')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-}, { immediate: true });
+const { setAlbumList, visibleAlbums, listStyle } = useAlbumListVirtualScroll(() => albums.value, albumState);
 </script>
 
 <template>
@@ -51,25 +48,27 @@ watch(() => selected.value?.name, async (name) => {
             <button class="icon-button" type="button" :title="t(player.settings.locale, 'albums')" :aria-label="t(player.settings.locale, 'albums')" aria-pressed="true"><Disc3 :size="18" /></button>
           </div>
         </header>
-        <div ref="albumList" class="albums-list transient-scrollbar" :class="{ 'is-scrolling': isScrolling }" :aria-label="t(player.settings.locale, 'albums')" @scroll="showScrolling()">
-          <button
-            v-for="{ name, count, tracks } in albums"
-            :key="name"
-            type="button"
-            :class="{ selected: name === selected?.name }"
-            @click="selectedName = name"
-          >
-            <AlbumArtwork :track="tracks[0]" />
-            <span class="album-label">
-              <strong>{{ name }}</strong>
-              <small>{{ songCount(player.settings.locale, count) }}</small>
-            </span>
-          </button>
+        <div :ref="setAlbumList" class="albums-list transient-scrollbar" :class="{ 'is-scrolling': isScrolling }" :aria-label="t(player.settings.locale, 'albums')" @scroll="showScrolling()">
+          <div class="albums-list-rows" :style="listStyle">
+            <button
+              v-for="{ name, count, tracks } in visibleAlbums"
+              :key="name"
+              type="button"
+              :class="{ selected: name === selected?.name }"
+              @click="selectedName = name"
+            >
+              <AlbumArtwork :track="tracks[0]" />
+              <span class="album-label">
+                <strong>{{ name }}</strong>
+                <small>{{ songCount(player.settings.locale, count) }}</small>
+              </span>
+            </button>
+          </div>
         </div>
       </aside>
     </template>
     <template #detail>
-      <section class="workspace">
+      <section class="workspace content-page">
         <WorkspaceSearchToolbar
           :model-value="modelValue"
           :placeholder="t(player.settings.locale, 'searchPlaceholder')"
@@ -132,32 +131,37 @@ watch(() => selected.value?.name, async (name) => {
   background: var(--smw-library-bg);
 }
 .albums-header { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.albums-header h1 { margin: 0; font-size: 18px; font-weight: 650; }
+.albums-header h1 { margin: 0; font: var(--smw-font-panel-title);  }
 .header-actions { display: flex; gap: 4px; flex-shrink: 0; }
 .header-actions .icon-button { width: 28px; height: 28px; }
 .albums-list {
   display: grid;
   align-content: start;
-  gap: 8px;
   flex: 1;
   min-height: 0;
   overflow: auto;
   margin-right: -12px;
   padding-right: 12px;
 }
-.collection-hero h2 { margin: 0 0 8px; font-size: 30px; overflow-wrap: anywhere; }
-.collection-hero p { margin: 0; color: var(--smw-text-secondary); font-size: 14px; }
+.albums-list-rows {
+  display: grid;
+  align-content: start;
+  gap: var(--album-row-gap);
+  overflow-anchor: none;
+}
+.collection-hero h2 { margin: 0 0 8px; font: var(--smw-font-page-title); overflow-wrap: anywhere; }
+.collection-hero p { margin: 0; color: var(--smw-text-secondary); font: var(--smw-font-caption); }
 .album-track-table { flex: 1; }
 .albums-list button {
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr);
   align-items: center;
-  width: 100%;
-  min-height: 54px;
+  height: var(--album-row-height);
   gap: 10px;
-  padding: 6px 8px;
+  margin-right: -12px;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   color: inherit;
   background: transparent;
   text-align: left;
@@ -170,6 +174,7 @@ watch(() => selected.value?.name, async (name) => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.album-label strong { font-size: 13px; font-weight: 620; }
-.albums-list small { color: var(--smw-text-secondary); }
+.album-label strong { font: var(--smw-font-nav);  }
+.albums-list small { color: var(--smw-text-secondary);   font: var(--smw-font-caption);
+}
 </style>

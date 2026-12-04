@@ -154,6 +154,7 @@ export type PlayMode = 'order' | 'single' | 'random' | 'loop' | 'singlePlay';
 
 export interface PlayerStatus {
   external_media?: { title: string; artist: string };
+  progress_confirmed?: boolean;
   state?: string;
   is_playing?: boolean;
   position?: number;

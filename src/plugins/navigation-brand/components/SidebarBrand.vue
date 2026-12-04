@@ -39,7 +39,7 @@ function toggleCollapsed() {
   width: var(--sidebar-nav-item-width, 100%);
   overflow: hidden;
   padding: 0;
-  font-size: 17px;
+  font: var(--smw-font-panel-title);
   transition: none;
 }
 
@@ -56,6 +56,7 @@ function toggleCollapsed() {
 }
 
 .sidebar-text {
+  font: var(--smw-font-panel-title);
   min-width: 0;
   max-width: 150px;
   overflow: hidden;

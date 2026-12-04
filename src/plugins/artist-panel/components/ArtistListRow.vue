@@ -41,9 +41,9 @@ defineExpose({
   grid-template-columns: 38px minmax(0, 1fr);
   gap: 10px;
   align-items: center;
-  min-height: 54px;
+  min-height: 48px;
   margin-right: -12px;
-  padding: 6px 8px;
+  padding: 4px 8px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -77,12 +77,11 @@ defineExpose({
 
 .artist-row strong {
   color: var(--smw-text-primary);
-  font-size: 13px;
-  font-weight: 620;
+  font: var(--smw-font-nav);
 }
 
 .artist-row small {
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 </style>

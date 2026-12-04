@@ -63,7 +63,7 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
     </template>
 
     <template #detail>
-      <section class="workspace">
+      <section class="workspace content-page">
         <WorkspaceSearchToolbar
           :model-value="modelValue"
           :placeholder="t(player.settings.locale, 'searchPlaceholder')"

@@ -69,8 +69,7 @@ const emit = defineEmits<{
   align-items: center;
   gap: 8px;
   color: var(--smw-text-primary);
-  font-size: 14px;
-  font-weight: 620;
+  font: var(--smw-font-section-title);
 }
 
 .text-button {
@@ -81,8 +80,7 @@ const emit = defineEmits<{
   padding: 0;
   color: var(--smw-text-secondary);
   background: transparent;
-  font: inherit;
-  font-size: 13px;
+  font: var(--smw-font-control);
   cursor: pointer;
 }
 
@@ -116,8 +114,7 @@ const emit = defineEmits<{
   border: 0;
   color: var(--smw-text-primary);
   background: transparent;
-  font: inherit;
-  font-size: 13px;
+  font: var(--smw-font-body);
   cursor: pointer;
 }
 
@@ -192,6 +189,6 @@ const emit = defineEmits<{
 .search-history-empty {
   margin: 0;
   color: var(--smw-text-secondary);
-  font-size: 13px;
+  font: var(--smw-font-caption);
 }
 </style>

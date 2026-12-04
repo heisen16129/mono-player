@@ -37,6 +37,8 @@ defineEmits<{
   border: 1px solid color-mix(in srgb, var(--smw-button-primary) 28%, var(--smw-border));
   border-radius: 999px;
   color: var(--smw-icon-muted);
+  font: var(--smw-font-body);
+  font-weight: 560;
   background: color-mix(in srgb, var(--smw-bg-panel) 88%, transparent);
   box-shadow: 0 20px 60px color-mix(in srgb, var(--smw-button-primary) 10%, transparent);
 }
@@ -53,7 +55,9 @@ defineEmits<{
   color: var(--smw-text-primary);
   background: transparent;
   font: inherit;
-  font-size: 22px;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 30px;
 }
 
 .discover-search input:focus,
@@ -79,9 +83,8 @@ defineEmits<{
   border-radius: 7px;
   color: var(--smw-text-secondary);
   background: var(--smw-bg-panel);
-  font-family: inherit;
+  font: inherit;
   font-size: 13px;
-  font-weight: 520;
 }
 
 @media (max-width: 820px) {
@@ -90,9 +93,9 @@ defineEmits<{
     min-height: 64px;
     padding: 0 18px;
   }
-
   .discover-search input {
     font-size: 18px;
+    line-height: 26px;
   }
 
   .discover-search kbd {

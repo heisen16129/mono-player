@@ -16,8 +16,7 @@ defineProps<{
 strong {
   overflow: hidden;
   color: var(--smw-text-primary);
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--smw-font-nav);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -25,7 +24,7 @@ strong {
 small {
   overflow: hidden;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

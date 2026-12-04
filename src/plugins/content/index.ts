@@ -1,4 +1,6 @@
 import { withPluginContext } from '../remote-client/vue';
+import { registerPluginStyles } from '../../plugin-host/ui/styles';
+import pageLayoutStyle from './styles/page-layout.css?inline';
 import type { Context } from '@deepseek-ai/cordis';
 import type {} from '../ui-slots';
 import PackageSlotView from './PackageSlotView.vue';
@@ -16,6 +18,7 @@ import { withBaseDialog } from '../base-dialog/vue';
 export const name = 'mono.content';
 export const inject = ['mono.pages', 'mono.gateway', 'mono.slots', 'mono.navigation', 'mono.layout.panel', 'mono.layout', 'mono.base-dialog'];
 export function apply(ctx: Context) {
+  registerPluginStyles(ctx, [{ css: pageLayoutStyle, order: 10 }]);
   ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.content', target => target.register({
     kind: 'single', component: withPluginContext(View, ctx),
     children: { 'main.page': { kind: 'keyed' } },

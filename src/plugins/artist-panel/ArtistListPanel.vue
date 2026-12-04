@@ -4,6 +4,7 @@ import type {} from '../navigation';
 import type { ComponentPublicInstance } from 'vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useScrollingState } from '../../composables/useScrollingState';
+import { useFixedDurationScroll } from '../../composables/useFixedDurationScroll';
 import { songCount, t } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
 import type { ArtistGroup } from '../../types/library';
@@ -22,6 +23,8 @@ const props = defineProps<{
 const player = usePlayerStore();
 const navigation = usePluginContext().get('mono.navigation')!;
 const artistRowRefs = ref(new Map<string, HTMLElement>());
+const artistList = ref<HTMLElement>();
+const { scrollIntoView } = useFixedDurationScroll();
 const { isScrolling: isArtistListScrolling, showScrolling: showArtistListScrolling } = useScrollingState();
 
 const selectedArtist = computed(() => {
@@ -56,10 +59,7 @@ async function scrollSelectedArtistIntoView() {
   if (!name) return;
 
   await nextTick();
-  artistRowRefs.value.get(name)?.scrollIntoView({
-    block: 'center',
-    behavior: 'smooth',
-  });
+  scrollIntoView(artistList.value, artistRowRefs.value.get(name));
 }
 
 function handleArtistListScroll() {
@@ -80,6 +80,7 @@ watch(
     <ArtistListHeader :title="t(player.settings.locale, 'artists')" :summary="artistSummary" />
 
     <div
+      ref="artistList"
       class="artists-list transient-scrollbar"
       :class="{ 'is-scrolling': isArtistListScrolling }"
       :aria-label="t(player.settings.locale, 'artistsList')"
@@ -118,7 +119,7 @@ watch(
 .artists-list {
   display: grid;
   align-content: start;
-  gap: 8px;
+  gap: 2px;
   flex: 1;
   min-height: 0;
   overflow: auto;

@@ -90,7 +90,7 @@ onBeforeUnmount(close);
   border-radius: 8px;
   background: transparent;
   text-align: left;
-  font: inherit;
+  font: var(--smw-font-control);
   cursor: pointer;
 }
 .device-menu {
@@ -118,8 +118,7 @@ onBeforeUnmount(close);
   border-radius: 6px;
   background: transparent;
   color: var(--smw-text-body);
-  font: inherit;
-  font-size: 12px;
+  font: var(--smw-font-control);
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -127,5 +126,5 @@ onBeforeUnmount(close);
 .device-option + .device-option { margin-top: 3px; }
 .device-option:hover, .device-option:focus-visible { background: var(--smw-bg-hover); }
 .device-option.selected { background: var(--smw-bg-selected); color: var(--smw-text-primary); }
-.device-option small { display: block; margin-top: 3px; font-size: 10px; color: var(--smw-text-secondary); }
+.device-option small { display: block; margin-top: 3px; font: var(--smw-font-caption); color: var(--smw-text-secondary); }
 </style>

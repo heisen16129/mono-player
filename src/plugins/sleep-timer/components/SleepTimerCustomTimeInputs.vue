@@ -53,8 +53,7 @@ function updateMinutes(event: Event) {
   border-radius: 8px;
   color: var(--smw-text-primary);
   background: var(--smw-bg-elevated);
-  font: inherit;
-  font-weight: 650;
+  font: var(--smw-font-nav);
   text-align: center;
 }
 

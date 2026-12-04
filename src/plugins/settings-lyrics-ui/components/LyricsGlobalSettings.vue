@@ -6,7 +6,7 @@ import { SlotOutlet } from '../../ui-slots/renderer';
 
 <style scoped>
 .action-group{display:grid}
-.action-group :deep(button){padding:14px 16px;text-align:left;border:0;background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.action-group :deep(button){padding:14px 16px;text-align:left;border:0;background:none;color:inherit;font: var(--smw-font-control);cursor:pointer}
 .action-group :deep(button + button){border-top:1px solid var(--smw-border)}
 .action-group :deep(button:disabled){opacity:.4;cursor:default}
 .group{border:1px solid var(--smw-border);background:var(--smw-bg-panel);border-radius:13px;overflow:hidden}

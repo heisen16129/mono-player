@@ -3,14 +3,14 @@
   "apiVersion": 2,
   "id": "org.mono.miot",
   "name": "小爱音箱",
-  "version": "2.1.20",
+  "version": "2.1.29",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
   "permissions": [
     "runtime.node.execute", "runtime.page.loopback", "services.call", "storage.read", "storage.write",
     "library.read", "favorites.read", "favorites.write", "playlists.read", "playlists.write",
     "sources.read", "sources.search", "sources.qualities", "source.use", "source.media.read",
-    "lyrics.local.read", "files.read"
+    "lyrics.local.read", "files.read", "themes.read"
   ],
   "modules": [
     {
@@ -39,6 +39,7 @@
       "required": true,
       "requires": [
         { "serviceId": "org.mono.miot.control", "version": "^1.0.0" },
+        { "serviceId": "mono.ui-theme-service", "version": "^1.0.0", "optional": true },
         { "serviceId": "mono.local-lyrics-access", "version": "^1.0.0", "optional": true }
       ]
     }

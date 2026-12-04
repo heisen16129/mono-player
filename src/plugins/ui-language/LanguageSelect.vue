@@ -54,8 +54,7 @@ function setLocale(value: string) {
   cursor: pointer;
   margin: 0;
   color: var(--smw-text-body);
-  font-size: 13px;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
 }
 
 summary::-webkit-details-marker { display: none; }
@@ -75,7 +74,7 @@ summary::after { content: '▸'; position: absolute; right: 0; top: 0; }
   border-radius: 8px;
   color: var(--smw-text-body);
   background: var(--smw-bg-input);
-  font-size: 13px;
+  font: var(--smw-font-control);
 }
 .language-trigger:hover { border-color: var(--smw-text-muted); }
 </style>

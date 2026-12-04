@@ -6,18 +6,22 @@ import * as vue from 'vue';
 
 const source = await readFile(new URL('./useTrackTableVirtualScroll.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const scrollSource = await readFile(new URL('../../../composables/useFixedDurationScroll.ts', import.meta.url), 'utf8');
+const scrollCompiled = ts.transpileModule(scrollSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 function target() {
   const listeners = new Map();
   return { listeners, addEventListener(name, listener) { listeners.set(name, listener); },
     removeEventListener(name) { listeners.delete(name); }, emit(name) { listeners.get(name)?.(); } };
 }
 function fixture(t, { internal = false, documentScroll = false, count = 652, offset = 0 } = {}) {
+  let now = 0;
   const tracks = vue.shallowRef(Array.from({ length: count }, (_, index) => ({ id: index + 1 })));
   const rowHeight = vue.ref(44), mounts = [], cleanups = [], frames = new Map(), observers = [];
   const scroller = vue.markRaw({ ...target(), overflowY: documentScroll ? 'visible' : 'auto', parentElement: null,
+    get scrollHeight() { return offset + (tracks.value.length + 1) * rowHeight.value; },
     scrollTop: 0, clientTop: 2, clientHeight: 440, getBoundingClientRect: () => ({ top: 200 }) });
   const root = documentScroll ? scroller : { scrollTop: 0 };
-  const window = { ...target(), innerHeight: 440, scrollTo: input => scroller.scrollTo(input) };
+  const window = { ...target(), innerHeight: 440, scrollTo: input => scroller.scrollTo(input), matchMedia: () => ({ matches: false }) };
   const table = internal ? scroller : { overflowY: 'visible', parentElement: scroller };
   const body = vue.markRaw({ parentElement: table, getBoundingClientRect: () => ({
     top: (documentScroll ? 0 : 202) + offset + rowHeight.value - scroller.scrollTop,
@@ -29,6 +33,7 @@ function fixture(t, { internal = false, documentScroll = false, count = 652, off
     (documentScroll ? window : scroller).emit('scroll');
   };
   const globals = { window, document: { scrollingElement: root },
+    performance: { now: () => now },
     getComputedStyle: element => ({ overflowY: element.overflowY }),
     requestAnimationFrame: callback => { const id = Math.random(); frames.set(id, callback); return id; },
     cancelAnimationFrame: id => frames.delete(id),
@@ -41,14 +46,17 @@ function fixture(t, { internal = false, documentScroll = false, count = 652, off
   const original = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)(() => ({ ...vue,
+  const vueHooks = { ...vue,
     onMounted: callback => mounts.push(callback), onScopeDispose: callback => cleanups.push(callback),
-  }), module, module.exports);
+  };
+  const scrollModule = { exports: {} };
+  new Function('require', 'module', 'exports', scrollCompiled)(() => vueHooks, scrollModule, scrollModule.exports);
+  new Function('require', 'module', 'exports', compiled)(name => name === 'vue' ? vueHooks : scrollModule.exports, module, module.exports);
   const scope = vue.effectScope();
   const state = scope.run(() => module.exports.useTrackTableVirtualScroll({ tracks, rowHeight }));
   state.setRowsElement(body);
   mounts.forEach(callback => callback());
-  function flush() { for (const [id, callback] of [...frames]) { frames.delete(id); callback(); } }
+  function flush(time = now) { now = time; for (const [id, callback] of [...frames]) { frames.delete(id); callback(now); } }
   function dispose() { cleanups.splice(0).forEach(callback => callback()); scope.stop(); }
   t.after(() => {
     dispose();
@@ -89,9 +97,9 @@ test('100,000 songs do not cause row accumulation while scrolling', t => {
 
 test('locating a distant song uses its global offset without rendering all preceding songs', async t => {
   const f = fixture(t, { offset: 120 });
-  await f.state.scrollToTrack(652); f.flush(); f.check();
+  await f.state.scrollToTrack(652); f.flush(800); f.flush(); f.check();
   assert.equal(f.state.visibleTracks.value.at(-1).id, 652);
-  assert.equal(f.scrolls.at(-1).behavior, 'smooth');
+  assert.equal(f.scrolls.at(-1).behavior, 'instant');
   const before = f.scrolls.length;
   await f.state.scrollToTrack(-1);
   assert.equal(f.scrolls.length, before);
@@ -130,6 +138,26 @@ test('document scrolling works when the table has no element scroll container', 
   const f = fixture(t, { documentScroll: true });
   f.scroller.scrollTo({ top: 10_000 }); f.flush(); f.check();
   assert.ok(f.state.startIndex.value > 0);
+});
+
+test('a document-scrolling table can locate a distant song with the fixed animation', async t => {
+  const f = fixture(t, { documentScroll: true });
+  await f.state.scrollToTrack(652);
+  f.flush(400); f.flush(); f.check();
+  assert.notEqual(f.state.visibleTracks.value.at(-1).id, 652);
+  f.flush(800); f.flush(); f.check();
+  assert.equal(f.state.visibleTracks.value.at(-1).id, 652);
+});
+
+test('replacing the collection during a locate cancels the old destination', async t => {
+  const f = fixture(t);
+  await f.state.scrollToTrack(652);
+  f.flush(500); f.flush();
+  f.tracks.value = f.tracks.value.slice(0, 3);
+  await vue.nextTick();
+  f.flush(800); f.flush();
+  assert.equal(f.scroller.scrollTop, 0);
+  f.check();
 });
 
 test('unmount releases listeners, resize observers, and the pending frame', t => {

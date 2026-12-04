@@ -47,7 +47,7 @@ const emit = defineEmits<{
 
 .queue-popover-head strong {
   color: var(--smw-text-primary);
-  font-size: 15px;
+  font: var(--smw-font-section-title);
 }
 
 .queue-title-actions {
@@ -80,6 +80,6 @@ const emit = defineEmits<{
 
 .queue-popover-head span {
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 </style>

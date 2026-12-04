@@ -33,9 +33,9 @@ onMounted(() => {
 
 <style scoped>
 .lyrics-style-settings { border: 1px solid var(--smw-border); }
-.style-option { display:flex; align-items:center; justify-content:space-between; gap:16px; width:100%; padding:12px; border:1px solid var(--smw-border); border-radius:9px; background:var(--smw-bg-input); color:var(--smw-text-primary); text-align:left; font:inherit; cursor:pointer; }
-.style-option strong { font-size:12px; font-weight:600; }
-.style-option small { display:block; margin-top:3px; font-size:11px; font-weight:400; color:var(--smw-text-secondary); }
+.style-option { display:flex; align-items:center; justify-content:space-between; gap:16px; width:100%; padding:12px; border:1px solid var(--smw-border); border-radius:9px; background:var(--smw-bg-input); color:var(--smw-text-primary); text-align:left; font:var(--smw-font-body); cursor:pointer; }
+.style-option strong { font:var(--smw-font-nav); }
+.style-option small { display:block; margin-top:3px; font:var(--smw-font-caption); color:var(--smw-text-secondary); }
 .style-option:hover { background:var(--smw-bg-selected); }
 .style-option:focus-visible { outline:2px solid var(--smw-button-primary); outline-offset:3px; }
 </style>

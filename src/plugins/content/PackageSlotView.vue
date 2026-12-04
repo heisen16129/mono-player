@@ -49,7 +49,7 @@ async function save(key: string, value: ConfigValue) {
   </template>
   <RendererSlotConfig v-else-if="spec.view === 'config' && spec.rendererIds"
     :renderer-id="rendererId" :spec="spec" :item="item" />
-  <PluginPackagePage v-else-if="spec.view === 'page'" :auto-size="spec.slot.startsWith('settings.')" :plugin-id="item.manifest.id" :expected-revision="item.revision" />
+  <PluginPackagePage v-else-if="spec.view === 'page'" :class="{ 'content-page': spec.slot === 'main.page' }" :auto-size="spec.slot.startsWith('settings.')" :plugin-id="item.manifest.id" :expected-revision="item.revision" />
   <span v-else-if="spec.view === 'label'">{{ spec.label }}</span>
   <section v-else :aria-label="spec.label">
     <h3>{{ spec.label }}</h3>
@@ -70,11 +70,12 @@ async function save(key: string, value: ConfigValue) {
 </template>
 
 <style scoped>
-.default-background-card { display:grid; gap:8px; padding:0; border:0; background:none; font:inherit; font-size:12px; color:var(--smw-text-secondary); cursor:pointer; }
-.default-background-card[aria-pressed=true] { color:var(--smw-text-primary); font-weight:600; }
+h3 { font: var(--smw-font-section-title); }
+.default-background-card { display:grid; gap:8px; padding:0; border:0; background:none; font: var(--smw-font-control);  color:var(--smw-text-secondary); cursor:pointer; }
+.default-background-card[aria-pressed=true] { color:var(--smw-text-primary); font-weight: var(--smw-font-weight-semibold); }
 .default-background-picture { display:block; aspect-ratio:1.6; border-radius:7px; overflow:hidden; background:var(--smw-bg-input); }
 .default-background-picture img { display:block; width:100%; height:100%; object-fit:cover; }
-button[aria-pressed=true] .default-background-card { display:grid; gap:8px; padding:0; border:0; background:none; font:inherit; font-size:12px; color:var(--smw-text-secondary); cursor:pointer; }
-.default-background-card[aria-pressed=true] { color:var(--smw-text-primary); font-weight:600; }
+button[aria-pressed=true] .default-background-card { display:grid; gap:8px; padding:0; border:0; background:none; font: var(--smw-font-control);  color:var(--smw-text-secondary); cursor:pointer; }
+.default-background-card[aria-pressed=true] { color:var(--smw-text-primary); font-weight: var(--smw-font-weight-semibold); }
 .default-background-picture { outline:2px solid var(--smw-button-primary); outline-offset:2px; }
 </style>

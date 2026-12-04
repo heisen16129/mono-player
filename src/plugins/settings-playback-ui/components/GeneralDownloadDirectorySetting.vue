@@ -59,12 +59,11 @@ async function chooseDownloadDir() {
 .field-row span {
   margin: 0;
   color: var(--smw-text-body);
-  font-size: 13px;
+  font: var(--smw-font-body);
 }
 
 .field-row > span:first-child {
-  font-size: 12px;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
 }
 
 .path-field {

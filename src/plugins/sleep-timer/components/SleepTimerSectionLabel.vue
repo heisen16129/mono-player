@@ -8,6 +8,6 @@
 .sleep-timer-section-label {
   margin: 0;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 </style>

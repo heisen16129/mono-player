@@ -73,7 +73,7 @@ const displayArtistNames = computed(() => {
   color: var(--smw-text-body);
   background: transparent;
   cursor: pointer;
-  font-size: 13px;
+  font: var(--smw-font-body);
   outline: none;
 }
 

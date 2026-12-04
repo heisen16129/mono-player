@@ -25,5 +25,5 @@ const visible = useDownloadVisibility();
 .quick-row:hover, .quick-row.selected { background: var(--smw-bg-selected); }
 .quick-icon { display: grid; width: 58px; height: 48px; place-items: center; border-radius: 8px; }
 .quick-copy { display: grid; gap: 2px; align-content: center; min-width: 0; }
-.quick-row strong { font-size: 14px; font-weight: 520; line-height: 1.2; }
+.quick-row strong { font: var(--smw-font-nav);   }
 </style>

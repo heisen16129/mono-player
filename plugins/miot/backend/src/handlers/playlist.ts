@@ -43,6 +43,10 @@ function isLoopbackAddress(host: string): boolean {
 /** 设备播放状态缓存（避免多调用方重复查询设备） */
 interface DeviceStatusCache {
   playbackRevision?: number;
+  playbackConfirmed: boolean;
+  // 原流续播可以用设备的 playing 状态确认；重推 URL 仍需等新流进度推进。
+  resumePending?: boolean;
+  startPosition: number;
   volume: number;
   state: string;
   position: number;  // 秒
@@ -61,13 +65,20 @@ interface DeviceStatusCache {
 const deviceStatusCache: Map<string, DeviceStatusCache> = new Map();
 const deviceStatusInflight: Map<string, Promise<any>> = new Map();
 export const DEVICE_STATUS_TTL = 4000; // 4秒缓存，略短于前端5秒轮询间隔
+const BUFFERING_STATUS_TTL = 1000;
 
 /** 主动更新设备状态缓存（供外部调用，如 playURL 成功后刷新） */
 export function updateDeviceStatusCache(accountId: string, deviceId: string, data: Partial<DeviceStatusCache> & { lockVolume?: boolean }): void {
   const key = accountId + ':' + deviceId;
   const existing = deviceStatusCache.get(key);
+  const playbackRevision = data.playbackRevision ?? existing?.playbackRevision;
+  const samePlayback = existing?.playbackRevision === playbackRevision;
   deviceStatusCache.set(key, {
-    playbackRevision: data.playbackRevision ?? existing?.playbackRevision,
+    playbackRevision,
+    playbackConfirmed: data.playbackConfirmed ?? (samePlayback ? existing?.playbackConfirmed : false) ?? false,
+    resumePending: data.resumePending ?? (samePlayback ? existing?.resumePending : false),
+    startPosition: data.startPosition ?? (data.positionFromDevice ? undefined : data.position)
+      ?? (samePlayback ? existing?.startPosition : undefined) ?? 0,
     volume: data.volume ?? existing?.volume ?? -1,
     state: data.state ?? existing?.state ?? 'idle',
     position: data.position ?? existing?.position ?? 0,
@@ -149,6 +160,14 @@ function syncManagerFromDeviceState(
   }
 }
 
+function confirmPlaybackProgress(manager: PlaylistManager, state: string, position: number, duration: number, startPosition: number, resumePending = false): boolean {
+  const minimumPosition = resumePending ? manager.getStreamSeekOffsetSec() : startPosition;
+  if (state !== 'playing' || position <= minimumPosition || manager.isVoiceSuspended()
+    || manager.matchDeviceStream({ status: 1, duration }) === 'foreign') return false;
+  if (manager.canCalibrateAutoNextTimer(position)) manager.resetAutoNextTimer(position);
+  return true;
+}
+
 function resolveReportState(localState: PlayState, deviceState: string): string {
   if (localState === 'stopped') {
     return 'stopped';
@@ -183,6 +202,23 @@ export async function resolvePlayerStatus(
   device_id: string,
 ): Promise<Record<string, any>> {
   const manager = await playlistManagerMap.getOrCreate(account_id, device_id);
+  const status = await readPlayerStatus(manager, minaService, account_id, device_id);
+  const cached = deviceStatusCache.get(account_id + ':' + device_id);
+  const samePlayback = cached?.playbackRevision === manager.getPlaybackRevision();
+  const confirmed = !!status.external_media || (samePlayback && cached?.playbackConfirmed);
+  if (status.state === 'playing' && !confirmed) {
+    return { ...status, progress_confirmed: false,
+      position: samePlayback ? cached!.startPosition : manager.getStreamSeekOffsetSec() };
+  }
+  return { ...status, progress_confirmed: true };
+}
+
+async function readPlayerStatus(
+  manager: PlaylistManager,
+  minaService: MinaService,
+  account_id: string,
+  device_id: string,
+): Promise<Record<string, any>> {
   const localStatus = manager.getStatus();
   const playbackRevision = manager.getPlaybackRevision();
   const cacheKey = account_id + ':' + device_id;
@@ -195,14 +231,15 @@ export async function resolvePlayerStatus(
   const seekOffset = manager.getStreamSeekOffsetSec();
   const speed = manager.getPlaybackSpeed();
 
-  // 检查设备状态缓存（4秒内直接复用，避免多调用方重复查询设备）
+  // 缓冲期间更快回读，避免声音恢复后仍等满 4 秒；正常播放沿用原缓存。
   const cached = deviceStatusCache.get(cacheKey);
   if (cached && cached.playbackRevision !== playbackRevision) {
     updateDeviceStatusCache(account_id, device_id, { playbackRevision, state: localStatus.state,
-      position: localStatus.position, duration: localStatus.duration, volume: cached.volume });
+      position: seekOffset, duration: localStatus.duration, volume: cached.volume, playbackConfirmed: false });
     return { ...localStatus, is_playing: localStatus.state === 'playing', volume: cached.volume };
   }
-  if (cached && (now - cached.timestamp) < DEVICE_STATUS_TTL) {
+  const cacheTtl = localStatus.state === 'playing' && !cached?.playbackConfirmed ? BUFFERING_STATUS_TTL : DEVICE_STATUS_TTL;
+  if (cached && (now - cached.timestamp) < cacheTtl) {
     const external = externalPlaybackStatus(localStatus, {
       state: cached.state, position: cached.position, duration: cached.streamDuration,
       volume: cached.volume, media: cached.media,
@@ -216,19 +253,24 @@ export async function resolvePlayerStatus(
     const duration = localStatus.duration > 0 ? localStatus.duration : cached.duration;
     // 设备实测的流内偏移要 × speed + seekOffset 才是曲内绝对位置；非设备实测值（乐观写入）已是绝对位置。
     const cachedAbsPosition = cached.positionFromDevice ? cached.position * speed + seekOffset : cached.position;
+    if (!cached.playbackConfirmed && cached.positionFromDevice && localStatus.state === 'playing') {
+      cached.playbackConfirmed = confirmPlaybackProgress(manager, cached.state, cachedAbsPosition, cached.streamDuration, cached.startPosition, cached.resumePending);
+    }
 
     // 播放中时用缓存位置 + 已过墙钟时间推算当前位置，避免返回过时进度。
     // 倍速下墙钟 1 秒 = speed 曲内秒，故 elapsed 也要 × speed。
     let position = cachedAbsPosition;
-    if (cached.state === 'playing' && duration > 0) {
+    if (cached.playbackConfirmed && cached.state === 'playing' && duration > 0) {
       const elapsed = (now - cached.timestamp) / 1000;
       position = Math.min(cachedAbsPosition + elapsed * speed, duration);
     }
 
     // 用被查询设备的物理进度校准共享切歌定时器。分组下无论查询哪个成员都可校准
     // （成员播放同一首、进度相近，校准收敛）；已有的近末尾/重拉守卫防止异常重置。
-    syncManagerFromDeviceState(manager, localStatus.state, cached.state, cachedAbsPosition,
-      cached.positionFromDevice && cached.position > 0, cached.streamDuration);
+    if (cached.playbackConfirmed || localStatus.state !== 'playing') {
+      syncManagerFromDeviceState(manager, localStatus.state, cached.state, cachedAbsPosition,
+        cached.positionFromDevice && cached.position > 0, cached.streamDuration);
+    }
 
     // 本地已 stop 时，不让设备残留的播放状态覆盖，避免前端进度条跳动
     const reportState = resolveReportState(localStatus.state, cached.state);
@@ -242,6 +284,7 @@ export async function resolvePlayerStatus(
   let realPosition = localStatus.position;
   let realDuration = localStatus.duration;
   let realState = localStatus.state;
+  let devicePlaying = false;
   let devicePosition = -1; // 设备 play_song_detail 上报的流内位置，-1 = 未上报
   let media: DeviceMedia | undefined;
   let deviceStreamDuration = 0; // 设备上报的当前媒体流长（秒），0 = 未上报；不被本地时长覆盖
@@ -256,7 +299,7 @@ export async function resolvePlayerStatus(
           volume = parsed.volume;
         }
       }
-      if (parsed.status === 1) realState = 'playing';
+      if (parsed.status === 1) { realState = 'playing'; devicePlaying = true; }
       else if (parsed.status === 2) realState = 'paused';
       else if (parsed.status === 0) realState = 'stopped';
       if (parsed.play_song_detail) {
@@ -294,10 +337,19 @@ export async function resolvePlayerStatus(
     realDuration = localStatus.duration;
   }
 
+  const startPosition = cached?.startPosition ?? seekOffset;
+  const justStarted = !cached?.playbackConfirmed && !external && localStatus.state === 'playing'
+    && devicePlaying && devicePosition >= 0
+    && confirmPlaybackProgress(manager, realState, realPosition, deviceStreamDuration, startPosition, cached?.resumePending);
+  const playbackConfirmed = !!cached?.playbackConfirmed || justStarted;
+
   // 更新缓存。position 存设备原始的流内偏移（未加 seekOffset）：偏移会随下一次重推变化，
   // 缓存里留裸值、读取时再补，才不会在切歌/续播后拿到被旧偏移污染的位置。
   deviceStatusCache.set(cacheKey, {
     playbackRevision,
+    playbackConfirmed,
+    resumePending: cached?.resumePending,
+    startPosition,
     volume,
     state: realState,
     position: devicePosition >= 0 ? devicePosition : realPosition,
@@ -311,7 +363,9 @@ export async function resolvePlayerStatus(
 
   if (external) return external;
 
-  syncManagerFromDeviceState(manager, localStatus.state, realState, realPosition, devicePosition > 0, deviceStreamDuration);
+  if (playbackConfirmed || localStatus.state !== 'playing') {
+    syncManagerFromDeviceState(manager, localStatus.state, realState, realPosition, devicePosition > 0, deviceStreamDuration);
+  }
 
   // 本地已 stop 时，不让设备残留的播放状态覆盖
   const reportState = resolveReportState(localStatus.state, realState);
@@ -605,9 +659,11 @@ export function registerPlaylistHandlers(
 
       // 检查是否处于 paused 状态，如果是则恢复
       if (status.state === 'paused') {
+        const resumeRevision = manager.getPlaybackRevision();
         const ok = await manager.resumePlayback();
         if (ok) {
-          updateDeviceStatusCache(account_id, device_id, { state: 'playing', position: manager.getStatus().position });
+          updateDeviceStatusCache(account_id, device_id, { state: 'playing', position: manager.getStatus().position,
+            playbackConfirmed: false, resumePending: manager.getPlaybackRevision() === resumeRevision });
           return jsonResponse({
             success: true,
             data: {
@@ -648,7 +704,7 @@ export function registerPlaylistHandlers(
         }
       }
 
-      updateDeviceStatusCache(account_id, device_id, { state: 'playing', position: 0 });
+      updateDeviceStatusCache(account_id, device_id, { state: 'playing', position: 0, playbackConfirmed: false });
       return jsonResponse({
         success: true,
         data: {
@@ -760,7 +816,7 @@ export function registerPlaylistHandlers(
       }
 
       const state = wasPaused ? 'paused' : 'playing';
-      updateDeviceStatusCache(account_id, device_id, { state, position });
+      updateDeviceStatusCache(account_id, device_id, { state, position, playbackConfirmed: false });
       return jsonResponse({ success: true, data: { message: 'playback position updated', state, position } });
     } catch (e: any) {
       return jsonResponse({ success: false, error: e.message || String(e) });
@@ -801,7 +857,7 @@ export function registerPlaylistHandlers(
 
       const state = manager.getStatus().state;
       const position = manager.getStatus().position;
-      updateDeviceStatusCache(account_id, device_id, { state, position });
+      updateDeviceStatusCache(account_id, device_id, { state, position, playbackConfirmed: false });
       return jsonResponse({ success: true, data: { message: 'playback speed set', state, speed } });
     } catch (e: any) {
       return jsonResponse({ success: false, error: e.message || String(e) });

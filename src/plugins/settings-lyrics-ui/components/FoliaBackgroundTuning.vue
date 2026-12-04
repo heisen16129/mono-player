@@ -253,7 +253,7 @@ section.tuning-section, details.tuning-section[open] { display: grid; gap: 10px;
 .image-source-thumbnail { width: 48px; height: 30px; overflow: hidden; border: 1px solid var(--smw-border); border-radius: 7px; background: var(--smw-bg-input); }
 .image-source-thumbnail img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .image-source-row > .image-source-heading { gap: 2px; }
-.image-source-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.image-source-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--smw-font-nav); }
 .image-source-row .image-source-heading small { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .image-source-row .image-actions { gap: 5px; }
 .image-source-row .image-actions button { min-height: 28px; padding: 0 var(--background-action-padding); white-space: nowrap; }
@@ -291,5 +291,5 @@ section.tuning-section, details.tuning-section[open] { display: grid; gap: 10px;
 }
 .slider-row > span { display: flex; justify-content: space-between; align-items: center; }
 .folia-group .slider-row input[type=range] { width: 100%; margin: 0; }
-button{border:1px solid var(--smw-border);border-radius:7px;padding:6px 10px;background:var(--smw-bg-input);color:var(--smw-text-primary);font:inherit;font-size:11px;cursor:pointer}.setting-row small{max-width:200px;overflow-wrap:anywhere}
+button{border:1px solid var(--smw-border);border-radius:7px;padding:6px 10px;background:var(--smw-bg-input);color:var(--smw-text-primary);font: var(--smw-font-control);cursor:pointer}.setting-row small{max-width:200px;overflow-wrap:anywhere}
 </style>

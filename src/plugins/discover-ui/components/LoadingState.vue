@@ -24,7 +24,7 @@ withDefaults(defineProps<{
   min-height: 220px;
   margin: 0;
   color: var(--smw-text-secondary);
-  font-size: 14px;
+  font: var(--smw-font-body);
   text-align: center;
 }
 

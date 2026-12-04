@@ -111,7 +111,7 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
  </div>
 </template>
 <style scoped>
-.preview{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1.85;border-radius:12px;background:var(--smw-bg-panel);border:1px solid var(--smw-border)}.toolbar{position:absolute;inset:12px 12px auto;display:flex;justify-content:flex-end;gap:12px;z-index:1}.toolbar>div{display:flex;gap:2px}.toolbar button{display:grid;place-items:center;border:0;padding:7px 10px;border-radius:7px;background:var(--smw-bg-panel);color:var(--smw-text-secondary);font:inherit;font-size:12px;cursor:pointer}.toolbar button[aria-pressed=true]{background:var(--smw-bg-selected);color:var(--smw-text-primary)}.toolbar button:disabled{opacity:.4}.preview-status{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.preview{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1.85;border-radius:12px;background:var(--smw-bg-panel);border:1px solid var(--smw-border)}.toolbar{position:absolute;inset:12px 12px auto;display:flex;justify-content:flex-end;gap:12px;z-index:1}.toolbar>div{display:flex;gap:2px}.toolbar button{display:grid;place-items:center;border:0;padding:7px 10px;border-radius:7px;background:var(--smw-bg-panel);color:var(--smw-text-secondary);font: var(--smw-font-control);cursor:pointer}.toolbar button[aria-pressed=true]{background:var(--smw-bg-selected);color:var(--smw-text-primary)}.toolbar button:disabled{opacity:.4}.preview-status{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 
 .preview-viewport{position:absolute;inset:0 auto auto 0;transform-origin:top left;overflow:hidden}
 .plugin-preview{position:absolute;inset:0}

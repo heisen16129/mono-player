@@ -70,8 +70,7 @@ const recentAddedCount = computed(() => player.libraryListTotals.latestAddedTrac
 
 .panel-title h1 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 650;
+  font: var(--smw-font-panel-title);
 }
 
 .panel-title-actions {

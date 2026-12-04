@@ -59,7 +59,7 @@ const outputName = computed(() => !selectedDeviceId.value
 </template>
 
 <style scoped>
-.output-error { margin: 0; color: var(--smw-text-primary); font-size: 12px; overflow-wrap: anywhere; }
+.output-error { margin: 0; color: var(--smw-text-primary); font: var(--smw-font-caption); overflow-wrap: anywhere; }
 .output-settings {
   min-width: 0;
   padding: 12px;
@@ -73,8 +73,7 @@ summary {
   padding-right: 20px;
   list-style: none;
   color: var(--smw-text-primary);
-  font-size: 13px;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
   cursor: pointer;
 }
 
@@ -85,8 +84,7 @@ summary small {
   display: block;
   margin-top: 3px;
   color: var(--smw-text-secondary);
-  font-size: 11px;
-  font-weight: 400;
+  font: var(--smw-font-caption);
 }
 
 .output-panel {
@@ -104,14 +102,13 @@ summary small {
   justify-content: space-between;
   align-items: center;
   color: var(--smw-text-secondary);
-  font-size: 11px;
-  font-weight: 600;
+  font: var(--smw-font-section-title);
 }
 
 .output-panel-header :deep(button) {
   min-height: 24px;
   padding: 2px 8px;
-  font-size: 11px;
+  font: var(--smw-font-control);
 }
 
 .output-device {
@@ -143,12 +140,12 @@ summary small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font: var(--smw-font-nav);
 }
 .device-description small {
   display: block;
   margin-top: 4px;
-  font-size: 10px;
+  font: var(--smw-font-caption);
   color: var(--smw-text-secondary);
 }
 

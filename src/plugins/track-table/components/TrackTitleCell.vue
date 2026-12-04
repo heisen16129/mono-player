@@ -31,6 +31,7 @@ defineProps<{
 }
 
 .track-title-text {
+  font: var(--smw-font-track-title);
   display: inline-block;
   flex: 0 1 auto;
   min-width: 0;

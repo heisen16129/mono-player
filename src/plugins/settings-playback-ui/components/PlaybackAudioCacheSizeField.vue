@@ -34,7 +34,7 @@ function setValue(event: Event) {
   gap: 8px;
   align-items: center;
   color: var(--smw-text-body);
-  font-size: 13px;
+  font: var(--smw-font-body);
 }
 
 .cache-size-field input {

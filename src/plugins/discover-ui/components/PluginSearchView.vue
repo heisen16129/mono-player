@@ -19,7 +19,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <section class="plugin-search-view">
+  <section class="plugin-search-view content-page">
     <PluginSearchToolbar
       :active-provider-id="activeProviderId"
       :loading="loading"
@@ -60,7 +60,7 @@ const emit = defineEmits<{
   min-height: 0;
   box-sizing: border-box;
   overflow: hidden;
-  padding: 22px 28px 24px;
+  padding-block: 22px 24px;
   background: var(--smw-bg-workspace);
 }
 

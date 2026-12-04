@@ -3,6 +3,7 @@ import pluginStyle0 from './styles/theme-tokens.css?inline';
 import pluginStyle1 from './pink.css?inline';
 import pluginStyle2 from './styles/theme-layout.css?inline';
 import pluginStyle3 from './styles/responsive-layout.css?inline';
+import typography from './styles/typography.css?inline';
 import { openPluginPage } from '../navigation/open';
 import { captureThemeAppearance } from './appearance';
 import View from './components/ThemeView.vue';
@@ -22,7 +23,7 @@ import { createUiTheme } from './model';
 export const name = 'mono.theme-ui';
 export const inject = ['mono.pages', 'mono.remote-client','mono.slots','mono.storage-files'];
 export async function apply(ctx: Context) {
-  registerPluginStyles(ctx, [{ css: pluginStyle0, order: 0 }, { css: pluginStyle1, order: 1 }, { css: pluginStyle2, order: 14 }, { css: pluginStyle3, order: 29 }]);
+  registerPluginStyles(ctx, [{ css: pluginStyle0, order: 0 }, { css: pluginStyle1, order: 1 }, { css: typography, order: 1 }, { css: pluginStyle2, order: 14 }, { css: pluginStyle3, order: 29 }]);
   ctx.effect(() => ctx['mono.pages'].register({
     key: 'page.ui-theme',
     matches: ({ state }) => state.activeView === 'themes',

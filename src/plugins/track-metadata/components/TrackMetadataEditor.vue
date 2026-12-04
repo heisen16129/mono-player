@@ -76,8 +76,7 @@ const emit = defineEmits<{
   grid-column: 1 / -1;
   margin: 0;
   color: var(--smw-text-primary);
-  font-size: 13px;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
 }
 
 @media (max-width: 720px) {

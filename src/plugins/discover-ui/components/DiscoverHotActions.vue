@@ -39,8 +39,7 @@ const emit = defineEmits<{
   border-radius: 8px;
   color: var(--smw-text-primary);
   background: var(--smw-bg-selected);
-  font: inherit;
-  font-size: 15px;
+  font: var(--smw-font-nav);
   font-weight: 560;
   cursor: pointer;
 }

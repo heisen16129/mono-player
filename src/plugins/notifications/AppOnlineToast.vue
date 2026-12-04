@@ -33,8 +33,7 @@ defineEmits<{
   border: 1px solid var(--smw-border-soft);
   border-radius: 8px;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
-  font-size: 13px;
-  line-height: 1.5;
+  font: var(--smw-font-body);
 }
 
 .online-toast.is-success {

@@ -32,7 +32,7 @@ function submitSearch(keyword = query.value) {
 </script>
 
 <template>
-  <section class="discover-music-view">
+  <section class="discover-music-view content-page">
     <div class="discover-stage">
       <h1>发现音乐</h1>
 
@@ -61,7 +61,7 @@ function submitSearch(keyword = query.value) {
   min-height: 0;
   box-sizing: border-box;
   place-items: center;
-  padding: 48px 32px 120px;
+  padding-block: 48px 120px;
   overflow: auto;
   background:
     radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--smw-button-primary) 9%, transparent), transparent 30%),
@@ -78,14 +78,13 @@ function submitSearch(keyword = query.value) {
 .discover-stage h1 {
   margin: 0 0 20px;
   color: var(--smw-text-primary);
-  font-size: clamp(36px, 5vw, 56px);
-  font-weight: 780;
+  font: var(--smw-font-page-title);
   letter-spacing: 0;
 }
 
 @media (max-width: 820px) {
   .discover-music-view {
-    padding: 34px 18px 128px;
+    padding-block: 34px 128px;
   }
 
   .discover-stage {

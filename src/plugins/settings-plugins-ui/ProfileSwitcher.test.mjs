@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { setImmediate as settle } from 'node:timers/promises';
+import { compileScript, parse } from '@vue/compiler-sfc';
+import ts from 'typescript';
+import * as vue from 'vue';
+
+const source = await readFile(new URL('./ProfileSwitcher.vue', import.meta.url), 'utf8');
+const script = compileScript(parse(source).descriptor, { id: 'profile-switcher-test', inlineTemplate: true });
+const compiled = ts.transpileModule(script.content, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const profiles = { current: 'all', selected: 'all', names: ['all'] };
+const subscription = () => ({ close: async () => {}, done: Promise.resolve() });
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+function fixture(t, { subscribe = async () => subscription(), watch = async () => {}, read = async () => profiles } = {}) {
+  const mounts = [], cleanups = [];
+  const imports = {
+    vue: { ...vue, onMounted: callback => mounts.push(callback), onScopeDispose: callback => cleanups.push(callback),
+      withDirectives: vnode => vnode },
+    '../remote-client/vue': { usePluginContext: () => ({ get: () => ({ subscribe, call: watch }) }) },
+    '../ui-language/settingsText': { settingsText: key => key },
+    '../../plugin-host/boot/profileAccess': { listBuiltinProfiles: read, selectBuiltinProfile: async () => profiles },
+  };
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', compiled)(name => {
+    assert.ok(imports[name], `Unexpected import: ${name}`);
+    return imports[name];
+  }, module, module.exports);
+  const render = module.exports.default.setup({ english: false });
+  t.after(() => cleanups.forEach(callback => callback()));
+  function nodes(value = render({}, [])) {
+    if (Array.isArray(value)) return value.flatMap(child => nodes(child));
+    if (!value || typeof value !== 'object') return [];
+    return [value, ...nodes(value.children)];
+  }
+  const text = vnode => typeof vnode?.children === 'string' ? vnode.children : (vnode?.children ?? []).map(text).join('');
+  return {
+    mount: () => mounts[0](),
+    button: label => nodes().find(node => node.type === 'button' && text(node) === label),
+    loading: () => nodes().some(node => node.type === 'small' && text(node) === 'loading.profiles'),
+    hasText: label => nodes().some(node => typeof node.children === 'string' && node.children.includes(label)),
+    hasError: () => nodes().some(node => node.props?.role === 'alert'),
+  };
+}
+
+test('initial render and each preparation stage show loading until profiles arrive', async t => {
+  const subscribing = deferred(), watching = deferred(), reading = deferred();
+  const f = fixture(t, { subscribe: () => subscribing.promise, watch: () => watching.promise, read: () => reading.promise });
+  assert.equal(f.button('retry'), undefined);
+  assert.equal(f.loading(), true);
+  const mounting = f.mount();
+  await settle();
+  assert.equal(f.button('retry'), undefined);
+  assert.equal(f.loading(), true);
+  subscribing.resolve(subscription()); await settle();
+  assert.equal(f.button('retry'), undefined);
+  assert.equal(f.loading(), true);
+  watching.resolve(); await settle();
+  assert.equal(f.button('retry'), undefined);
+  assert.equal(f.loading(), true);
+  reading.resolve(profiles); await mounting;
+  assert.equal(f.loading(), false);
+  assert.equal(f.button('retry'), undefined);
+  assert.equal(f.hasText('all'), true);
+});
+
+test('a failed read shows retry, which returns to loading and then the loaded profiles', async t => {
+  let fail = true;
+  const f = fixture(t, { read: async () => { if (fail) throw new Error('read failed'); return profiles; } });
+  await f.mount();
+  assert.ok(f.button('retry'));
+  assert.equal(f.loading(), false);
+  assert.equal(f.hasError(), true);
+  fail = false;
+  const retrying = f.button('retry').props.onClick();
+  assert.equal(f.button('retry'), undefined);
+  assert.equal(f.loading(), true);
+  await retrying;
+  assert.equal(f.hasError(), false);
+  assert.equal(f.loading(), false);
+  assert.equal(f.button('retry'), undefined);
+  assert.equal(f.hasText('all'), true);
+});

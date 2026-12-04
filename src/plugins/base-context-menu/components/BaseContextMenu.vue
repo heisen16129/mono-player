@@ -86,8 +86,8 @@ onBeforeUnmount(() => {
   border-radius: 7px;
   color: var(--smw-text-body);
   background: transparent;
-  font: inherit;
-  font-size: 13px;
+  font: var(--smw-font-control);
+  font-weight: var(--smw-font-weight-regular);
   text-align: left;
   cursor: pointer;
 }
@@ -121,7 +121,7 @@ onBeforeUnmount(() => {
   min-height: 30px;
   padding: 0 10px;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 
 .base-context-menu :deep(.context-menu-meta span) {

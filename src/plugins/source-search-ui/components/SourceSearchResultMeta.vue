@@ -29,12 +29,11 @@ defineProps<{
 
 .lyrics-search-meta strong {
   color: var(--smw-text-primary);
-  font-size: 14px;
-  font-weight: 520;
+  font: var(--smw-font-nav);
 }
 
 .lyrics-search-meta small {
   color: var(--smw-text-secondary);
-  font-size: 13px;
+  font: var(--smw-font-caption);
 }
 </style>

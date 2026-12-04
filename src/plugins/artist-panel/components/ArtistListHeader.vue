@@ -41,8 +41,7 @@ defineProps<{
 
 .panel-title h1 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 650;
+  font: var(--smw-font-panel-title);
 }
 
 .header-actions {
@@ -59,7 +58,6 @@ defineProps<{
 .artist-summary {
   grid-column: 1 / -1;
   color: var(--smw-text-secondary);
-  font-size: 13px;
-  font-weight: 400;
+  font: var(--smw-font-caption);
 }
 </style>

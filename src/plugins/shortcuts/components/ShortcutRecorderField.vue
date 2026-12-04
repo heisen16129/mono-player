@@ -78,8 +78,7 @@ function captureShortcut(event: KeyboardEvent) {
   border-radius: 6px;
   color: var(--smw-text-body);
   background: color-mix(in srgb, var(--smw-bg-input) 72%, transparent);
-  font: inherit;
-  font-size: 13px;
+  font: var(--smw-font-body);
   outline: none;
   transition:
     border-color 150ms ease,

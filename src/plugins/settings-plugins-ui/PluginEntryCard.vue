@@ -49,15 +49,16 @@ const runtimeLabels: Record<string, readonly [string, string]> = {
 .builtin-plugin.builtin-plugin > summary::-webkit-details-marker { display: none; }
 .builtin-plugin.builtin-plugin > summary:hover { background: var(--smw-bg-hover); }
 .builtin-plugin.builtin-plugin > summary:focus-visible { outline: 2px solid var(--smw-border-strong); outline-offset: -3px; border-radius: 7px; }
-.plugin-title { font-size: 13px; font-weight: 700; }
-.plugin-description { color: var(--smw-text-secondary); font-size: 11px; font-weight: 400; }
-.plugin-id { max-width: 100%; margin-top: auto; padding: 2px 5px; border-radius: 4px; background: var(--smw-bg-input); color: var(--smw-text-secondary); font-size: 10px; font-weight: 400; overflow-wrap: anywhere; }
+.plugin-title { font: var(--smw-font-section-title);  }
+.plugin-description { color: var(--smw-text-secondary); font: var(--smw-font-caption);  }
+.plugin-id { max-width: 100%; margin-top: auto; padding: 2px 5px; border-radius: 4px; background: var(--smw-bg-input); color: var(--smw-text-secondary); font: var(--smw-font-caption);  overflow-wrap: anywhere; }
 .expand-icon { position: absolute; right: 10px; top: 13px; color: var(--smw-icon-muted); }
 [open] .expand-icon { transform: rotate(180deg); }
 .builtin-plugin.builtin-plugin > .plugin-details { margin: 0; padding: 12px; border-top: 1px solid var(--smw-border); }
-dl { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 8px; row-gap: 8px; margin: 0; font-size: 12px; line-height: 1.5; }
+dl { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 8px; row-gap: 8px; margin: 0; font: var(--smw-font-caption);  }
 dt { color: var(--smw-text-secondary); }
 dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+dd code { font: var(--smw-font-caption); }
 dd span, dd small { display: block; }
-button { margin-top: 12px; padding: 6px 12px; border: 1px solid var(--smw-border); border-radius: 6px; color: var(--smw-text-body); background: var(--smw-bg-input); }
+button { margin-top: 12px; padding: 6px 12px; border: 1px solid var(--smw-border); border-radius: 6px; color: var(--smw-text-body); background: var(--smw-bg-input); font: var(--smw-font-control); }
 </style>

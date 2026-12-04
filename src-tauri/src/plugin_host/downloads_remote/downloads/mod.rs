@@ -535,9 +535,10 @@ fn make_download_stem(request: &ResolvedDownloadTrackRequest) -> String {
 }
 
 fn make_download_stem_from_parts(artist: Option<&str>, title: &str) -> String {
+    let artist = artist.map(|value| crate::models::artist_names(value).join(" & "));
     let mut parts = Vec::new();
     parts.push(title.trim());
-    if let Some(artist) = artist.filter(|value| !value.trim().is_empty()) {
+    if let Some(artist) = artist.as_deref().filter(|value| !value.trim().is_empty()) {
         parts.push(artist.trim());
     }
     sanitize_file_name(&parts.join(" - "))
@@ -607,5 +608,31 @@ fn extension_from_content_type(content_type: Option<&str>) -> Option<&'static st
         Some("mp3")
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod download_file_names {
+    use super::make_download_stem_from_parts;
+
+    #[test]
+    fn multiple_artists_have_spaces_around_ampersands() {
+        for artist in ["歌手甲&歌手乙", "歌手甲 &歌手乙", "歌手甲& 歌手乙", " 歌手甲  &  歌手乙 "] {
+            assert_eq!(make_download_stem_from_parts(Some(artist), "歌曲"), "歌曲 - 歌手甲 & 歌手乙");
+        }
+        assert_eq!(make_download_stem_from_parts(Some("甲&乙&丙"), "歌曲"), "歌曲 - 甲 & 乙 & 丙");
+    }
+
+    #[test]
+    fn ampersands_in_song_titles_keep_the_original_text() {
+        assert_eq!(make_download_stem_from_parts(Some("歌手甲&歌手乙"), "猴子说 (M&K Remix)"),
+            "猴子说 (M&K Remix) - 歌手甲 & 歌手乙");
+    }
+
+    #[test]
+    fn single_or_missing_artists_keep_the_existing_naming() {
+        assert_eq!(make_download_stem_from_parts(Some("周杰伦"), "七里香"), "七里香 - 周杰伦");
+        assert_eq!(make_download_stem_from_parts(None, "七里香"), "七里香");
+        assert_eq!(make_download_stem_from_parts(Some("  "), "七里香"), "七里香");
     }
 }

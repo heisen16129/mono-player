@@ -72,10 +72,10 @@ function chooseFont(family: string) {
 .font-section { display: grid; gap: 8px; }
 .font-section { grid-template-columns: minmax(0, 1fr); }
 .font-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.font-tiles button { display: grid; gap: 5px; min-width: 0; padding: 0; border: 0; background: none; color: var(--smw-text-secondary); font: inherit; cursor: pointer; }
+.font-tiles button { display: grid; gap: 5px; min-width: 0; padding: 0; border: 0; background: none; color: var(--smw-text-secondary); font: var(--smw-font-body); cursor: pointer; }
 .font-tiles button span { display: grid; place-items: center; height: 46px; border: 1px solid var(--smw-border); border-radius: 8px; background: var(--smw-bg-input); color: var(--smw-text-primary); font-size: 18px; }
 .font-tiles button[aria-pressed=true] span { border-color: var(--smw-button-primary); background: var(--smw-bg-selected); }
-.font-tiles button[aria-pressed=true] small { color: var(--smw-text-primary); font-weight: 600; }
+.font-tiles button[aria-pressed=true] small { color: var(--smw-text-primary); font-weight: var(--smw-font-weight-semibold); }
 .slider-row > .size-ticks { position: relative; height: 15px; margin: -4px 7.5px 0; }
 .size-ticks small { position: absolute; transform: translateX(-50%); }
 </style>

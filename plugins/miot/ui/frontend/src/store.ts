@@ -547,10 +547,17 @@ export async function playAllSpeakers(action: 'play' | 'pause' = 'play'): Promis
 
 let playbackCommandRevision = 0;
 let switchingTrack = false;
+const playbackStarting = ref(false);
+
+export const playerBuffering = computed(() => playbackStarting.value
+  || (state.player.is_playing === true && state.player.progress_confirmed === false));
 
 export async function playerCommand(path: string, body: Record<string, unknown> = {}): Promise<void> {
   if (state.playerBusy) return;
   state.playerBusy = true;
+  playbackStarting.value = path === '/player/play' || path === '/player/next' || path === '/player/previous'
+    || (path === '/player/toggle' && !state.player.is_playing)
+    || ((path === '/player/seek' || path === '/player/speed') && !!state.player.is_playing);
   const switchesTrack = path === '/player/next' || path === '/player/previous'
     || (path === '/player/play' && body.start_position !== 'resume');
   if (switchesTrack) {
@@ -572,6 +579,7 @@ export async function playerCommand(path: string, body: Record<string, unknown> 
     throw error;
   } finally {
     switchingTrack = false;
+    playbackStarting.value = false;
     state.playerBusy = false;
   }
 }
@@ -680,7 +688,7 @@ let positionTick: ReturnType<typeof setInterval> | null = null;
 export const displayPlayerPosition = computed(() => {
   const player = state.player;
   const position = Number(player.position) || 0;
-  if (pendingSeek.value?.expiresAt === Infinity || !player.is_playing || player.current_song?.is_live || !player.duration) return position;
+  if (player.progress_confirmed === false || pendingSeek.value?.expiresAt === Infinity || !player.is_playing || player.current_song?.is_live || !player.duration) return position;
   const elapsed = Math.max(0, Math.min(5, (positionNow.value - positionSampleAt) / 1000));
   return Math.min(player.duration, position + elapsed * (Number(player.speed) || 1));
 });

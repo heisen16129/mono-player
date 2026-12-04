@@ -33,6 +33,7 @@ onErrorCaptured((error, _instance, info) => {
   height: 100%;
   min-height: 120px;
   color: var(--text-primary);
+  font: var(--smw-font-body, 400 14px/20px system-ui, sans-serif);
 }
 .recovery-window-drag {
   position: fixed;
@@ -42,5 +43,5 @@ onErrorCaptured((error, _instance, info) => {
   height: 40px;
   z-index: 23;
 }
-.plugin-surface-recovery button { padding: 8px 16px; cursor: pointer; }
+.plugin-surface-recovery button { padding: 8px 16px; font: var(--smw-font-control, 600 13px/18px system-ui, sans-serif); cursor: pointer; }
 </style>

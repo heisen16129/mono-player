@@ -59,8 +59,7 @@ withDefaults(defineProps<{
 .metadata-file-info h3 {
   margin: 0;
   color: var(--smw-text-primary);
-  font-size: 13px;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
 }
 
 .metadata-file-info dl {
@@ -68,7 +67,7 @@ withDefaults(defineProps<{
   gap: 8px;
   margin: 0;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 
 .metadata-file-info dl.property-grid {

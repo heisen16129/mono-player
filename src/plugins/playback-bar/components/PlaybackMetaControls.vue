@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: end;
   color: var(--smw-text-body);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 
 .playback-meta :deep(.icon-button) {

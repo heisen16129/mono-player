@@ -1,0 +1,14 @@
+.app-layout {
+  --content-page-inline-padding: 24px;
+}
+
+.app-layout .content-page {
+  box-sizing: border-box;
+  padding-inline: var(--content-page-inline-padding);
+}
+
+@media (max-width: 820px) {
+  .app-layout {
+    --content-page-inline-padding: 18px;
+  }
+}

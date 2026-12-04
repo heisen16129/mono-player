@@ -98,8 +98,7 @@ summary {
   list-style: none;
   cursor: pointer;
   color: var(--smw-text-primary);
-  font-size: 13px;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
 }
 
 summary::-webkit-details-marker { display: none; }
@@ -109,8 +108,7 @@ summary small {
   display: block;
   margin-top: 3px;
   color: var(--smw-text-secondary);
-  font-size: 11px;
-  font-weight: 400;
+  font: var(--smw-font-caption);
 }
 
 .cache-storage-body {
@@ -128,15 +126,15 @@ summary small {
   justify-content: space-between;
   gap: 8px;
   color: var(--smw-text-body);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 
 .cache-overview strong {
-  font-weight: 650;
+  font-weight: var(--smw-font-weight-semibold);
 }
 
 .cache-file-count {
   color: var(--smw-text-secondary);
-  font-size: 11px;
+  font: var(--smw-font-caption);
 }
 </style>

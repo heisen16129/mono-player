@@ -66,8 +66,7 @@ summary {
   padding-right: 20px;
   list-style: none;
   color: var(--smw-text-primary);
-  font-size: 13px;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
   cursor: pointer;
 }
 
@@ -82,9 +81,9 @@ summary::after { content: '▸'; position: absolute; right: 0; top: 0; }
 }
 
 .wallpaper-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.wallpaper-options button { min-height: 36px; padding: 8px 12px; border: 1px solid var(--smw-border); background: transparent; color: var(--smw-text-body); font: inherit; font-size: 12px; cursor: pointer; }
+.wallpaper-options button { min-height: 36px; padding: 8px 12px; border: 1px solid var(--smw-border); background: transparent; color: var(--smw-text-body); font: var(--smw-font-control);  cursor: pointer; }
 .wallpaper-options button:first-child { border-radius: 8px 0 0 8px; }
 .wallpaper-options button:last-child { margin-left: -1px; border-radius: 0 8px 8px 0; }
-.wallpaper-options button[aria-pressed="true"] { position: relative; border-color: var(--smw-button-primary); color: var(--smw-text-primary); font-weight: 650; background: var(--smw-bg-selected); }
+.wallpaper-options button[aria-pressed="true"] { position: relative; border-color: var(--smw-button-primary); color: var(--smw-text-primary); font-weight: var(--smw-font-weight-semibold); background: var(--smw-bg-selected); }
 .wallpaper-options button:disabled { cursor: wait; }
 </style>

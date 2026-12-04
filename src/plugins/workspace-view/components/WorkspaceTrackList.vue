@@ -51,7 +51,7 @@ defineExpose({
   border-radius: 8px;
   color: var(--smw-error-text);
   background: var(--smw-error-bg);
-  font-size: 13px;
+  font: var(--smw-font-body);
 }
 
 .track-scroll-area {

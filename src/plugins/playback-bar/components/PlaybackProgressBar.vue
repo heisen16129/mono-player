@@ -159,9 +159,7 @@ function handleMouseLeave() {
   border-radius: 3px;
   background: rgba(20, 22, 27, 0.88);
   color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
+  font: var(--smw-font-caption);
   pointer-events: none;
   white-space: nowrap;
 }

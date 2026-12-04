@@ -6,7 +6,6 @@ const SearchInput = usePluginContext()['mono.online-search'].component;
 defineOptions({ inheritAttrs: false });
 
 defineProps<{
-  enterHint: string;
   modelValue: string;
   placeholder: string;
   searchHistory: string[];
@@ -28,7 +27,6 @@ defineEmits<{
     :icon-size="20"
     :search-history="searchHistory"
     show-enter-hint
-    :enter-hint="enterHint"
     @clear-search-history="$emit('clearSearchHistory')"
     @remove-search-history="$emit('removeSearchHistory', $event)"
     @update:model-value="$emit('update:modelValue', $event)"

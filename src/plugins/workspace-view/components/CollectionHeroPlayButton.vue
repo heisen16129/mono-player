@@ -29,8 +29,7 @@ const emit = defineEmits<{
   color: #fff;
   background: var(--smw-button-primary);
   cursor: pointer;
-  font-size: 14px;
-  font-weight: 620;
+  font: var(--smw-font-control);
 }
 
 .collection-play-button:hover:not(:disabled) {
@@ -46,14 +45,13 @@ const emit = defineEmits<{
   .collection-play-button {
     height: 38px;
     padding: 0 15px;
-  }
+}
 }
 
 @media (max-height: 660px) and (min-width: 821px) {
   .collection-play-button {
     height: 34px;
     padding: 0 13px;
-    font-size: 13px;
   }
 }
 </style>

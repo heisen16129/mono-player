@@ -77,10 +77,10 @@ onScopeDispose(() => { active = false; revision++; stop(); });
 .settings-section, .plugin-settings-body { display: grid; gap: 12px; }
 .plugin-settings-group { min-width: 0; border: 1px solid var(--smw-border); border-radius: 8px; }
 .builtin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; }
-.include-path { overflow-wrap: anywhere; font-size: 11px; color: var(--smw-text-secondary); }
-p { margin: 0; font-size: 13px; font-weight: 650; color: var(--smw-text-body); }
-small { color: var(--smw-text-secondary); }
-button { padding: 8px 12px; border: 1px solid var(--smw-border); border-radius: 8px; background: var(--smw-bg-input); color: var(--smw-text-body); text-align: left; }
+.include-path { overflow-wrap: anywhere; font: var(--smw-font-caption); color: var(--smw-text-secondary); }
+p { margin: 0; font: var(--smw-font-section-title);  color: var(--smw-text-body); }
+small { color: var(--smw-text-secondary); font: var(--smw-font-caption); }
+button { padding: 8px 12px; border: 1px solid var(--smw-border); border-radius: 8px; background: var(--smw-bg-input); color: var(--smw-text-body); font: var(--smw-font-control); text-align: left; }
 .plugin-settings-body :deep(.plugin-config-panel input:not([type=checkbox])), .plugin-settings-body :deep(.plugin-config-panel select) { min-width: 0; max-width: 60%; }
 .plugin-settings-body :deep(.plugin-config-panel footer) { flex-wrap: wrap; }
 </style>

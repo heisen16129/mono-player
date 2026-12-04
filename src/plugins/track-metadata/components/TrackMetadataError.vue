@@ -13,6 +13,6 @@ defineProps<{
   margin: 0;
   padding: 0 18px 8px;
   color: #dc2626;
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 </style>

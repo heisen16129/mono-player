@@ -69,7 +69,7 @@ function customPreviewStyle(variables: Record<string, string>) {
 </script>
 
 <template>
-  <section class="theme-view">
+  <section class="theme-view content-page">
     <ThemeHeader :title="t(player.settings.locale, 'themeStyle')" />
 
     <LocalThemeGrid
@@ -85,7 +85,7 @@ function customPreviewStyle(variables: Record<string, string>) {
   min-height: 0;
   box-sizing: border-box;
   overflow: auto;
-  padding: 12px 22px 40px;
+  padding-block: 12px 40px;
   background: var(--smw-bg-workspace);
 }
 </style>

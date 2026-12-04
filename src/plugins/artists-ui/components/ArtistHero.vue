@@ -33,13 +33,12 @@ defineProps<{
 .artist-hero h2 {
   margin: 0 0 8px;
   color: var(--smw-text-primary);
-  font-size: 30px;
-  line-height: 1.15;
+  font: var(--smw-font-page-title);
 }
 
 .artist-hero p {
   margin: 0;
   color: var(--smw-text-secondary);
-  font-size: 14px;
+  font: var(--smw-font-caption);
 }
 </style>

@@ -13,7 +13,7 @@ defineProps<{
   margin: 0;
   padding: 28px 12px;
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
   text-align: center;
 }
 </style>

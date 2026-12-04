@@ -41,8 +41,7 @@ const locale = computed(() => player.settings.locale);
 
 .settings-section h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 720;
+  font: var(--smw-font-section-title);
 }
 
 </style>

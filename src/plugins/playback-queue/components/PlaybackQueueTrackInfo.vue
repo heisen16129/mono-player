@@ -27,12 +27,13 @@ defineProps<{
 }
 
 .queue-info strong {
-  font-size: 13px;
-  font-weight: 600;
+  color: var(--smw-text-primary);
+  font: var(--smw-font-nav);
+  font-size: var(--smw-text-meta-size);
 }
 
 .queue-info small {
   color: var(--smw-text-secondary);
-  font-size: 12px;
+  font: var(--smw-font-caption);
 }
 </style>

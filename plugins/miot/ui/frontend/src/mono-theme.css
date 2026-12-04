@@ -1,12 +1,12 @@
 :root {
-  --md-primary: #438dea; --md-on-primary: #fff;
-  --md-primary-container: #eaf3ff; --md-on-primary-container: #17467c;
-  --md-secondary-container: #edf2f8; --md-on-secondary-container: #334155;
-  --md-surface: #fafcff; --md-on-surface: #18212e; --md-on-surface-variant: #66758a;
-  --md-surface-container: #fff; --md-surface-container-low: #f5f8fc;
-  --md-surface-container-lowest: #fff; --md-surface-container-high: #edf3fa;
-  --md-surface-container-highest: #e6edf6; --md-surface-variant: #edf3fa;
-  --md-outline: #8995a4; --md-outline-variant: #dce7f4;
+  --md-primary: var(--smw-button-primary, #438dea); --md-on-primary: #fff;
+  --md-primary-container: var(--smw-bg-panel, #eaf3ff); --md-on-primary-container: var(--smw-text-body, #17467c);
+  --md-secondary-container: var(--smw-bg-panel, #edf2f8); --md-on-secondary-container: var(--smw-text-body, #334155);
+  --md-surface: var(--smw-bg-workspace, #fafcff); --md-on-surface: var(--smw-text-primary, #18212e); --md-on-surface-variant: var(--smw-text-secondary, #66758a);
+  --md-surface-container: var(--smw-bg-input, #fff); --md-surface-container-low: var(--smw-bg-panel, #f5f8fc);
+  --md-surface-container-lowest: var(--smw-bg-input, #fff); --md-surface-container-high: var(--smw-bg-panel, #edf3fa);
+  --md-surface-container-highest: var(--smw-border-soft, #e6edf6); --md-surface-variant: var(--smw-bg-panel, #edf3fa);
+  --md-outline: var(--smw-border, #8995a4); --md-outline-variant: var(--smw-border-soft, #dce7f4);
   --md-inverse-surface: #283547; --md-inverse-on-surface: #fff; --md-on-inverse-surface: #fff;
   --md-error: #b42318; --md-on-error: #fff; --md-error-container: #feeceb; --md-on-error-container: #7a271a;
   --md-success: #18794e; --md-success-container: #e5f5ec;

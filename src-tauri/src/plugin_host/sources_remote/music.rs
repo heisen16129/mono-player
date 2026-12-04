@@ -5,16 +5,16 @@ use serde_json::{json,Value};
 
 fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Standard media source is unavailable")}
 fn capture(state:&HostState,consumer:&Binding,provider:&str,method:&str,mode:Mode<'_>)->Result<Access>{
- let storage=state.catalog.lock().map_err(|_|unavailable())?;let life=state.lifecycle.lock().map_err(|_|unavailable())?;
+ let db=state.domains.as_ref().ok_or_else(unavailable)?;let life=state.lifecycle.lock().map_err(|_|unavailable())?;
  let service=life.snapshot().into_iter().find(|instance|instance.plugin_id==super::SERVICE && instance.state==crate::models::plugin_host::RuntimeState::Running).ok_or_else(unavailable)?;
  life.authorize(&service.plugin_id,&service.instance_id,None)?;
- let mut registry=state.remote_services.lock().map_err(|_|unavailable())?;let db=storage.as_ref().ok_or_else(unavailable)?;match mode{Mode::Download(_)=>registry.capture_music_download(db,&life,consumer,provider,method),Mode::Playback=>registry.capture_music_playback(db,&life,consumer,provider,method),Mode::Remote(_)=>registry.capture_music_source(db,&life,consumer,provider,method).map(|(access,_)|access)}
+ let mut registry=state.remote_services.lock().map_err(|_|unavailable())?;match mode{Mode::Download(_)=>registry.capture_music_download(db,&life,consumer,provider,method),Mode::Playback=>registry.capture_music_playback(db,&life,consumer,provider,method),Mode::Remote(_)=>registry.capture_music_source(db,&life,consumer,provider,method).map(|(access,_)|access)}
 }
 pub(crate) fn check(state:&HostState,consumer:&Binding,provider:&str)->Result<()>{capture(state,consumer,provider,"resolve",Mode::Playback)?.check()}
 pub(crate) fn select_playback(state:&HostState,consumer:&Binding,id:&str,raw:Option<&Value>)->Result<String>{select(state,consumer,id,raw,false)}
 pub(crate) fn select_download(state:&HostState,consumer:&Binding,id:&str,raw:Option<&Value>)->Result<String>{select(state,consumer,id,raw,true)}
 fn select(state:&HostState,consumer:&Binding,id:&str,raw:Option<&Value>,download:bool)->Result<String>{
- let storage=state.catalog.lock().map_err(|_|unavailable())?;let life=state.lifecycle.lock().map_err(|_|unavailable())?;let db=storage.as_ref().ok_or_else(unavailable)?;let mut registry=state.remote_services.lock().map_err(|_|unavailable())?;
+ let db=state.domains.as_ref().ok_or_else(unavailable)?;let life=state.lifecycle.lock().map_err(|_|unavailable())?;let mut registry=state.remote_services.lock().map_err(|_|unavailable())?;
  let captured=if download{registry.capture_music_download(db,&life,consumer,id,"resolve")}else{registry.capture_music_playback(db,&life,consumer,id,"resolve")};match captured{Ok(_)=>Ok(id.into()),Err(error) if error.code==ErrorCode::ServiceUnavailable=>{let origin=crate::models::plugin_host::source_origin::SourceOrigin::from_raw(raw).ok_or(error)?;if !sources::matches_service_id(id,&origin.service_id){return Err(unavailable());}let id=registry.music_id_for_origin(&origin)?;if download{registry.capture_music_download(db,&life,consumer,&id,"resolve")?;}else{registry.capture_music_playback(db,&life,consumer,&id,"resolve")?;}Ok(id)},Err(error)=>Err(error)}
 }
 pub(crate) fn check_origin(state:&HostState,consumer:&Binding,source:&crate::models::plugin_host::music_provider::SourceIdentity)->Result<()>{let binding=Binding{plugin_id:source.plugin_id.clone(),instance_id:source.instance_id.clone(),revision:source.revision.clone()};check(state,consumer,&sources::provider_id(&binding,&source.service_id))}
@@ -39,8 +39,8 @@ fn select_quality<'a>(qualities:&'a Qualities,preferred:Option<&'a str>)->Result
 
 pub(crate) fn download_identity(state:&HostState,consumer:&Binding,provider:&str,parent:&crate::plugin_host::remote::calls::Ticket)->Result<(String,Value)>{
  let access=capture(state,consumer,provider,"resolve",Mode::Download(parent))?;access.check()?;
- let storage=state.catalog.lock().map_err(|_|unavailable())?;
- let package=crate::plugin_host::repository::get(storage.as_ref().ok_or_else(unavailable)?,&access.binding.plugin_id)?.ok_or_else(unavailable)?;
+ let db=state.domains.as_ref().ok_or_else(unavailable)?;
+ let package=crate::plugin_host::repository::get(db,&access.binding.plugin_id)?.ok_or_else(unavailable)?;
  let origin=crate::models::plugin_host::source_origin::SourceOrigin::from_parts(&access.binding.plugin_id,&access.binding.revision,&access.provider_module,&access.service,"3.0.0");
  Ok((package.manifest.name,origin.raw()))
 }

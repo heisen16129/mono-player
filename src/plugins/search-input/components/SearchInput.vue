@@ -84,7 +84,7 @@ defineExpose({
   outline: 0;
   color: var(--smw-text-primary);
   background: transparent;
-  font-size: 14px;
+  font: var(--smw-font-body);
 }
 
 .search-field input::placeholder {
@@ -156,8 +156,7 @@ defineExpose({
   box-shadow: none;
   color: var(--smw-text-primary);
   background: transparent;
-  font: inherit;
-  font-size: 14px;
+  font: var(--smw-font-body);
 }
 
 .plugin-search-input input:focus,

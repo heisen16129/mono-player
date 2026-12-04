@@ -21,13 +21,12 @@ defineProps<{
   align-items: center;
   gap: 2px;
   color: var(--smw-text-secondary);
-  font-size: 15px;
+  font: var(--smw-font-meta);
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
   white-space: nowrap;
 }
 
 .time-pair span:first-child {
-  font-weight: 500;
+  font-weight: var(--smw-font-weight-regular);
 }
 </style>

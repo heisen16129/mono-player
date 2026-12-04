@@ -46,7 +46,7 @@ function formatBytes(bytes: number) {
   justify-content: space-between;
   gap: 10px;
   color: var(--smw-text-body);
-  font-size: 11px;
+  font: var(--smw-font-caption);
 }
 
 .directory-heading strong {
@@ -58,7 +58,6 @@ function formatBytes(bytes: number) {
   margin: 3px 0 0;
   overflow-wrap: anywhere;
   color: var(--smw-text-secondary);
-  font-size: 10px;
-  line-height: 1.5;
+  font: var(--smw-font-caption);
 }
 </style>

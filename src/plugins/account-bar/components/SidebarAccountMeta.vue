@@ -46,8 +46,6 @@ defineProps<{
 
 .account-meta small {
   color: var(--smw-text-secondary);
-  font-size: 11px;
-  font-weight: 450;
-  line-height: 13px;
+  font: var(--smw-font-caption);
 }
 </style>

@@ -6,7 +6,7 @@
   min-height: 0;
   box-sizing: border-box;
   overflow: hidden;
-  padding: 12px 22px 2px;
+  padding-block: 12px 2px;
   background: var(--smw-bg-workspace);
 }
 

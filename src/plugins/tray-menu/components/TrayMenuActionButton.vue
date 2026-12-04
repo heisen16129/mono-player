@@ -27,9 +27,7 @@ const emit = defineEmits<{
   border-radius: 6px;
   color: var(--smw-text-body);
   background: transparent;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1;
+  font: var(--smw-font-control);
   text-align: left;
   cursor: pointer;
   box-sizing: border-box;

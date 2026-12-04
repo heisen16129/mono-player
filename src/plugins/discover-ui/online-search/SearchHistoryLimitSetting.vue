@@ -36,11 +36,10 @@ const options = [5, 10, 15, 20, 25];
   position: relative;
   padding-right: 20px;
   list-style: none;
-  font-weight: 650;
+  font: var(--smw-font-section-title);
   cursor: pointer;
   margin: 0;
   color: var(--smw-text-body);
-  font-size: 13px;
 }
 
 summary::-webkit-details-marker { display: none; }
@@ -64,8 +63,7 @@ summary::after { content: '▸'; position: absolute; right: 0; top: 0; }
   align-items: center;
   min-height: 20px;
   color: var(--smw-text-body);
-  font-size: 14px;
-  line-height: 1.2;
+  font: var(--smw-font-control);
 }
 
 .option-row input[type="radio"] {

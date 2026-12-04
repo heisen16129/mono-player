@@ -1,0 +1,49 @@
+:root {
+  --smw-font-weight-regular: 400;
+  --smw-font-weight-medium: 500;
+  --smw-font-weight-semibold: 600;
+  --smw-font-weight-bold: 700;
+
+  --smw-text-page-size: 28px;
+  --smw-text-page-line-height: 36px;
+  --smw-text-panel-size: 18px;
+  --smw-text-panel-line-height: 24px;
+  --smw-text-body-size: 14px;
+  --smw-text-body-line-height: 20px;
+  --smw-text-track-title-size: 13px;
+  --smw-text-control-size: 13px;
+  --smw-text-control-line-height: 18px;
+  --smw-text-caption-size: 12px;
+  --smw-text-caption-line-height: 18px;
+  --smw-text-meta-size: 12.5px;
+
+  --smw-font-page-title: var(--smw-font-weight-semibold) var(--smw-text-page-size)/var(--smw-text-page-line-height) var(--smw-font-sans);
+  --smw-font-panel-title: var(--smw-font-weight-semibold) var(--smw-text-panel-size)/var(--smw-text-panel-line-height) var(--smw-font-sans);
+  --smw-font-section-title: var(--smw-font-weight-semibold) var(--smw-text-body-size)/var(--smw-text-body-line-height) var(--smw-font-sans);
+  --smw-font-nav: var(--smw-font-weight-medium) var(--smw-text-body-size)/var(--smw-text-body-line-height) var(--smw-font-sans);
+  --smw-font-body: var(--smw-font-weight-regular) var(--smw-text-body-size)/var(--smw-text-body-line-height) var(--smw-font-sans);
+  --smw-font-track-title: var(--smw-font-weight-regular) var(--smw-text-track-title-size)/var(--smw-text-body-line-height) var(--smw-font-sans);
+  --smw-font-control: var(--smw-font-weight-semibold) var(--smw-text-control-size)/var(--smw-text-control-line-height) var(--smw-font-sans);
+  --smw-font-dialog-action: var(--smw-font-control);
+  --smw-font-caption: var(--smw-font-weight-regular) var(--smw-text-caption-size)/var(--smw-text-caption-line-height) var(--smw-font-sans);
+  --smw-font-meta: var(--smw-font-weight-regular) var(--smw-text-meta-size)/var(--smw-text-caption-line-height) var(--smw-font-sans);
+
+  font: var(--smw-font-body);
+}
+
+.settings-typography {
+  --button-font-weight: var(--smw-font-weight-regular);
+  --smw-text-body-size: 12px;
+  --smw-text-body-line-height: 18px;
+  --smw-text-control-size: 11px;
+  --smw-text-control-line-height: 16px;
+  --smw-text-caption-size: 11px;
+  --smw-text-caption-line-height: 16px;
+  --smw-font-control: var(--smw-font-weight-regular) var(--smw-text-control-size)/var(--smw-text-control-line-height) var(--smw-font-sans);
+  --smw-font-caption: var(--smw-font-weight-regular) var(--smw-text-caption-size)/var(--smw-text-caption-line-height) var(--smw-font-sans);
+  --smw-font-section-title: var(--smw-font-weight-semibold) var(--smw-text-body-size)/var(--smw-text-body-line-height) var(--smw-font-sans);
+  --smw-font-body: var(--smw-font-weight-regular) var(--smw-text-body-size)/var(--smw-text-body-line-height) var(--smw-font-sans);
+  --smw-font-nav: var(--smw-font-weight-medium) var(--smw-text-body-size)/var(--smw-text-body-line-height) var(--smw-font-sans);
+
+  font: var(--smw-font-body);
+}

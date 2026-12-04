@@ -28,7 +28,7 @@ pub(super) fn prepare(state:&HostState,plugin_id:String,instance_id:String,reque
         let raw=serde_json::to_vec(&request).map_err(|_|HostError::invalid("Invalid configuration request"))?;
         let(request,control)=capture(&life,&binding,&raw,deadline)?;(binding,request,control)
     };
-    let permit=Permit::acquire(&state.deferred_pending,&binding.instance_id)?;
+    let permit=Permit::acquire(&state.deferred_pending,&binding,&request.method)?;
     Ok(Dispatch::Config(binding,request,control,permit,deadline))
 }
 pub(super) fn execute(app:&AppHandle,binding:&Binding,request:&Request,control:&Control,deadline:Deadline)->Result<Value>{

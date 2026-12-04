@@ -49,7 +49,7 @@ onScopeDispose(() => { disposed = true; });
 </script>
 
 <template>
-  <form class="plugin-config-panel" @submit.prevent="save">
+  <form class="plugin-config-panel settings-typography" @submit.prevent="save">
     <p v-if="busy && !snapshot" role="status">{{ settingsText('plugin.config.loading') }}</p>
     <p v-if="error" role="alert">{{ errorText }}</p>
     <p v-if="snapshot && !snapshot.valid" role="status">{{ settingsText('plugin.config.invalid.saved') }}</p>
@@ -78,7 +78,8 @@ fieldset { border:0; padding:0; display:grid; gap:12px; }
 label { display:flex; align-items:center; justify-content:space-between; gap:16px; }
 input:not([type=checkbox]),select { min-width:160px; padding:6px 8px; border:1px solid var(--border-color,#8884); border-radius:4px; }
 footer { display:flex; gap:8px; margin-top:16px; }
-button { padding:6px 12px; border:1px solid var(--border-color,#8884); border-radius:6px; }
+button { padding:6px 12px; border:1px solid var(--border-color,#8884); border-radius:6px; font:var(--smw-font-control); }
+.standalone-config button { font:var(--smw-font-dialog-action); }
 button:disabled { opacity:.45; }
-p { margin:8px 0; font-size:13px; }
+p { margin:8px 0; font:var(--smw-font-caption); }
 </style>

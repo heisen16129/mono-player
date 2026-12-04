@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
 import { usePlayerStore } from '../../../stores/player';
 import { useLyricsAppearance } from '../composables/useLyricsAppearance';
 import { useConfiguredBackground } from '../../../composables/useBackgroundResource';
+import { useArtworkResources } from '../../../composables/useArtworkResource';
 import {parseColorChannels} from './folia/colorMix';
 import { useBackgroundTheme } from './useBackgroundTheme';
 import type { LyricsAppearance } from '../appearance';
@@ -12,6 +13,7 @@ import MonetBackground from './MonetBackground.vue';
 import { activeIsolatedBackgrounds, lyricsBackgrounds } from './registry';
 const props=withDefaults(defineProps<{coverUrl:string|null;settings:LyricsAppearance;paused?:boolean;inPlayer?:boolean;thumbnail?:boolean}>(),{paused:false,inPlayer:true});
 const player=usePlayerStore();const theme=useBackgroundTheme();
+const artworkResources = useArtworkResources();
 const host=ref<HTMLElement>(),error=ref(''),ready=ref(false),reduced=ref(false);
 const mode=computed(()=>props.settings.backgroundMode),config=computed(()=>props.settings.backgrounds);
 const appearance = useLyricsAppearance();
@@ -82,10 +84,24 @@ watch([host,engineKey],(_,__,cleanup)=>{
     const api=await import('./paperEngine');if(!current)return;
     if(mode.value==='nomand'){
      if(!source.value){error.value='请选择一张背景图片，或播放带封面的歌曲。';return;}
-     const [image,noise]=await Promise.all([api.loadImage(source.value),api.noiseTexture()]);if(!current)return;local=api.nomandEngine(node,image,config.value.nomand,theme.value,noise,crop.value);
+     const imageUrl = artworkResources ? await artworkResources.samplingSource(source.value) : source.value;
+     if (!current) return;
+     const [image,noise]=await Promise.all([api.loadImage(imageUrl),api.noiseTexture()]);if(!current)return;local=api.nomandEngine(node,image,config.value.nomand,theme.value,noise,crop.value);
     }else{
      const {extractRepresentativeColors}=await import('./folia/colorExtractor');
-     const palette=props.coverUrl?await extractRepresentativeColors(props.coverUrl,6):[];if(!current)return;
+     if (!current) return;
+     const cover = props.coverUrl;
+     let palette: string[] = [];
+     if (cover) {
+      try {
+       const url = artworkResources ? await artworkResources.samplingSource(cover) : cover;
+       if (!current) return;
+       palette = await extractRepresentativeColors(url, 6);
+      } catch (error) {
+       if (current) console.warn('隐显背景封面取色失败', error);
+      }
+     }
+     if (!current) return;
      local=api.latentEngine(node,config.value.latent,theme.value,palette,()=>levels,props.paused,reduced.value||config.value.latent.dynamicOnlyInPlayer&&!props.inPlayer);
     }
    }

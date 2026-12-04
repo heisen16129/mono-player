@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useArtworkResources } from '../../../composables/useArtworkResource';
 import type { LyricsRendererBackgroundContext } from '../types/lyricsRenderer';
 import type { BackgroundEngine } from './paperEngine';
 import type { NomandBackgroundTuning, Theme } from './folia/types';
 
 const props = defineProps<{ background: LyricsRendererBackgroundContext; tuning: NomandBackgroundTuning; theme: Theme }>();
+const artworkResources = useArtworkResources();
 const host = ref<HTMLElement>();
 const video = ref<HTMLVideoElement>();
 const decoded = ref<HTMLVideoElement>();
@@ -77,6 +79,9 @@ watch([host, key, decoded, sceneUrl], async ([node, , readyVideo, frameUrl], _, 
    if (readyVideo) context.drawImage(readyVideo, 0, 0);
    else { context.fillStyle = color; context.fillRect(0, 0, 1, 1); }
    imageUrl = canvas.toDataURL();
+  } else if (artworkResources) {
+   imageUrl = await artworkResources.samplingSource(imageUrl);
+   if (!current) return;
   }
   const [image, noise] = await Promise.all([api.loadImage(imageUrl), api.noiseTexture()]);
   if (!current) return;

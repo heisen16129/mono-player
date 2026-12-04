@@ -31,8 +31,7 @@ function setChecked(event: Event) {
   align-items: center;
   min-height: 20px;
   color: var(--smw-text-body);
-  font-size: 14px;
-  line-height: 1.2;
+  font: var(--smw-font-control);
 }
 
 .option-row input[type="checkbox"] {

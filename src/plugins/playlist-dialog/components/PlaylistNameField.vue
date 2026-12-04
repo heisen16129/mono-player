@@ -27,7 +27,7 @@ const emit = defineEmits<{
   display: grid;
   gap: 8px;
   color: var(--smw-text-secondary);
-  font-size: 13px;
+  font: var(--smw-font-body);
 }
 
 .playlist-name-field input {
