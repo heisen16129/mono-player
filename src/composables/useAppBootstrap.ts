@@ -48,8 +48,11 @@ export function useAppBootstrap({
     isAppReady.value = false;
     traceStartup('bootstrap-start');
     try {
-      player.setApplicationContext(await applicationContext());
-      await player.hydratePersistedState();
+      const context = await applicationContext();
+      player.setApplicationContext(context);
+      const [failedSettings] = await Promise.all([
+        context.get('mono.settings-loading')?.loadStartup(), player.loadStartupTheme(),
+      ]);
       traceStartup('preferences-ready');
       await loadLibraryPanelWidth();
       const [library,playback]=await Promise.all([libraryService(),playbackService()]);
@@ -59,6 +62,7 @@ export function useAppBootstrap({
       traceStartup('library-ready');
       traceStartup('queue-ready');
       await player.prepareStartupView();
+      if (failedSettings?.length) player.error = `部分设置读取失败：${failedSettings.join('、')}。打开对应设置面板可重试。`;
       traceStartup('shell-ready');
     } finally {
       isAppReady.value = true;

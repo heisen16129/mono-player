@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, toRef } from 'vue';
-import { usePlayerStore } from '../../stores/player';
 import { useLocalTrackMenu } from '../track-context-menu/useLocalTrack';
 import { usePluginContext } from '../remote-client/vue';
 import type {} from '../track-context-menu';
@@ -10,9 +10,9 @@ import { ImagePlus } from '@lucide/vue';
 import { isRemoteTrack } from '../playback/utils/playback';
 import type { Track } from '../../types/music';
 const props = defineProps<{ track: Track; openCover: (track: Track) => Promise<void> }>();
-const player = usePlayerStore();
+
 const localTrackMenu = useLocalTrackMenu(toRef(props, 'track'));
-const canChangeCover = computed(() => localTrackMenu.value && player.settings.enableTrackCoverEdit);
+const canChangeCover = computed(() => localTrackMenu.value && readSetting('enableTrackCoverEdit'));
 function open() {
   if (!canChangeCover.value || isRemoteTrack(props.track)) return;
   void props.openCover(props.track);

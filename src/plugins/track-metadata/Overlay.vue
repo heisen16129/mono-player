@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { usePlayerStore } from '../../stores/player';
-const player = usePlayerStore();
+import { readSetting } from '../../plugin-host/ui/featureSettings';
+
 import { useMetadataSave } from './useSave';
 import TrackMetadataDialog from './components/TrackMetadataDialog.vue';
 import { useTrackDialogState } from '../track-metadata/useDialogState';
@@ -12,7 +12,7 @@ const { saveTrackMetadata } = useMetadataSave(props.trackDialogs);
 </script>
 
 <template>
-  <TrackMetadataDialog v-if="metadataEditingTrack" :track="metadataEditingTrack" :locale="player.settings.locale"
+  <TrackMetadataDialog v-if="metadataEditingTrack" :track="metadataEditingTrack" :locale="readSetting('locale')"
     :saving="isSavingTrackMetadata" :error="trackMetadataError"
     @close="trackDialogs.closeMetadata()" @save="saveTrackMetadata($event)" />
 </template>

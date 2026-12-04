@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import { readSetting, saveSetting } from '../../plugin-host/ui/featureSettings';
 import { SlotOutlet } from '../ui-slots/renderer';
 import { computed } from 'vue';
 import { t } from '../ui-language/i18n';
-import { usePlayerStore } from '../../stores/player';
 import PlaybackAudioCacheSettings from './components/PlaybackAudioCacheSettings.vue';
 
-const player = usePlayerStore();
-const locale = computed(() => player.settings.locale);
+const locale = computed(() => readSetting('locale'));
 </script>
 
 <template>
@@ -17,13 +16,13 @@ const locale = computed(() => player.settings.locale);
     <SlotOutlet name="settings.playback.effects" />
 
     <PlaybackAudioCacheSettings
-      :download-dir="player.settings.downloadDir"
-      :set-download-dir="player.setDownloadDir"
-      :audio-cache-dir="player.settings.audioCacheDir"
-      :audio-cache-max-mb="player.settings.audioCacheMaxMb"
+      :download-dir="readSetting('downloadDir')"
+      :set-download-dir="value => saveSetting('downloadDir', value)"
+      :audio-cache-dir="readSetting('audioCacheDir')"
+      :audio-cache-max-mb="readSetting('audioCacheMaxMb')"
       :locale="locale"
-      :set-audio-cache-dir="player.setAudioCacheDir"
-      :set-audio-cache-max-mb="player.setAudioCacheMaxMb"
+      :set-audio-cache-dir="value => saveSetting('audioCacheDir', value)"
+      :set-audio-cache-max-mb="value => saveSetting('audioCacheMaxMb', value)"
     />
 
 

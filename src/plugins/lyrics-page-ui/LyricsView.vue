@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { loadSettingsGroups, readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import { useLyricsCover } from './composables/useLyricsCover';
 import { useLyricsPageActions } from './useActions';
@@ -13,7 +14,6 @@ import { useWallpaperEngineBackground, retryWallpaperEngineBackground } from './
 import type { LyricsViewEmits, LyricsViewProps } from './types/lyricsView';
 import type { LyricLine } from '../../types/music';
 import type { LyricsRendererContext } from '../lyrics-renderers/types/lyricsRenderer';
-import { usePlayerStore } from '../../stores/player';
 import LyricsCollapseButton from './components/LyricsCollapseButton.vue';
 import { SlotOutlet } from '../ui-slots/renderer';
 import { trackIdentityKey } from '../track-info/utils/identity';
@@ -27,14 +27,16 @@ import { currentLyricsContext } from '../lyrics-renderers/appearanceSession';
 import FoliaBackground from '../lyrics-renderers/backgrounds/FoliaBackground.vue';
 import { foliaMediaSource } from '../lyrics-renderers/backgrounds/settings';
 const appearance=useLyricsAppearance();
-onMounted(()=>{void appearance.hydrate().catch(()=>{});});
+onMounted(()=>{
+  void appearance.hydrate().catch(()=>{});
+  void loadSettingsGroups(['mono.lyrics-page-ui', 'mono.background-media']).catch(console.warn);
+});
 const props = defineProps<LyricsViewProps>();
 
 const emit = defineEmits<LyricsViewEmits>();
 
 const loadedLyricLines = ref<LyricLine[]>([]);
 const isLoadingLyrics = ref(false);
-const player = usePlayerStore();
 const {
   activeRendererConfig,
   activeRendererId,
@@ -96,7 +98,7 @@ const rendererBackground = computed(() => {
 });
 void hydrateLyricsRendererSettings();
 const {closeFullscreenIfNeeded,isLyricSyncOpen,lyricTimeOffset}=useLyricsPageActions();
-const lyricFontSize = computed(() => appearance.settings.value.lyricFontSize ?? player.settings.lyricFontSize);
+const lyricFontSize = computed(() => appearance.settings.value.lyricFontSize ?? readSetting('lyricFontSize'));
 async function closeLyricsView(){await closeFullscreenIfNeeded();emit('close');}
 const activeTrackRef = computed(() => props.activeTrack);
 const {
@@ -108,7 +110,7 @@ const {
   activeTrack: activeTrackRef,
   isLoadingLyrics,
   lines: loadedLyricLines,
-  locale: () => player.settings.locale,
+  locale: () => readSetting('locale'),
   lyricsError: () => props.lyricsError,
   lyricsMetadata: () => props.lyricsMetadata,
   lyricsStatus: () => props.lyricsStatus,
@@ -151,7 +153,7 @@ const {
   titleLabel,
 } = useLyricsViewLabels({
   activeTrack: activeTrackRef,
-  locale: () => player.settings.locale,
+  locale: () => readSetting('locale'),
 });
 
 useLyricsTrackLoader({
@@ -179,8 +181,8 @@ const lyricsRendererContext = computed<LyricsRendererContext>(() => ({
   activeLyricIndex: activeLyricIndex.value,
   lyricTimeOffset: lyricTimeOffset.value,
   fontSize: lyricFontSize.value,
-  lyricColor: appearance.settings.value.lyricFontColor ?? player.settings.lyricFontColor,
-  useThemeLyricColor: appearance.settings.value.useThemeLyricColor ?? player.settings.useThemeLyricColor,
+  lyricColor: appearance.settings.value.lyricFontColor ?? readSetting('lyricFontColor'),
+  useThemeLyricColor: appearance.settings.value.useThemeLyricColor ?? readSetting('useThemeLyricColor'),
   coverUrl: displayCoverUrl.value,
   background: rendererBackground.value,
   isLoading: isLyricsPending.value,

@@ -10,10 +10,15 @@ import { hostClient } from './platform/host';
 import { useAppBootstrap } from './composables/useAppBootstrap';
 import { useLyricsViewVisibility } from './plugins/lyrics-page-ui/composables/useLyricsViewVisibility';
 import { usePlayerStore } from './stores/player';
+import { bindFeatureSettings } from './plugin-host/ui/featureSettings';
+import { getErrorMessage } from './utils/error';
 
 const builtinUI = useBuiltinUI();
 const player = usePlayerStore();
-watch(builtinUI.applicationContext,service=>player.setApplicationContext(service),{immediate:true,flush:'sync'});
+watch(builtinUI.applicationContext, service => {
+  bindFeatureSettings(service?.get('mono.settings-loading'), error => { player.error = getErrorMessage(error); });
+  player.setApplicationContext(service);
+}, { immediate:true, flush:'sync' });
 watch(builtinUI.playback,service=>player.setPlaybackService(service),{immediate:true,flush:'sync'});
 watch(builtinUI.library,service=>player.setLibraryService(service),{immediate:true,flush:'sync'});
 watch(builtinUI.playlistService,service=>player.setPlaylistService(service),{immediate:true,flush:'sync'});

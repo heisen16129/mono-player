@@ -21,6 +21,7 @@ import type { LibraryService } from '../../plugins/library/types';
 import type { HostRequest } from '../../../packages/plugin-contracts/src';
 import type { LocalLyricsSource, LyricsParser } from '../../../packages/plugin-contracts/src/lyrics';
 import type { LibraryPanelService } from '../../../packages/plugin-contracts/src/ui-layout';
+import { createSettingsLoading } from './settingsLoading';
 
 let builtinModules = applicationPlugins;
 let optionalModules = optionalApplicationPlugins;
@@ -49,6 +50,8 @@ export function createApplicationSession(bridge: LifecycleBridge & {
     return activation.manifest.id === 'mono.hmr' && bridge.hmr ? bindHmrHost(scope, { ...bridge.hmr, initial: activation.hmrProfile }) : scope;
   } });
   const entries: ApplicationEntries = { activations: [], mounted: new Set() };
+  const settingsLoading = createSettingsLoading();
+  runtime.context.provide('mono.settings-loading', settingsLoading);
   let reconciling: Promise<{ handled: boolean; snapshot?: unknown }> | undefined;
   const observers=new Set<()=>void>();
   let disposed = false;
@@ -78,7 +81,7 @@ export function createApplicationSession(bridge: LifecycleBridge & {
           : builtinModules[activation.manifest.id];
       if (!plugin) throw new Error('Unknown builtin application module');
       entries.mounted.add(activation.manifest.id);
-      try { await runtime.mount(activation, plugin); }
+      try { await runtime.mount(activation, settingsLoading.wrap(activation.manifest.id, plugin)); }
       catch (error) {
         if (!(error instanceof BuiltinActivationError) || !optionalModules.has(activation.manifest.id)) throw error;
         console.warn('Optional builtin page failed to activate', activation.manifest.id);

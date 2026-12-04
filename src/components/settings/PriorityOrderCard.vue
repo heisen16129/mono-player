@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, inject, ref, shallowRef, watch, onMounted, onScopeDispose } from 'vue';
 import { SOURCES_SERVICE } from '../../plugin-host/ui/context';
 import type {} from '../../plugins/sources/events';
 import type { SourceKind, SourceProvider } from '../../../packages/plugin-contracts/src/sources';
 import { resolveLocale } from '../../plugins/ui-language/i18n';
-import { usePlayerStore } from '../../stores/player';
 
 import { usePluginContext } from '../../plugins/remote-client/vue';
 import { useNotifications } from '../../plugins/notifications/composables/useNotifications';
@@ -13,8 +13,9 @@ const providers = ref<SourceProvider[]>([]);
 const sources = inject(SOURCES_SERVICE, undefined);
 const field = props.capability === 'music' ? 'musicSearchProviderOrder'
   : props.capability === 'lyrics' ? 'lyricsSearchProviderOrder' : 'localLyricFormatOrder';
-const player = usePlayerStore();
+
 const ctx = usePluginContext();
+const settingsLoading = ctx['mono.settings-loading'];
 const { notify } = useNotifications();
 const namespace = props.namespace;
 const saved = shallowRef<string[]>([]);
@@ -38,17 +39,24 @@ if (props.capability && sources) watch(sources, () => { void refreshProviders();
 onMounted(async () => {
   const refresh = refreshProviders();
   try {
-    const value = (await ctx.remote['mono.settings'].read<Record<string, string[]>>({ namespace }))[field];
+    const value = (await settingsLoading.read(namespace) as Record<string, string[]> | undefined)?.[field];
     await refresh;
     if (active) { committed = saved.value = value ?? []; ready.value = true; }
   } catch (error) { if (active) notify(String(error), 'error'); }
 });
-onScopeDispose(() => { active = false; stop?.(); });
+const stopSettings = settingsLoading.subscribe((changed, patch) => {
+  if (!active || changed !== namespace) return;
+  const value = (patch as Record<string, string[]>)[field];
+  if (!value) return;
+  if (saved.value === committed) saved.value = value;
+  committed = value;
+});
+onScopeDispose(() => { active = false; stop?.(); stopSettings(); });
 function save(order: string[]) {
   const next = [...order];
   saved.value = next;
   pending = pending.then(async () => {
-    const result = (await ctx.remote['mono.settings'].update<Record<string, string[]>>({ namespace, patch: { [field]: next } }))[field];
+    const result = (await settingsLoading.update(namespace, { [field]: next }) as Record<string, string[]>)[field];
     committed = result ?? next;
     if (saved.value === next) saved.value = committed;
     if (active && props.capability && next.length === 0) await refreshProviders();
@@ -70,7 +78,7 @@ function saveOrder(order: string[]) {
   save(props.capability ? [...order, ...saved.value.filter(id => !providerNames.value.has(id))] : order);
 }
 const labels = computed(() => {
-  const locale = resolveLocale(player.settings.locale);
+  const locale = resolveLocale(readSetting('locale'));
   if (props.capability) {
     const music = props.capability === 'music';
     if (locale === 'ja-JP') return [music ? '音源検索の優先順位' : '歌詞検索の優先順位', '', '初期値に戻す'];

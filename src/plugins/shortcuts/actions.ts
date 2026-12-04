@@ -1,3 +1,4 @@
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import type { usePlayerStore } from '../../stores/player';
 import type { InAppShortcutActions } from './runtime';
 import { closeDesktopLyrics, isDesktopLyricsVisible, openSelectedDesktopLyrics } from '../desktop-lyrics/services/desktopLyricsOptions';
@@ -12,7 +13,7 @@ export function shortcutActions(player: ReturnType<typeof usePlayerStore>): InAp
   return {
     nextTrack:()=>run(()=>player.requirePlayback().next()),
     previousTrack:()=>{const now=performance.now();if(now-lastPrevious<120)return;lastPrevious=now;run(()=>player.requirePlayback().previous());},
-    togglePlayback:()=>run(async()=>{if(!player.currentTrack)return;const playback=player.requirePlayback();if(await playback.isPlaying())await playback.pause(player.settings.fadePlayback);else await playback.resume();}),
+    togglePlayback:()=>run(async()=>{if(!player.currentTrack)return;const playback=player.requirePlayback();if(await playback.isPlaying())await playback.pause(readSetting('fadePlayback'));else await playback.resume();}),
     toggleDesktopLyrics:()=>run(async()=>{const playback=player.requirePlayback();if(await isDesktopLyricsVisible(playback))await closeDesktopLyrics(playback);else await openSelectedDesktopLyrics(playback);}),
     toggleFavorite:()=>run(()=>player.toggleFavorite(player.currentTrack)),
     togglePlaybackMode:()=>run(()=>player.requirePlayback().mode.toggle()),

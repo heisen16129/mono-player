@@ -1,22 +1,21 @@
 <script setup lang="ts">
-import { usePlayerStore } from '../../../stores/player';
+import { readSetting, saveSetting } from '../../../plugin-host/ui/featureSettings';
 import { t } from '../../ui-language/i18n';
 
-const player = usePlayerStore();
 const options = [5, 10, 15, 20, 25];
 </script>
 
 <template>
   <details class="history-settings" open>
-    <summary>{{ t(player.settings.locale, 'maxHistory') }}</summary>
+    <summary>{{ t(readSetting('locale'), 'maxHistory') }}</summary>
     <div class="inline-options history-options">
       <label v-for="option in options" :key="option" class="option-row">
         <input
           type="radio"
           name="search-history-limit"
           :value="option"
-          :checked="player.settings.searchHistoryLimit === option"
-          @change="player.setSearchHistoryLimit(option)"
+          :checked="readSetting('searchHistoryLimit') === option"
+          @change="saveSetting('searchHistoryLimit', option)"
         />{{ option }}
       </label>
     </div>

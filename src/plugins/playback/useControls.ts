@@ -1,3 +1,4 @@
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { onScopeDispose } from 'vue';
 import { usePlayerStore } from '../../stores/player';
 import type { Track } from '../../types/music';
@@ -14,7 +15,7 @@ export function usePlaybackControls(getTrack: () => Track | null) {
       if (action === 'toggle') {
         const playing = await playback.isPlaying();
         if (!active || getTrack() !== track) return;
-        if (playing) await playback.pause(player.settings.fadePlayback);
+        if (playing) await playback.pause(readSetting('fadePlayback'));
         else await playback.resume();
       } else await playback[action]();
     } catch (error) { if (active && getTrack() === track) playback.reportError(error); }

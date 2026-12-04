@@ -1,3 +1,4 @@
+import { readSetting, saveSetting } from '../../plugin-host/ui/featureSettings';
 import type { RemoteNamespace } from '../../../packages/plugin-contracts/src/remote-client';
 import type { SleepTimerSnapshot } from '../../../packages/plugin-contracts/src/sleep-timer';
 import type * as contract from '../../../packages/plugin-contracts/src/sleep-timer-remote.json';
@@ -16,9 +17,9 @@ export function createSleepTimerPlatform(remote: RemoteNamespace<keyof typeof co
     void subscription.done.catch(error => { if (active) report(error); });
     return () => { active = false; void subscription.close().catch(() => {}); };
   },
-  settings: () => ({ minutes: usePlayerStore().settings.sleepTimerMinutes, action: usePlayerStore().settings.sleepTimerAction }),
-  saveMinutes: minutes => usePlayerStore().setSleepTimerMinutes(minutes),
-  saveAction: action => usePlayerStore().setSleepTimerAction(action),
+  settings: () => ({ minutes: readSetting('sleepTimerMinutes'), action: readSetting('sleepTimerAction') }),
+  saveMinutes: minutes => saveSetting('sleepTimerMinutes', minutes),
+  saveAction: action => saveSetting('sleepTimerAction', action),
   report,
  };
 }

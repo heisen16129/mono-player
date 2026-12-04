@@ -9,11 +9,10 @@ import type {} from '../../../packages/plugin-contracts/src/settings-remote';
 import type {} from '../ui-slots';
 import type { RemoteContext } from '../remote-client/service';
 import { withPluginContext } from '../remote-client/vue';
-import { usePlayerStore } from '../../stores/player';
 import { resolveLocale } from './i18n';
 import LanguageSetting from './LanguageSetting.vue';
 import { createUiLanguage,type UiLanguageController,type LanguagePreferences } from './model';
-import { refreshSystemLanguage } from './locale';
+import { preferredLocale, refreshSystemLanguage } from './locale';
 import { I18nService } from './service';
 
 let currentPluginMessages = pluginMessages;
@@ -32,10 +31,9 @@ export const inject=['mono.slots','mono.remote-client','mono.gateway'];
 export async function apply(ctx:Context){
   const remote=await (ctx as RemoteContext).remote.$mount({namespace:'mono.settings',methods:['read','update'],events:['changed']});
   const channel=await (ctx as RemoteContext).remote.$mount({namespace:'mono.ui-language-service',methods:['publish'],events:[]});
-  const player=usePlayerStore();
   let active=true;
   refreshSystemLanguage();
-  const language=createUiLanguage({read:()=>remote.read<LanguagePreferences>({namespace:name}),write:locale=>remote.update<LanguagePreferences>({namespace:name,patch:{locale}})},locale=>{player.settings.locale=locale;});
+  const language=createUiLanguage({read:()=>remote.read<LanguagePreferences>({namespace:name}),write:locale=>remote.update<LanguagePreferences>({namespace:name,patch:{locale}})},locale=>{preferredLocale.value=locale;});
   ctx.effect(()=>()=>{active=false;language.dispose();});
   ctx.provide(name,language);
   new I18nService(ctx);
@@ -51,7 +49,7 @@ export async function apply(ctx:Context){
   ctx.effect(() => () => translations.dispose());
   ctx.effect(()=>{
     const previous=document.documentElement.lang;
-    const stop=watch(()=>resolveLocale(player.settings.locale),locale=>{document.documentElement.lang=locale;translationLocale.value=locale;},{immediate:true,flush:'sync'});
+    const stop=watch(()=>resolveLocale(preferredLocale.value),locale=>{document.documentElement.lang=locale;translationLocale.value=locale;},{immediate:true,flush:'sync'});
     window.addEventListener('languagechange',refreshSystemLanguage);
     return ()=>{stop();window.removeEventListener('languagechange',refreshSystemLanguage);document.documentElement.lang=previous;};
   });

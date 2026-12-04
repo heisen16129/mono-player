@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { usePlayerStore } from '../../stores/player';
+import { readSetting, saveSetting } from '../../plugin-host/ui/featureSettings';
 import { settingsText } from '../ui-language/settingsText';
-const player = usePlayerStore();
+
 function change(event: Event) {
-  player.setEnableTrackMetadataEdit((event.target as HTMLInputElement).checked);
+  saveSetting('enableTrackMetadataEdit', (event.target as HTMLInputElement).checked);
 }
 </script>
 
 <template>
   <label class="option-row">
-    <input type="checkbox" :checked="player.settings.enableTrackMetadataEdit" @change="change" />
+    <input type="checkbox" :checked="readSetting('enableTrackMetadataEdit')" @change="change" />
     {{ settingsText('edit.metadata') }}
   </label>
 </template>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { Maximize2, Minimize2, Minus, X } from '@lucide/vue';
 import { onMounted, onUnmounted, ref } from 'vue';
 import { t } from '../../ui-language/i18n';
-import { usePlayerStore } from '../../../stores/player';
 import { useWindowControls } from '../composables/useWindowControls';
 import { useWindowDrag } from '../../../composables/useWindowDrag';
 import { windowPlatform } from '../../../platform/window';
@@ -10,7 +10,6 @@ import { SlotOutlet } from '../../ui-slots/renderer';
 
 const props = defineProps<{ startupFailed?: boolean; extensions?: boolean }>();
 
-const player = usePlayerStore();
 const { startWindowDrag } = useWindowDrag();
 const { isMaximized, minimizeWindow, toggleMaximizeWindow, closeWindow } = useWindowControls(() => Boolean(props.startupFailed));
 const dragging = ref(false);
@@ -52,7 +51,7 @@ onUnmounted(() => {
       <Minimize2 v-if="isMaximized" class="window-control-maximize-icon" :size="14" />
       <Maximize2 v-else class="window-control-maximize-icon" :size="14" />
     </button>
-    <button class="window-control close" type="button" :aria-label="t(player.settings.locale, 'close')" :title="t(player.settings.locale, 'close')" @click.stop="closeWindow">
+    <button class="window-control close" type="button" :aria-label="t(readSetting('locale'), 'close')" :title="t(readSetting('locale'), 'close')" @click.stop="closeWindow">
       <X :size="18" />
     </button>
   </div>

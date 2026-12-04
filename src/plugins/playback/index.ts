@@ -2,7 +2,7 @@ import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/lyrics-popover.css?inline';
 import { createPlaybackEvents } from './events';
 import { createPlaybackStartup } from './startup';
-import { usePlayerStore } from '../../stores/player';
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import type {} from '../library';
 import { subscribeTrackUpdates } from '../track-info/subscriptions';
 import { createPlaybackClock } from './clock';
@@ -93,7 +93,10 @@ export function createPlaybackPlugin(backend:CorePlayback):Plugin<void> {
       return snapshot;
     };
     const startup = createPlaybackStartup(() => ctx['mono.playback'], current.getQueueRevision,
-      () => ctx.get('mono.library')?.state.getSnapshot().tracks ?? [], () => usePlayerStore().settings);
+      () => ctx.get('mono.library')?.state.getSnapshot().tracks ?? [], () => ({
+        seamlessPlayback: readSetting('seamlessPlayback'),
+        crossfadePlayback: readSetting('crossfadePlayback'),
+      }));
     ctx.effect(() => () => startup.dispose());
     ctx.provide('mono.playback',{
       initializeStartup: startup.initialize,

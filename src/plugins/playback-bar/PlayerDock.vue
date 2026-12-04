@@ -1,19 +1,19 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { usePluginContext } from '../remote-client/vue';
 import type {} from './index';
 import { computed, onScopeDispose } from 'vue';
 import { SlotOutlet, useSlotOutlet } from '../ui-slots/renderer';
 import { usePlaybackClock } from '../playback/useClock';
-import { usePlayerStore } from '../../stores/player';
 import { useDockBackground } from '../track-cover/useDockBackground';
 import { formatDuration } from '../../utils/format';
 import type { PlayerDockProps, PlayerDockEmits } from './types/playerDock';
 import NowPlayingInfo from './components/NowPlayingInfo.vue';
 const props=defineProps<PlayerDockProps>(),emit=defineEmits<PlayerDockEmits>();
 onScopeDispose(usePluginContext()['mono.playback-bar.controls'].attach(useSlotOutlet()));
-const player=usePlayerStore(),{playbackTime}=usePlaybackClock();
+const {playbackTime}=usePlaybackClock();
 const {coverUrl,dockStyle,hasThemeBackground}=useDockBackground({activeTrack:computed(()=>props.activeTrack)});
-const nowPlayingInfoProps=computed(()=>({activeTrack:props.activeTrack,locale:player.settings.locale,lyricsOpen:props.lyricsOpen,
+const nowPlayingInfoProps=computed(()=>({activeTrack:props.activeTrack,locale:readSetting('locale'),lyricsOpen:props.lyricsOpen,
   currentTime:playbackTime.value,totalDurationLabel:formatDuration(props.activeTrack?.duration??0),
 }));
 </script>

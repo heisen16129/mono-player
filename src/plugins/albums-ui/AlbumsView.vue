@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, ref } from 'vue';
 import { openPluginPage } from '../navigation/open';
 import { Disc3, Music2, UserRound } from '@lucide/vue';
@@ -41,14 +42,14 @@ const { setAlbumList, visibleAlbums, listStyle } = useAlbumListVirtualScroll(() 
     <template #panel>
       <aside class="albums-panel">
         <header class="albums-header">
-          <h1>{{ t(player.settings.locale, 'albums') }}</h1>
+          <h1>{{ t(readSetting('locale'), 'albums') }}</h1>
           <div class="header-actions">
-            <button class="icon-button" type="button" :title="t(player.settings.locale, 'musicLibrary')" :aria-label="t(player.settings.locale, 'musicLibrary')" @click="openPluginPage(ctx, { isLibraryPanelMode: true })"><Music2 :size="18" /></button>
-            <button class="icon-button" type="button" :title="t(player.settings.locale, 'artists')" :aria-label="t(player.settings.locale, 'artists')" @click="openPluginPage(ctx, { activeView: 'artists' })"><UserRound :size="18" /></button>
-            <button class="icon-button" type="button" :title="t(player.settings.locale, 'albums')" :aria-label="t(player.settings.locale, 'albums')" aria-pressed="true"><Disc3 :size="18" /></button>
+            <button class="icon-button" type="button" :title="t(readSetting('locale'), 'musicLibrary')" :aria-label="t(readSetting('locale'), 'musicLibrary')" @click="openPluginPage(ctx, { isLibraryPanelMode: true })"><Music2 :size="18" /></button>
+            <button class="icon-button" type="button" :title="t(readSetting('locale'), 'artists')" :aria-label="t(readSetting('locale'), 'artists')" @click="openPluginPage(ctx, { activeView: 'artists' })"><UserRound :size="18" /></button>
+            <button class="icon-button" type="button" :title="t(readSetting('locale'), 'albums')" :aria-label="t(readSetting('locale'), 'albums')" aria-pressed="true"><Disc3 :size="18" /></button>
           </div>
         </header>
-        <div :ref="setAlbumList" class="albums-list transient-scrollbar" :class="{ 'is-scrolling': isScrolling }" :aria-label="t(player.settings.locale, 'albums')" @scroll="showScrolling()">
+        <div :ref="setAlbumList" class="albums-list transient-scrollbar" :class="{ 'is-scrolling': isScrolling }" :aria-label="t(readSetting('locale'), 'albums')" @scroll="showScrolling()">
           <div class="albums-list-rows" :style="listStyle">
             <button
               v-for="{ name, count, tracks } in visibleAlbums"
@@ -60,7 +61,7 @@ const { setAlbumList, visibleAlbums, listStyle } = useAlbumListVirtualScroll(() 
               <AlbumArtwork :track="tracks[0]" />
               <span class="album-label">
                 <strong>{{ name }}</strong>
-                <small>{{ songCount(player.settings.locale, count) }}</small>
+                <small>{{ songCount(readSetting('locale'), count) }}</small>
               </span>
             </button>
           </div>
@@ -71,7 +72,7 @@ const { setAlbumList, visibleAlbums, listStyle } = useAlbumListVirtualScroll(() 
       <section class="workspace content-page">
         <WorkspaceSearchToolbar
           :model-value="modelValue"
-          :placeholder="t(player.settings.locale, 'searchPlaceholder')"
+          :placeholder="t(readSetting('locale'), 'searchPlaceholder')"
           @update:model-value="player.query = $event"
         />
         <template v-if="selected">
@@ -79,19 +80,19 @@ const { setAlbumList, visibleAlbums, listStyle } = useAlbumListVirtualScroll(() 
           <AlbumArtwork class="collection-hero-cover" :track="selected.tracks[0]" :icon-size="34" />
           <div>
             <h2>{{ selected.name }}</h2>
-            <p>{{ songCount(player.settings.locale, selected.count) }}</p>
+            <p>{{ songCount(readSetting('locale'), selected.count) }}</p>
             <CollectionHeroActions
               :tracks="selected.tracks"
               :can-play="actionState.canPlayAll"
               :can-locate="actionState.canLocateCurrentTrack"
-              :play-label="t(player.settings.locale, 'playAll')"
-              :locate-label="t(player.settings.locale, 'locateCurrentTrack')"
+              :play-label="t(readSetting('locale'), 'playAll')"
+              :locate-label="t(readSetting('locale'), 'locateCurrentTrack')"
               @locate="trackTableRef?.locateCurrentTrack()"
             >
               <template #play>
                 <CollectionHeroPlayButton
                   :disabled="!actionState.canPlayAll"
-                  :label="t(player.settings.locale, 'playAll')"
+                  :label="t(readSetting('locale'), 'playAll')"
                   @play="trackTableRef?.playAll()"
                 />
               </template>

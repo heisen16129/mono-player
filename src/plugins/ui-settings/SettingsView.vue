@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { loadSettingsGroups, readSetting } from '../../plugin-host/ui/featureSettings';
 import { translations } from '../ui-language/translations';
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { t } from '../ui-language/i18n';
@@ -12,6 +13,18 @@ const props = defineProps<{ tabs: SettingsTabsService }>();
 const player = usePlayerStore();
 defineEmits<{ close: [] }>();
 const activeTab = ref('');
+const settingsGroups: Record<string, readonly string[]> = {
+  general: ['mono.ui-layout', 'mono.library', 'mono.search-history', 'mono.scan-dialog', 'mono.shortcuts'],
+  interface: ['mono.track-cover', 'mono.track-metadata', 'mono.cover-editor', 'mono.track-info'],
+  playback: ['mono.playback', 'mono.download-service', 'mono.sleep-timer'],
+  lyrics: ['mono.lyrics-page-ui', 'mono.background-media', 'mono.playback-bar', 'mono.local-lyrics-service', 'mono.online-search', 'mono.lyrics-search'],
+};
+watch(activeTab, tab => {
+  const groups = settingsGroups[tab];
+  if (groups) void loadSettingsGroups(groups).catch(error => {
+    if (activeTab.value === tab) player.error = error instanceof Error ? error.message : String(error);
+  });
+}, { immediate: true });
 const entries = shallowRef(props.tabs.getSnapshot());
 const stop = watch(() => props.tabs, (tabs, _previous, cleanup) => {
   const update = () => {
@@ -21,7 +34,7 @@ const stop = watch(() => props.tabs, (tabs, _previous, cleanup) => {
   update(); cleanup(tabs.subscribe(update));
 }, { immediate: true, flush: 'sync' });
 onScopeDispose(stop);
-const locale = computed(() => player.settings.locale);
+const locale = computed(() => readSetting('locale'));
 const settingsTabItems = computed(() => entries.value.map(tab => ({ id: tab.id, label: translations.scope('mono.settings-ui').t('tab.' + tab.id, locale.value === 'zh-CN' ? tab.label : tab.englishLabel) })));
 function selectSettingsTab(tab: string | null) {
   if (tab && entries.value.some(item => item.id === tab)) activeTab.value = tab;

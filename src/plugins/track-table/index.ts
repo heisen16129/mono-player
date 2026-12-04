@@ -12,10 +12,13 @@ import { createSlotRoot } from '../ui-slots/renderer';
 import { withSpinnerIcon } from '../spinner-icon/vue';
 import type { Context } from '@deepseek-ai/cordis';
 import TrackTable from './components/TrackTable.vue';
+import { createTrackNumberSettings } from './store/numbers';
+import type { RemoteContext } from '../remote-client/service';
 
 export const name = 'mono.track-table';
-export const inject = ['mono.spinner-icon'];
-export function apply(ctx: Context) {
+export const inject = ['mono.spinner-icon', 'mono.remote-client'];
+export async function apply(ctx: Context) {
+  const numbers = await createTrackNumberSettings(ctx as RemoteContext);
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 16 }]);
   const selection = effectScope();
   selection.run(usePlaybackSelection);
@@ -34,10 +37,10 @@ export function apply(ctx: Context) {
       'track-table.header.actions': { kind: 'list' },
     },
   });
-  ctx.provide(name, { component: createSlotRoot(slots, methods) as typeof TrackTable, slots });
+  ctx.provide(name, { component: createSlotRoot(slots, methods) as typeof TrackTable, slots, numbers });
   ctx.effect(() => () => { selectedTrack.value = null; slots.dispose(); });
 }
 
 declare module '@deepseek-ai/cordis/lib/types/context' {
-  interface Context { 'mono.track-table': { component: typeof TrackTable; slots: import('../../../packages/plugin-contracts/src/ui-slots').SlotRegistry } }
+  interface Context { 'mono.track-table': { component: typeof TrackTable; slots: import('../../../packages/plugin-contracts/src/ui-slots').SlotRegistry; numbers: Awaited<ReturnType<typeof createTrackNumberSettings>> } }
 }

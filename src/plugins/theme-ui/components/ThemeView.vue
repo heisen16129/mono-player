@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { computed } from 'vue';
 import blueWhitePreview from '../../../assets/theme-previews/blue-white.svg';
 import pinkPreview from '../../../assets/theme-previews/pink.svg';
@@ -15,28 +16,28 @@ const player = usePlayerStore();
 const localThemeCards = computed<BuiltInThemeCard[]>(() => [
   {
     value: 'blueWhite',
-    title: t(player.settings.locale, 'blueWhiteTheme'),
+    title: t(readSetting('locale'), 'blueWhiteTheme'),
     author: 'Mono Player',
     tone: 'blue-white',
     previewUrl: blueWhitePreview,
   },
   {
     value: 'pink',
-    title: t(player.settings.locale, 'pinkTheme'),
+    title: t(readSetting('locale'), 'pinkTheme'),
     author: 'Mono Player',
     tone: 'pink',
     previewUrl: pinkPreview,
   },
 ]);
 
-const deleteThemeText = computed(() => resolveLocale(player.settings.locale) === 'en-US' ? 'Delete theme' : '\u5220\u9664\u4e3b\u9898');
+const deleteThemeText = computed(() => resolveLocale(readSetting('locale')) === 'en-US' ? 'Delete theme' : '\u5220\u9664\u4e3b\u9898');
 const customThemeCards = computed(() => player.customThemes);
 const localThemeGridProps = computed<LocalThemeGridProps>(() => ({
   customPreviewStyle,
   customThemeCards: customThemeCards.value,
   deleteThemeText: deleteThemeText.value,
   localThemeCards: localThemeCards.value,
-  locale: player.settings.locale,
+  locale: readSetting('locale'),
   selectedTheme: player.theme,
 }));
 
@@ -70,7 +71,7 @@ function customPreviewStyle(variables: Record<string, string>) {
 
 <template>
   <section class="theme-view content-page">
-    <ThemeHeader :title="t(player.settings.locale, 'themeStyle')" />
+    <ThemeHeader :title="t(readSetting('locale'), 'themeStyle')" />
 
     <LocalThemeGrid
       v-bind="{ ...localThemeGridProps, ...localThemeGridListeners }"

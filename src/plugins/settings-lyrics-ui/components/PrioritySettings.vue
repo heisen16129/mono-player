@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { usePlayerStore } from '../../../stores/player';
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { SlotOutlet } from '../../ui-slots/renderer';
-const player = usePlayerStore();
+
 </script>
 
 <template>
   <details class="priority-settings" open>
-    <summary>{{ player.settings.locale === 'en-US' ? 'Priority selection' : '优先级选择' }}</summary>
+    <summary>{{ readSetting('locale') === 'en-US' ? 'Priority selection' : '优先级选择' }}</summary>
     <div class="priority-options">
       <SlotOutlet name="settings.lyrics.priorities" />
     </div>

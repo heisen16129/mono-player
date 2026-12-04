@@ -7,6 +7,7 @@
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
   "permissions": [
+    "settings.read", "settings.write",
     "services.call",
     "services.subscribe",
     "sleep-timer.read",
@@ -19,6 +20,7 @@
       "entry": "index.ts",
       "required": true,
       "requires": [
+        {"serviceId":"mono.settings","version":"^1.0.0"},
         {
           "serviceId": "mono.timer",
           "version": "^1.0.0"

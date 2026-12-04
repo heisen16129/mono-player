@@ -6,7 +6,9 @@
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
-  "permissions": [],
+  "permissions": [
+    "services.call", "services.subscribe", "settings.read", "settings.write"
+  ],
   "modules": [
     {
       "id": "tab",
@@ -14,6 +16,7 @@
       "entry": "index.ts",
       "required": true,
       "requires": [
+        {"serviceId":"mono.settings","version":"^1.0.0"},
         {
           "serviceId": "mono.slots",
           "version": "^1.0.0"

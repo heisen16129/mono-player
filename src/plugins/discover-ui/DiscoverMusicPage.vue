@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { useNotifications } from '../notifications/composables/useNotifications';
 import { usePluginContext } from '../remote-client/vue';
 import type {} from '../navigation';
@@ -22,7 +23,7 @@ onScopeDispose(() => { active = false; });
 const player = usePlayerStore();
 const { notify } = useNotifications();
 const ctx = usePluginContext();
-const searchHistoryLimitRef = computed(() => Math.max(1, Math.round(player.settings.searchHistoryLimit)));
+const searchHistoryLimitRef = computed(() => Math.max(1, Math.round(readSetting('searchHistoryLimit'))));
 const {
   clearSearchHistory,
   loadSearchHistory,
@@ -46,10 +47,10 @@ const {
   runOnlineSearch,
   selectOnlineProvider,
 } = useOnlineSearch({
-  loadMoreErrorFallback: () => (resolveLocale(player.settings.locale) === 'en-US' ? 'Failed to load more results.' : '加载更多失败'),
+  loadMoreErrorFallback: () => (resolveLocale(readSetting('locale')) === 'en-US' ? 'Failed to load more results.' : '加载更多失败'),
   normalizeErrorMessage: normalizeOnlineErrorMessage,
   onError: notify,
-  searchErrorFallback: () => (resolveLocale(player.settings.locale) === 'en-US' ? 'Plugin search failed.' : '插件搜索失败'),
+  searchErrorFallback: () => (resolveLocale(readSetting('locale')) === 'en-US' ? 'Plugin search failed.' : '插件搜索失败'),
 });
 
 watch(
@@ -70,7 +71,7 @@ function normalizeOnlineErrorMessage(error: unknown, fallback: string) {
     message === 'Plugin for selected track is not installed.'
     || message === '插件未安装或已停用，无法播放当前在线歌曲。'
   ) {
-    return resolveLocale(player.settings.locale) === 'en-US'
+    return resolveLocale(readSetting('locale')) === 'en-US'
       ? 'The plugin for this track is not installed or enabled. Open Plugin Manager and enable it before playing.'
       : '插件未安装或已停用，请到插件管理安装/启用后再播放。';
   }

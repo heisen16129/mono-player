@@ -1,13 +1,12 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed } from 'vue';
 import { t } from '../ui-language/i18n';
-import { usePlayerStore } from '../../stores/player';
 import PrioritySettings from './components/PrioritySettings.vue';
 import LyricsRendererSetting from './components/LyricsRendererSetting.vue';
 import { SlotOutlet } from '../ui-slots/renderer';
 
-const player = usePlayerStore();
-const locale = computed(() => player.settings.locale);
+const locale = computed(() => readSetting('locale'));
 
 </script>
 

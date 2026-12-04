@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 defineOptions({ inheritAttrs: false });
 import { shallowRef, onScopeDispose } from 'vue';
 import View from './components/AddToPlaylistDialog.vue';
@@ -14,5 +15,5 @@ onScopeDispose(props.service.subscribe(() => { state.value = props.service.getSn
 const tracksForPlaylist = (playlist: UserPlaylist) => playlist.tracks ?? [];
 </script>
 <template>
-  <View v-if="state.addToPlaylistTrack" :locale="player.settings.locale" :playlists="player.playlists" :track="state.addToPlaylistTrack" :tracks-for-playlist="tracksForPlaylist" @close="service.closeAdd()" @create-playlist="create" @add-track="add" />
+  <View v-if="state.addToPlaylistTrack" :locale="readSetting('locale')" :playlists="player.playlists" :track="state.addToPlaylistTrack" :tracks-for-playlist="tracksForPlaylist" @close="service.closeAdd()" @create-playlist="create" @add-track="add" />
 </template>

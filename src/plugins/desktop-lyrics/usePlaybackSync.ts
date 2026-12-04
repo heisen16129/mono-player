@@ -9,18 +9,12 @@ interface ReadonlyRefValue<T> {
   readonly value: T;
 }
 
-interface DesktopLyricsSettings {
-  useThemeLyricColor: boolean;
-  lyricFontColor: string;
-}
-
 interface UseDesktopLyricsSyncOptions {
   playbackService:()=>CorePlayback|undefined;
   activeTrack: ReadonlyRefValue<Track | null>;
   playbackLyricVariant: ReadonlyRefValue<TrackLyricVariant | null | undefined>;
   playbackTime: ReadonlyRefValue<number>;
   isAudioPlaying: ReadonlyRefValue<boolean>;
-  settings: ReadonlyRefValue<DesktopLyricsSettings>;
   theme: ReadonlyRefValue<string>;
 }
 
@@ -30,7 +24,6 @@ export function useDesktopLyricsSync({
   playbackLyricVariant,
   playbackTime,
   isAudioPlaying,
-  settings,
   theme,
 }: UseDesktopLyricsSyncOptions) {
   const publisher=createDesktopPresentationPublisher(playbackService);
@@ -51,7 +44,7 @@ export function useDesktopLyricsSync({
     if(disposed || timer!==undefined)return;
     timer=setTimeout(()=>{timer=undefined;if(!disposed)void broadcastCurrentDesktopLyricsState();},100);
   }
-  watch(()=>[activeTrack.value,playbackLyricVariant.value,settings.value.useThemeLyricColor,settings.value.lyricFontColor,highlight.value,glow.value,theme.value] as const,()=>{
+  watch(()=>[activeTrack.value,playbackLyricVariant.value,highlight.value,glow.value,theme.value] as const,()=>{
     const track=activeTrack.value;
     void publisher.content({track:track?{id:track.id,path:track.path,title:track.title,artist:track.artist,album:track.album,duration:track.duration,artwork:track.artwork}:null,
       lyricContent:playbackLyricVariant.value?.content??null,lyricFormat:playbackLyricVariant.value?.format??null,lyricColor:highlight.value,lyricGlowColor:glow.value},{currentTime:playbackTime.value,isPlaying:isAudioPlaying.value});

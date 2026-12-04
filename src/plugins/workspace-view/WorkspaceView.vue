@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, ref, toRef } from 'vue';
 import { t } from '../ui-language/i18n';
 import { useWorkspaceCollectionDisplay } from './composables/useWorkspaceCollectionDisplay';
@@ -14,7 +15,7 @@ const props = defineProps<WorkspaceViewProps>();
 const trackListRef = ref<InstanceType<typeof WorkspaceTrackList> | null>(null);
 const player = usePlayerStore();
 
-const locale = computed(() => player.settings.locale);
+const locale = computed(() => readSetting('locale'));
 const activePlaylistCover = computed(() => {
   if (!props.isPlaylistView || !props.activePlaylistId) return null;
   return player.playlists.find((playlist) => playlist.id === props.activePlaylistId)?.cover ?? null;
@@ -54,7 +55,7 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
   <section class="workspace content-page" :class="{ 'favorites-workspace': isWideCollection }">
     <WorkspaceSearchToolbar
       :model-value="modelValue"
-      :placeholder="t(player.settings.locale, 'searchPlaceholder')"
+      :placeholder="t(readSetting('locale'), 'searchPlaceholder')"
       @update:model-value="player.query = $event"
     />
 
@@ -68,8 +69,8 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
       :title="collectionTitle"
       :subtitle="collectionSubtitle"
       :date="collectionDate"
-      :play-label="t(player.settings.locale, 'playAll')"
-      :locate-label="t(player.settings.locale, 'locateCurrentTrack')"
+      :play-label="t(readSetting('locale'), 'playAll')"
+      :locate-label="t(readSetting('locale'), 'locateCurrentTrack')"
       :can-play="actionState.canPlayAll"
       :can-locate="actionState.canLocateCurrentTrack"
       :controller="trackListRef"

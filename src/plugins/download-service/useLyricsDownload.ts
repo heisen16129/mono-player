@@ -1,9 +1,9 @@
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import {onScopeDispose,computed} from 'vue';
 import { usePluginService } from '../remote-client/useService';
 import { usePlaybackTrack } from '../playback/useTrack';
 import { useNotifications } from '../notifications/composables/useNotifications';
 import type {} from './index';
-import { usePlayerStore } from '../../stores/player';
 import type { Track } from '../../types/music';
 import { artistLabel } from '../../utils/artist';
 import { trackIdentityKey } from '../track-info/utils/identity';
@@ -23,7 +23,7 @@ function localTrackFolder(path: string) {
 }
 
 export function useLyricsDownload() {
-  const player = usePlayerStore(), { activeTrack } = usePlaybackTrack();
+  const { activeTrack } = usePlaybackTrack();
   const downloads = usePluginService('mono.downloads'), {notify:onNotify} = useNotifications();
   const activeLyricFormats = computed(() => normalizeTrackLyrics(activeTrack.value)?.lyrics.map(item=>item.format) ?? []);
   const downloadableLyricFormats = computed(() => {
@@ -34,7 +34,7 @@ export function useLyricsDownload() {
   let disposed=false;
   onScopeDispose(()=>{disposed=true;});
   function lyricsDownloadDir(track: Track) {
-    return localTrackFolder(track.path) || player.settings.downloadDir;
+    return localTrackFolder(track.path) || readSetting('downloadDir');
   }
 
   async function rawLyricsForDownload(format: string) {
@@ -97,7 +97,7 @@ export function useLyricsDownload() {
       return;
     }
 
-    if (!player.settings.downloadDir) {
+    if (!readSetting('downloadDir')) {
       onNotify('请先在设置中选择下载位置');
       return;
     }
@@ -107,7 +107,7 @@ export function useLyricsDownload() {
       if(!service)throw new Error('下载服务不可用');
       onNotify('正在保存封面…');
       const result = await service.saveCover({
-        downloadDir: player.settings.downloadDir,
+        downloadDir: readSetting('downloadDir'),
         trackId: track.id,
         trackPath: track.path,
         title: track.title,

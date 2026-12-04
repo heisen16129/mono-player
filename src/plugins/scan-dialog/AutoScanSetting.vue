@@ -2,7 +2,9 @@
 import type { AutoScan } from './autoScan';
 import { displayPath } from '../../utils/path';
 import { RefreshCw } from '@lucide/vue';
-defineProps<{monitor:AutoScan}>();
+import { onMounted } from 'vue';
+const props = defineProps<{monitor:AutoScan}>();
+onMounted(() => props.monitor.load());
 </script>
 <template>
  <details class="folder-watch-card" open>

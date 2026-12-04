@@ -1,6 +1,6 @@
+import { readSetting, whenSettingsSaved } from '../../../plugin-host/ui/featureSettings';
 import { computed, shallowReactive, watch } from 'vue';
 import { usePluginContext } from '../../remote-client/vue';
-import { usePlayerStore } from '../../../stores/player';
 import { normalizeLyricsBackground } from '../store/settingsNormalizers';
 import type { LyricsBackgroundSettings } from '../types/background';
 import { getLyricsRenderer, lyricsRendererRegistryVersion } from '../registry';
@@ -20,7 +20,7 @@ const usesPluginBackground = computed(() => {
 });
 
 export function useLyricsAppearance() {
-  const player = usePlayerStore();
+
   const remote = usePluginContext().remote['mono.settings'];
 
   async function hydrate(id = activeLyricsStyleId.value) {
@@ -41,11 +41,11 @@ export function useLyricsAppearance() {
       await hydrate(id);
       const previous = profiles.get(id) ?? defaults;
       const next = normalizeAppearance({
-        lyricFontSize: player.settings.lyricFontSize,
-        lyricFontColor: player.settings.lyricFontColor,
-        lyricHighlightColor: player.settings.lyricHighlightColor,
-        lyricGlowColor: player.settings.lyricGlowColor,
-        useThemeLyricColor: player.settings.useThemeLyricColor,
+        lyricFontSize: readSetting('lyricFontSize'),
+        lyricFontColor: readSetting('lyricFontColor'),
+        lyricHighlightColor: readSetting('lyricHighlightColor'),
+        lyricGlowColor: readSetting('lyricGlowColor'),
+        useThemeLyricColor: readSetting('useThemeLyricColor'),
         ...Object.fromEntries(Object.entries(previous).filter(([, value]) => value !== undefined)), ...current,
         backgroundOptions: { ...previous.backgroundOptions, ...current.backgroundOptions },
         mediaByBackground: { ...previous.mediaByBackground, ...current.mediaByBackground },
@@ -66,7 +66,7 @@ export function useLyricsAppearance() {
 
   watch(activeLyricsStyleId, id => { void hydrate(id).catch(console.warn); });
   function mediaFor(mode: string) {
-    return settings.value.mediaByBackground?.[mode] ?? player.settings.lyricsBackground;
+    return settings.value.mediaByBackground?.[mode] ?? readSetting('lyricsBackground');
   }
   function mediaProfile(mode: string) {
     return settings.value.mediaByBackground?.[mode] ? { styleId: activeLyricsStyleId.value, backgroundId: mode } : undefined;
@@ -75,7 +75,7 @@ export function useLyricsAppearance() {
     return update({ mediaByBackground: { [mode]: normalizeLyricsBackground({ ...mediaFor(mode), ...patch }) } });
   }
   function whenSaved() {
-    return writes.get(activeLyricsStyleId.value) ?? player.whenSettingsSaved();
+    return writes.get(activeLyricsStyleId.value) ?? whenSettingsSaved('mono.background-media');
   }
 
   return { settings, usesPluginBackground, mediaFor, mediaProfile, updateMedia, whenSaved, style: computed(() => appearanceStyle(settings.value)), hydrate, update };

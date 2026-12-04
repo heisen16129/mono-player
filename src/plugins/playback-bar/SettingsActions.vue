@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { usePlayerStore } from '../../stores/player';
-const player = usePlayerStore();
+import { readSetting, saveSetting } from '../../plugin-host/ui/featureSettings';
+
 </script>
 <template>
   <label class="dock-mode-setting">播放栏显示
-    <select :value="player.settings.lyricsDockMode" @change="player.setLyricsDockMode(($event.target as HTMLSelectElement).value as 'always' | 'hover-tools' | 'hidden')">
+    <select :value="readSetting('lyricsDockMode')" @change="saveSetting('lyricsDockMode', ($event.target as HTMLSelectElement).value as 'always' | 'hover-tools' | 'hidden')">
       <option value="always">始终显示</option>
       <option value="hover-tools">下栏常显，上栏悬停显示</option>
       <option value="hidden">隐藏播放栏</option>

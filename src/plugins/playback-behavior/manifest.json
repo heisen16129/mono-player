@@ -6,12 +6,7 @@
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
-  "permissions": [
-    "services.call",
-    "services.subscribe",
-    "settings.read",
-    "settings.write"
-  ],
+  "permissions": [],
   "modules": [
     {
       "id": "card",
@@ -21,14 +16,6 @@
       "requires": [
         {
           "serviceId": "mono.slots",
-          "version": "^1.0.0"
-        },
-        {
-          "serviceId": "mono.remote-client",
-          "version": "^1.0.0"
-        },
-        {
-          "serviceId": "mono.playback-behavior-service",
           "version": "^1.0.0"
         }
       ]

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { SlotOutlet } from '../ui-slots/renderer';
 import { t } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
@@ -19,17 +20,17 @@ const recentAddedCount = computed(() => player.libraryListTotals.latestAddedTrac
 <template>
   <aside class="library-panel">
     <div class="panel-title">
-      <h1>{{ t(player.settings.locale, 'musicLibrary') }}</h1>
+      <h1>{{ t(readSetting('locale'), 'musicLibrary') }}</h1>
       <div class="panel-title-actions">
         <SlotOutlet name="library.header-actions" :slot-props="{
-          locale: player.settings.locale,
+          locale: readSetting('locale'),
         }" />
       </div>
     </div>
 
     <div class="quick-list">
       <SlotOutlet name="library.navigation-actions" :slot-props="{
-        locale: player.settings.locale,
+        locale: readSetting('locale'),
         allCount: player.libraryListTotals.tracks.count,
         recentAddedCount,
         recentPlayedCount: player.libraryListTotals.recentPlayedTracks.count,

@@ -1,10 +1,11 @@
 import { shallowRef } from 'vue';
 import type { CoreLibrary, FolderWatchSnapshot } from '../../../packages/plugin-contracts/src/library';
-import type { RemoteNamespace } from '../../../packages/plugin-contracts/src/remote-client';
+import type { createSettingsLoading } from '../../plugin-host/ui/settingsLoading';
 import { runLibraryScan } from '../library/services/libraryScan';
 import { getErrorMessage } from '../../utils/error';
 
-export function createAutoScan(library:CoreLibrary, settings:RemoteNamespace<'read'|'update',never>) {
+export function createAutoScan(library:CoreLibrary, settings:ReturnType<typeof createSettingsLoading>) {
+ const namespace = 'mono.scan-dialog';
  const enabled=shallowRef(false), roots=shallowRef<FolderWatchSnapshot['roots']>([]), scanning=shallowRef(''), error=shallowRef('');
  const lastScan=shallowRef<Record<string,string>>({});
  const pending=new Set<string>();let active=true,timer:ReturnType<typeof setTimeout>|undefined,busy=false,ready=false;
@@ -26,13 +27,18 @@ export function createAutoScan(library:CoreLibrary, settings:RemoteNamespace<'re
   finally{busy=false;if(active)timer=setTimeout(()=>void tick(),1000);}
  }
  async function setEnabled(value:boolean){
-  try {await settings.update({namespace:'mono.scan-dialog',patch:{autoScanEnabled:value}});enabled.value=value;if(!value){pending.clear();error.value='';}}
+  try {await settings.update(namespace,{autoScanEnabled:value});if(!value){pending.clear();error.value='';}}
   catch(cause){error.value=getErrorMessage(cause);}
  }
- void settings.read<{autoScanEnabled:boolean}>({namespace:'mono.scan-dialog'}).then(value=>{if(active){enabled.value=value.autoScanEnabled;ready=true;void tick();}}).catch(cause=>{if(active)error.value=getErrorMessage(cause);});
+ const unsubscribe = settings.subscribe((changed, value) => {
+  if (changed !== namespace || !active) return;
+  enabled.value = Boolean(value.autoScanEnabled);
+  if (!ready) { ready = true; void tick(); }
+ });
  return {enabled,roots,scanning,error,lastScan,setEnabled,
+  load(){void settings.load(namespace).catch(cause=>{if(active)error.value=getErrorMessage(cause);});},
   recheck(path:string){if(ready && enabled.value)pending.add(path);},
-  dispose(){active=false;pending.clear();if(timer)clearTimeout(timer);void library.watchFolders(false).catch(()=>{});},
+  dispose(){active=false;unsubscribe();pending.clear();if(timer)clearTimeout(timer);void library.watchFolders(false).catch(()=>{});},
  };
 }
 export type AutoScan = ReturnType<typeof createAutoScan>;

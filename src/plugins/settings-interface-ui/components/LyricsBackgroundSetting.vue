@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { whenSettingsSaved } from '../../../plugin-host/ui/featureSettings';
 import { settingsText } from '../../ui-language/settingsText';
 import LyricsBackgroundColorSetting from './LyricsBackgroundColorSetting.vue';
 import { useLyricsBackgroundMediaSelection } from '../../lyrics-renderers/composables/useLyricsBackgroundMediaSelection';
@@ -12,7 +13,6 @@ import LyricsBackgroundCropDialog from './LyricsBackgroundCropDialog.vue';
 import WallpaperEnginePicker from './WallpaperEnginePicker.vue';
 import { wallpaperEngineRuntime, retryWallpaperEngineBackground } from '../../lyrics-page-ui/composables/useWallpaperEngineBackground';
 import { useConfiguredBackground } from '../../../composables/useBackgroundResource';
-import { usePlayerStore } from '../../../stores/player';
 
 const props = defineProps<{
   coverUrl: string;
@@ -27,14 +27,13 @@ const isCropDialogOpen = ref(false);
 const isWallpaperPickerOpen = ref(false);
 const mediaName = computed(() => props.value.mediaPath.split(/[\\/]/).pop() || '');
 const { selectedPreview, chooseMedia, clearMedia, releasePreview } = useLyricsBackgroundMediaSelection(patch => props.update(patch));
-const player = usePlayerStore();
 const savedMedia = useConfiguredBackground(
   () => props.value.mediaPath && selectedPreview.value?.path !== props.value.mediaPath ? 'media' : null,
-  () => props.value.mediaPath, player.whenSettingsSaved, () => props.value.mediaKind !== 'video',
+  () => props.value.mediaPath, () => whenSettingsSaved('mono.background-media'), () => props.value.mediaKind !== 'video',
 );
 const savedWallpaper = useConfiguredBackground(
   () => props.value.wallpaperPreviewPath || props.value.wallpaperProjectType === 'image' && props.value.wallpaperMediaPath ? 'wallpaperPreview' : null,
-  () => props.value.wallpaperPreviewPath || props.value.wallpaperMediaPath, player.whenSettingsSaved, () => true,
+  () => props.value.wallpaperPreviewPath || props.value.wallpaperMediaPath, () => whenSettingsSaved('mono.background-media'), () => true,
 );
 const mediaPreviewUrl = computed(() => {
   if (props.value.source === 'cover') return props.coverUrl;

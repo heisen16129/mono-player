@@ -33,7 +33,6 @@ export interface PlayerSettings {
   audioCacheDir: string;
   audioCacheMaxMb: number;
   searchHistoryLimit: number;
-  showTrackNumbers: boolean;
   showTrackCovers: boolean;
   enableTrackMetadataEdit: boolean;
   enableTrackCoverEdit: boolean;

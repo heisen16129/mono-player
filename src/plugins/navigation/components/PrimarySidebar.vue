@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { computed } from 'vue';
-import { usePlayerStore } from '../../../stores/player';
 import type { PrimarySidebarProps, SidebarNavProps } from '../types/sidebar';
 import { useSlotOutlet } from '../../ui-slots/renderer';
 const AccountBar = useSlotOutlet();
 import SidebarNav from './SidebarNav.vue';
 
-const player = usePlayerStore();
 
 const props = defineProps<PrimarySidebarProps>();
 
@@ -17,7 +16,7 @@ const sidebarNavProps = computed<SidebarNavProps>(() => ({
   activePlaylistId: props.activePlaylistId,
   activeView: props.activeView,
   collapsed: props.collapsed,
-  locale: player.settings.locale,
+  locale: readSetting('locale'),
   playlists: props.playlists,
 }));
 
@@ -25,7 +24,7 @@ const sidebarNavProps = computed<SidebarNavProps>(() => ({
 
 <template>
   <aside class="primary-sidebar" :class="{ collapsed }">
-    <AccountBar name="navigation.brand" :slot-props="{ collapsed, locale: player.settings.locale }" />
+    <AccountBar name="navigation.brand" :slot-props="{ collapsed, locale: readSetting('locale') }" />
 
     <SidebarNav
       v-bind="sidebarNavProps"
@@ -34,7 +33,7 @@ const sidebarNavProps = computed<SidebarNavProps>(() => ({
     <AccountBar
       name="navigation.account"
       :slot-props="{
-        activeView, collapsed, locale: player.settings.locale,
+        activeView, collapsed, locale: readSetting('locale'),
       }"
     />
   </aside>

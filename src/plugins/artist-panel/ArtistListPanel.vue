@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { usePluginContext } from '../remote-client/vue';
 import type {} from '../navigation';
 import type { ComponentPublicInstance } from 'vue';
@@ -36,7 +37,7 @@ const totalTrackCount = computed(() => {
 });
 
 const artistSummary = computed(() => {
-  return `${player.libraryStatistics.artistCount} 位 · ${songCount(player.settings.locale, totalTrackCount.value)}`;
+  return `${player.libraryStatistics.artistCount} 位 · ${songCount(readSetting('locale'), totalTrackCount.value)}`;
 });
 
 function setArtistRowRef(name: string, element: Element | ComponentPublicInstance | null) {
@@ -77,13 +78,13 @@ watch(
 
 <template>
   <aside class="library-panel artists-panel">
-    <ArtistListHeader :title="t(player.settings.locale, 'artists')" :summary="artistSummary" />
+    <ArtistListHeader :title="t(readSetting('locale'), 'artists')" :summary="artistSummary" />
 
     <div
       ref="artistList"
       class="artists-list transient-scrollbar"
       :class="{ 'is-scrolling': isArtistListScrolling }"
-      :aria-label="t(player.settings.locale, 'artistsList')"
+      :aria-label="t(readSetting('locale'), 'artistsList')"
       @scroll="handleArtistListScroll"
     >
       <ArtistListRow
@@ -92,11 +93,11 @@ watch(
         :ref="(element) => setArtistRowRef(group.name, element)"
         :name="group.name"
         :selected="selectedArtist?.name === group.name"
-        :song-count-label="songCount(player.settings.locale, group.count)"
+        :song-count-label="songCount(readSetting('locale'), group.count)"
         @select="navigation.selectArtist(group.name)"
       />
 
-      <EmptyState v-if="artistGroups.length === 0" :message="t(player.settings.locale, 'emptyArtists')" />
+      <EmptyState v-if="artistGroups.length === 0" :message="t(readSetting('locale'), 'emptyArtists')" />
     </div>
   </aside>
 </template>

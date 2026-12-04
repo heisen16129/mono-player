@@ -1,8 +1,8 @@
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { effectScope, shallowRef, watch } from 'vue';
 import type { Context } from '@deepseek-ai/cordis';
 import type {} from '../lyrics-page-ui';
 import type { PlaybackBarPresentation } from '../../../packages/plugin-contracts/src/playback-bar';
-import { usePlayerStore } from '../../stores/player';
 import { activeLyricsRenderer } from '../lyrics-renderers/useSettings';
 
 export function registerPlaybackBarState(ctx: Context, presentation: PlaybackBarPresentation) {
@@ -17,9 +17,9 @@ export function registerPlaybackBarState(ctx: Context, presentation: PlaybackBar
     });
   });
   scope.run(() => {
-    const player = usePlayerStore();
+
     watch(() => ({ lyricsOpen: lyricsOpen.value,
-      displayMode: player.settings.lyricsDockMode, rendererOwnsSurface: Boolean(activeLyricsRenderer.value?.ownsSurface),
+      displayMode: readSetting('lyricsDockMode'), rendererOwnsSurface: Boolean(activeLyricsRenderer.value?.ownsSurface),
     }), context => { if (ctx.get('mono.playback-bar.presentation') === presentation) presentation.updateContext(context); }, { immediate: true, flush: 'sync' });
   });
 }

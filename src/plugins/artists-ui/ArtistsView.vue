@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, ref } from 'vue';
 import { songCount, t } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
@@ -34,18 +35,18 @@ const selectedArtist = computed(() => {
 });
 
 const artistHeroTitle = computed(() => {
-  return selectedArtist.value?.name || t(player.settings.locale, 'artists');
+  return selectedArtist.value?.name || t(readSetting('locale'), 'artists');
 });
 
 const artistHeroTrackCount = computed(() => {
-  return songCount(player.settings.locale, selectedArtist.value?.count || 0);
+  return songCount(readSetting('locale'), selectedArtist.value?.count || 0);
 });
 
 const artistTrackListProps = computed<ArtistTrackListProps>(() => ({
   activeTrack: props.activeTrack,
   favoriteTrackIds: props.favoriteTrackIds,
   isPlaying: props.isPlaying,
-  label: t(player.settings.locale, 'artistSongs'),
+  label: t(readSetting('locale'), 'artistSongs'),
   tracks: selectedArtist.value?.tracks ?? null,
 }));
 
@@ -66,7 +67,7 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
       <section class="workspace content-page">
         <WorkspaceSearchToolbar
           :model-value="modelValue"
-          :placeholder="t(player.settings.locale, 'searchPlaceholder')"
+          :placeholder="t(readSetting('locale'), 'searchPlaceholder')"
           @update:model-value="player.query = $event"
         />
 
@@ -76,14 +77,14 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
               :tracks="selectedArtist?.tracks ?? []"
               :can-play="actionState.canPlayAll"
               :can-locate="actionState.canLocateCurrentTrack"
-              :play-label="t(player.settings.locale, 'playAll')"
-              :locate-label="t(player.settings.locale, 'locateCurrentTrack')"
+              :play-label="t(readSetting('locale'), 'playAll')"
+              :locate-label="t(readSetting('locale'), 'locateCurrentTrack')"
               @locate="trackListRef?.locateCurrentTrack()"
             >
               <template #play>
                 <CollectionHeroPlayButton
                   :disabled="!actionState.canPlayAll"
-                  :label="t(player.settings.locale, 'playAll')"
+                  :label="t(readSetting('locale'), 'playAll')"
                   @play="trackListRef?.playAll()"
                 />
               </template>

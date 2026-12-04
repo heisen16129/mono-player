@@ -1,3 +1,4 @@
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed } from 'vue';
 import { usePlayerStore } from '../../stores/player';
 import { shortcutActions } from './actions';
@@ -9,6 +10,6 @@ export const name='mono.shortcuts';
 export const inject=['mono.slots'];
 export function apply(ctx:Context) {
   const player=usePlayerStore();
-  ctx.effect(()=>listenForShortcuts({bindings:computed(()=>player.settings.appShortcuts),enabled:computed(()=>player.settings.enableAppShortcuts),actions:shortcutActions(player)}));
+  ctx.effect(()=>listenForShortcuts({bindings:computed(()=>readSetting('appShortcuts')),enabled:computed(()=>readSetting('enableAppShortcuts')),actions:shortcutActions(player)}));
   ctx.effect(()=>ctx['mono.slots'].whenDeclared('settings.system.extensions',slot=>slot.register({kind:'list',id:name,order:10,component:Card})));
 }

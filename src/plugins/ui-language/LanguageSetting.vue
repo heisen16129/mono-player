@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { usePlayerStore } from '../../stores/player';
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { usePluginContext } from '../remote-client/vue';
 import { useNotifications } from '../notifications/composables/useNotifications';
 import type {} from './index';
 import type { Locale } from './types/locale';
 import LanguageSelect from './LanguageSelect.vue';
-const player=usePlayerStore();
+
 const ctx=usePluginContext();
 const {notify}=useNotifications();
 function select(locale:Locale){
@@ -15,5 +15,5 @@ function select(locale:Locale){
 }
 </script>
 <template>
-  <LanguageSelect :locale="player.settings.locale" @set-locale="select" />
+  <LanguageSelect :locale="readSetting('locale')" @set-locale="select" />
 </template>

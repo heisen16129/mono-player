@@ -1,16 +1,16 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { Repeat1, Repeat2, Shuffle, SkipBack, SkipForward } from '@lucide/vue';
 import type { PlaybackService } from './types';
 import { computed } from 'vue';
 import { usePlaybackMode, playbackModeLabel } from './useMode';
 import type { Track } from '../../types/music';
-import { usePlayerStore } from '../../stores/player';
 import { useNotifications } from '../notifications/composables/useNotifications';
 const props = defineProps<{ playback: PlaybackService; action: 'previous' | 'next' | 'mode'; track: Track | null }>();
-const player = usePlayerStore();
+
 const { notify } = useNotifications();
 const mode = usePlaybackMode(() => props.playback.mode);
-const modeLabel = computed(() => playbackModeLabel(mode.value, player.settings.locale));
+const modeLabel = computed(() => playbackModeLabel(mode.value, readSetting('locale')));
 let previousAt = -Infinity;
 async function run() {
   if (props.action === 'previous') {

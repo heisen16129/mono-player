@@ -23,7 +23,20 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,li
  let spec:Value=serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/settings-remote.json")).expect("compiled settings contract");
  let names=[("register","settings.write"),("unregister","settings.write"),("read","settings.read"),("update","settings.write"),("reset","settings.write")];
  let state=Arc::new(Registrations::new(BTreeMap::new()));
- let methods:Methods=[(SERVICE.into(),names.iter().map(|(name,_)|{let app=app.clone();let state=state.clone();let name=*name;let method:super::remote::native::Method=Arc::new(move|params,context|dispatch(&app,&state,name,&params,context));(name.into(),method)}).collect())].into();
+ let methods:Methods=[(SERVICE.into(),names.iter().map(|(name,_)|{
+  let app=app.clone();
+  let state=state.clone();
+  let name=*name;
+  let method:super::remote::native::Method=Arc::new(move|params,context|{
+   dispatch(&app,&state,name,&params,context).inspect_err(|error|{
+    eprintln!(
+     "[settings] request failed plugin={} method={} namespace={} code={:?}",
+     context.access.consumer_binding.plugin_id, name, namespace(&params).unwrap_or("<invalid>"), error.code,
+    );
+   })
+  });
+  (name.into(),method)
+ }).collect())].into();
  let policies:Policies=[(SERVICE.into(),names.iter().map(|(name,permission)|((*name).into(),vec!["services.call".into(),(*permission).into()])).collect())].into();
  let contracts=vec![spec];
  let events:Policies=[(SERVICE.into(),[("changed".into(),vec!["services.subscribe".into(),"settings.read".into()])].into())].into();

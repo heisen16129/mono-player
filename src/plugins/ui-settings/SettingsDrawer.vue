@@ -1,14 +1,13 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { t } from '../ui-language/i18n';
-import { usePlayerStore } from '../../stores/player';
 import SettingsView from './SettingsView.vue';
 import type { SettingsTabsService } from './model';
 
 const props = defineProps<{ open: boolean; tabs: SettingsTabsService }>();
 const emit = defineEmits<{ close: [] }>();
-const player = usePlayerStore();
-const locale = computed(() => player.settings.locale);
+const locale = computed(() => readSetting('locale'));
 const panel = ref<HTMLElement | null>(null);
 let previousFocus: HTMLElement | null = null;
 

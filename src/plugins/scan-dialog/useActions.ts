@@ -1,3 +1,4 @@
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { onScopeDispose, ref, shallowRef, watch } from 'vue';
 import type { ScanDialogService } from '../../../packages/plugin-contracts/src/scan-dialog';
 import type { LibraryScanProgress } from '../../../packages/plugin-contracts/src/library';
@@ -29,7 +30,7 @@ export function useScanActions(service: ScanDialogService) {
     ({ dialog, ...task }) => { dialog?.updateTask(task); }, { immediate: true, flush: 'sync' });
 
   function localScanUnavailableMessage() {
-    return resolveLocale(player.settings.locale) === 'en-US'
+    return resolveLocale(readSetting('locale')) === 'en-US'
       ? 'Folder selection or library scanning service is unavailable.'
       : '文件夹选择或曲库扫描服务不可用。';
   }
@@ -45,7 +46,7 @@ export function useScanActions(service: ScanDialogService) {
     if (!provider || !selection) return;
     try {
       const selected = await provider.selectFolder(
-        resolveLocale(player.settings.locale) === 'en-US' ? 'Add scan folder' : '添加扫描文件夹', selectionController.signal);
+        resolveLocale(readSetting('locale')) === 'en-US' ? 'Add scan folder' : '添加扫描文件夹', selectionController.signal);
       if (disposed || dialogs.value !== provider || typeof selected !== 'string') return;
       provider.acceptSelection(selection, selected);
     } catch (error) {

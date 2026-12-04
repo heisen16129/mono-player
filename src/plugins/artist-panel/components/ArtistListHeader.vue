@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { usePluginContext } from '../../remote-client/vue';
 import type { NavigationService } from '../../../../packages/plugin-contracts/src/navigation';
 import { Music2, UserRound } from '@lucide/vue';
 import { t } from '../../ui-language/i18n';
-import { usePlayerStore } from '../../../stores/player';
 import { SlotOutlet } from '../../ui-slots/renderer';
 
-const player = usePlayerStore();
 const ctx = usePluginContext();
 const openLibrary = () => (ctx.get('mono.navigation') as NavigationService).openLibraryView();
 defineProps<{
@@ -21,9 +20,9 @@ defineProps<{
       {{ title }}
     </h1>
     <div class="header-actions">
-      <button class="icon-button" type="button" :title="t(player.settings.locale, 'musicLibrary')" :aria-label="t(player.settings.locale, 'musicLibrary')" @click="openLibrary"><Music2 :size="18" /></button>
+      <button class="icon-button" type="button" :title="t(readSetting('locale'), 'musicLibrary')" :aria-label="t(readSetting('locale'), 'musicLibrary')" @click="openLibrary"><Music2 :size="18" /></button>
       <button class="icon-button" type="button" :title="title" :aria-label="title" aria-pressed="true"><UserRound :size="18" /></button>
-      <SlotOutlet name="artists.header-actions" :slot-props="{ locale: player.settings.locale }" />
+      <SlotOutlet name="artists.header-actions" :slot-props="{ locale: readSetting('locale') }" />
     </div>
     <span class="artist-summary">{{ summary }}</span>
   </div>

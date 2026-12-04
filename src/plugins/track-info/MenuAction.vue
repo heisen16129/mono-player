@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, toRef } from 'vue';
-import { usePlayerStore } from '../../stores/player';
 import { useLocalTrackMenu } from '../track-context-menu/useLocalTrack';
 import { Clock3 } from '@lucide/vue';
 import type { Track } from '../../types/music';
@@ -11,9 +11,9 @@ import { useNotifications } from '../notifications/composables/useNotifications'
 import { getErrorMessage } from '../../utils/error';
 import { uiText } from '../ui-language/uiText';
 const props = defineProps<{ track: Track; info: TrackInfoService }>();
-const player = usePlayerStore();
+
 const localTrackMenu = useLocalTrackMenu(toRef(props, 'track'));
-const canRefreshDuration = computed(() => localTrackMenu.value && player.settings.enableTrackDurationRefresh);
+const canRefreshDuration = computed(() => localTrackMenu.value && readSetting('enableTrackDurationRefresh'));
 const ctx = usePluginContext();
 const { notify } = useNotifications();
 async function refresh() {

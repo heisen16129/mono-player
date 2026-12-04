@@ -10,6 +10,6 @@ const { activeTrack, isPreparingActiveTrack } = usePlaybackTrack();
 const { playbackTime, isAudioPlaying } = usePlaybackClock();
 const { playbackLyricVariant } = usePlaybackLyricsState(activeTrack, isPreparingActiveTrack);
 useDesktopLyricsSync({ playbackService: () => player.getPlaybackService(), activeTrack, playbackTime, isAudioPlaying,
-  playbackLyricVariant, settings: computed(() => player.settings), theme: computed(() => player.theme) });
+  playbackLyricVariant, theme: computed(() => player.theme) });
 </script>
 <template></template>

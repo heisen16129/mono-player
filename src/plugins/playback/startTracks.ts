@@ -1,3 +1,4 @@
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { beginPreparingPlayback } from './preparing';
 import type { usePlayerStore } from '../../stores/player';
 import type { Track } from '../../types/music';
@@ -8,7 +9,7 @@ export async function startTracks(player: ReturnType<typeof usePlayerStore>, tra
   beginPreparingPlayback(requestedTrack ?? (playbackMode === 'shuffle' ? null : tracks[0] ?? null));
   return await playback.startQueue({
       tracks, requestedSource: requestedTrack?.path ?? null, startPosition,
-      playbackMode, seamlessPlayback: player.settings.seamlessPlayback,
-      crossfadePlayback: player.settings.crossfadePlayback, crossfadeDurationMs: 3000,
+      playbackMode, seamlessPlayback: readSetting('seamlessPlayback'),
+      crossfadePlayback: readSetting('crossfadePlayback'), crossfadeDurationMs: 3000,
   });
 }

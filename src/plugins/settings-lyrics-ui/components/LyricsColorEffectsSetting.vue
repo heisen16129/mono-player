@@ -1,21 +1,20 @@
 <script setup lang="ts">
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { settingsText } from '../../ui-language/settingsText';
 import { computed } from 'vue';
 import { SlotOutlet } from '../../ui-slots/renderer';
 import { lyricsFontSlots as slots } from '../registerStyleTab';
-import { usePlayerStore } from '../../../stores/player';
 import { useLyricsColors } from '../../lyrics-renderers/composables/useLyricsColors';
 import SettingsColorSwatch from '../../../components/settings/SettingsColorSwatch.vue';
 
-const player = usePlayerStore();
 import { useLyricsAppearance } from '../../lyrics-renderers/composables/useLyricsAppearance';
 const { settings, update } = useLyricsAppearance();
 const { base, highlight, glow, useCover } = useLyricsColors(true);
 const presets = ['#ffffff', '#e0dce4', '#57515e', '#a9b8c8', '#9db8cf', '#7ec8d8', '#65cfb1', '#7fa893', '#d8d5c5', '#c2af7e', '#daa65f', '#c18ba6', '#d46588', '#9d84ce', '#8b66ff', '#627bdb', '#3c9ed8', '#28bfc1', '#245c4c', '#6e2038', '#101418'];
 const rows = computed(() => [
   { key: 'base', title: settingsText('lyrics.color'), color: base.value, linked: useCover.value, label: settingsText('cover') },
-  { key: 'lyricHighlightColor', title: settingsText('highlight'), color: highlight.value, linked: !(settings.value.lyricHighlightColor ?? player.settings.lyricHighlightColor), label: settingsText('follow.lyrics') },
-  { key: 'lyricGlowColor', title: settingsText('glow'), color: glow.value, linked: !(settings.value.lyricGlowColor ?? player.settings.lyricGlowColor), label: settingsText('follow.highlight') },
+  { key: 'lyricHighlightColor', title: settingsText('highlight'), color: highlight.value, linked: !(settings.value.lyricHighlightColor ?? readSetting('lyricHighlightColor')), label: settingsText('follow.lyrics') },
+  { key: 'lyricGlowColor', title: settingsText('glow'), color: glow.value, linked: !(settings.value.lyricGlowColor ?? readSetting('lyricGlowColor')), label: settingsText('follow.highlight') },
 ] as const);
 function custom(key: string, color: string) {
   if (key === 'base') {

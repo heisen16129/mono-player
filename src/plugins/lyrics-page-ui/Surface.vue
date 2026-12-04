@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { useLyricsWallpaper } from './useWallpaper';
 import { useLyricsRendererPreload } from './usePreload';
 import { useLyricsRendererSettings } from '../lyrics-renderers/useSettings';
@@ -40,7 +41,7 @@ useLyricsRendererPreload({
 const surfaceReady = useSurfaceEnvironment(() => props.presentation, () => snapshot.value.isLyricsOpen);
 const viewProps = computed<LyricsViewProps>(() => ({ activeTrack: activeTrack.value, currentTime: playbackTime.value,
   isPlaying: isAudioPlaying.value, isFavorite: player.isFavorite(activeTrack.value), isOpen: snapshot.value.isLyricsOpen,
-  isPlayerDockHidden: bar.value.manuallyHidden || player.settings.lyricsDockMode === 'hidden', lyricFormat: lyrics.playbackLyricFormat.value, lyricsMetadata: lyrics.playbackLyricMetadata.value,
+  isPlayerDockHidden: bar.value.manuallyHidden || readSetting('lyricsDockMode') === 'hidden', lyricFormat: lyrics.playbackLyricFormat.value, lyricsMetadata: lyrics.playbackLyricMetadata.value,
   lyricsStatus: lyrics.activeLyricsViewStatus.value, lyricsError: lyrics.lyricsViewState.value.error }));
 watch(() => [snapshot.value, activeTrack.value, surfaceReady.value], () => {
   const state = snapshot.value;

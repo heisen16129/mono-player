@@ -1,13 +1,12 @@
 <script setup lang="ts">
+import { readSetting, saveSetting, saveSettings } from '../../plugin-host/ui/featureSettings';
 import { settingsText } from '../../plugins/ui-language/settingsText';
 import { computed } from 'vue';
 import { DEFAULT_SHORTCUT_BINDINGS } from './store/defaults';
-import { usePlayerStore } from '../../stores/player';
 import type { ShortcutAction, ShortcutBindings } from './types/shortcuts';
 import { normalizeShortcutValue, SHORTCUT_ACTIONS } from './utils/shortcuts';
 import ShortcutRecorderField from './components/ShortcutRecorderField.vue';
 
-const player = usePlayerStore();
 
 
 interface ShortcutRow {
@@ -20,14 +19,18 @@ const rows = computed<ShortcutRow[]>(() => SHORTCUT_ACTIONS.map((action) => ({
   action,
   label: text.value.actions[action],
 })));
-const appConflicts = computed(() => findConflicts(player.settings.appShortcuts));
+const appConflicts = computed(() => findConflicts(readSetting('appShortcuts')));
 
 function setEnableAppShortcuts(event: Event) {
-  player.setEnableAppShortcuts((event.target as HTMLInputElement).checked);
+  saveSetting('enableAppShortcuts', (event.target as HTMLInputElement).checked);
+}
+
+function setAppShortcut(action: ShortcutAction, shortcut: string) {
+  saveSettings('mono.shortcuts', { appShortcuts: { [action]: shortcut } });
 }
 
 function resetAppShortcut(action: ShortcutAction) {
-  player.setAppShortcut(action, DEFAULT_SHORTCUT_BINDINGS[action]);
+  setAppShortcut(action, DEFAULT_SHORTCUT_BINDINGS[action]);
 }
 
 function findConflicts(bindings: ShortcutBindings) {
@@ -74,7 +77,7 @@ function shortcutText() {
 
     <div class="setting-group">
       <label class="option-row">
-        <input type="checkbox" :checked="player.settings.enableAppShortcuts" @change="setEnableAppShortcuts" />
+        <input type="checkbox" :checked="readSetting('enableAppShortcuts')" @change="setEnableAppShortcuts" />
         {{ text.enableApp }}
       </label>
     </div>
@@ -90,8 +93,8 @@ function shortcutText() {
             :has-conflict="appConflicts.has(row.action)"
             :label="text.record"
             :reset-label="text.reset"
-            :value="player.settings.appShortcuts[row.action]"
-            @change="player.setAppShortcut(row.action, $event)"
+            :value="readSetting('appShortcuts')[row.action]"
+            @change="setAppShortcut(row.action, $event)"
             @reset="resetAppShortcut(row.action)"
           />
         </div>

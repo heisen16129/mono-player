@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import { readSetting, saveSetting } from '../../plugin-host/ui/featureSettings';
 import { settingsText } from '../ui-language/settingsText';
 import { SlotOutlet } from '../ui-slots/renderer';
 import { computed } from 'vue';
-import { usePlayerStore } from '../../stores/player';
 import GeneralBehaviorSettings from './components/GeneralBehaviorSettings.vue';
 
-const player = usePlayerStore();
-const locale = computed(() => player.settings.locale);
+const locale = computed(() => readSetting('locale'));
 
 </script>
 
@@ -15,9 +14,9 @@ const locale = computed(() => player.settings.locale);
     <h2>{{ settingsText('general') }}</h2>
 
     <GeneralBehaviorSettings
-      :close-action="player.settings.closeAction"
+      :close-action="readSetting('closeAction')"
       :locale="locale"
-      @set-close-action="player.setCloseAction"
+      @set-close-action="value => saveSetting('closeAction', value)"
     />
 
     <SlotOutlet name="settings.general.extensions" />

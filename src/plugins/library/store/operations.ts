@@ -1,7 +1,9 @@
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
+import { libraryDirectories } from './projection';
 import { nextTick, watch, type Ref } from 'vue';
 import type { LibraryService } from '../types';
 import type { PlaybackService } from '../../playback/types';
-import type { PlayerSettings, Track } from '../../../types/music';
+import type { Track } from '../../../types/music';
 import { getErrorMessage } from '../../../utils/error';
 import { resolveLocale } from '../../ui-language/i18n';
 import { runLibraryScan } from '../services/libraryScan';
@@ -16,7 +18,6 @@ interface LibraryOperationsOptions {
   latestAddedTracks: Ref<Track[]>;
   filteredTracks: Ref<Track[]>;
   libraryStatistics: Ref<{ folders: { tracks: Track[] }[] }>;
-  settings: Ref<PlayerSettings>;
   loading: Ref<boolean>;
   error: Ref<string | null>;
   refreshLibrarySearch: () => Promise<unknown>;
@@ -25,7 +26,7 @@ interface LibraryOperationsOptions {
 
 export function createLibraryOperations(options: LibraryOperationsOptions) {
   const { libraryService, playbackService, currentTrack, tracks, latestAddedTracks, filteredTracks,
-    libraryStatistics, settings, loading, error, refreshLibrarySearch, refreshLibraryStatistics } = options;
+    libraryStatistics, loading, error, refreshLibrarySearch, refreshLibraryStatistics } = options;
   function requireLibrary() {
     if (!libraryService.value) throw new Error('Core library service is unavailable');
     return libraryService.value;
@@ -72,14 +73,14 @@ export function createLibraryOperations(options: LibraryOperationsOptions) {
   watch(libraryService,()=>{
     if(scanning){void cancelLibraryScan().catch(()=>{});loading.value=false;}
   },{flush:'sync'});
-  async function scanLibrary(path = settings.value.musicDir) {
+  async function scanLibrary(path = readSetting('musicDir')) {
     try { return await scanLibraries([path]); } catch { /* scanLibraries exposes the error in the store. */ }
   }
 
   async function scanLibraries(paths: string[]) {
     const path = paths[paths.length - 1] ?? '';
     if (!path.trim()) {
-      error.value = resolveLocale(settings.value.locale) === 'en-US' ? 'Please select or enter a music folder first.' : '请先选择或输入音乐目录。';
+      error.value = resolveLocale(readSetting('locale')) === 'en-US' ? 'Please select or enter a music folder first.' : '请先选择或输入音乐目录。';
       return;
     }
 
@@ -87,7 +88,7 @@ export function createLibraryOperations(options: LibraryOperationsOptions) {
     const provider=requireLibrary(),current=()=>libraryService.value===provider;
     scanning=true;cancelScanRequested=false;loading.value=true;error.value=null;
     try {
-      if(paths.some(path=>!settings.value.musicDirs.includes(path)))await setMusicDirs([...settings.value.musicDirs,...paths]);
+      if(paths.some(path=>!readSetting('musicDirs').includes(path)))await setMusicDirs([...readSetting('musicDirs'),...paths]);
       if(!current())throw new Error('Core library provider changed');
       let canceled=cancelScanRequested;
       if(!canceled)canceled=await runLibraryScan(provider,paths,current,jobId=>{
@@ -101,13 +102,13 @@ export function createLibraryOperations(options: LibraryOperationsOptions) {
         const playback=playbackService.value;
         if(playback) {
           try {
-            await initializeScanPlayback(playback,tracks.value,settings.value);
+            await initializeScanPlayback(playback,tracks.value);
           } catch(err) {
             if(current() && playbackService.value===playback)error.value=getErrorMessage(err);
           }
         }
       }
-      return {canceled,tracks:tracks.value,musicDirs:settings.value.musicDirs,musicDir:settings.value.musicDir};
+      return {canceled,tracks:tracks.value,musicDirs:readSetting('musicDirs'),musicDir:readSetting('musicDir')};
     } catch(err) {
       if(current())error.value=getErrorMessage(err);
       throw err;
@@ -122,8 +123,7 @@ export function createLibraryOperations(options: LibraryOperationsOptions) {
     try {
       const result = await provider.setDirectories(paths);
       if(!current())return;
-      settings.value.musicDirs = result.musicDirs;
-      settings.value.musicDir = result.musicDir;
+      libraryDirectories.value = result.musicDirs;
       tracks.value = result.tracks;
       latestAddedTracks.value = result.latestAddedTracks;
       await Promise.all([refreshLibraryStatistics(), refreshLibrarySearch()]);

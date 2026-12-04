@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { usePluginContext } from '../remote-client/vue';
 const ctx = usePluginContext();
 import { settingsText } from '../ui-language/settingsText';
@@ -7,12 +8,10 @@ import { SlotOutlet } from '../ui-slots/renderer';
 import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue';
 import { listRuntimeEntries, type RuntimeEntry } from '../../plugin-host/runtime-management/entries';
 import PluginConfigPanel from '../../components/plugins/PluginConfigPanel.vue';
-import { usePlayerStore } from '../../stores/player';
 import PluginEntryCard from './PluginEntryCard.vue';
 import ProfileSwitcher from './ProfileSwitcher.vue';
 
-const player = usePlayerStore();
-const english = computed(() => resolveLocale(player.settings.locale) === 'en-US');
+const english = computed(() => resolveLocale(readSetting('locale')) === 'en-US');
 const entries = shallowRef<RuntimeEntry[]>([]);
 const builtins = computed(() => entries.value.filter(entry => entry.package.trust === 'builtin'));
 const builtinGroups = computed(() => {

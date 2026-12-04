@@ -1,4 +1,5 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { provideTrackLinks } from '../composables/useTrackLinks';
 provideTrackLinks();
 import { useTrackTableActiveRow } from '../composables/useTrackTableActiveRow';
@@ -7,6 +8,7 @@ import { useTrackTableLabels } from '../composables/useTrackTableLabels';
 import { useTrackTableVirtualScroll } from '../composables/useTrackTableVirtualScroll';
 import { useTrackTableActions } from '../composables/useTrackTableActions';
 import { computed } from 'vue';
+import { usePluginContext } from '../../remote-client/vue';
 import { useTrackTableRowBindings } from '../composables/useTrackTableRowBindings';
 import { useTrackTableRowState } from '../composables/useTrackTableRowState';
 import { useTrackTableStyle } from '../composables/useTrackTableStyle';
@@ -30,6 +32,7 @@ defineSlots<TrackTableSlots>();
 
 
 const player = usePlayerStore();
+const showTrackNumbers = usePluginContext()['mono.track-table'].numbers.show;
 const { isScrolling, showScrolling } = useScrollingState();
 const { isActiveRow } = useTrackTableActiveRow({
   activeTrack: () => props.activeTrack,
@@ -47,9 +50,9 @@ const {
   toggleFavoriteLabel,
   unknownArtistLabel,
 } = useTrackTableLabels({
-  locale: () => player.settings.locale,
+  locale: () => readSetting('locale'),
 });
-const rowHeight = computed(() => props.wide || player.settings.showTrackCovers ? 44 : 40);
+const rowHeight = computed(() => props.wide || readSetting('showTrackCovers') ? 44 : 40);
 const {
   setRowsElement, scrollToTrack, visibleTracks, startIndex, paddingTop, paddingBottom,
 } = useTrackTableVirtualScroll({
@@ -86,8 +89,8 @@ const {
   isFavoriteTrack,
   localMusicLabel,
   props,
-  showTrackCovers: () => player.settings.showTrackCovers,
-  showTrackNumbers: () => player.settings.showTrackNumbers,
+  showTrackCovers: () => readSetting('showTrackCovers'),
+  showTrackNumbers: () => showTrackNumbers.value,
   titleLabel,
   toggleFavoriteLabel,
   unknownArtistLabel,
@@ -109,8 +112,8 @@ defineExpose({
     :class="{
       'track-table-wide': wide,
       'track-table-recent': recent,
-      'track-table-number-column': player.settings.showTrackNumbers,
-      'track-table-cover-column': player.settings.showTrackCovers,
+      'track-table-number-column': showTrackNumbers,
+      'track-table-cover-column': readSetting('showTrackCovers'),
       'track-table-has-extra': Boolean(extraColumns),
       'track-table-hide-actions': hideActionsColumn,
       'track-table-scrollable': scrollable,

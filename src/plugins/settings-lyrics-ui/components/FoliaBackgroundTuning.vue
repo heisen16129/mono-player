@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { SlotOutlet } from '../../ui-slots/renderer';
 import { lyricsBackgroundSectionSlots as slots } from '../registerStyleTab';
 import { computed, ref } from 'vue';
@@ -188,7 +189,7 @@ async function chooseImage() {
      <LyricsBackgroundCoverActions :cover-url="coverUrl" />
     </div>
     <LyricsBackgroundColorSetting v-else-if="config[sourceKey] === 'color'"
-     :value="colorBackground" :cover-url="coverUrl" :locale="player.settings.locale"
+     :value="colorBackground" :cover-url="coverUrl" :locale="readSetting('locale')"
      @update="updateColor" />
     <div v-else-if="config[sourceKey] === 'uploaded-global'" class="setting-row image-source-row">
      <span class="image-source-thumbnail" aria-hidden="true">
@@ -212,7 +213,7 @@ async function chooseImage() {
    v-if="cropOpen"
    :color="background.color"
    :is-video="false"
-   :locale="player.settings.locale"
+   :locale="readSetting('locale')"
    :media-url="cropImage.url.value"
    :position-x="background.positionX"
    :position-y="background.positionY"
@@ -222,7 +223,7 @@ async function chooseImage() {
   />
   <WallpaperEnginePicker
    v-if="wallpaperPickerOpen"
-   :locale="player.settings.locale"
+   :locale="readSetting('locale')"
    :manual-root="background.wallpaperRoot"
    :selected-id="background.wallpaperProjectId"
    @close="wallpaperPickerOpen=false"

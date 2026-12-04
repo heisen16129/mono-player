@@ -1,3 +1,4 @@
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { computed, type Ref } from 'vue';
 import { resolveLocale } from '../../ui-language/i18n';
 import type { AppView, LibraryCollection } from '../../navigation/composables/useLibraryNavigation';
@@ -12,7 +13,7 @@ interface UseAppShellStateOptions {
 
 export function useAppShellState({ activeCollection, activeView, isLibraryPanelMode, player }: UseAppShellStateOptions) {
   const startupLoadingText = computed(() => (
-    resolveLocale(player.settings.locale) === 'en-US'
+    resolveLocale(readSetting('locale')) === 'en-US'
       ? 'Loading music library...'
       : '正在加载音乐库...'
   ));

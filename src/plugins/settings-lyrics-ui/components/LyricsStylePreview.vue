@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { sampleCover } from '../sampleCover';
 import { matchSubtitleTracks } from '../../lyrics-renderers/subtitleTracks';
 import { lyricsBackgroundState } from '../../lyrics-renderers/lyricsBackgroundState';
@@ -91,7 +92,7 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
    lyricTimeOffset: live?.lyricTimeOffset ?? 0,
    typography: {
     fontFamily: String(appearance.style.value['--lyrics-font-family']),
-    fontSize: settings.lyricFontSize ?? player.settings.lyricFontSize,
+    fontSize: settings.lyricFontSize ?? readSetting('lyricFontSize'),
     fontScale: settings.fontScale, fontWeight: settings.fontWeight, opacity: settings.opacity,
     color: colors.base.value, highlight: colors.highlight.value, glow: colors.glow.value,
    },
@@ -99,7 +100,7 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
 }
 </script>
 <template>
- <div ref="previewBox" class="preview" :class="{'no-animation':config.animation===false,'custom-weight':appearance.settings.value.fontWeight!==null}" :style="{'--preview-ratio': playbackViewport.width / Math.max(1, playbackViewport.height), aspectRatio: playbackViewport.width + ' / ' + playbackViewport.height, ...appearance.style.value,'--lyrics-base-color':colors.base.value,'--lyrics-highlight-color':colors.highlight.value,'--lyrics-glow-color':colors.glow.value,'--lyrics-font-size':`${(appearance.settings.value.lyricFontSize ?? player.settings.lyricFontSize)*appearance.settings.value.fontScale}px`,fontFamily:'var(--lyrics-font-family)'}">
+ <div ref="previewBox" class="preview" :class="{'no-animation':config.animation===false,'custom-weight':appearance.settings.value.fontWeight!==null}" :style="{'--preview-ratio': playbackViewport.width / Math.max(1, playbackViewport.height), aspectRatio: playbackViewport.width + ' / ' + playbackViewport.height, ...appearance.style.value,'--lyrics-base-color':colors.base.value,'--lyrics-highlight-color':colors.highlight.value,'--lyrics-glow-color':colors.glow.value,'--lyrics-font-size':`${(appearance.settings.value.lyricFontSize ?? readSetting('lyricFontSize'))*appearance.settings.value.fontScale}px`,fontFamily:'var(--lyrics-font-family)'}">
   <div class="toolbar"><div><button :aria-pressed="!realtime" @click="realtime=false">内置</button><button :aria-pressed="realtime" :disabled="!currentLyricsContext?.lines.length" @click="realtime=true">实时</button></div><button :aria-label="paused?'继续预览':'暂停预览'" @click="togglePause"><Play v-if="paused" :size="14"/><Pause v-else :size="14"/></button></div>
   <div class="preview-viewport" :style="viewportStyle">
   <LyricsBackgroundLayer v-if="!appearance.usesPluginBackground.value&&shared" :background="previewBackground" :cover-url="displayedCover || ''" :window-opacity="background.windowOpacity" />

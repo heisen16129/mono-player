@@ -1,6 +1,5 @@
 import AutoScanSetting from './AutoScanSetting.vue';
 import { createAutoScan } from './autoScan';
-import type { RemoteContext } from '../remote-client/service';
 import { withPluginContext } from '../remote-client/vue';
 import FolderScanAction from './FolderScanAction.vue';
 import { withBaseDialog } from '../base-dialog/vue';
@@ -15,9 +14,8 @@ import { selectFolderPath } from '../storage-files/selection';
 export const name='mono.scan-dialog';
 export const inject=['mono.base-dialog', 'mono.slots','mono.storage-files', 'mono.library', 'mono.remote-client'];
 export async function apply(ctx:Context){
-  const settings=await (ctx as RemoteContext).remote.$mount({namespace:'mono.settings',methods:['read','update']});
-  const monitor=createAutoScan(ctx['mono.library'],settings);
-  ctx.effect(()=>()=>{monitor.dispose();void settings.$close();});
+  const monitor=createAutoScan(ctx['mono.library'],ctx['mono.settings-loading']);
+  ctx.effect(()=>()=>monitor.dispose());
   ctx.effect(()=>ctx['mono.slots'].whenDeclared('settings.general.extensions',slot=>slot.register({kind:'list',id:name+'.auto-scan',order:40,component:AutoScanSetting,bindings:{monitor}})));
 
   const DialogOverlay = withBaseDialog(Overlay, ctx);

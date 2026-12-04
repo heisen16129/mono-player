@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting, saveSetting } from '../../plugin-host/ui/featureSettings';
 import { usePlaybackTrack } from '../playback/useTrack';
 import { usePlaybackClock } from '../playback/useClock';
 import { usePlaybackControls } from '../playback/useControls';
@@ -30,11 +31,11 @@ const displayModes = [
   { id: 'hover-tools', label: '下栏常显，上栏悬停显示' },
   { id: 'hidden', label: '隐藏播放栏' },
 ];
-const displayModeLabel = computed(() => displayModes.find(item => item.id === player.settings.lyricsDockMode)?.label ?? '');
+const displayModeLabel = computed(() => displayModes.find(item => item.id === readSetting('lyricsDockMode'))?.label ?? '');
 function cycleDisplayMode() {
   const modes = ['always', 'hover-tools', 'hidden'] as const;
-  const index = modes.indexOf(player.settings.lyricsDockMode);
-  player.setLyricsDockMode(modes[(index + 1) % modes.length]);
+  const index = modes.indexOf(readSetting('lyricsDockMode'));
+  saveSetting('lyricsDockMode', modes[(index + 1) % modes.length]);
 }
 const {activeTrack}=usePlaybackTrack(),{isAudioPlaying,playbackTime}=usePlaybackClock();
 const playback=usePlaybackControls(()=>activeTrack.value),presentation=usePluginService('mono.lyrics-page-ui.presentation');
@@ -46,8 +47,8 @@ const { url: coverUrl, fail: handleCoverError } = useArtworkResource(
   () => false,
   decodeArtwork,
 );
-const transport=computed(()=>({activeTrack:activeTrack.value,isFavorite:player.isFavorite(activeTrack.value),isPlaying:isAudioPlaying.value,locale:player.settings.locale}));
-const actionProps=computed(()=>({track:activeTrack.value,isPlaying:isAudioPlaying.value,locale:player.settings.locale,scene:props.scene}));
+const transport=computed(()=>({activeTrack:activeTrack.value,isFavorite:player.isFavorite(activeTrack.value),isPlaying:isAudioPlaying.value,locale:readSetting('locale')}));
+const actionProps=computed(()=>({track:activeTrack.value,isPlaying:isAudioPlaying.value,locale:readSetting('locale'),scene:props.scene}));
 function formatTime(value: number | null | undefined) {
   if (!Number.isFinite(value)) return '--:--';
   const total = Math.max(0, Math.round(value as number));
@@ -62,7 +63,7 @@ function formatTime(value: number | null | undefined) {
     :label="label || activeTrack?.title || ''"
   />
   <component v-else :is="scene === 'lyrics' ? 'footer' : 'div'"
-    :class="[scene === 'lyrics' ? 'lyrics-renderer-player-bar' : 'playback-controls-dock', { 'auto-hidden': autoHidden, 'tools-always-visible': player.settings.lyricsDockMode === 'always' }]"
+    :class="[scene === 'lyrics' ? 'lyrics-renderer-player-bar' : 'playback-controls-dock', { 'auto-hidden': autoHidden, 'tools-always-visible': readSetting('lyricsDockMode') === 'always' }]"
     @pointerenter="setHovered?.(true)" @pointerleave="setHovered?.(false)">
     <PlaybackGlass v-if="scene === 'lyrics'" />
     <div v-if="showProgress" :class="scene === 'lyrics' ? 'floating-progress' : 'progress-wrapper'">
@@ -87,8 +88,8 @@ function formatTime(value: number | null | undefined) {
       <button class="icon-button dock-display-toggle" type="button"
         :title="`播放栏：${displayModeLabel}（点击切换）`" :aria-label="`播放栏：${displayModeLabel}，点击切换模式`"
         @click="cycleDisplayMode">
-        <Eye v-if="player.settings.lyricsDockMode === 'always'" :size="18" aria-hidden="true" />
-        <MousePointer2 v-else-if="player.settings.lyricsDockMode === 'hover-tools'" :size="18" aria-hidden="true" />
+        <Eye v-if="readSetting('lyricsDockMode') === 'always'" :size="18" aria-hidden="true" />
+        <MousePointer2 v-else-if="readSetting('lyricsDockMode') === 'hover-tools'" :size="18" aria-hidden="true" />
         <EyeOff v-else :size="18" aria-hidden="true" />
       </button>
       <SlotOutlet name="player.secondary-actions" :slot-props="actionProps" />

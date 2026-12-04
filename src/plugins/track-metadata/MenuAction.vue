@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, toRef } from 'vue';
-import { usePlayerStore } from '../../stores/player';
 import { useLocalTrackMenu } from '../track-context-menu/useLocalTrack';
 import type { AppTrackDialogsService } from '../../types/appDialogs';
 import { usePluginContext } from '../remote-client/vue';
@@ -11,9 +11,9 @@ import { PencilLine } from '@lucide/vue';
 import { isRemoteTrack } from '../playback/utils/playback';
 import type { Track } from '../../types/music';
 const props = defineProps<{ track: Track; dialogs: AppTrackDialogsService }>();
-const player = usePlayerStore();
+
 const localTrackMenu = useLocalTrackMenu(toRef(props, 'track'));
-const canEditMetadata = computed(() => localTrackMenu.value && player.settings.enableTrackMetadataEdit);
+const canEditMetadata = computed(() => localTrackMenu.value && readSetting('enableTrackMetadataEdit'));
 function open() {
   if (!canEditMetadata.value || isRemoteTrack(props.track)) return;
   props.dialogs.openMetadata(props.track);

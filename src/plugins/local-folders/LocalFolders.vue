@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { SlotOutlet } from '../ui-slots/renderer';
 import { songCount, t } from '../ui-language/i18n';
 import { computed } from 'vue';
@@ -8,7 +9,7 @@ import LibraryFolderRow from './components/LibraryFolderRow.vue';
 import EmptyState from '../empty-state/EmptyState.vue';
 defineProps<{ onOpenFolder: (path: string) => void }>();
 const player = usePlayerStore();
-const locale = computed(() => player.settings.locale);
+const locale = computed(() => readSetting('locale'));
 const { activeFolderPath, activeView } = useNavigationState();
 const downloadsActive = computed(() => activeView.value === 'downloads');
 const tones = ['desk', 'night', 'mist', 'road'] as const;

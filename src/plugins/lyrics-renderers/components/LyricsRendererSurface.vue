@@ -1,14 +1,13 @@
 <script setup lang="ts">
+import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { computed, watch, onUnmounted } from 'vue';
 import LyricsRendererPlayerBar from './LyricsRendererPlayerBar.vue';
 import LyricsBackgroundLayer from './LyricsBackgroundLayer.vue';
 import { currentLyricsContext } from '../appearanceSession';
 import type { LyricsRendererContext } from '../types/lyricsRenderer';
-import { usePlayerStore } from '../../../stores/player';
 import { usePlaybackBarAutoHide } from '../../playback-bar/useAutoHide';
 const props=defineProps<{context:LyricsRendererContext;windowBackgroundOpacity?:number;edgeToEdge?:boolean}>();
-const player = usePlayerStore();
-const autoHideEnabled = computed(() => player.settings.lyricsDockMode === 'hidden');
+const autoHideEnabled = computed(() => readSetting('lyricsDockMode') === 'hidden');
 const { hidden: autoHidden, handleLit, setHovered, wake, enterHandle, leaveHandle } = usePlaybackBarAutoHide(autoHideEnabled);
 const surfaceStyle=computed(()=>({...(props.windowBackgroundOpacity===undefined?{}:{background:'transparent'}),'--lyrics-player-bar-cover-height':'var(--player-height)'}));
 let published:LyricsRendererContext|null=null;
