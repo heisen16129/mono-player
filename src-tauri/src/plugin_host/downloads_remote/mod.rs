@@ -15,6 +15,7 @@ pub(crate) const SERVICE: &str = "mono.download-tasks";
 const MANIFEST: &[u8] = include_bytes!("manifest.json");
 pub(crate) const METHODS: &[(&str, &str)] = &[
     ("snapshot", "downloads.snapshot"),
+    ("statuses", "downloads.statuses"),
     ("pause", "downloads.pause"),
     ("resume", "downloads.resume"),
     ("retry", "downloads.retry"),
@@ -30,7 +31,7 @@ fn contract()->Value{
 fn policies()->Policies{
     [(SERVICE.into(),METHODS.iter().map(|(name,_)|{
         let permissions:&[&str]=match *name{
-            "snapshot"=>&["services.call","downloads.read"],
+            "snapshot"|"statuses"=>&["services.call","downloads.read"],
             "pause"|"resume"=>&["services.call","downloads.read","downloads.control"],
             "retry"=>&["services.call","downloads.read","downloads.control","downloads.enqueue"],
             "clearRecord"=>&["services.call","downloads.read","downloads.records.write"],

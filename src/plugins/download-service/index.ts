@@ -29,10 +29,11 @@ export function createDownloadsPlugin(backend:CoreDownloads):Plugin<void> {
     const state = createDownloadState(backend, (message, variant) => ctx.get('mono.notifications')?.show(message, variant));
     ctx.effect(() => () => state.dispose());
     await state.initialize();
-    const mutate = async <T>(operation: () => Promise<T>) => { const result = await run(operation); await run(() => state.controller.refresh()); return result; };
+    const mutate = async <T>(operation: () => Promise<T>) => { const result = await run(operation); await run(() => state.refreshIfOpen()); return result; };
     ctx.provide('mono.downloads',{
       state: state.controller,
       snapshot:()=>run(()=>state.controller.refresh()),
+      statuses:keys=>run(()=>backend.statuses(keys)),
       enqueue:request=>mutate(()=>backend.enqueue(request)),
       pause:id=>mutate(()=>backend.pause(id)),
       resume:id=>mutate(()=>backend.resume(id)),

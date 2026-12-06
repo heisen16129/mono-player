@@ -71,3 +71,25 @@ pub(crate) fn worker_stopped(engine:&Domains,control:&Control)->Result<Vec<Downl
 
 #[cfg(test)]
 mod tests;
+
+struct Statuses;
+impl DomainOperation for Statuses {
+    type Input = Vec<String>;
+    type Output = std::collections::BTreeMap<String, String>;
+    const DECLARATION: &'static OperationDeclaration = &READ;
+    fn validate(keys: &Self::Input) -> Result<()> {
+        if keys.len() > 200 { return Err(crate::models::plugin_host::HostError::invalid("Too many download keys")); }
+        Ok(())
+    }
+}
+impl Adapter for Statuses {
+    fn execute(session: &Session<'_>, keys: Self::Input) -> Result<Self::Output> {
+        Ok(session.query(
+            "SELECT id,json_extract(payload,'$.status') FROM download_records WHERE id IN (SELECT value FROM json_each(?1))",
+            [json!(keys).to_string()], |row| Ok((row.get(0)?, row.get(1)?)),
+        )?.into_iter().collect())
+    }
+}
+pub(crate) fn statuses(engine: &Domains, keys: Vec<String>, control: &Control) -> Result<Value> {
+    Ok(json!(engine.run::<Statuses>(Owner::Downloads, keys, control)?))
+}

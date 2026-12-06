@@ -14,7 +14,7 @@ pub(crate) mod downloads_reveal;
 pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->Result<Value>{
     context.check()?;
     let result=match request.method.as_str(){
-        "downloads.snapshot"=>crate::plugin_host::downloads_remote::operations::downloads::dispatch(app,request,context),
+        "downloads.snapshot"|"downloads.statuses"=>crate::plugin_host::downloads_remote::operations::downloads::dispatch(app,request,context),
         "downloads.pause"=>crate::plugin_host::downloads_remote::operations::downloads_control::dispatch(app,request,context),
         "downloads.resume"|"downloads.retry"=>crate::plugin_host::downloads_remote::operations::downloads_retry::dispatch(app,request,context),
         "downloads.records.clear"=>crate::plugin_host::downloads_remote::operations::downloads_records::dispatch(app,request,context),

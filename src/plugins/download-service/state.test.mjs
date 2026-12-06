@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('./state.ts', import.meta.url), 'utf8');
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace(/from ['"]vue['"]/, 'from ' + JSON.stringify(import.meta.resolve('vue')));
 const { createDownloadState } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 const snapshot = { downloaded: [], downloading: [], downloadedKeys: [], pendingKeys: [] };
 test('a burst of progress refreshes coalesces into one trailing query', async () => {
@@ -35,6 +35,9 @@ test('known download progress updates locally and survives an older snapshot', a
     },
   }, () => {});
   await state.initialize();
+  assert.equal(calls, 0);
+  state.controller.openList();
+  await new Promise(resolve => setImmediate(resolve));
   receive({ taskId: 'task', status: 'downloading', progress: 20 });
   assert.equal(calls, 1);
   assert.equal(state.controller.getSnapshot().downloading[0].progress, 20);

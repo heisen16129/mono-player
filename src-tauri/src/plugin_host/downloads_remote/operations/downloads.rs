@@ -35,12 +35,20 @@ fn validate(params: &Value) -> Result<()> {
 }
 pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->Result<Value>{
     let binding=&context.access.consumer_binding;
-    validate(&request.params)?;
+    let keys = if request.method == "downloads.statuses" {
+        Some(serde_json::from_value(request.params["keys"].clone()).map_err(|_| HostError::invalid("Invalid download keys"))?)
+    } else { validate(&request.params)?; None };
     let host = app.state::<HostState>();
     authorized(&host.lifecycle, binding, "downloads.read", || {
         context.check()
     })?;
-    let result=crate::plugin_host::downloads_remote::repository::downloads_domain::snapshot(&app.state::<crate::plugin_host::storage::domain::Domains>(),&crate::plugin_host::storage::sqlite::Control::from_remote(context))?;
+    use super::super::repository::downloads_domain;
+    let domains = app.state::<crate::plugin_host::storage::domain::Domains>();
+    let control = crate::plugin_host::storage::sqlite::Control::from_remote(context);
+    let result = match keys {
+        Some(keys) => downloads_domain::statuses(&domains, keys, &control)?,
+        None => downloads_domain::snapshot(&domains, &control)?,
+    };
     authorized(&host.lifecycle, binding, "downloads.read", || {
         context.check()?;
         Ok(result)

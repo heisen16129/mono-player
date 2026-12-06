@@ -29,6 +29,7 @@ export interface DownloadItem {
 }
 
 export interface DownloadQueueEvent {
+  title?: string;
   taskId: string;
   status: 'queued' | 'resolving' | 'downloading' | 'downloaded' | 'failed' | 'paused' | 'removed';
   progress: number;
@@ -43,6 +44,7 @@ export interface DownloadSnapshot {
 export interface CoreDownloads {
   enqueue(request:DownloadRequest):Promise<{taskId:string}>;
   snapshot():Promise<DownloadSnapshot>;
+  statuses(keys: string[]): Promise<Record<string, string>>;
   pause(id:string):Promise<void>;
   resume(id:string):Promise<void>;
   retry(id:string):Promise<void>;

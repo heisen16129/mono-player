@@ -12,7 +12,15 @@ use tauri::{AppHandle, Manager};
 pub(crate) fn handle_event(app: &AppHandle, mut event: DownloadQueueEvent) {
     let result=downloads_domain::apply_event(&app.state::<Domains>(),event.clone(),&Control::new(Deadline::after(std::time::Duration::from_secs(5))));
     match result {
-        Ok(Some(item)) => { event.task_id = item.id; let _ = crate::plugin_host::service_events::emit_download(app,&event); }
+        Ok(Some(item)) => {
+            event.task_id = item.id;
+            if let Ok(mut payload) = serde_json::to_value(&event) {
+                if matches!(event.status.as_str(), "downloaded" | "failed") {
+                    payload["title"] = serde_json::json!(item.title);
+                }
+                crate::plugin_host::downloads_remote::emit(app, &payload);
+            }
+        }
         Ok(None) => (),
         Err(error) => eprintln!("[downloads] {error}"),
     }

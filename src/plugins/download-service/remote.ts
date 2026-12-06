@@ -38,7 +38,7 @@ export function createRemoteDownloadsPlugin(): Plugin<void> {
           }
           return () => { active = false; close(status); close(progress); };
         },
-        snapshot: () => remote.snapshot({}), enqueue,
+        snapshot: () => remote.snapshot({}), statuses: keys => remote.statuses({ keys }), enqueue,
         pause: async id => { await remote.pause({ id }); }, resume: async id => { await remote.resume({ id }); },
         retry: async id => { await remote.retry({ id }); }, clearRecord: async id => { await remote.clearRecord({ id }); },
         reveal: async id => { await remote.reveal({ id }); }, deleteFiles: async id => { await remote.deleteFiles({ id }); },

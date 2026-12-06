@@ -2,6 +2,15 @@
   "serviceId": "mono.download-tasks",
   "version": "1.0.0",
   "methods": {
+    "statuses": {
+      "input": {
+        "type": "object",
+        "properties": { "keys": { "type": "array", "maxItems": 200, "items": { "type": "string" } } },
+        "required": ["keys"],
+        "additionalProperties": false
+      },
+      "output": { "type": "object" }
+    },
     "snapshot": {
       "input": {
         "type": "object",
@@ -233,6 +242,7 @@
     "event": {
       "type": "object",
       "properties": {
+        "title": { "type": "string" },
         "taskId": {
           "type": "string"
         },
