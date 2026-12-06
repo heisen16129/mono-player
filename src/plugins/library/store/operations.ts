@@ -6,9 +6,9 @@ import type { PlaybackService } from '../../playback/types';
 import type { Track } from '../../../types/music';
 import { getErrorMessage } from '../../../utils/error';
 import { resolveLocale } from '../../ui-language/i18n';
-import { runLibraryScan } from '../services/libraryScan';
 import { initializeScanPlayback } from '../../playback/store/scanPlayback';
 import { preloadStartupCovers } from '../../track-cover/services/startupCovers';
+import { displayPath, normalizePath } from '../../../utils/path';
 
 interface LibraryOperationsOptions {
   libraryService: Ref<LibraryService | undefined>;
@@ -76,7 +76,7 @@ export function createLibraryOperations(options: LibraryOperationsOptions) {
     try { return await scanLibraries([path]); } catch { /* scanLibraries exposes the error in the store. */ }
   }
 
-  async function scanLibraries(paths: string[]) {
+  async function scanLibraries(paths: string[], onFinished?: (canceled: boolean) => void) {
     const path = paths[paths.length - 1] ?? '';
     if (!path.trim()) {
       error.value = resolveLocale(readSetting('locale')) === 'en-US' ? 'Please select or enter a music folder first.' : '请先选择或输入音乐目录。';
@@ -87,21 +87,25 @@ export function createLibraryOperations(options: LibraryOperationsOptions) {
     const provider=requireLibrary(),current=()=>libraryService.value===provider;
     scanning=true;cancelScanRequested=false;loading.value=true;error.value=null;
     try {
-      if(paths.some(path=>!readSetting('musicDirs').includes(path)))await setMusicDirs([...readSetting('musicDirs'),...paths]);
+      const registered = provider.state.getSnapshot().directories;
+      const keys = new Set(registered.map(path => normalizePath(displayPath(path))));
+      const missing = paths.filter(path => !keys.has(normalizePath(displayPath(path))));
+      if (missing.length) await setMusicDirs([...registered, ...missing]);
       if(!current())throw new Error('Core library provider changed');
-      let canceled=cancelScanRequested;
-      if(!canceled)canceled=await runLibraryScan(provider,paths,current,jobId=>{
+      const outcome = cancelScanRequested ? null : await provider.runScan(paths,current,jobId=>{
         scanTask={provider,jobId};
         if(cancelScanRequested)void provider.cancelScan(jobId).catch(()=>{});
       });
+      const canceled = !outcome || outcome.status === 'canceled';
       if(!current())throw new Error('Core library provider changed');
-      await provider.state.refresh();
+      onFinished?.(canceled);
+      const library = await provider.waitForRefresh(outcome?.scanRevision);
       if(!current())throw new Error('Core library provider changed');
-      if(!currentTrack.value && !canceled && tracks.value.length) {
+      if(!currentTrack.value && !canceled && library.tracks.length) {
         const playback=playbackService.value;
         if(playback) {
           try {
-            await initializeScanPlayback(playback,tracks.value);
+            await initializeScanPlayback(playback,library.tracks);
           } catch(err) {
             if(current() && playbackService.value===playback)error.value=getErrorMessage(err);
           }
@@ -119,6 +123,9 @@ export function createLibraryOperations(options: LibraryOperationsOptions) {
 
   async function setMusicDirs(paths: string[]) {
     const provider=requireLibrary(),current=()=>libraryService.value===provider;
+    const registered = provider.state.getSnapshot().directories;
+    if (paths.length === registered.length && paths.every((path, index) =>
+      normalizePath(displayPath(path)) === normalizePath(displayPath(registered[index])))) return;
     try {
       const result = await provider.setDirectories(paths);
       if(!current())return;

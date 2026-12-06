@@ -2,7 +2,7 @@
 use crate::{models::{Track,plugin_host::Result,sqlite_domain::{DomainId,TableId,Owner,OperationDeclaration,OperationMode,DomainOperation}},plugin_host::storage::{domain::{Domains},sqlite::{Adapter,Session,Control}}};
 use crate::models::sqlite_domain::{TrackIdentity,TrackChange};
 mod scan;
-pub(crate) use scan::commit_scan;
+pub(crate) use scan::{commit_scan};
 mod directories;
 pub(crate) use directories::replace_directories;
 mod queries;

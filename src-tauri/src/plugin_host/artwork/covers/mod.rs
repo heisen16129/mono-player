@@ -164,6 +164,37 @@ pub(crate) fn refresh_cached_cover_files_in(
     write_cached_cover_files(cache_root, audio_path, &cover, true)
 }
 
+pub(crate) fn scan_cover_in(
+    cache_root: &Path,
+    audio_path: &Path,
+    embedded: Result<Option<CoverImage>, String>,
+) -> Result<Option<(String, [u8; 32])>, String> {
+
+    let cover = match embedded {
+        Ok(Some(cover)) => Some(cover),
+        Ok(None) => read_local_cover_image(audio_path)?,
+        Err(error) => Some(read_local_cover_image(audio_path)?.ok_or(error)?),
+    };
+
+    let Some(cover) = cover else { return Ok(None); };
+    use sha2::{Digest, Sha256};
+    let digest: [u8; 32] = Sha256::digest(&cover.data).into();
+
+    let original = cover_original_cache_path(cache_root, audio_path, &cover.mime_type)?;
+    let thumbnail = cover_thumbnail_cache_path(cache_root, audio_path)?;
+    let cache_hit = file_storage::is_file(&thumbnail)
+        && file_storage::read(&original).is_ok_and(|bytes| bytes == cover.data);
+
+    let files = if cache_hit {
+        cached_cover_files(&original, &thumbnail)?
+    } else {
+        write_cached_cover_files(cache_root, audio_path, &cover, true)?
+    };
+    let files = files.ok_or("Cover cache is unavailable")?;
+    let version = u64::from_be_bytes(digest[..8].try_into().expect("SHA-256 digest prefix"));
+    Ok(Some((display::versioned(&files.thumbnail_url, version), digest)))
+}
+
 pub(crate) fn refresh_cached_cover_files_from_data_in(
     cache_root: &Path,
     audio_path: &Path,
@@ -185,15 +216,21 @@ fn write_cached_cover_files(
 ) -> Result<Option<CachedCoverFiles>, String> {
     let original_path = cover_original_cache_path(cache_root, audio_path, &cover.mime_type)?;
     let thumbnail_path = cover_thumbnail_cache_path(cache_root, audio_path)?;
-    if overwrite {
-        remove_other_cached_cover_originals(cache_root, audio_path, &original_path);
-    }
-    if overwrite || !file_storage::is_file(&original_path) {
-        file_storage::write(&original_path, &cover.data).map_err(|err| err.to_string())?;
-    }
     if overwrite || !file_storage::is_file(&thumbnail_path) {
         let thumbnail = create_cover_thumbnail(&cover.data)?;
-        file_storage::write(&thumbnail_path, thumbnail).map_err(|err| err.to_string())?;
+
+        let result = file_storage::write(&thumbnail_path, thumbnail);
+
+        result.map_err(|err| err.to_string())?;
+    }
+    if overwrite || !file_storage::is_file(&original_path) {
+
+        let result = file_storage::write(&original_path, &cover.data);
+
+        result.map_err(|err| err.to_string())?;
+    }
+    if overwrite {
+        remove_other_cached_cover_originals(cache_root, audio_path, &original_path);
     }
     cached_cover_files(&original_path, &thumbnail_path)
 }
@@ -318,27 +355,26 @@ fn read_embedded_cover_image(audio_path: &Path) -> Result<Option<CoverImage>, St
         return Ok(None);
     }
 
-    match file_storage::native_read(audio_path,|path|crate::plugin_host::track_info_remote::metadata::read_tagged_file(path,"cover")) {
-        Ok(tagged_file) => {
-            let tag = tagged_file
-                .primary_tag()
-                .or_else(|| tagged_file.first_tag());
-            if let Some(picture) = tag.and_then(|tag| tag.pictures().first()) {
-                let mime_type = picture
-                    .mime_type()
-                    .map(|mime_type| mime_type.as_str().to_string())
-                    .unwrap_or_else(|| "image/jpeg".to_string());
+    read_embedded_cover(audio_path).or_else(|_| {
+        remember_failed_embedded_cover(cache_key);
+        Ok(None)
+    })
+}
 
-                return Ok(Some(CoverImage {
-                    mime_type,
-                    data: picture.data().to_vec(),
-                }));
-            }
-        }
-        Err(_) => remember_failed_embedded_cover(cache_key),
-    }
+fn read_embedded_cover(audio_path: &Path) -> Result<Option<CoverImage>, String> {
+    let tagged_file = file_storage::native_read(audio_path, |path| {
+        crate::plugin_host::track_info_remote::metadata::read_tagged_file(path, "cover")
+    })?;
+    Ok(embedded_cover(&tagged_file))
+}
 
-    Ok(None)
+pub(crate) fn embedded_cover(tagged_file: &lofty::file::TaggedFile) -> Option<CoverImage> {
+    let tag = tagged_file.primary_tag().or_else(|| tagged_file.first_tag());
+    tag.and_then(|tag| tag.pictures().first()).map(|picture| CoverImage {
+        mime_type: picture.mime_type().map(|mime| mime.as_str().to_owned())
+            .unwrap_or_else(|| "image/jpeg".to_owned()),
+        data: picture.data().to_vec(),
+    })
 }
 
 fn embedded_cover_failed_before(cache_key: &str) -> bool {
@@ -359,15 +395,65 @@ fn remember_failed_embedded_cover(cache_key: String) {
 }
 
 fn create_cover_thumbnail(data: &[u8]) -> Result<Vec<u8>, String> {
-    let image = image::load_from_memory(data).map_err(|err| err.to_string())?;
-    let thumbnail = image.resize_to_fill(96, 96, FilterType::Triangle).to_rgb8();
+
+    let image = image::load_from_memory(data);
+
+    let image = image.map_err(|err| err.to_string())?;
+
+    let thumbnail = resize_cover_thumbnail(image)?;
+
+
     let mut bytes = Vec::new();
     let mut cursor = Cursor::new(&mut bytes);
     let mut encoder = JpegEncoder::new_with_quality(&mut cursor, 82);
     encoder
         .encode_image(&thumbnail)
         .map_err(|err| err.to_string())?;
+
     Ok(bytes)
+}
+
+fn resize_cover_thumbnail(image: image::DynamicImage) -> Result<image::RgbImage, String> {
+    use fast_image_resize::{images::Image, FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
+
+    const SIZE: u32 = 96;
+    let (width, height) = (image.width(), image.height());
+    let (pixels, pixel_type) = if image.color().has_alpha() {
+        (image.into_rgba8().into_raw(), PixelType::U8x4)
+    } else {
+        (image.into_rgb8().into_raw(), PixelType::U8x3)
+    };
+    let source = Image::from_vec_u8(width, height, pixels, pixel_type).map_err(|error| error.to_string())?;
+    let mut destination = Image::new(SIZE, SIZE, pixel_type);
+    let options = ResizeOptions::new()
+        .resize_alg(ResizeAlg::Convolution(FilterType::Bilinear))
+        .fit_into_destination(Some((0.5, 0.5)))
+        .use_alpha(false);
+    Resizer::new().resize(&source, &mut destination, &options).map_err(|error| error.to_string())?;
+    let pixels = destination.into_vec();
+    if pixel_type == PixelType::U8x4 {
+        image::RgbaImage::from_raw(SIZE, SIZE, pixels)
+            .map(|thumbnail| image::DynamicImage::ImageRgba8(thumbnail).into_rgb8())
+            .ok_or_else(|| "Invalid cover thumbnail".to_owned())
+    } else {
+        image::RgbImage::from_raw(SIZE, SIZE, pixels).ok_or_else(|| "Invalid cover thumbnail".to_owned())
+    }
+}
+
+#[cfg(test)]
+mod thumbnail_tests {
+    use super::*;
+
+    #[test]
+    fn simd_thumbnail_crops_wide_images_to_the_center() {
+        let source = image::RgbImage::from_fn(288, 96, |x, _| {
+            if (96..192).contains(&x) { image::Rgb([0, 255, 0]) }
+            else { image::Rgb([255, 0, 0]) }
+        });
+        let thumbnail = resize_cover_thumbnail(image::DynamicImage::ImageRgb8(source)).unwrap();
+        assert_eq!(thumbnail.dimensions(), (96, 96));
+        assert!(thumbnail.pixels().all(|pixel| *pixel == image::Rgb([0, 255, 0])));
+    }
 }
 
 fn cover_mime_type_from_data(data: &[u8]) -> Result<&'static str, String> {

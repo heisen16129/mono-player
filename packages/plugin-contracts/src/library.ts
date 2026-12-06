@@ -35,8 +35,8 @@ export interface CoreLibrary {
   scanResult(jobId:string):Promise<LibraryScanOutcome>;
   cancelScan(jobId:string):Promise<boolean>;
   scanState():Promise<LibraryScanProgress>;
-  onScanProgress(listener:(progress:LibraryScanProgress)=>void):Promise<()=>void>;
-  on(topic:LibraryEventTopic, listener:()=>void):Promise<()=>void>;
+  onScanProgress(listener:(progress:LibraryScanProgress)=>void, closed?:(error:unknown)=>void):Promise<()=>void>;
+  on(topic:LibraryEventTopic, listener:(payload: { scanRevision: number } | null)=>void):Promise<()=>void>;
   list():Promise<LibraryTrack[]>;
   latest():Promise<LibraryTrack[]>;
   recent():Promise<LibraryTrack[]>;
@@ -44,6 +44,7 @@ export interface CoreLibrary {
   statistics(input:LibraryStatisticsInput):Promise<LibraryStatistics>;
 }
 export interface LibraryScanProgress {
+  result?: LibraryScanOutcome;
   running:boolean;canceling:boolean;currentFolder:string;completedFolders:number;totalFolders:number;scannedTracks:number;
 }
 export interface LibraryTrackStatistics {count:number;totalSeconds:number}
@@ -77,6 +78,6 @@ export interface LibraryStatistics {
 }
 export interface LibraryStatisticsInput {directories:string[];query:string;unknownArtist:string}
 
-export interface LibraryScanOutcome {jobId:string;status:"running"|"completed"|"canceled"|"failed";error:string|null}
+export interface LibraryScanOutcome {jobId:string;status:"running"|"completed"|"canceled"|"failed";error:string|null;scanRevision?:number}
 
 export interface LibraryDirectorySnapshot {musicDirs:string[];musicDir:string;tracks:LibraryTrack[];latestAddedTracks:LibraryTrack[];statistics:LibraryTrackStatistics}

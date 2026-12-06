@@ -17,6 +17,7 @@ export function useScanActions(service: ScanDialogService) {
   const scanProgress = shallowRef<LibraryScanProgress | null>(null);
   const isCancelingScan = ref(false);
   let unlistenScanProgress: (()=>void) | null = null;
+  let scanProgressReady: Promise<boolean> | undefined;
   let disposed=false,listenerGeneration=0,scanSubmitted=false,scanGeneration=0,confirmingTask=false;
   const selectionController = new AbortController();
   onScopeDispose(() => selectionController.abort());
@@ -72,7 +73,7 @@ export function useScanActions(service: ScanDialogService) {
   }
 
   async function confirmScanFolders() {
-    if (disposed || isConfirmingScan.value) return;
+    if (disposed || confirmingTask || isConfirmingScan.value) return;
 
     const dialog = dialogs.value, snapshot = dialog?.getSnapshot();
     if (!dialog || !snapshot?.open) return;
@@ -91,9 +92,13 @@ export function useScanActions(service: ScanDialogService) {
       const listening=await startScanProgressListeners();
       if (disposed || !listening || isCancelingScan.value) return;
       scanSubmitted = true;
-      const result = await player.scanLibraries(folders);
-      if(disposed || library.value!==provider)return;
-      if (result && !result.canceled && dialogs.value === dialog) dialog.completeScan(snapshot.session);
+      await player.scanLibraries(folders, canceled => {
+        if (disposed || library.value !== provider || dialogs.value !== dialog) return;
+        if (!canceled) dialog.completeScan(snapshot.session);
+        isConfirmingScan.value = false;
+        isCancelingScan.value = false;
+        scanProgress.value = null;
+      });
     } catch (err) {
       if(!disposed && library.value===provider)player.error = getErrorMessage(err);
     } finally {
@@ -121,9 +126,18 @@ export function useScanActions(service: ScanDialogService) {
     }
   }
 
-  async function startScanProgressListeners() {
+  function startScanProgressListeners() {
+    if (scanProgressReady) return scanProgressReady;
+    scanProgressReady = connectScanProgress().catch(error => {
+      if (scanProgressReady === ready) stopScanProgressListeners();
+      throw error;
+    });
+    const ready = scanProgressReady;
+    return ready;
+  }
+
+  async function connectScanProgress() {
     if (!library.value || disposed) return false;
-    stopScanProgressListeners();
     const generation=listenerGeneration,provider=await libraryService();
     const current=()=>!disposed && generation===listenerGeneration && library.value===provider;
     if(!current())return false;
@@ -132,7 +146,9 @@ export function useScanActions(service: ScanDialogService) {
       scanProgress.value = payload;
       if(!confirmingTask){isConfirmingScan.value=payload.running;isCancelingScan.value=payload.canceling;scanSubmitted=player.isLibraryScanning();}
     };
-    const stop=await provider.onScanProgress(progress=>{if(current()){progressVersion++;apply(progress);}});
+    const stop=await provider.onScanProgress(progress=>{if(current()){progressVersion++;apply(progress);}}, () => {
+      if (current()) stopScanProgressListeners();
+    });
     if(!current()){stop();return false;}
     unlistenScanProgress=stop;
     const version=progressVersion,progress=await provider.scanState();
@@ -143,6 +159,7 @@ export function useScanActions(service: ScanDialogService) {
 
   function stopScanProgressListeners() {
     listenerGeneration++;
+    scanProgressReady = undefined;
     unlistenScanProgress?.();
     unlistenScanProgress = null;
   }

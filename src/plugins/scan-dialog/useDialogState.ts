@@ -28,13 +28,15 @@ export function useScanDialogState(getService: () => ScanDialogService | undefin
     isCancelingScan: computed(() => snapshot.value?.task.canceling ?? false),
     scanProgressText: computed(() => {
       const task = snapshot.value?.task;
-      if (!task?.running) return elapsedSeconds.value ? `${getLocale() === 'en-US' ? 'Elapsed' : '耗时'} ${Math.floor(elapsedSeconds.value / 60)}:${String(elapsedSeconds.value % 60).padStart(2, '0')}` : '';
+      const duration = `${Math.floor(elapsedSeconds.value / 60)}:${String(elapsedSeconds.value % 60).padStart(2, '0')}`;
+      if (!task?.running) {
+        return elapsedSeconds.value ? `${getLocale() === 'en-US' ? 'Elapsed' : '耗时'} ${duration}` : '';
+      }
       const progress = task.progress;
       const total = progress?.totalFolders ?? 0, completed = progress?.completedFolders ?? 0;
       const prefix = total > 1 ? `${Math.min(completed + 1, total)}/${total} - ` : '';
       const label = getLocale() === 'en-US' ? 'tracks scanned' : '首歌曲已扫描';
       const path = progress?.currentFolder ?? '', folder = path.split(/[\\/]/).pop() || path;
-      const duration = `${Math.floor(elapsedSeconds.value / 60)}:${String(elapsedSeconds.value % 60).padStart(2, '0')}`;
       return `${prefix}${progress?.scannedTracks ?? 0} ${label}${folder ? ` - ${folder}` : ''} · ${getLocale() === 'en-US' ? 'Elapsed' : '耗时'} ${duration}`;
     }),
   };

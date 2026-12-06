@@ -21,12 +21,7 @@ pub(crate) fn emit<T: serde::Serialize>(
 }
 
 pub(crate) fn emit_library(app: &tauri::AppHandle, topic: &str) -> tauri::Result<()> {
-    super::library_remote::emit(app, topic);
-    Ok(())
-}
-
-pub(crate) fn emit_scan_progress(app: &tauri::AppHandle) -> tauri::Result<()> {
-    super::library_remote::emit(app, "scanProgress");
+    super::library_remote::emit(app, topic, &serde_json::Value::Null);
     Ok(())
 }
 

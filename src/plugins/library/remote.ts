@@ -15,24 +15,19 @@ export function createRemoteLibraryPlugin(backend: LocalBackend): Plugin<void> {
     inject: ['mono.remote-client'],
     async apply(ctx: Context) {
       const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods, events: Object.keys(contract.events).filter(topic => topic !== 'playlistsChanged' && topic !== 'favoritesChanged') });
-      const subscribe = async (topic: keyof typeof contract.events, listener: () => void | Promise<void>) => {
+      const subscribe = async (topic: keyof typeof contract.events, listener: (payload: unknown) => void | Promise<void>, closed?: (error: unknown) => void) => {
         let active = true;
-        const subscription = await remote.$subscribe(topic, () => { if (active) return listener(); });
-        void subscription.done.catch(error => { if (active) console.warn('Library event subscription failed', error); });
+        const subscription = await remote.$subscribe(topic, payload => { if (active) return listener(payload); });
+        void subscription.done.then(
+          () => closed?.(new Error('Scan result subscription closed')),
+          error => { if (closed) closed(error); else if (active) console.warn('Library event subscription failed', error); },
+        );
         return () => { active = false; void subscription.close().catch(() => {}); };
       };
       await ctx.plugin(createLibraryPlugin({
         ...backend,
-        on: (topic, listener) => subscribe(topic, listener),
-        onScanProgress: async listener => {
-          let active=true, revision=0;
-          const stop=await subscribe('scanProgress', async () => {
-            const request=++revision;
-            const progress=await remote.scanState<LibraryScanProgress>({});
-            if(active && request===revision)listener(progress);
-          });
-          return () => { active=false; revision++; stop(); };
-        },
+        on: (topic, listener) => subscribe(topic, payload => listener(payload as { scanRevision: number } | null)),
+        onScanProgress: (listener, closed) => subscribe('scanProgress', payload => listener(payload as LibraryScanProgress), closed),
         watchFolders: enabled => remote.watchFolders({enabled}),
         directories: () => remote.directories({}),
         setDirectories: async paths => JSON.parse(await remote.setDirectories<string>({ paths })) as LibraryDirectorySnapshot,

@@ -5,6 +5,13 @@ use std::collections::{BTreeMap,VecDeque};
 
 type Sink=std::sync::Arc<dyn Fn(Value)+Send+Sync>;
 const MAX_SUBSCRIPTIONS:usize=128;
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Delivery {
+ Default,
+ Latest,
+ Coalesce,
+ Retain,
+}
 struct Subscription{push_id:String,consumer:Binding,module:String,handle:String,topic:String,access:Access,sequence:u64,acknowledged:u64,queue:VecDeque<Value>,sink:Option<Sink>,activated:bool,sent:bool,requires_ack:bool}
 impl Drop for Subscription{fn drop(&mut self){if self.activated{if let Some(sink)=&self.sink{sink(json!({"type":"mono.remote.event-end","session":self.consumer.instance_id,"subscriptionId":self.push_id,"error":{"code":"PLUGIN_DISABLED","message":"Remote event subscription ended"}}));}}}}
 #[derive(Default)]pub(crate) struct Events{subscriptions:BTreeMap<String,Subscription>,sinks:BTreeMap<(String,String),Sink>}
@@ -17,10 +24,11 @@ fn acknowledge(s:&mut Subscription,ack:Option<u64>)->Result<()>{
 }
 fn deliver(id:&str,s:&mut Subscription){
  if !s.activated || s.sent || s.access.check().is_err(){return;}
- if let (Some(sink),Some(event))=(&s.sink,s.queue.front()){
+ while let (Some(sink),Some(event))=(&s.sink,s.queue.front()){
   s.sent=s.requires_ack;
   sink(json!({"type":"mono.remote.event","session":s.consumer.instance_id,"subscriptionId":id,"sequence":event["sequence"],"data":event["data"]}));
-  if !s.requires_ack{s.queue.pop_front();}
+  if s.requires_ack{break;}
+  s.queue.pop_front();
  }
 }
 impl Events{
@@ -47,12 +55,6 @@ impl Events{
  pub(crate) fn unsubscribe(&mut self,consumer:&Binding,module:&str,id:&str)->Result<()>{
   if !self.subscriptions.get(id).is_some_and(|s|same(&s.consumer,consumer) && s.module==module){return Err(denied());}self.subscriptions.remove(id);Ok(())
  }
- pub(crate) fn emit(&mut self,provider:&Binding,service:&str,topic:&str,data:&Value)->Result<Value>{
-  self.publish(provider,service,topic,data,false)
- }
- pub(crate) fn emit_latest(&mut self,provider:&Binding,service:&str,topic:&str,data:&Value)->Result<Value>{
-  self.publish(provider,service,topic,data,true)
- }
  /// Process events are scoped by authenticated owner, not a payload filter.
  pub(crate) fn clear_owned_process(&mut self,provider:&Binding,consumer:&Binding,service:&str,process:&str){
   for s in self.subscriptions.values_mut().filter(|s|same(&s.access.binding,provider) && same(&s.consumer,consumer) && s.access.service==service){
@@ -73,17 +75,29 @@ impl Events{
   }
   Ok(json!({"delivered":delivered}))
  }
- fn publish(&mut self,provider:&Binding,service:&str,topic:&str,data:&Value,latest:bool)->Result<Value>{
+ pub(crate) fn publish(&mut self,provider:&Binding,service:&str,topic:&str,data:&Value,delivery:Delivery)->Result<Value>{
   self.prune();
+  let preserve_retained = matches!(delivery, Delivery::Coalesce | Delivery::Retain);
   let matches=|s:&&mut Subscription|same(&s.access.binding,provider) && s.access.service==service && s.topic==topic;
   // Preflight every recipient: overflow must never partially publish an event.
-  if self.subscriptions.values_mut().filter(matches).any(|s|(!latest && s.queue.len()>=16) || s.sequence>=9_007_199_254_740_991){return Err(full());}
+  if self.subscriptions.values_mut().filter(matches).any(|s|{
+   let queued = if preserve_retained { s.queue.iter().filter(|frame| frame["retained"] == true).count() } else { s.queue.len() };
+   (delivery != Delivery::Latest && queued>=16) || s.sequence>=9_007_199_254_740_991
+  }){return Err(full());}
   let mut delivered=0;
   for (id,s) in self.subscriptions.iter_mut().filter(|(_,s)|same(&s.access.binding,provider) && s.access.service==service && s.topic==topic){
    // Never replace the unacknowledged head: the consumer may already have it.
-   if !s.requires_ack{s.queue.clear();}
-   else if latest{while s.queue.len()>1{s.queue.pop_back();}}
-   s.sequence+=1;s.queue.push_back(json!({"sequence":s.sequence,"data":data}));deliver(id,s);delivered+=1;
+   if preserve_retained {
+    let mut index = 0;
+    s.queue.retain(|frame| {
+     let keep = (index == 0 && s.sent) || frame["retained"] == true;
+     index += 1;
+     keep
+    });
+   }
+   else if !s.requires_ack{s.queue.clear();}
+   else if delivery == Delivery::Latest{while s.queue.len()>1{s.queue.pop_back();}}
+   s.sequence+=1;s.queue.push_back(json!({"sequence":s.sequence,"data":data,"retained":delivery == Delivery::Retain}));deliver(id,s);delivered+=1;
   }
   Ok(json!({"delivered":delivered}))
  }

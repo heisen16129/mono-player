@@ -17,4 +17,6 @@ pub(crate) struct ScanOutcome {
     pub(crate) job_id:String,
     pub(crate) status:&'static str,
     pub(crate) error:Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) scan_revision: Option<u64>,
 }

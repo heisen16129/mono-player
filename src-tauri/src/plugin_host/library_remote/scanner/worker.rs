@@ -11,6 +11,7 @@ pub(crate) fn execute(request_id: String, params: Value, emit: impl FnMut(&Worke
 #[derive(Deserialize)]
 struct ScanMusicDirPayload {
     path: String,
+    cache_root: PathBuf,
 }
 
 fn scan_music_dir(
@@ -28,7 +29,7 @@ fn scan_music_dir(
         };
     }
 
-    let result = crate::plugin_host::library_remote::scanner::scan_music_dir_entries(&root, |track| {
+    let result = crate::plugin_host::library_remote::scanner::scan_music_dir_entries(&root, &payload.cache_root, |track| {
         emit(
             &WorkerMessage::Event {
                 name: methods::SCAN_TRACK.to_string(),
@@ -41,7 +42,7 @@ fn scan_music_dir(
         Ok(count) => WorkerMessage::Response {
             id: request_id,
             ok: true,
-            payload: Some(json!({ "tracks": count })),
+            payload: Some(json!({"tracks": count})),
             error: None,
         },
         Err(error) => WorkerMessage::Response {

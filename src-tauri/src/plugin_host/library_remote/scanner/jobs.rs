@@ -7,6 +7,7 @@ use tauri::{AppHandle,Manager};
 pub(crate) struct ScanJob {
     id:String,binding:Binding,owner:Weak<AtomicBool>,provider:Weak<AtomicBool>,cancel:Arc<AtomicBool>,expires:Instant,
     status:&'static str,error:Option<String>,
+    scan_revision: Option<u64>,
 }
 impl ScanJob {
     fn cancel_owned(&self,binding:&Binding,id:&str)->Result<bool>{
@@ -55,7 +56,7 @@ pub(crate) fn start(app:&AppHandle,context:&crate::plugin_host::remote::native::
         }
         authorized_instance(&host.lifecycle,binding,&["library.scan.read","library.scan.write"],|instance|{
             context.check()?;
-            let job=ScanJob{id:uuid::Uuid::new_v4().to_string(),binding:binding.clone(),owner:instance.lease(),provider:context.access.provider_lease(),cancel:Arc::new(AtomicBool::new(false)),expires:Instant::now()+Duration::from_secs(2*60*60),status:"running",error:None};
+            let job=ScanJob{id:uuid::Uuid::new_v4().to_string(),binding:binding.clone(),owner:instance.lease(),provider:context.access.provider_lease(),cancel:Arc::new(AtomicBool::new(false)),expires:Instant::now()+Duration::from_secs(2*60*60),status:"running",error:None,scan_revision:None};
             *progress=ScanBatchProgress{running:true,total_folders:paths.len(),..Default::default()};
             *current=Some(job.clone());Ok(job)
         })?
@@ -83,7 +84,7 @@ pub(crate) fn outcome(app:&AppHandle,context:&crate::plugin_host::remote::native
                 let running=job.cancel_owned(binding,id)?;
                 if running{progress.canceling=true;}
                 Ok(serde_json::json!(running))
-            } else {serde_json::to_value(ScanOutcome{job_id:job.id.clone(),status:job.status,error:job.error.clone()}).map_err(|_|unavailable())}
+            } else {serde_json::to_value(ScanOutcome{job_id:job.id.clone(),status:job.status,error:job.error.clone(),scan_revision:job.scan_revision}).map_err(|_|unavailable())}
         })?
     };
     if cancel {batch::publish(app,true);}
@@ -97,48 +98,56 @@ fn run(app:&AppHandle,job:&ScanJob,paths:Vec<(String,PathBuf)>)->Result<()> {
         batch::publish(app,true);
         let mut tracks=Vec::new();let worker=app.state::<ScanWorkerState>();let owner=job.clone();
         let cache_root=app.state::<crate::plugin_host::playback_remote::player::PlayerState>().cache_dir().map_err(failure)?;
-        worker.run_scan_while(path.clone(),|mut track|{
+        let db=app.state::<crate::plugin_host::storage::domain::Domains>();
+        worker.run_scan_while(path.clone(),&cache_root,|track|{
             job.check().map_err(|error|error.message)?;
             if tracks.len()>=100_000{return Err("Scan directory exceeds 100000 tracks".into());}
-            let resolved=crate::plugin_host::storage_files::local::canonicalize(&track.path).map_err(|error|error.to_string())?;
+            let resolved=crate::plugin_host::storage_files::local::canonicalize(&track.track.path).map_err(|error|error.to_string())?;
             if !resolved.starts_with(&canonical){return Err("Scanned file escaped its directory".into());}
             authorized_all(&host.lifecycle,&job.binding,&["library.scan.read","library.scan.write"],||job.check()).map_err(|error|error.message)?;
-            track.artwork=crate::plugin_host::artwork::covers::cached_cover_files_in(&cache_root,Path::new(&track.path)).ok().flatten().map(|files|files.thumbnail_url);
             job.check().map_err(|error|error.message)?;
-            tracks.push(track);batch::track_scanned(app);Ok(())
+            tracks.push(track);
+            batch::track_scanned(app);Ok(())
         },move ||owner.active()).map_err(failure)?;
         // A disconnected drive must not turn an empty enumeration into removals.
         std::fs::read_dir(&canonical).map_err(|_|failure("Scan directory became unavailable; library unchanged".into()))?;
-        // Each derived cover cache operation was granted before filesystem work;
-        // database effects are separately granted for the whole directory.
-        let removed={
-            let db=app.state::<crate::plugin_host::storage::domain::Domains>();
-            commit_directory(&db,&host.lifecycle,job,Path::new(&path),&tracks)?
+        authorized_all(&host.lifecycle,&job.binding,&["library.scan.read","library.scan.write"],||job.check())?;
+        let changes = crate::plugin_host::library_remote::repository::library_domain::commit_scan(
+            &db, crate::models::sqlite_domain::ScanCommit {
+                root: Path::new(&path).to_owned(), scan_id: job.id.clone(), tracks,
+            }, &scan_control(job))?;
+        let changed = changes.changed();
+        let queue_update = if changes.removed.is_empty() { Ok(()) } else {
+            crate::plugin_host::playback_remote::player::remove_library_queue_sources(app, changes.removed).map(|_| ())
         };
-        let queue_update=crate::plugin_host::playback_remote::player::remove_library_queue_sources(app,removed);
-        let _=crate::plugin_host::service_events::emit_library(app,"changed");
+        if changed {
+            let revision = state.change_revision.fetch_add(1, Ordering::Relaxed) + 1;
+            if let Some(current) = state.job.lock().map_err(|_| unavailable())?.as_mut() {
+                current.scan_revision = Some(revision);
+            }
+            crate::plugin_host::library_remote::emit(app, "changed", &serde_json::json!({ "scanRevision": revision }));
+        }
         state.progress.lock().map_err(|_|unavailable())?.completed_folders+=1;
         batch::publish(app,true);
         queue_update.map_err(|error|failure(format!("Scan committed; queue refresh failed: {error}")))?;
     }
     Ok(())
 }
-fn commit_directory(db:&crate::plugin_host::storage::domain::Domains,lifecycle:&std::sync::Mutex<crate::plugin_host::lifecycle::Lifecycle>,job:&ScanJob,path:&Path,tracks:&[crate::models::Track])->Result<Vec<String>>{
-    authorized_all(lifecycle,&job.binding,&["library.scan.read","library.scan.write"],||job.check())?;
+fn scan_control(job: &ScanJob) -> crate::plugin_host::storage::sqlite::Control {
     let guard=job.clone();
-    let control=crate::plugin_host::storage::sqlite::Control::checked(crate::plugin_host::requests::Deadline::after(job.expires.saturating_duration_since(Instant::now())),move||guard.check());
-    crate::plugin_host::library_remote::repository::library_domain::commit_scan(db,crate::models::sqlite_domain::ScanCommit{root:path.to_owned(),scan_id:job.id.clone(),tracks:tracks.to_vec()},&control)
+    crate::plugin_host::storage::sqlite::Control::checked(crate::plugin_host::requests::Deadline::after(job.expires.saturating_duration_since(Instant::now())),move||guard.check())
 }
 fn finish(app:&AppHandle,job:&ScanJob,result:Result<()>) {
     let state=app.state::<ScanBatchState>();
-    if let (Ok(mut progress),Ok(mut current))=(state.progress.lock(),state.job.lock()) {
-        if let Some(current)=current.as_mut().filter(|current|current.id==job.id) {
-            current.status=if job.canceled(){"canceled"}else if Instant::now()>=job.expires || result.is_err(){"failed"}else{"completed"};
-            current.error=if Instant::now()>=job.expires{Some("Scan task deadline exceeded".into())}else{result.err().map(|error|error.message)};
-            progress.running=false;progress.canceling=false;
-        }
-    }
-    batch::publish(app,true);
+    let (progress, outcome) = {
+        let (Ok(mut progress), Ok(mut current)) = (state.progress.lock(), state.job.lock()) else { return; };
+        let Some(current) = current.as_mut().filter(|current| current.id == job.id) else { return; };
+        current.status=if job.canceled(){"canceled"}else if Instant::now()>=job.expires || result.is_err(){"failed"}else{"completed"};
+        current.error=if Instant::now()>=job.expires{Some("Scan task deadline exceeded".into())}else{result.err().map(|error|error.message)};
+        progress.running=false;progress.canceling=false;
+        (progress.clone(), ScanOutcome { job_id: current.id.clone(), status: current.status, error: current.error.clone(), scan_revision: current.scan_revision })
+    };
+    crate::plugin_host::library_remote::emit_scan_progress(app, &progress, Some(&outcome));
 }
 
 

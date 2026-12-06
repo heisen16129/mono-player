@@ -4,6 +4,8 @@ import type { LibraryService } from './types';
 import type {Context,Plugin} from '@deepseek-ai/cordis';
 import type {CoreLibrary} from '../../../packages/plugin-contracts/src/library';
 import {artistNames} from '../../utils/artist';
+import { runLibraryScan } from './services/libraryScan';
+import { createScanProgressSubscription } from './services/scanProgress';
 
 export function createLibraryPlugin(backend:CoreLibrary):Plugin<void> {
   return {
@@ -45,18 +47,25 @@ export function createLibraryPlugin(backend:CoreLibrary):Plugin<void> {
         return tracks.map(track => ({...track,artist:artistNames(track.artist)}));
       });
       const state = createLibraryState(backend);
+      const scanProgress = createScanProgressSubscription(backend);
+      ctx.effect(() => () => scanProgress.dispose());
       ctx.effect(() => () => state.dispose());
       await state.initialize();
       subscribeTrackUpdates(ctx, state.patch);
+      const scan = {
+        onScanProgress: scanProgress.subscribe,
+        startScan: (paths: string[]) => run(() => backend.startScan(paths)),
+        scanResult: (jobId: string) => run(() => backend.scanResult(jobId)),
+        cancelScan: (jobId: string) => run(() => backend.cancelScan(jobId)),
+      };
       ctx.provide('mono.library',{
         state: state.controller,
+        waitForRefresh: state.waitForRefresh,
         directories:()=>run(()=>backend.directories()),
         setDirectories:async paths=>{ const result=await run(()=>backend.setDirectories(paths)); await run(()=>state.controller.refresh()); return result; },
-        on:(topic,listener)=>subscribe(current=>backend.on(topic,()=>{if(current())listener();})),
-        onScanProgress:listener=>subscribe(current=>backend.onScanProgress(progress=>{if(current())listener(progress);})),
-        startScan:paths=>run(()=>backend.startScan(paths)),
-        scanResult:jobId=>run(()=>backend.scanResult(jobId)),
-        cancelScan:jobId=>run(()=>backend.cancelScan(jobId)),
+        on:(topic,listener)=>subscribe(current=>backend.on(topic,payload=>{if(current())listener(payload);})),
+        ...scan,
+        runScan:(paths,current,started)=>runLibraryScan(scan,paths,()=>active && current(),started),
         watchFolders:enabled=>run(()=>backend.watchFolders(enabled)),
         scanState:()=>run(()=>backend.scanState()),
         list:() => read('list'),latest:() => read('latest'),

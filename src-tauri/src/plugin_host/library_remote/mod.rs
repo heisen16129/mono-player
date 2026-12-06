@@ -69,14 +69,32 @@ pub(crate) fn implementations(app: &tauri::AppHandle, backend: Backend) -> Metho
 }
 
 /// Notifications carry no snapshots; consumers read current authoritative state.
-pub(crate) fn emit(app: &tauri::AppHandle, topic: &str) {
+use super::remote::events::Delivery;
+
+pub(crate) fn emit(app: &tauri::AppHandle, topic: &str, payload: &Value) {
+    emit_with_delivery(app, topic, payload, Delivery::Default);
+}
+
+pub(crate) fn emit_scan_progress(app: &tauri::AppHandle, progress: &models::scan::ScanProgress, result: Option<&models::scan::ScanOutcome>) {
+    if let Ok(mut payload) = serde_json::to_value(progress) {
+        let delivery = if let Some(result) = result {
+            payload["result"] = serde_json::json!(result);
+            Delivery::Retain
+        } else {
+            Delivery::Coalesce
+        };
+        emit_with_delivery(app, "scanProgress", &payload, delivery);
+    }
+}
+
+fn emit_with_delivery(app: &tauri::AppHandle, topic: &str, payload: &Value, delivery: Delivery) {
     use tauri::Manager;
     let Some(host) = app.try_state::<super::commands::HostState>() else { return; };
     let binding = host.lifecycle.lock().ok().and_then(|life| life.snapshot().into_iter().find(|instance| instance.plugin_id == ID))
         .map(|instance| Binding { plugin_id: instance.plugin_id, instance_id: instance.instance_id, revision: instance.revision });
     if let Some(binding) = binding {
         if let Ok(mut registry) = host.remote_services.lock() {
-            if let Err(error) = registry.emit(&binding, SERVICE, topic, &Value::Null) {
+            if let Err(error) = registry.emit_with_delivery(&binding, SERVICE, topic, payload, delivery) {
                 eprintln!("[library] event failed: {:?}", error.code);
             }
         }

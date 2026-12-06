@@ -62,6 +62,7 @@ windows-sys = { version = "0.61.2", features = ["Win32_System_Registry", "Win32_
 rquickjs = { version = "=0.14.0", features = ["futures"] }
 serde_yaml = "=0.9.34"
 notify = "8"
+fast_image_resize = "=5.1.2"
 
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.186"

@@ -1,3 +1,4 @@
+use super::events::Delivery;
 mod catalog;
 use crate::plugin_host::manifest::Trust;
 use super::{access::{self,Access},contract};
@@ -180,12 +181,12 @@ impl Registry{
  pub(crate) fn acknowledge_event(&mut self,consumer:&Binding,module:&str,id:&str,sequence:u64)->Result<()>{self.events.acknowledge(consumer,module,id,sequence)}
  pub(crate) fn unsubscribe(&mut self,consumer:&Binding,module:&str,id:&str)->Result<()>{self.events.unsubscribe(consumer,module,id)}
  pub(crate) fn emit(&mut self,binding:&Binding,service:&str,topic:&str,data:&Value)->Result<Value>{
-  self.emit_checked(binding,service,topic,data,false)
+  self.emit_with_delivery(binding,service,topic,data,Delivery::Default)
  }
- fn emit_checked(&mut self,binding:&Binding,service:&str,topic:&str,data:&Value,latest:bool)->Result<Value>{
+ pub(crate) fn emit_with_delivery(&mut self,binding:&Binding,service:&str,topic:&str,data:&Value,delivery:Delivery)->Result<Value>{
   let provider=self.providers.get(service).filter(|p|same(&p.binding,binding) && live(&p.lease)).ok_or_else(denied)?;
   if !provider.events.get(topic).is_some_and(|schema|schema.accepts(data)){return Err(HostError::invalid("Remote event does not match its declared schema"));}
-  if latest{self.events.emit_latest(binding,service,topic,data)}else{self.events.emit(binding,service,topic,data)}
+  self.events.publish(binding,service,topic,data,delivery)
  }
  // Compiled producers can run inside an authorized commit. Resolve their
  // registered generation here without taking the lifecycle mutex again.
@@ -198,7 +199,7 @@ impl Registry{
  }
  pub(crate) fn emit_latest_rust(&mut self,plugin:&str,service:&str,topic:&str,data:&Value)->Result<Value>{
   let binding=self.rust_provider_binding(plugin,service).ok_or_else(denied)?;
-  self.emit_checked(&binding,service,topic,data,true)
+  self.emit_with_delivery(&binding,service,topic,data,Delivery::Latest)
  }
  pub(crate) fn emit_owned_rust(&mut self,provider:&Binding,consumer:&Binding,service:&str,topic:&str,data:&Value)->Result<Value>{
   let registered=self.providers.get(service).filter(|p|same(&p.binding,provider) && live(&p.lease)).ok_or_else(denied)?;

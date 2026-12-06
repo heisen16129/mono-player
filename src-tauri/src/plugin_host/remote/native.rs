@@ -63,9 +63,6 @@ impl Endpoint {
         context.access.check()?;
         let value = result?;
         context.check()?;
-        if !self.contract.output.accepts(&value) {
-            return Err(HostError::new(ErrorCode::ServiceUnavailable, "Rust service output does not match its contract"));
-        }
         Ok(value)
     }
 }

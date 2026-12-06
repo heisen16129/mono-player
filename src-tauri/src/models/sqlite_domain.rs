@@ -63,7 +63,13 @@ pub(crate) enum TrackChange {
     CoverForTrack{identity:TrackIdentity,artwork:Option<String>},
     LastPlayed{path:String,timestamp:i64},
 }
-pub(crate) struct ScanCommit {pub root:std::path::PathBuf,pub scan_id:String,pub tracks:Vec<crate::models::Track>}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct ScannedTrack {
+    pub track: crate::models::Track,
+    // A failed cover read leaves the previous artwork and fingerprint intact.
+    pub fingerprint: Option<String>,
+}
+pub(crate) struct ScanCommit {pub root:std::path::PathBuf,pub scan_id:String,pub tracks:Vec<ScannedTrack>}
 #[derive(serde::Deserialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
 pub(crate) struct LibraryStatisticsQuery {pub directories:Vec<String>,pub query:String,pub unknown_artist:String}

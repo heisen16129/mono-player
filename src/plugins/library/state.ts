@@ -16,8 +16,23 @@ export function createLibraryState(backend: CoreLibrary) {
   });
   let active = true;
   const stops: Array<() => void> = [];
-  const refresh = () => { void state.controller.refresh().catch(error => { if (active) console.warn('[Library]', error); }); };
+  let scanRevision = 0;
+  let pendingScan: Promise<LibrarySnapshot> | undefined;
+  function waitForRefresh(revision?: number): Promise<LibrarySnapshot> {
+    if (revision === undefined) return Promise.resolve(state.controller.getSnapshot());
+    if (revision <= scanRevision) return pendingScan ?? Promise.resolve(state.controller.getSnapshot());
+    scanRevision = revision;
+    const pending = state.controller.refresh();
+    pendingScan = pending;
+    const clear = () => { if (pendingScan === pending) pendingScan = undefined; };
+    void pending.then(clear, () => {
+      if (pendingScan === pending) scanRevision = 0;
+      clear();
+    });
+    return pending;
+  }
   return { ...state,
+    waitForRefresh,
     patch(update: TrackUpdate, source: string) {
       void state.update(async () => {
         const snapshot = state.controller.getSnapshot();
@@ -36,9 +51,10 @@ export function createLibraryState(backend: CoreLibrary) {
     },
     async initialize() {
       for (const topic of ['changed', 'recentChanged'] as const) {
-        const stop = await backend.on(topic, topic === 'changed' ? () => {
+        const stop = await backend.on(topic, topic === 'changed' ? payload => {
           console.info('[library-statistics] library event', { topic });
-          refresh();
+          const pending = payload ? waitForRefresh(payload.scanRevision) : state.controller.refresh();
+          void pending.catch(error => { if (active) console.warn('[Library]', error); });
         } : () => {
           console.info('[library-statistics] library event', { topic });
           void state.update(async () => ({ ...state.controller.getSnapshot(), recent: normalize(await backend.recent()) })).catch(error => { if (active) console.warn('[Library] recent tracks failed', error); });

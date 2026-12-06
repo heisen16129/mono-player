@@ -1,4 +1,4 @@
-use crate::{models::Track,workers::{manager::WorkerProcess,protocol::{methods,WorkerMessage,WorkerRequest},SCAN_WORKER_FLAG}};
+use crate::{models::sqlite_domain::ScannedTrack,workers::{manager::WorkerProcess,protocol::{methods,WorkerMessage,WorkerRequest},SCAN_WORKER_FLAG}};
 use serde_json::json;
 use std::{sync::{Arc,Mutex},time::Duration};
 
@@ -20,8 +20,8 @@ impl Drop for CurrentTask<'_> {fn drop(&mut self){self.0.clear_current_task(self
 
 impl ScanWorkerState {
     pub(crate) fn new(subprocess:Arc<crate::plugin_host::subprocess::service::Service>)->Self{Self{inner:Arc::default(),subprocess}}
-    pub(crate) fn run_scan_while<F,A>(&self,path:String,mut on_track:F,active:A)->Result<(),String>
-    where F:FnMut(Track)->Result<(),String>, A:Fn()->bool+Send+Sync+'static {
+    pub(crate) fn run_scan_while<F,A>(&self,path:String,cache_root:&std::path::Path,mut on_track:F,active:A)->Result<(),String>
+    where F:FnMut(ScannedTrack)->Result<(),String>, A:Fn()->bool+Send+Sync+'static {
         let active=Arc::new(active);
         if !active(){return Err("Scan canceled.".into());}
         let mut worker = WorkerProcess::spawn_current_exe_timed(&self.subprocess,"scan", SCAN_WORKER_FLAG, &[],Duration::from_secs(30*60))?;
@@ -31,7 +31,7 @@ impl ScanWorkerState {
         let _task=CurrentTask(self,pid);
         let allowed=Arc::clone(&active);
         let _monitor=ProcessWatch::new(handle,move ||allowed());
-        let result = run_scan_with_worker(&mut worker, path, |track| {
+        let result = run_scan_with_worker(&mut worker, path, cache_root, |track| {
             if !active() {
                 return Err("Scan canceled.".to_string());
             }
@@ -70,15 +70,16 @@ impl ScanWorkerState {
 fn run_scan_with_worker<F>(
     worker: &mut WorkerProcess,
     path: String,
+    cache_root: &std::path::Path,
     mut on_track: F,
 ) -> Result<(), String>
 where
-    F: FnMut(Track) -> Result<(), String>,
+    F: FnMut(ScannedTrack) -> Result<(), String>,
 {
     let request = WorkerRequest {
         id: "scan-music-dir".to_string(),
         method: methods::SCAN_MUSIC_DIR.to_string(),
-        payload: json!({ "path": path }),
+        payload: json!({ "path": path, "cache_root": cache_root }),
     };
 
     worker.send_request_timed(&request,Duration::from_secs(5))?;
@@ -89,7 +90,7 @@ where
         if name != methods::SCAN_TRACK {
             return Ok(());
         }
-        let track = serde_json::from_value::<Track>(payload).map_err(|err| err.to_string())?;
+        let track = serde_json::from_value::<ScannedTrack>(payload).map_err(|err| err.to_string())?;
         on_track(track)
     })? {
         WorkerMessage::Response { ok: true, .. } => Ok(()),

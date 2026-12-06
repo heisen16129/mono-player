@@ -1,34 +1,71 @@
-mod metadata_cache;
+mod fingerprint;
 pub(crate) mod worker;
 pub(crate) mod batch;
 pub(crate) mod jobs;
 use crate::models::Track;
+use crate::plugin_host::artwork::covers::embedded_cover;
+use crate::plugin_host::track_info_remote::metadata::read_tagged_file;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::prelude::Accessor;
 use std::path::Path;
 use crate::plugin_host::storage_files::{TaskFiles,local as file_storage};
 
-pub(crate) fn scan_music_dir_entries<F>(root: &Path, mut on_track: F) -> Result<usize, String>
-where
-    F: FnMut(Track) -> Result<(), String>,
-{
-    let mut count = 0;
-    let mut seen=std::collections::HashSet::new();
-    let files=TaskFiles::read_scope(root.to_path_buf()).map_err(|error|error.to_string())?;
-    files.walk_files(|path|{
-        if is_audio_file(path){
-            seen.insert(path.to_path_buf());
-            let track=metadata_cache::read(path);
-            on_track(track)?;count+=1;
+const SCAN_CONCURRENCY: usize = 6;
+
+pub(crate) fn scan_music_dir_entries(
+    root: &Path,
+    cache_root: &Path,
+    mut on_track: impl FnMut(crate::models::sqlite_domain::ScannedTrack) -> Result<(), String>,
+) -> Result<usize, String> {
+    use std::sync::{atomic::{AtomicUsize, Ordering}, mpsc::sync_channel};
+
+    let mut paths = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let files = TaskFiles::read_scope(root.to_path_buf()).map_err(|error| error.to_string())?;
+    files.walk_files(|path| {
+        if is_audio_file(path) {
+            let key = super::repository::track_mapping::normalized_track_path(&path.to_string_lossy());
+            if seen.insert(key) {
+                if paths.len() >= 100_000 {
+                    return Err("Scan directory exceeds 100000 tracks".into());
+                }
+                paths.push(path.to_path_buf());
+            }
         }
-        Ok::<_,String>(())
+        Ok(())
     })?;
-    metadata_cache::prune(root,&seen);
+    let count = paths.len();
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        let (send, receive) = sync_channel(SCAN_CONCURRENCY);
+        for _ in 0..count.min(SCAN_CONCURRENCY) {
+            let send = send.clone();
+            let paths = &paths;
+            let next = &next;
+            scope.spawn(move || {
+                while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let (mut track, embedded) = match file_storage::native_read(path, |path| read_tagged_file(path, "scan-track")) {
+                        Ok(tagged) => (read_track_metadata(path, &tagged), Ok(embedded_cover(&tagged))),
+                        Err(error) => (fallback_track_metadata(path), Err(error)),
+                    };
+                    if track.duration.is_none() {
+                        track.duration = read_audio_duration(path);
+                    }
+                    let track = fingerprint::prepare(track, cache_root, embedded);
+                    if send.send(track).is_err() { break; }
+                }
+            });
+        }
+        drop(send);
+        for track in receive {
+            on_track(track)?;
+        }
+        Ok::<_, String>(())
+    })?;
     Ok(count)
 }
 
-fn read_track_metadata(path: &Path) -> Result<Track, String> {
-    let tagged_file = file_storage::native_read(path,|path|crate::plugin_host::track_info_remote::metadata::read_tagged_file(path,"scan-track"))?;
+fn read_track_metadata(path: &Path, tagged_file: &lofty::file::TaggedFile) -> Track {
     let tag = tagged_file
         .primary_tag()
         .or_else(|| tagged_file.first_tag());
@@ -56,15 +93,14 @@ fn read_track_metadata(path: &Path) -> Result<Track, String> {
 
     let tagged_duration = tagged_file.properties().duration().as_secs();
 
-    Ok(Track {
+    Track {
         id: 0,
         path: path.to_string_lossy().to_string(),
         title,
         artist,
         album,
         duration: Some(tagged_duration)
-            .filter(|duration| *duration > 0)
-            .or_else(|| read_audio_duration(path)),
+            .filter(|duration| *duration > 0),
         added_at: None,
         scan_id: None,
         last_played_at: None,
@@ -79,7 +115,7 @@ fn read_track_metadata(path: &Path) -> Result<Track, String> {
         source_name: None,
         source_provider_id: None,
         source_raw: None,
-    })
+    }
 }
 
 fn fallback_track_metadata(path: &Path) -> Track {
@@ -104,7 +140,7 @@ fn fallback_track_metadata(path: &Path) -> Track {
         },
         artist: artist.filter(|value| !value.is_empty()),
         album: None,
-        duration: read_audio_duration(path),
+        duration: None,
         added_at: None,
         scan_id: None,
         last_played_at: None,

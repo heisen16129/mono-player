@@ -1,4 +1,5 @@
 use std::sync::{Arc, Mutex};
+use std::sync::atomic::AtomicU64;
 use std::time::{Duration,Instant};
 use tauri::{AppHandle, Manager};
 
@@ -9,6 +10,7 @@ pub(crate) struct ScanBatchState {
     pub(super) progress:Arc<Mutex<ScanBatchProgress>>,
     last_publish:Arc<Mutex<Option<Instant>>>,
     pub(super) job:Arc<Mutex<Option<super::jobs::ScanJob>>>,
+    pub(super) change_revision: Arc<AtomicU64>,
 }
 
 impl ScanBatchState {
@@ -31,7 +33,9 @@ impl ScanBatchState {
 pub(crate) fn publish(app: &AppHandle,force:bool) {
     let state=app.state::<ScanBatchState>();
     if !state.should_publish(Instant::now(),force){return;}
-    let _ = crate::plugin_host::service_events::emit_scan_progress(app);
+    if let Ok(progress) = state.snapshot() {
+        crate::plugin_host::library_remote::emit_scan_progress(app, &progress, None);
+    }
 }
 
 pub(super) fn track_scanned(app: &AppHandle) {

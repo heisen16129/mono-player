@@ -422,7 +422,10 @@
       "type": "null"
     },
     "changed": {
-      "type": "null"
+      "type": ["object", "null"],
+      "properties": { "scanRevision": { "type": "integer", "minimum": 1 } },
+      "required": ["scanRevision"],
+      "additionalProperties": false
     },
     "recentChanged": {
       "type": "null"
@@ -434,7 +437,28 @@
       "type": "null"
     },
     "scanProgress": {
-      "type": "null"
+      "type": "object",
+      "properties": {
+        "running": { "type": "boolean" },
+        "canceling": { "type": "boolean" },
+        "currentFolder": { "type": "string" },
+        "completedFolders": { "type": "integer", "minimum": 0 },
+        "totalFolders": { "type": "integer", "minimum": 0 },
+        "scannedTracks": { "type": "integer", "minimum": 0 },
+        "result": {
+          "type": "object",
+          "properties": {
+            "jobId": { "type": "string" },
+            "status": { "type": "string", "enum": ["completed", "canceled", "failed"] },
+            "error": { "type": ["string", "null"] },
+            "scanRevision": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["jobId", "status", "error"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["running", "canceling", "currentFolder", "completedFolders", "totalFolders", "scannedTracks"],
+      "additionalProperties": false
     }
   },
   "mcp": {
