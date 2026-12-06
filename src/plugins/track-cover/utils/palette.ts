@@ -15,7 +15,7 @@ async function sampleArtwork(url: string) {
   if (!display) return '';
   let source = display;
   try {
-    source = await artworkUrlDataUrl(display) || display;
+    if (!display.startsWith('blob:')) source = await artworkUrlDataUrl(display) || display;
   } catch {
     // Web or in-memory images may still be sampled directly.
   }

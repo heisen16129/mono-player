@@ -7,9 +7,12 @@ import * as remoteClient from '../remote-client/service';
 import type { RemoteContext } from '../remote-client/service';
 import { lyricsDocument } from '../../../packages/plugin-contracts/src/lyrics';
 import type { LyricLine } from '../../types/music';
-import type { DesktopPresentationSnapshot } from '../../../packages/plugin-contracts/src/desktop-presentation';
 import * as contract from '../../../packages/plugin-contracts/src/desktop-remote.json';
 import { createDesktopLyricsPlugin } from './index';
+import { createPlaybackClock } from '../playback/clock';
+import { createPlaybackEvents } from '../playback/events';
+import type { CorePlayback, PlaybackBarSnapshot } from '../../../packages/plugin-contracts/src/playback';
+import { createDesktopPlaybackContent } from './services/playbackContent';
 
 export function createRemoteDesktopLyricsPlugin(): Plugin<void> {
   return {
@@ -27,11 +30,41 @@ export function createRemoteDesktopLyricsPlugin(): Plugin<void> {
       });
       ctx.effect(() => () => { for (const release of languageReleases) release(); return language.close(); });
       void language.done.catch(error => console.warn('Desktop lyrics language subscription failed', error));
-      const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods: ['readPresentation','sendAction','resize','parseLyrics'] });
+      const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods: ['sendAction','resize','parseLyrics'] });
+      const playback = await (ctx as RemoteContext).remote.$mount({
+        namespace: 'mono.playback-control', methods: ['readState', 'readPlaybackBar'], events: ['state', 'advanced', 'ended', 'queue', 'lyricsChanged'],
+      });
+      const events = createPlaybackEvents({
+        async on(topic, listener) {
+          if (topic !== 'state' && topic !== 'advanced' && topic !== 'ended' && topic !== 'queue' && topic !== 'lyricsChanged') {
+            throw new Error('Unsupported desktop playback event');
+          }
+          const subscription = await playback.$subscribe(topic, data => {
+            if (topic !== 'queue' || data) listener(data as never);
+          });
+          void subscription.done.catch(error => console.warn('Desktop playback subscription failed', error));
+          return () => { void subscription.close().catch(console.warn); };
+        },
+      });
+      ctx.effect(() => () => events.dispose());
+      const backend: Pick<CorePlayback, 'on' | 'readState'> = { on: events.on, readState: () => playback.readState({}) };
+      const clock = createPlaybackClock(backend);
+      ctx.effect(() => () => clock.dispose());
+      await clock.initialize();
+      const content = createDesktopPlaybackContent();
+      const stopAdvanced = await backend.on('advanced', content.receiveCurrent);
+      ctx.effect(() => stopAdvanced);
+      const stopLyrics = await backend.on('lyricsChanged', content.receiveLyrics);
+      ctx.effect(() => stopLyrics);
+      const trackRevision = content.getRevision(), clockRevision = clock.getRevision();
+      const snapshot = await playback.readPlaybackBar<PlaybackBarSnapshot>({});
+      if (trackRevision === content.getRevision()) content.receiveCurrent(snapshot.current);
+      if (clockRevision === clock.getRevision()) clock.restore(snapshot);
+      ctx.provide('mono.desktop-lyrics.clock', clock.controller);
+      ctx.provide('mono.desktop-lyrics.content', content);
       await ctx.plugin(createDesktopLyricsPlugin(async input => lyricsDocument(await remote.parseLyrics<LyricLine[]>(input)),
         { async resize(size) { await remote.resize(size); } },
         { send: action => remote.sendAction({ action }) },
-        { async read(afterVersion) { return JSON.parse(await remote.readPresentation<string>(afterVersion === undefined ? {} : { afterVersion })) as DesktopPresentationSnapshot | null; } },
       ));
     },
   };

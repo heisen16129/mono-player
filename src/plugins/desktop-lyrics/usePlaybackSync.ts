@@ -1,55 +1,37 @@
-import { desktopLyricsReadyRevision } from '../playback/desktopActions';
-import { useLyricsColors } from '../lyrics-renderers/composables/useLyricsColors';
-import type {CorePlayback} from '../../../packages/plugin-contracts/src/playback';
-import {createDesktopPresentationPublisher} from './services/desktopPresentation';
-import { onScopeDispose,watch } from 'vue';
-import type { Track, TrackLyricVariant } from '../../types/music';
+import { computed, onScopeDispose, watch, type Ref } from 'vue';
+import type { CorePlayback } from '../../../packages/plugin-contracts/src/playback';
+import type { Track } from '../../types/music';
+import { desktopLyricsReady, desktopLyricsReadyRevision } from '../playback/desktopActions';
+import { queueSourceKey } from '../playback/utils/queueSource';
+import { isRemoteTrack } from '../playback/utils/playback';
+import { normalizeTrackLyrics, selectTrackLyricsVariant } from '../lyrics-parser/utils/trackLyrics';
+import { lyricTrackKey } from '../lyrics-search/formatSelection';
+import { usePlaybackLyricFormat } from '../lyrics-search/useFormat';
 
-interface ReadonlyRefValue<T> {
-  readonly value: T;
-}
-
-interface UseDesktopLyricsSyncOptions {
-  playbackService:()=>CorePlayback|undefined;
-  activeTrack: ReadonlyRefValue<Track | null>;
-  playbackLyricVariant: ReadonlyRefValue<TrackLyricVariant | null | undefined>;
-  playbackTime: ReadonlyRefValue<number>;
-  isAudioPlaying: ReadonlyRefValue<boolean>;
-  theme: ReadonlyRefValue<string>;
-}
-
-export function useDesktopLyricsSync({
-  playbackService,
-  activeTrack,
-  playbackLyricVariant,
-  playbackTime,
-  isAudioPlaying,
-  theme,
-}: UseDesktopLyricsSyncOptions) {
-  const publisher=createDesktopPresentationPublisher(playbackService);
-  let timer:ReturnType<typeof setTimeout>|undefined;
-  let disposed=false;
-  onScopeDispose(()=>{disposed=true;clearTimeout(timer);publisher.stop();});
-
-  const { highlight, glow } = useLyricsColors();
-
-  async function broadcastCurrentDesktopLyricsState() {
-    if(disposed)return;
-    await publisher.clock({currentTime:playbackTime.value,isPlaying:isAudioPlaying.value});
-  }
-
-  watch(desktopLyricsReadyRevision, () => { void broadcastCurrentDesktopLyricsState(); });
-
-  function scheduleClock(){
-    if(disposed || timer!==undefined)return;
-    timer=setTimeout(()=>{timer=undefined;if(!disposed)void broadcastCurrentDesktopLyricsState();},100);
-  }
-  watch(()=>[activeTrack.value,playbackLyricVariant.value,highlight.value,glow.value,theme.value] as const,()=>{
-    const track=activeTrack.value;
-    void publisher.content({track:track?{id:track.id,path:track.path,title:track.title,artist:track.artist,album:track.album,duration:track.duration,artwork:track.artwork}:null,
-      lyricContent:playbackLyricVariant.value?.content??null,lyricFormat:playbackLyricVariant.value?.format??null,lyricColor:highlight.value,lyricGlowColor:glow.value},{currentTime:playbackTime.value,isPlaying:isAudioPlaying.value});
-    scheduleClock();
-  },{immediate:true});
-  watch(()=>[playbackTime.value,isAudioPlaying.value,playbackService()] as const,scheduleClock,{immediate:true});
-
+export function useDesktopLyricsSync(service: () => CorePlayback | undefined, activeTrack: Readonly<Ref<Track | null>>) {
+  const metadata = computed(() => normalizeTrackLyrics(activeTrack.value));
+  const { playbackLyricVariant } = usePlaybackLyricFormat({
+    activeTrack, playbackLyricMetadata: metadata, lyricsTrackKey: lyricTrackKey,
+  });
+  const source = computed(() => activeTrack.value ? queueSourceKey(activeTrack.value) : '');
+  let publishRevision = 0;
+  let pending = Promise.resolve();
+  onScopeDispose(() => { publishRevision++; });
+  watch([service, desktopLyricsReady, desktopLyricsReadyRevision, source,
+    () => playbackLyricVariant.value?.content ?? null, () => playbackLyricVariant.value?.format ?? null],
+  ([playback, ready, revision, source, content, format], [oldPlayback, wasReady, oldRevision, oldSource]) => {
+    const publication = ++publishRevision;
+    const track = activeTrack.value;
+    if (!playback || !ready || !track || !source) return;
+    const opening = !wasReady || revision !== oldRevision || playback !== oldPlayback;
+    const defaultVariant = selectTrackLyricsVariant(track.lyrics);
+    const overridesTrack = isRemoteTrack(track) || Boolean(track.associatedLyrics)
+      || format !== (defaultVariant?.format ?? null);
+    if (!opening && source !== oldSource && !overridesTrack) return;
+    if (source !== oldSource && content === null) return;
+    pending = pending.then(async () => {
+      if (publication !== publishRevision || !desktopLyricsReady.value || source !== (activeTrack.value && queueSourceKey(activeTrack.value))) return;
+      await playback.publishLyrics({ source, content, format });
+    }).catch(error => console.warn('Desktop lyrics update failed', error));
+  }, { immediate: true });
 }

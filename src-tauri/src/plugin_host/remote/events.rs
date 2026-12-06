@@ -5,7 +5,7 @@ use std::collections::{BTreeMap,VecDeque};
 
 type Sink=std::sync::Arc<dyn Fn(Value)+Send+Sync>;
 const MAX_SUBSCRIPTIONS:usize=128;
-struct Subscription{push_id:String,consumer:Binding,module:String,handle:String,topic:String,access:Access,sequence:u64,acknowledged:u64,queue:VecDeque<Value>,sink:Option<Sink>,activated:bool,sent:bool}
+struct Subscription{push_id:String,consumer:Binding,module:String,handle:String,topic:String,access:Access,sequence:u64,acknowledged:u64,queue:VecDeque<Value>,sink:Option<Sink>,activated:bool,sent:bool,requires_ack:bool}
 impl Drop for Subscription{fn drop(&mut self){if self.activated{if let Some(sink)=&self.sink{sink(json!({"type":"mono.remote.event-end","session":self.consumer.instance_id,"subscriptionId":self.push_id,"error":{"code":"PLUGIN_DISABLED","message":"Remote event subscription ended"}}));}}}}
 #[derive(Default)]pub(crate) struct Events{subscriptions:BTreeMap<String,Subscription>,sinks:BTreeMap<(String,String),Sink>}
 fn denied()->HostError{HostError::new(ErrorCode::PermissionDenied,"Remote event subscription is not authorized")}
@@ -15,7 +15,14 @@ fn acknowledge(s:&mut Subscription,ack:Option<u64>)->Result<()>{
  if let Some(ack)=ack{if ack>s.acknowledged{if s.queue.front().and_then(|v|v["sequence"].as_u64())!=Some(ack){return Err(HostError::invalid("Invalid remote event acknowledgement"));}s.queue.pop_front();s.acknowledged=ack;}}
  Ok(())
 }
-fn deliver(id:&str,s:&mut Subscription){if !s.activated || s.sent || s.access.check().is_err(){return;}if let (Some(sink),Some(event))=(&s.sink,s.queue.front()){s.sent=true;sink(json!({"type":"mono.remote.event","session":s.consumer.instance_id,"subscriptionId":id,"sequence":event["sequence"],"data":event["data"]}));}}
+fn deliver(id:&str,s:&mut Subscription){
+ if !s.activated || s.sent || s.access.check().is_err(){return;}
+ if let (Some(sink),Some(event))=(&s.sink,s.queue.front()){
+  s.sent=s.requires_ack;
+  sink(json!({"type":"mono.remote.event","session":s.consumer.instance_id,"subscriptionId":id,"sequence":event["sequence"],"data":event["data"]}));
+  if !s.requires_ack{s.queue.pop_front();}
+ }
+}
 impl Events{
  pub(crate) fn bind_sink(&mut self,consumer:&Binding,module:&str,sink:Sink){self.sinks.insert((consumer.instance_id.clone(),module.into()),sink);}
  pub(crate) fn activate(&mut self,consumer:&Binding,module:&str,id:&str)->Result<()>{let s=self.subscriptions.get_mut(id).filter(|s|same(&s.consumer,consumer)&&s.module==module).ok_or_else(denied)?;s.access.check()?;if s.sink.is_none(){return Err(HostError::new(ErrorCode::Unsupported,"Push transport unavailable"));}s.activated=true;deliver(id,s);Ok(())}
@@ -25,11 +32,17 @@ impl Events{
  pub(crate) fn subscribe(&mut self,consumer:&Binding,module:&str,handle:&str,topic:&str,access:Access)->Result<Value>{
   self.prune();access.check()?;
   if self.subscriptions.len()>=MAX_SUBSCRIPTIONS || self.subscriptions.values().filter(|s|same(&s.consumer,consumer)).count()>=16{return Err(full());}
-  let id=uuid::Uuid::new_v4().to_string();self.subscriptions.insert(id.clone(),Subscription{push_id:id.clone(),consumer:consumer.clone(),module:module.into(),handle:handle.into(),topic:topic.into(),access,sequence:0,acknowledged:0,queue:VecDeque::new(),sink:self.sinks.remove(&(consumer.instance_id.clone(),module.into())),activated:false,sent:false});Ok(json!({"subscriptionId":id}))
+  let requires_ack = !matches!(
+   (access.binding.plugin_id.as_str(), access.service.as_str(), topic),
+   (crate::plugin_host::playback_remote::ID, crate::plugin_host::playback_remote::SERVICE, "state" | "audioFrame" | "playbackStatusChanged")
+    | (crate::plugin_host::library_remote::ID, crate::plugin_host::library_remote::SERVICE, "recentChanged" | "scanProgress")
+    | (crate::plugin_host::downloads_remote::ID, crate::plugin_host::downloads_remote::SERVICE, "progress")
+  );
+  let id=uuid::Uuid::new_v4().to_string();self.subscriptions.insert(id.clone(),Subscription{push_id:id.clone(),consumer:consumer.clone(),module:module.into(),handle:handle.into(),topic:topic.into(),access,sequence:0,acknowledged:0,queue:VecDeque::new(),sink:self.sinks.remove(&(consumer.instance_id.clone(),module.into())),activated:false,sent:false,requires_ack});Ok(json!({"subscriptionId":id,"requiresAck":requires_ack}))
  }
  pub(crate) fn acknowledge(&mut self,consumer:&Binding,module:&str,id:&str,sequence:u64)->Result<()>{
   let s=self.subscriptions.get_mut(id).filter(|s|same(&s.consumer,consumer) && s.module==module).ok_or_else(denied)?;
-  s.access.check()?;if sequence<=s.acknowledged{return Ok(());}acknowledge(s,Some(sequence))?;s.sent=false;deliver(id,s);Ok(())
+  s.access.check()?;if !s.requires_ack || sequence<=s.acknowledged{return Ok(());}acknowledge(s,Some(sequence))?;s.sent=false;deliver(id,s);Ok(())
  }
  pub(crate) fn unsubscribe(&mut self,consumer:&Binding,module:&str,id:&str)->Result<()>{
   if !self.subscriptions.get(id).is_some_and(|s|same(&s.consumer,consumer) && s.module==module){return Err(denied());}self.subscriptions.remove(id);Ok(())
@@ -68,7 +81,8 @@ impl Events{
   let mut delivered=0;
   for (id,s) in self.subscriptions.iter_mut().filter(|(_,s)|same(&s.access.binding,provider) && s.access.service==service && s.topic==topic){
    // Never replace the unacknowledged head: the consumer may already have it.
-   if latest{while s.queue.len()>1{s.queue.pop_back();}}
+   if !s.requires_ack{s.queue.clear();}
+   else if latest{while s.queue.len()>1{s.queue.pop_back();}}
    s.sequence+=1;s.queue.push_back(json!({"sequence":s.sequence,"data":data}));deliver(id,s);delivered+=1;
   }
   Ok(json!({"delivered":delivered}))

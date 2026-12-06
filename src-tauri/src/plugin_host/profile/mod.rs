@@ -7,8 +7,10 @@ pub(crate) mod native;
 mod include;
 mod bundles;
 mod catalog;
+#[cfg(windows)]
+pub(crate) use catalog::cli_profiles;
 pub(crate) mod reload;
-pub(crate) use catalog::{ProfileCatalog, ActiveProfile};
+pub(crate) use catalog::{ProfileCatalog, ActiveProfile, web_names};
 pub(crate) use bundles::{BundleRef, BundleMount};
 pub(crate) use include::{IncludeRef, IncludeBranch, Placement};
 pub(crate) use files::ProfileFiles;
@@ -76,23 +78,6 @@ pub(crate) struct Entry {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Layer { schema_version: u32, entries: Vec<Entry> }
 
-#[cfg(test)]
-mod tests {
-    use super::Layer;
-
-    #[test]
-    fn builtin_profile_layers_deserialize() {
-        for source in [
-            include_str!("../../../../src/plugin-host/boot/profiles/base.json"),
-            include_str!("../../../../src/plugin-host/boot/profiles/all.json"),
-            include_str!("../../../../src/plugin-host/boot/profiles/minimal.json"),
-        ] {
-            let layer: Layer = serde_json::from_str(source).expect("valid builtin profile layer");
-            assert_eq!(layer.schema_version, 1);
-        }
-    }
-}
-
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Profile {
@@ -147,44 +132,26 @@ fn validate_nodes(nodes: &[NodeEntry]) -> Result<()> {
 
 
 
-fn compose_base(document: Document, manifests: &[Manifest], profile_name: &str) -> Result<Profile> {
+fn compose_base(document: Document, manifests: &[Manifest], profile_name: &str, source: &str, web: bool) -> Result<Profile> {
     if document.schema_version != 1 { return Err(invalid("Unsupported desktop profile version")); }
     if serde_json::to_vec(&document).map_err(|_| invalid("Invalid profile"))?.len() > MAX_BYTES {
         return Err(invalid("Profile exceeds 64 KiB"));
     }
     validate_nodes(&document.nodes)?;
-    let mut entries = Vec::new();
-    for source in [include_str!("../../../../src/plugin-host/boot/profiles/base.json"), include_str!("../../../../src/plugin-host/boot/profiles/all.json")] {
-        let layer: Layer = serde_json::from_str(source).map_err(|_| invalid("Invalid compiled profile layer"))?;
-        if layer.schema_version != 1 { return Err(invalid("Unsupported compiled profile layer")); }
-        entries.extend(layer.entries);
-    }
+    let layer: Layer = serde_json::from_str(source).map_err(|error| invalid(format!("Invalid builtin profile {profile_name}: {error}")))?;
+    if layer.schema_version != 1 { return Err(invalid("Unsupported compiled profile layer")); }
+    let mut entries = layer.entries;
+    let supported = |id: &str| !web || !matches!(id, "mono.desktop-lyrics" | "mono.window-controls-ui");
     let mut ids = HashSet::new();
     for entry in &entries {
-        if entry.id != entry.name || !ids.insert(&entry.id) || !manifests.iter().any(|manifest| manifest.id == entry.id) {
+        if entry.id != entry.name || !ids.insert(&entry.id) || !supported(&entry.id)
+            || !manifests.iter().any(|manifest| manifest.id == entry.id)
+            || (entry.disabled && !entry.optional) {
             return Err(invalid(format!("Invalid compiled profile entry: {}", entry.id)));
         }
     }
-    if ids.len() != manifests.len() { return Err(invalid("Profile and builtin module catalogs differ")); }
-    let builtin_profile = match profile_name {
-        "all" => None,
-        "minimal" => Some(include_str!("../../../../src/plugin-host/boot/profiles/minimal.json")),
-        _ => return Err(invalid("Unknown builtin profile")),
-    };
-    if let Some(source) = builtin_profile {
-        let layer: Layer = serde_json::from_str(source).map_err(|_| invalid("Invalid builtin profile layer"))?;
-        if layer.schema_version != 1 { return Err(invalid("Unsupported builtin profile layer")); }
-        let mut profile_ids = HashSet::new();
-        for patch in layer.entries {
-            if patch.id != patch.name || !profile_ids.insert(patch.id.clone()) {
-                return Err(invalid("Invalid builtin profile entry"));
-            }
-            let entry = entries.iter_mut().find(|entry| entry.id == patch.id)
-                .ok_or_else(|| invalid(format!("Unknown builtin profile entry: {}", patch.id)))?;
-            if patch.disabled && !entry.optional { return Err(invalid(format!("Required builtin profile entry cannot be disabled: {}", patch.id))); }
-            entry.disabled = patch.disabled;
-            if patch.config.is_some() { return Err(invalid("Builtin profile entries cannot define config")); }
-        }
+    if ids.len() != manifests.iter().filter(|manifest| supported(&manifest.id)).count() {
+        return Err(invalid("Profile and platform builtin module catalogs differ"));
     }
     let mut patched = HashSet::new();
     for patch in &document.patches {
@@ -200,7 +167,7 @@ fn compose_base(document: Document, manifests: &[Manifest], profile_name: &str) 
             entry.config = Some(value.clone());
         }
     }
-    let mut host_entries = native::entries()?;
+    let mut host_entries = native::entries(web)?;
     let mut patched = HashSet::new();
     for patch in &document.hosts {
         if !patched.insert(&patch.id) { return Err(invalid("Duplicate host profile entry")); }

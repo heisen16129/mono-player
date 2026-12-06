@@ -25,9 +25,18 @@ export function createRemoteDownloadsPlugin(): Plugin<void> {
       await ctx.plugin(createDownloadsPlugin({
         onEvent: async listener => {
           let active = true;
-          const subscription = await remote.$subscribe('event', event => { if (active) listener(event as DownloadQueueEvent); });
-          void subscription.done.catch(error => { if (active) console.warn('Downloads event subscription failed', error); });
-          return () => { active = false; void subscription.close().catch(() => {}); };
+          const receive = (event: unknown) => { if (active) listener(event as DownloadQueueEvent); };
+          const status = await remote.$subscribe('event', receive);
+          const close = (subscription: typeof status) => { void subscription.close().catch(() => {}); };
+          const progress = await remote.$subscribe('progress', receive).catch(error => {
+            active = false;
+            close(status);
+            throw error;
+          });
+          for (const subscription of [status, progress]) {
+            void subscription.done.catch(error => { if (active) console.warn('Downloads event subscription failed', error); });
+          }
+          return () => { active = false; close(status); close(progress); };
         },
         snapshot: () => remote.snapshot({}), enqueue,
         pause: async id => { await remote.pause({ id }); }, resume: async id => { await remote.resume({ id }); },

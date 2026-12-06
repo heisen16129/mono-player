@@ -38,7 +38,7 @@ function cycleDisplayMode() {
   saveSetting('lyricsDockMode', modes[(index + 1) % modes.length]);
 }
 const {activeTrack}=usePlaybackTrack(),{isAudioPlaying,playbackTime}=usePlaybackClock();
-const playback=usePlaybackControls(()=>activeTrack.value),presentation=usePluginService('mono.lyrics-page-ui.presentation');
+const playback=usePlaybackControls(()=>activeTrack.value,()=>isAudioPlaying.value),presentation=usePluginService('mono.lyrics-page-ui.presentation');
 const { url: coverUrl, fail: handleCoverError } = useArtworkResource(
   () => activeTrack.value?.associatedArtwork || activeTrack.value?.artwork,
   () => activeTrack.value?.coverVersion,

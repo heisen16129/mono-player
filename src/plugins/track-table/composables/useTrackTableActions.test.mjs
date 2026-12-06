@@ -21,19 +21,31 @@ const startCode = await compile('../../playback/startTracks.ts');
 const playbackCode = await compile('../../playback/useTrackPlayback.ts');
 function fixture(t) {
   const tracks = vue.shallowRef([]), current = vue.shallowRef(null), selected = vue.shallowRef(null);
-  const played = [], located = [], prepared = [], mode = vue.ref('shuffle');
+  const played = [], replacements = [], queuePlays = [], located = [], prepared = [], mode = vue.ref('shuffle');
+  let queue = null;
   const player = {
     error: null, settings: { seamlessPlayback: false, crossfadePlayback: false },
     requirePlayback: () => ({ mode: { read: async () => mode.value },
-      startQueue: async request => { played.push(request); }, reportError: error => { throw Error(String(error)); },
+      current: { getSnapshot: () => ({ queue }) },
+      startQueue: async request => { played.push(request); },
+      replaceQueue: async request => { replacements.push(request); assert.ok(queuePlays.length >= replacements.length); queue = { tracks: request.tracks }; },
+      play: async request => { queuePlays.push(request); },
+      reportError: error => { throw Error(String(error)); },
     }),
   };
-  const start = evaluate(startCode, () => ({ beginPreparingPlayback: track => { prepared.push(track); } }));
+  const start = evaluate(startCode, name => name.endsWith('/featureSettings')
+    ? { readSetting: () => false }
+    : { beginPreparingPlayback: track => { prepared.push(track); } });
   const playback = evaluate(playbackCode, name => {
     if (name === 'vue') return vue;
     if (name.endsWith('/stores/player')) return { usePlayerStore: () => player };
     if (name === './startTracks') return start;
-    return { isPlaybackRequestReplacedError: () => false, normalizePlaybackErrorMessage: String };
+    if (name === './preparing') return {
+      beginPreparingPlayback: track => { prepared.push(track); },
+      clearPreparingPlayback: () => {},
+    };
+    if (name.endsWith('/featureSettings')) return { readSetting: () => false };
+    return { isRemoteTrack: track => /^(https?:|plugin:)/.test(track.path), isPlaybackRequestReplacedError: () => false, normalizePlaybackErrorMessage: String };
   });
   const { useTrackTableActions } = evaluate(code, name => {
     if (name === 'vue') return vue;
@@ -44,7 +56,7 @@ function fixture(t) {
   const scope = vue.effectScope();
   const actions = scope.run(() => useTrackTableActions(tracks, async id => { located.push(id); }));
   t.after(() => scope.stop());
-  return { tracks, current, selected, played, located, prepared, mode, actions };
+  return { tracks, current, selected, played, replacements, queuePlays, located, prepared, mode, actions };
 }
 const track = (id, path = `d:/music/${id}.mp3`) => ({ id, path });
 
@@ -98,16 +110,34 @@ test('a selected row or a playing song outside the collection does not enable lo
   assert.equal(f.located.length, 0);
 });
 
-test('row playback and play all use the same full-list playback capability', async t => {
+test('local row playback plays the selected track before replacing a different queue', async t => {
   const f = fixture(t);
   f.tracks.value = Array.from({ length: 652 }, (_, index) => track(index + 1));
   await f.actions.playTrack(f.tracks.value[651]);
-  assert.equal(f.played[0].requestedSource, f.tracks.value[651].path);
-  assert.equal(f.prepared[0].id, 652);
-  assert.equal(f.played[0].tracks.length, 652);
+  assert.equal(f.played.length, 0);
+  assert.equal(f.replacements[0].tracks.length, 652);
+  assert.deepEqual(f.queuePlays[0], { track: f.tracks.value[651] });
+  await f.actions.playTrack(f.tracks.value[0]);
+  assert.equal(f.replacements.length, 1);
+  const changed = [...f.tracks.value];
+  changed[326] = track(1000);
+  f.tracks.value = changed;
+  await f.actions.playTrack(changed[0]);
+  assert.equal(f.replacements.length, 2);
   await f.actions.playAll();
-  assert.equal(f.played[1].requestedSource, null);
-  assert.equal(f.played[1].tracks.length, 652);
+  assert.equal(f.played[0].requestedSource, null);
+  assert.equal(f.played[0].tracks.length, 652);
+});
+
+test('online row playback sends the selected track and only replaces a different queue', async t => {
+  const f = fixture(t);
+  const online = { ...track(1, 'plugin://provider/song'), sourceProviderId: 'provider', sourceId: 'song', sourceRaw: { rawId: 42 } };
+  f.tracks.value = [online, track(2)];
+  await f.actions.playTrack(online);
+  await f.actions.playTrack(online);
+  assert.deepEqual(f.queuePlays, [{ track: online }, { track: online }]);
+  assert.equal(f.replacements.length, 1);
+  assert.equal(f.played.length, 0);
 });
 
 test('play all respects each current playback mode and reads changes on the next click', async t => {

@@ -12,7 +12,7 @@ defineEmits<{
 </script>
 
 <template>
-  <div class="speed-popover" @click.stop @pointerdown.stop>
+  <div data-window-no-drag class="speed-popover" @click.stop @pointerdown.stop>
     <VerticalRangeRail :label="`播放速度 ${label}`" :max="2" :min="0.5" :percent="((rate - 0.5) / 1.5) * 100" :step="0.25" :value="rate" @change="$emit('change', $event)" />
     <span>{{ label }}</span>
   </div>

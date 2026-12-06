@@ -34,5 +34,7 @@ export interface HostClient extends ReloadBridge {
   cancel(identity: HostIdentity, requestId: string): Promise<void>;
   listenRemoteEvents(session: string, listener: (frame: RemoteEventPush) => void): Promise<() => void>;
   readProfile(name?: string): Promise<BuiltinProfile>;
+  listProfiles?(): Promise<import('../../plugin-host/boot/profile').ProfileSelection>;
+  selectProfile?(name: string): Promise<import('../../plugin-host/boot/profile').ProfileSelection>;
   restoreBuiltinConfiguration(): Promise<void>;
 }

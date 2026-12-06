@@ -1,16 +1,45 @@
 use super::*;
 
 pub(crate) fn read(app: &AppHandle) -> Result<Option<PlaybackAdvancedEvent>, String> {
+    read_with_audio(app).map(|(current, _, _)| current)
+}
+
+fn read_with_audio(app: &AppHandle) -> Result<(Option<PlaybackAdvancedEvent>, PlayerSnapshot, String), String> {
     let state = app.state::<PlayerState>();
-    let (source, index, generation, position) = {
+    let (source, index, generation, position, mode) = {
         let backend = state.inner.lock().map_err(|error| error.to_string())?;
-        (backend.current_source.clone(), backend.queue_index, backend.playback_generation, backend.session_position)
+        (backend.current_source.clone(), backend.queue_index, backend.playback_generation, backend.session_position, queue_playback_options(&backend).0)
     };
-    let Some(source) = source else { return Ok(None); };
     let audio = player_snapshot(app)?;
-    let position = if audio.current_path.is_some() { audio.position } else { position };
-    let online = is_plugin_queue_source(&source) || is_rust_playable_url(&source);
-    let track = playback_advanced_track(&state.inner, app, &source, index, online, audio.duration)?;
     ensure_current_playback_generation(&state.inner, Some(generation))?;
-    Ok(Some(PlaybackAdvancedEvent { source, track, position }))
+    let Some(source) = source else { return Ok((None, audio, mode)); };
+    let loaded = audio.current_path.as_deref() == Some(source.as_str());
+    let position = if loaded {
+        audio.position
+    } else {
+        position
+    };
+    let online = is_plugin_queue_source(&source) || is_rust_playable_url(&source);
+    let duration = if loaded { audio.duration } else { None };
+    let track = playback_advanced_track(&state.inner, app, &source, index, online, duration)?;
+    ensure_current_playback_generation(&state.inner, Some(generation))?;
+    Ok((Some(PlaybackAdvancedEvent { source, track, position }), audio, mode))
+}
+
+pub(crate) fn bar(app: &AppHandle) -> Result<Value, String> {
+    let (current, mut audio, mode) = read_with_audio(app)?;
+    audio.audio_frame = None;
+    let loaded = current.as_ref().is_some_and(|track| Some(track.source.as_str()) == audio.current_path.as_deref());
+    let state = if loaded && audio.is_buffering {
+        "buffering"
+    } else if loaded && audio.is_playing {
+        "playing"
+    } else if loaded {
+        "paused"
+    } else if current.is_some() {
+        "ready"
+    } else {
+        "idle"
+    };
+    Ok(json!({ "current": current, "audio": audio, "state": state, "playbackMode": mode }))
 }

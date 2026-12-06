@@ -23,3 +23,25 @@ test('a failed refresh does not block later queue updates', async () => {
   assert.equal(await state.controller.refresh(), snapshot);
   state.dispose();
 });
+
+test('known download progress updates locally and survives an older snapshot', async () => {
+  const initial = { ...snapshot, downloading: [{ id: 'task', status: 'downloading', progress: 10, title: 'Song' }] };
+  let calls = 0, receive, release;
+  const state = createDownloadState({
+    onEvent: async listener => { receive = listener; return () => {}; },
+    snapshot: async () => {
+      if (++calls === 1) return initial;
+      return await new Promise(resolve => { release = resolve; });
+    },
+  }, () => {});
+  await state.initialize();
+  receive({ taskId: 'task', status: 'downloading', progress: 20 });
+  assert.equal(calls, 1);
+  assert.equal(state.controller.getSnapshot().downloading[0].progress, 20);
+  const pending = state.controller.refresh();
+  receive({ taskId: 'task', status: 'downloading', progress: 45 });
+  release(initial);
+  assert.equal((await pending).downloading[0].progress, 45);
+  assert.equal(calls, 2);
+  state.dispose();
+});

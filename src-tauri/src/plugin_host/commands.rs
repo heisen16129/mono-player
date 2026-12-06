@@ -118,17 +118,22 @@ pub(crate) async fn plugin_host_bootstrap(
     tauri::async_runtime::spawn_blocking(move || {
         let app = window.app_handle();
         let state = app.state::<HostState>();
-        let (activations, profile) = bootstrap_entries(app, &state, scope, None)?;
+        let (activations, profile) = bootstrap_entries(app, &state, scope, None, None)?;
         if profile.is_some() {
-            let deadline=super::requests::Deadline::after(std::time::Duration::from_secs(30));
-            let result=state.node_runtime.reconcile(app,&state,deadline);
-            if let Err(error) = result { eprintln!("[plugin-host] Node profile reconciliation failed: {:?}", error.code); }
+            reconcile_startup_nodes(app, &state);
         }
         Ok(activations)
     }).await.map_err(|_| HostError::new(ErrorCode::Internal, "Profile activation task failed"))?
 }
 
-pub(crate) fn bootstrap_entries(app: &tauri::AppHandle, state: &HostState, scope: builtins::BuiltinScope, owner: Option<&str>)
+pub(crate) fn reconcile_startup_nodes(app: &tauri::AppHandle, state: &HostState) {
+    let deadline = super::requests::Deadline::after(std::time::Duration::from_secs(30));
+    if let Err(error) = state.node_runtime.reconcile(app, state, deadline) {
+        eprintln!("[plugin-host] Node startup reconciliation failed: {:?}: {}", error.code, error.message);
+    }
+}
+
+pub(crate) fn bootstrap_entries(app: &tauri::AppHandle, state: &HostState, scope: builtins::BuiltinScope, owner: Option<&str>, web_profile: Option<&str>)
     -> Result<(Vec<Activation>, Option<super::profile::Profile>)> {
     let mut active_profile=state.active_profile.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Profile state is unavailable"))?;
     if owner.is_none() && matches!(scope,builtins::BuiltinScope::Application){active_profile.pending=None;}
@@ -149,7 +154,12 @@ pub(crate) fn bootstrap_entries(app: &tauri::AppHandle, state: &HostState, scope
     let profile = if matches!(scope, builtins::BuiltinScope::Application) {
         let root = app.path().app_data_dir().map_err(|_|HostError::new(ErrorCode::Internal,"Application data directory unavailable"))?;
         let catalog=super::profile::ProfileCatalog::new(root);
-        let files=catalog.files(&active_profile.pin(&catalog)?)?;
+        let files = if owner.is_some() {
+            let name = web_profile.filter(|name| super::profile::web_names().contains(name)).unwrap_or("all");
+            catalog.web_files(name)?
+        } else {
+            catalog.files(&active_profile.pin(&catalog)?)?
+        };
         let document=files.read_document()?;
         let profile = super::profile::resolve(&files, state.domains.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Plugin storage requires recovery"))?, state.packages_root.as_deref(), document)?;
         use super::profile::packages::CatalogSource;

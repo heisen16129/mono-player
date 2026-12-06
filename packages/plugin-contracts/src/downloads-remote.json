@@ -221,6 +221,15 @@
     }
   },
   "events": {
+    "progress": {
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "status": { "const": "downloading" },
+        "progress": { "type": "integer", "minimum": 0, "maximum": 255 }
+      },
+      "required": ["taskId", "status", "progress"]
+    },
     "event": {
       "type": "object",
       "properties": {

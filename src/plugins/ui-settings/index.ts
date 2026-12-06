@@ -1,6 +1,5 @@
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/theme-layout.css?inline';
-import { registerSettingsTrayAction } from './tray';
 import NavigationEntry from './NavigationEntry.vue';
 import { withPluginContext } from '../remote-client/vue';
 import type { Context } from '@deepseek-ai/cordis';
@@ -13,10 +12,10 @@ import View from './SettingsPage.vue';
 import { createSettingsTabs, type SettingsTabsService } from './model';
 
 export const name = 'mono.ui-settings';
-export const inject = ['mono.gateway', 'mono.slots', 'mono.navigation'];
+export const inject = ['mono.slots', 'mono.navigation'];
 export function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 11 }]);
-  registerSettingsTrayAction(ctx);
+  ctx.effect(() => ctx['mono.navigation'].registerMainView('settings.page', () => ctx['mono.navigation'].openSettingsView()));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('navigation.account-actions', target => target.register({
     kind: 'list', id: name, order: 0, component: NavigationEntry, bindings: { navigation: ctx['mono.navigation'] },
   })));

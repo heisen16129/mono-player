@@ -3,7 +3,7 @@ use crate::{models::plugin_host::{HostError,ErrorCode,Request,Result},plugin_hos
 use serde::Deserialize;
 use serde_json::Value;
 
-#[derive(Deserialize)]#[serde(rename_all="camelCase",deny_unknown_fields)]struct Acknowledge{subscription_id:String,sequence:u64}
+#[derive(Deserialize)]#[serde(rename_all="camelCase",deny_unknown_fields)]struct Acknowledge{subscription_id:String,sequence:u64,#[serde(rename="topic")] _topic:Option<String>}
 #[derive(Deserialize)]#[serde(rename_all="camelCase",deny_unknown_fields)]struct Catalog{after:Option<String>}
 #[derive(Deserialize)]#[serde(rename_all="camelCase",deny_unknown_fields)]struct Resolve{service_id:String}
 #[derive(Deserialize)]#[serde(deny_unknown_fields)]struct Release{handle:String}

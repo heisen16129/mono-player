@@ -4,6 +4,11 @@ version = "0.1.0"
 description = "Local Mono Player built with Tauri, Vue 3, TypeScript, and Rust"
 authors = ["you"]
 edition = "2021"
+default-run = "mono-player"
+
+[[bin]]
+name = "mono"
+path = "src/bin/mono.rs"
 
 
 [lib]
@@ -11,6 +16,8 @@ name = "mono_player_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
+semver = "1"
+serde_json = "1"
 tauri-build = { version = "=2.4.1", features = [] }
 tauri-codegen = "=2.4.0"
 tauri-utils = "=2.7.0"
@@ -35,7 +42,7 @@ serde_json = "1"
 sha2 = "0.10.9"
 semver = "1"
 percent-encoding = "=2.3.2"
-tokio = { version = "=1.52.3", features = ["rt", "sync", "time", "net", "macros"] }
+tokio = { version = "=1.52.3", features = ["rt", "sync", "time", "net", "macros", "io-util"] }
 axum = { version = "=0.8.9", features = ["ws"] }
 zip = { version = "2.4.2", default-features = false, features = ["deflate"] }
 base64 = "0.22"
@@ -51,7 +58,7 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking", 
 rodio = "0.21.1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 uuid = { version = "1", features = ["v4"] }
-windows-sys = { version = "0.61.2", features = ["Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.61.2", features = ["Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Storage_FileSystem", "Win32_Security_Authorization", "Win32_System_Threading"] }
 rquickjs = { version = "=0.14.0", features = ["futures"] }
 serde_yaml = "=0.9.34"
 notify = "8"
@@ -60,6 +67,8 @@ notify = "8"
 libc = "=0.2.186"
 
 [target.'cfg(windows)'.dependencies]
+dirs = "6"
+unicode-width = "0.2"
 windows = { version = "0.61.3", features = ["Graphics_Capture", "Graphics_DirectX_Direct3D11", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Console", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 

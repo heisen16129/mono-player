@@ -44,7 +44,9 @@ fn policies()->Policies{
     }).collect())].into()
 }
 fn event_policies()->Policies {
-    [(SERVICE.into(),[("event".into(),vec!["services.subscribe".into(),"downloads.read".into()])].into())].into()
+    [(SERVICE.into(), ["event", "progress"].into_iter().map(|topic| {
+        (topic.into(), vec!["services.subscribe".into(), "downloads.read".into()])
+    }).collect())].into()
 }
 pub(crate) fn mount(db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry,implementations:Methods)->Result<Binding>{
     super::remote::builtin::mount(db,life,registry,MANIFEST,&serde_json::json!([contract()]),&policies(),&event_policies(),implementations)
@@ -68,7 +70,8 @@ pub(crate) fn emit(app:&tauri::AppHandle,value:&Value) {
         .map(|instance|Binding{plugin_id:instance.plugin_id,instance_id:instance.instance_id,revision:instance.revision});
     if let Some(binding)=binding {
         if let Ok(mut registry)=host.remote_services.lock() {
-            if let Err(error)=registry.emit(&binding,SERVICE,"event",value) {eprintln!("[downloads] event failed: {:?}",error.code);}
+            let topic = if value["status"] == "downloading" { "progress" } else { "event" };
+            if let Err(error)=registry.emit(&binding,SERVICE,topic,value) {eprintln!("[downloads] event failed: {:?}",error.code);}
         }
     }
 }

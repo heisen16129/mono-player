@@ -4,6 +4,7 @@ import { DEFAULT_NAVIGATION, type AppView, type NavigationService, type Navigati
 export function createNavigationService(libraryHome: NavigationService['libraryHome'], beginNavigation: () => void = () => {}, openPage: (key: string, params: import('../../../packages/plugin-contracts/src/ui-slots').SlotProps) => void = () => { throw new Error('Page navigation is unavailable'); }): NavigationService & { dispose(): void } {
   let snapshot = DEFAULT_NAVIGATION;
   let active = true;
+  const mainViews = new Map<string, (params: import("../../../packages/plugin-contracts/src/ui-slots").SlotProps) => void>();
   const listeners = new Set<() => void>();
   function update(patch: Partial<NavigationSnapshot>) {
     if (!active) throw new Error('Navigation service has stopped');
@@ -21,7 +22,12 @@ export function createNavigationService(libraryHome: NavigationService['libraryH
   }
   return {
     libraryHome,
-    open(key, params = {}) { if (!active) throw new Error('Navigation service has stopped'); openPage(key, params); },
+    open(key, params = {}) { if (!active) throw new Error('Navigation service has stopped'); const handler = mainViews.get(key); if (handler) handler(params); else openPage(key, params); },
+    registerMainView(key, open) {
+      if (!active || mainViews.has(key)) throw new Error(`Cannot register main view: ${key}`);
+      mainViews.set(key, open);
+      return () => { if (mainViews.get(key) === open) mainViews.delete(key); };
+    },
     getSnapshot: () => snapshot,
     subscribe(listener) {
       if (!active) throw new Error('Navigation service has stopped');
@@ -43,6 +49,6 @@ export function createNavigationService(libraryHome: NavigationService['libraryH
     openDownloadsView: () => move('downloads'),
     openPlaylistView: id => move('library', { activePlaylistId: id }),
     selectArtist: name => update({ activeArtistName: name }),
-    dispose() { active = false; listeners.clear(); },
+    dispose() { active = false; mainViews.clear(); listeners.clear(); },
   };
 }

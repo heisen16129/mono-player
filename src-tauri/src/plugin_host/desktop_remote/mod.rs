@@ -13,6 +13,8 @@ const MANIFEST:&[u8]=include_bytes!("manifest.json");
 pub(crate) const METHODS:&[(&str,&str,&str)]=&[
     ("listFonts","desktop.fonts.list","services.call"),
     ("trayState","desktop.tray.state","system.tray.read"),
+    ("openMainView","desktop.main.openView","desktop.window.open"),
+    ("takeMainView","desktop.main.takeView","system.tray.read"),
     ("trayAction","desktop.tray.action","system.tray.control"),
     ("hideToTray","desktop.main.hide","system.tray.hide"),
     ("exitApp","desktop.main.exit","system.main.exit"),
@@ -27,7 +29,7 @@ pub(crate) const METHODS:&[(&str,&str,&str)]=&[
 fn contract()->Value{serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/desktop-remote.json")).expect("compiled desktop contract")}
 fn policies()->Policies{[(SERVICE.into(),METHODS.iter().map(|(name,_,permission)|((*name).into(),if matches!(*name,"trayAction"|"exitApp"){vec!["services.call".into(),(*permission).into(),"system.exit".into()]}else if *permission=="services.call"{vec!["services.call".into()]}else{vec!["services.call".into(),(*permission).into()]})).collect())].into()}
 pub(crate) fn mount(db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry,methods:Methods)->Result<Binding>{
-    super::remote::builtin::mount(db,life,registry,MANIFEST,&serde_json::json!([contract(),super::desktop_cards::contract()]),&{let mut policies=policies();policies.extend(super::desktop_cards::policies());policies},&[(SERVICE.into(),[("trayChanged".into(),vec!["services.subscribe".into(),"system.tray.read".into()]),("trayActionRequested".into(),vec!["services.subscribe".into(),"system.tray.read".into()])].into())].into(),methods)
+    super::remote::builtin::mount(db,life,registry,MANIFEST,&serde_json::json!([contract(),super::desktop_cards::contract()]),&{let mut policies=policies();policies.extend(super::desktop_cards::policies());policies},&[(SERVICE.into(),[("mainViewRequested".into(),vec!["services.subscribe".into(),"system.tray.read".into()])].into())].into(),methods)
 }
 pub(crate) fn ensure(db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry,methods:Methods)->Result<Binding>{
     if super::repository::get(db,ID)?.is_some_and(|package|package.desired==crate::models::plugin_host::DesiredState::Disabled){return Err(HostError::new(ErrorCode::PluginDisabled,"Desktop backend is disabled"));}
@@ -56,14 +58,8 @@ pub(crate) fn implementations(app:&tauri::AppHandle,backend:Backend)->Methods{
 }
 
 
-pub(crate) fn emit_tray(app:&tauri::AppHandle){
-    use tauri::Manager;
-    let Some(host)=app.try_state::<super::commands::HostState>()else{return;};
-    if let Ok(mut registry)=host.remote_services.lock(){let _=registry.emit_latest_rust(ID,SERVICE,"trayChanged",&Value::Null);};
-}
-
-pub(crate) fn emit_tray_action(app:&tauri::AppHandle,action:&str){
+pub(crate) fn emit_main_view_requested(app:&tauri::AppHandle){
  use tauri::Manager;
  let Some(host)=app.try_state::<super::commands::HostState>()else{return;};
- if let Ok(mut registry)=host.remote_services.lock(){let _=registry.emit_rust(ID,SERVICE,"trayActionRequested",&Value::String(action.into()));};
+ if let Ok(mut registry)=host.remote_services.lock(){let _=registry.emit_rust(ID,SERVICE,"mainViewRequested",&Value::Null);};
 }

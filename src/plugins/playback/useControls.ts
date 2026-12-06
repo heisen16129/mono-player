@@ -3,7 +3,7 @@ import { onScopeDispose } from 'vue';
 import { usePlayerStore } from '../../stores/player';
 import type { Track } from '../../types/music';
 
-export function usePlaybackControls(getTrack: () => Track | null) {
+export function usePlaybackControls(getTrack: () => Track | null, isPlaying: () => boolean) {
   const player = usePlayerStore();
   let active = true;
   onScopeDispose(() => { active = false; });
@@ -13,9 +13,7 @@ export function usePlaybackControls(getTrack: () => Track | null) {
     const playback = player.requirePlayback();
     try {
       if (action === 'toggle') {
-        const playing = await playback.isPlaying();
-        if (!active || getTrack() !== track) return;
-        if (playing) await playback.pause(readSetting('fadePlayback'));
+        if (isPlaying()) await playback.pause(readSetting('fadePlayback'));
         else await playback.resume();
       } else await playback[action]();
     } catch (error) { if (active && getTrack() === track) playback.reportError(error); }

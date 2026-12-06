@@ -4,9 +4,9 @@ import type { LyricLine, Track } from '../../../types/music';
 
 interface DesktopLyricsLoaderOptions {
   parser: Readonly<Ref<LyricsParser | undefined>>;
-  activeTrack: Ref<Track | null>;
-  lyricContent: Ref<string | null>;
-  lyricFormat: Ref<string | null>;
+  activeTrack: Readonly<Ref<Track | null>>;
+  lyricContent: Readonly<Ref<string | null>>;
+  lyricFormat: Readonly<Ref<string | null>>;
 }
 
 export function useDesktopLyricsLoader({ parser, activeTrack, lyricContent, lyricFormat }: DesktopLyricsLoaderOptions) {

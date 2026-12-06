@@ -2,6 +2,86 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "id": "mono.theme-ui",
+      "name": "mono.theme-ui",
+      "optional": false
+    },
+    {
+      "id": "mono.connection",
+      "name": "mono.connection",
+      "optional": false
+    },
+    {
+      "id": "mono.gateway-desktop",
+      "name": "mono.gateway-desktop",
+      "optional": false
+    },
+    {
+      "id": "mono.remote-client",
+      "name": "mono.remote-client",
+      "optional": false
+    },
+    {
+      "id": "mono.timer",
+      "name": "mono.timer",
+      "optional": false
+    },
+    {
+      "id": "mono.storage",
+      "name": "mono.storage",
+      "optional": false
+    },
+    {
+      "id": "mono.storage-files",
+      "name": "mono.storage-files",
+      "optional": false
+    },
+    {
+      "id": "mono.file-operations-service",
+      "name": "mono.file-operations-service",
+      "optional": false
+    },
+    {
+      "id": "mono.event-reporting",
+      "name": "mono.event-reporting",
+      "optional": true
+    },
+    {
+      "id": "mono.log-reporting",
+      "name": "mono.log-reporting",
+      "optional": true
+    },
+    {
+      "id": "mono.storage-sqlite",
+      "name": "mono.storage-sqlite",
+      "optional": false
+    },
+    {
+      "id": "mono.storage-json",
+      "name": "mono.storage-json",
+      "optional": false
+    },
+    {
+      "id": "mono.storage-memory",
+      "name": "mono.storage-memory",
+      "optional": false
+    },
+    {
+      "id": "mono.storage-local",
+      "name": "mono.storage-local",
+      "optional": false
+    },
+    {
+      "id": "mono.storage-domain",
+      "name": "mono.storage-domain",
+      "optional": false
+    },
+    {
+      "id": "mono.hmr",
+      "name": "mono.hmr",
+      "optional": true
+    },
+    {
       "id": "mono.favorite-service",
       "name": "mono.favorite-service",
       "optional": false
@@ -29,7 +109,8 @@
     {
       "id": "mono.sources",
       "name": "mono.sources",
-      "optional": true
+      "optional": true,
+      "disabled": true
     },
     {
       "id": "mono.download-service",
@@ -249,7 +330,8 @@
     {
       "id": "mono.discover-ui",
       "name": "mono.discover-ui",
-      "optional": true
+      "optional": true,
+      "disabled": true
     },
     {
       "id": "mono.workspace-view",
@@ -274,12 +356,14 @@
     {
       "id": "mono.downloads-ui",
       "name": "mono.downloads-ui",
-      "optional": true
+      "optional": true,
+      "disabled": true
     },
     {
       "id": "mono.plugin-manager-ui",
       "name": "mono.plugin-manager-ui",
-      "optional": true
+      "optional": true,
+      "disabled": true
     },
     {
       "id": "mono.source-search-ui",
@@ -289,12 +373,14 @@
     {
       "id": "mono.lyrics-search",
       "name": "mono.lyrics-search",
-      "optional": true
+      "optional": true,
+      "disabled": true
     },
     {
       "id": "mono.cover-search",
       "name": "mono.cover-search",
-      "optional": true
+      "optional": true,
+      "disabled": true
     },
     {
       "id": "mono.track-table",

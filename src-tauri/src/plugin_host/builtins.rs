@@ -21,6 +21,7 @@ pub(crate) enum BuiltinScope {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Activation {
     pub manifest: Manifest,
+    pub optional: bool,
     pub instance_id: String,
     pub package_revision: String,
     pub entry_id: String,
@@ -80,102 +81,7 @@ fn sources(scope: BuiltinScope) -> &'static [&'static [u8]] {
         BuiltinScope::Desktop => &[include_bytes!(
             "../../../src/plugins/desktop-lyrics/manifest.json"
         )],
-        BuiltinScope::Application => &[
-            include_bytes!("../../../src/plugins/connection/manifest.json"),
-            include_bytes!("../../../src/plugins/hmr/manifest.json"),
-            include_bytes!("../../../src/plugins/gateway-desktop/manifest.json"),
-            include_bytes!("../../../src/plugins/remote-client/manifest.json"),
-            include_bytes!("../../../src/plugins/timer/manifest.json"),
-            include_bytes!("../../../src/plugins/storage/manifest.json"),
-            include_bytes!("../../../src/plugins/storage-files/manifest.json"),
-            include_bytes!("../../../src/plugins/file-operations-service/manifest.json"),
-            include_bytes!("../../../src/plugins/event-reporting/manifest.json"),
-            include_bytes!("../../../src/plugins/log-reporting/manifest.json"),
-            include_bytes!("../../../src/plugins/storage-sqlite/manifest.json"),
-            include_bytes!("../../../src/plugins/storage-json/manifest.json"),
-            include_bytes!("../../../src/plugins/storage-memory/manifest.json"),
-            include_bytes!("../../../src/plugins/storage-local/manifest.json"),
-            include_bytes!("../../../src/plugins/storage-domain/manifest.json"),
-            include_bytes!("../../../src/plugins/sleep-timer/manifest.json"),
-            include_bytes!("../../../src/plugins/playback-queue/manifest.json"),
-            include_bytes!("../../../src/plugins/sources/manifest.json"),
-            include_bytes!("../../../src/plugins/download-service/manifest.json"),
-            include_bytes!("../../../src/plugins/playback/manifest.json"),
-            include_bytes!("../../../src/plugins/desktop-lyrics/manifest.json"),
-            include_bytes!("../../../src/plugins/library/manifest.json"),
-            include_bytes!("../../../src/plugins/playlist-service/manifest.json"),
-            include_bytes!("../../../src/plugins/favorite-service/manifest.json"),
-            include_bytes!("../../../src/plugins/local-lyrics-service/manifest.json"),
-            include_bytes!("../../../src/plugins/track-info/manifest.json"),
-            include_bytes!("../../../src/plugins/lyrics-search/manifest.json"),
-            include_bytes!("../../../src/plugins/source-search-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/track-table/manifest.json"),
-            include_bytes!("../../../src/plugins/default-cover/manifest.json"),
-            include_bytes!("../../../src/plugins/track-cover/manifest.json"),
-            include_bytes!("../../../src/plugins/spinner-icon/manifest.json"),
-            include_bytes!("../../../src/plugins/empty-state/manifest.json"),
-            include_bytes!("../../../src/plugins/base-context-menu/manifest.json"),
-            include_bytes!("../../../src/plugins/base-dialog/manifest.json"),
-            include_bytes!("../../../src/plugins/image-cropper/manifest.json"),
-            include_bytes!("../../../src/plugins/search-input/manifest.json"),
-            include_bytes!("../../../src/plugins/folder-cover/manifest.json"),
-            include_bytes!("../../../src/plugins/discover-ui/online-search/manifest.json"),
-            include_bytes!("../../../src/plugins/library-content-layout/manifest.json"),
-            include_bytes!("../../../src/plugins/cover-search/manifest.json"),
-            include_bytes!("../../../src/plugins/track-metadata/manifest.json"),
-            include_bytes!("../../../src/plugins/cover-editor/manifest.json"),
-            include_bytes!("../../../src/plugins/lyrics-renderers/manifest.json"),
-            include_bytes!("../../../src/plugins/lyrics-parser/manifest.json"),
-            include_bytes!("../../../src/plugins/ui-slots/manifest.json"),
-            include_bytes!("../../../src/plugins/ui-layout/manifest.json"),
-            include_bytes!("../../../src/plugins/theme-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/navigation/manifest.json"),
-            include_bytes!("../../../src/plugins/navigation-brand/manifest.json"),
-            include_bytes!("../../../src/plugins/navigation-menu/manifest.json"),
-            include_bytes!("../../../src/plugins/favorites-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/playlists-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/account-bar/manifest.json"),
-            include_bytes!("../../../src/plugins/window-controls-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/content/manifest.json"),
-            include_bytes!("../../../src/plugins/playback-bar/manifest.json"),
-            include_bytes!("../../../src/plugins/notifications/manifest.json"),
-            include_bytes!("../../../src/plugins/ui-settings/manifest.json"),
-            include_bytes!("../../../src/plugins/settings-general-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/ui-language/manifest.json"),
-            include_bytes!("../../../src/plugins/settings-interface-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/settings-playback-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/audio-effects/manifest.json"),
-            include_bytes!("../../../src/plugins/audio-effects-host/manifest.json"),
-            include_bytes!("../../../src/plugins/playback-behavior/manifest.json"),
-            include_bytes!("../../../src/plugins/settings-lyrics-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/settings-plugins-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/settings-system-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/lyrics-wallpaper/manifest.json"),
-            include_bytes!("../../../src/plugins/shortcuts/manifest.json"),
-            include_bytes!("../../../src/plugins/track-context-menu/manifest.json"),
-            include_bytes!("../../../src/plugins/playlist-context-menu/manifest.json"),
-            include_bytes!("../../../src/plugins/add-to-playlist-dialog/manifest.json"),
-            include_bytes!("../../../src/plugins/playlist-dialog/manifest.json"),
-            include_bytes!("../../../src/plugins/playlist-cover-crop/manifest.json"),
-            include_bytes!("../../../src/plugins/scan-dialog/manifest.json"),
-            include_bytes!("../../../src/plugins/playback-speed/manifest.json"),
-            include_bytes!("../../../src/plugins/volume-control/manifest.json"),
-
-            include_bytes!("../../../src/plugins/lyrics-page-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/library-home-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/local-folders/manifest.json"),
-            include_bytes!("../../../src/plugins/all-songs-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/recent-added-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/recent-played-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/library-panel/manifest.json"),
-            include_bytes!("../../../src/plugins/discover-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/workspace-view/manifest.json"),
-            include_bytes!("../../../src/plugins/albums-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/artists-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/artist-panel/manifest.json"),
-            include_bytes!("../../../src/plugins/downloads-ui/manifest.json"),
-            include_bytes!("../../../src/plugins/plugin-manager-ui/manifest.json"),
-        ],
+        BuiltinScope::Application => include!("application_manifests.in"),
     }
 }
 
@@ -197,15 +103,7 @@ pub(crate) fn entry_catalog(scope: BuiltinScope) -> Result<Vec<(Manifest, String
     sources(scope).iter().map(|source| Ok((scoped_manifest(source,scope)?, format!("{:x}", Sha256::digest(source))))).collect()
 }
 
-pub(crate) fn core_services() -> Vec<ServiceExport> {
-    let mut services=vec![ServiceExport{service_id:"mono.wallpaper-access".into(),version:"1.0.0".into()},ServiceExport{service_id:"mono.audio-effects-host-service".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.audio-effects-service".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.playback-behavior-service".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.artwork-service".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.audio-output-service".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.plugin-manager-service".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.ui-language-service".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.ui-theme-service".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.search-history-access".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.wallpaper-engine-access".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.desktop-card".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.settings".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.track-info-access".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.desktop-access".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.local-lyrics-access".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.music-source-service".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.sleep-timer-control".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.download-tasks".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.playback-control".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.library-data".into(),version:"1.0.0".into()},ServiceExport {service_id:"mono.gateway-runtime".into(),version:"1.0.0".into()},ServiceExport {
-            service_id: "mono.startup-state".into(),
-            version: "1.0.0".into(),
-        }];
-    #[cfg(any(windows,target_os="linux",target_os="macos"))]
-    services.push(ServiceExport {service_id:"mono.subprocess".into(),version:"1.0.0".into()});
-    services
-}
+include!("builtin_core_services.in");
 
 pub(crate) fn validate_profile(storage: &impl crate::plugin_host::repository::Catalog, profile: &super::profile::Profile) -> Result<()> {
     validate_profile_with(profile,|id|Ok(repository::get(storage,id)?.is_some_and(|package|package.desired==DesiredState::Disabled)))
@@ -216,7 +114,7 @@ pub(crate) fn validate_profile_snapshot(storage:&super::profile::packages::Catal
 fn validate_profile_with(profile:&super::profile::Profile,disabled:impl Fn(&str)->Result<bool>)->Result<()>{
     let mut active = Vec::new();
     for manifest in catalog(BuiltinScope::Application)? {
-        if profile.entry(&manifest.id).disabled { continue; }
+        if !profile.entries.iter().any(|entry| entry.id == manifest.id && !entry.disabled) { continue; }
         if disabled(&manifest.id)? { continue; }
         active.push(manifest);
     }
@@ -243,7 +141,7 @@ fn activate_in_transaction(
     let enabled = manifests
         .iter()
         .map(|manifest| {
-            Ok(!profile.is_some_and(|profile| profile.entry(&manifest.id).disabled) && !repository::get(storage, &manifest.id)?
+            Ok(!profile.is_some_and(|profile| !profile.entries.iter().any(|entry| entry.id == manifest.id && !entry.disabled)) && !repository::get(storage, &manifest.id)?
                 .is_some_and(|package| package.desired == DesiredState::Disabled))
         })
         .collect::<Result<Vec<bool>>>()?;
@@ -283,7 +181,7 @@ fn activate_in_transaction(
             lifecycle.request_stop(&old.plugin_id,&old.instance_id)?;
             lifecycle.stopped(&old.plugin_id, &old.instance_id)?;
         }
-        if profile.is_some_and(|profile| profile.entry(&manifest.id).disabled) || previous
+        if profile.is_some_and(|profile| !profile.entries.iter().any(|entry| entry.id == manifest.id && !entry.disabled)) || previous
             .as_ref()
             .is_some_and(|package| package.desired == DesiredState::Disabled)
         {
@@ -301,8 +199,10 @@ fn activate_in_transaction(
             Some(owner)=>lifecycle.start_for_owner(&manifest.id,&revision,grants,owner,false,false)?,
             None=>lifecycle.start(&manifest.id,&revision,grants)?,
         };
-        let config = profile.and_then(|profile| profile.entry(&manifest.id).config.clone());
+        let profile_entry = profile.and_then(|profile| profile.entries.iter().find(|entry| entry.id == manifest.id));
+        let config = profile_entry.and_then(|entry| entry.config.clone());
         activations.push(Activation {
+            optional: profile_entry.is_some_and(|entry| entry.optional),
             entry_id: profile.and_then(|profile|profile.placements.iter().find(|entry|entry.package_id==manifest.id)).map(|entry|entry.entry_id.clone()).unwrap_or_else(||format!("include:{}",manifest.id)),
             include_paths: if activations.is_empty() { profile.map(|profile|profile.includes.iter().map(|entry|entry.entry_id.clone()).collect()).unwrap_or_default() } else { Vec::new() },
             hmr_profile: if manifest.id == "mono.hmr" { profile.map(|profile| profile.snapshot.clone()) } else { None },

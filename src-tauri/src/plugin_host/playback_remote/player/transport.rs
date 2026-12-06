@@ -24,6 +24,10 @@ pub(crate) enum Operation {
     Next {},
     #[serde(rename = "playback.previous")]
     Previous {},
+    #[serde(rename = "playback.index")]
+    Index { index: usize },
+    #[serde(rename = "playback.play")]
+    Play { track: QueueTrack },
     #[serde(rename = "playback.resume")]
     Resume {},
     #[serde(rename = "playback.quality")]
@@ -58,6 +62,7 @@ pub(crate) fn select(app: &AppHandle, operation: Operation) -> Result<Prepared, 
 
 fn select_in(live: &mut PlayerBackend, operation: Operation) -> Result<Prepared, String> {
     let mut queue = live.clone();
+    let keep_direct_track = matches!(&operation, Operation::Play { .. } | Operation::Resume {} | Operation::Quality { .. });
     let mut preferred_quality = None;
     let (source, index, position) = match operation {
         Operation::Start {
@@ -78,14 +83,22 @@ fn select_in(live: &mut PlayerBackend, operation: Operation) -> Result<Prepared,
                 crossfade_playback,
                 crossfade_duration_ms,
             );
-            let (source, index) = initial_queue_source(&mut queue, requested_source.as_deref())
-                .ok_or("No playable queue source.")?;
-            (source, Some(index), start_position.into())
+            select_queue_playback(&queue, requested_source.as_deref(), start_position)?
         }
         Operation::Next {} => {
             let (source, index) =
                 next_queue_source_from_backend(&mut queue).ok_or("No next queue source.")?;
             (source, Some(index), 0.0)
+        }
+        Operation::Index { index } => {
+            let source = queue.queue_sources.get(index).cloned().ok_or("Queue position was not found.")?;
+            (source, Some(index), 0.0)
+        }
+        Operation::Play { track } => {
+            let track = normalize_queue_track(track).ok_or("No playable queue source.")?;
+            let source = queue_track_source_key(&track);
+            queue.direct_track = Some(track);
+            (source, None, 0.0)
         }
         Operation::Previous {} => {
             let private = Arc::new(Mutex::new(queue));
@@ -138,6 +151,9 @@ fn select_in(live: &mut PlayerBackend, operation: Operation) -> Result<Prepared,
     };
     let generation = next_playback_generation(live);
     queue.playback_generation = generation;
+    if !keep_direct_track {
+        queue.direct_track = None;
+    }
     queue.current_source = Some(source.clone());
     queue.queue_index = index;
     Ok(Prepared {
@@ -150,6 +166,16 @@ fn select_in(live: &mut PlayerBackend, operation: Operation) -> Result<Prepared,
         generation,
         preferred_quality,
     })
+}
+
+fn select_queue_playback(
+    queue: &PlayerBackend,
+    requested_source: Option<&str>,
+    start_position: MediaSeconds,
+) -> Result<(String, Option<usize>, f64), String> {
+    let (source, index) = initial_queue_source(queue, requested_source)
+        .ok_or("No playable queue source.")?;
+    Ok((source, Some(index), start_position.into()))
 }
 
 impl Prepared {
@@ -239,6 +265,7 @@ impl Prepared {
         self.position = 0.0;
         self.preferred_quality = None;
         let mut queue = self.queue.lock().map_err(|error| error.to_string())?;
+        queue.direct_track = None;
         queue.current_source = Some(source);
         queue.queue_index = Some(index);
         Ok(true)
@@ -301,6 +328,38 @@ fn queue_contents_changed(before: &PlayerBackend, after: &PlayerBackend) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn direct_play_selects_the_supplied_track_without_a_queue() {
+        let mut backend = PlayerBackend::default();
+        let path = r"D:\music\song.flac";
+        let track = serde_json::from_value(json!({"id":1,"path":path,"title":"Song"})).unwrap();
+        let prepared = select_in(&mut backend, Operation::Play { track }).unwrap();
+        assert_eq!(prepared.source, path);
+        assert_eq!(prepared.index, None);
+        let selected = prepared.queue.lock().unwrap();
+        assert!(selected.queue_sources.is_empty());
+        assert_eq!(selected.direct_track.as_ref().unwrap().path, path);
+    }
+
+    #[test]
+    fn replacement_queue_and_playback_selection_are_separate() {
+        let mut queue = PlayerBackend::default();
+        let first = "https://example.test/a.mp3";
+        let second = "https://example.test/b.mp3";
+        let tracks = vec![
+            serde_json::from_value(json!({"id":1,"path":first,"title":"A"})).unwrap(),
+            serde_json::from_value(json!({"id":2,"path":second,"title":"B"})).unwrap(),
+        ];
+        set_queue_backend(&mut queue, tracks, None, "order".into(), false, false, 3000);
+        assert!(queue.current_source.is_none());
+        assert_eq!(queue.queue_sources, [first, second]);
+
+        let position = serde_json::from_value(json!(5.0)).unwrap();
+        assert_eq!(select_queue_playback(&queue, Some(second), position).unwrap(),
+            (second.into(), Some(1), 5.0));
+        assert!(queue.current_source.is_none());
+        assert_eq!(queue.queue_sources, [first, second]);
+    }
     #[test]
     fn switching_track_does_not_change_queue_contents() {
         let mut before = PlayerBackend::default();

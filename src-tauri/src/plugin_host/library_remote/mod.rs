@@ -36,6 +36,7 @@ fn policies() -> Policies {
 
 pub(crate) const EVENTS: &[(&str, &str)] = &[
     ("changed", "library.read"), ("recentChanged", "library.read"),
+    ("foldersChanged", "library.scan.read"),
     ("favoritesChanged", "favorites.read"), ("playlistsChanged", "playlists.read"),
     ("scanProgress", "library.scan.read"),
 ];

@@ -18,7 +18,7 @@ function deferred() {
   const promise = new Promise(done => { resolve = done; });
   return { promise, resolve };
 }
-function fixture(t, { subscribe = async () => subscription(), watch = async () => {}, read = async () => profiles } = {}) {
+function fixture(t, { subscribe = async () => subscription(), watch = async () => {}, read = async () => profiles, web = false } = {}) {
   const mounts = [], cleanups = [];
   const imports = {
     vue: { ...vue, onMounted: callback => mounts.push(callback), onScopeDispose: callback => cleanups.push(callback),
@@ -26,6 +26,7 @@ function fixture(t, { subscribe = async () => subscription(), watch = async () =
     '../remote-client/vue': { usePluginContext: () => ({ get: () => ({ subscribe, call: watch }) }) },
     '../ui-language/settingsText': { settingsText: key => key },
     '../../plugin-host/boot/profileAccess': { listBuiltinProfiles: read, selectBuiltinProfile: async () => profiles },
+    '../../platform/host/index': { hostClient: web ? { listProfiles: read } : {} },
   };
   const module = { exports: {} };
   new Function('require', 'module', 'exports', compiled)(name => {
@@ -48,6 +49,17 @@ function fixture(t, { subscribe = async () => subscription(), watch = async () =
     hasError: () => nodes().some(node => node.props?.role === 'alert'),
   };
 }
+
+test('Web lists its profiles without subscribing to desktop profile changes', async t => {
+  const list = fixture(t, {
+    web: true,
+    subscribe: () => assert.fail('Web must not subscribe to desktop profile changes'),
+    read: async () => ({ current: 'all', selected: 'offline', names: ['all', 'offline'] }),
+  });
+  await list.mount();
+  assert.equal(list.loading(), false);
+  assert.equal(list.hasText('offline'), true);
+});
 
 test('initial render and each preparation stage show loading until profiles arrive', async t => {
   const subscribing = deferred(), watching = deferred(), reading = deferred();

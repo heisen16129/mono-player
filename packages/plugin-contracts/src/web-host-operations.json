@@ -2,8 +2,12 @@
   "bootstrap": {
     "required": {
       "scope": "string"
+    },
+    "optional": {
+      "profile": "string"
     }
   },
+  "profile/list": {},
   "page/start": {
     "required": {
       "pluginId": "string"
@@ -70,7 +74,6 @@
       "name": "string"
     }
   },
-  "configuration/restore": {},
   "trace": {
     "required": {
       "stage": "string",

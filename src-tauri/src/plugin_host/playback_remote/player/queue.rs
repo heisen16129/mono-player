@@ -12,6 +12,7 @@ static RANDOM_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone)]
 pub(super) struct PlayerBackend {
+    pub(super) direct_track: Option<QueueTrack>,
     pub(super) current_source: Option<String>,
     pub(super) queue_tracks: Vec<QueueTrack>,
     pub(super) queue_sources: Vec<String>,
@@ -68,6 +69,7 @@ pub(super) fn restore_queue_backend(backend: &mut PlayerBackend, prepared: Playe
 }
 
 pub(super) fn replace_queue_backend(backend: &mut PlayerBackend, prepared: PlayerBackend) {
+    backend.direct_track = prepared.direct_track;
     backend.current_source = prepared.current_source;
     backend.queue_tracks = prepared.queue_tracks;
     backend.queue_sources = prepared.queue_sources;
@@ -85,6 +87,7 @@ impl Default for PlayerBackend {
             session_position: 0.0,
             session_source: None,
             session_initialized: false,
+            direct_track: None,
             current_source: None,
             queue_tracks: Vec::new(),
             queue_sources: Vec::new(),
@@ -121,7 +124,8 @@ pub(super) fn set_queue_backend(
         .filter(|source| !source.is_empty())
         .or(backend.current_source.as_deref())
         .and_then(|source| {
-            queue_source_key_for_source(&next_queue_tracks, source)
+            backend.direct_track.as_ref().filter(|track| track.path == source).map(queue_track_source_key)
+                .or_else(|| queue_source_key_for_source(&next_queue_tracks, source))
                 .or_else(|| normalize_queue_source(source))
         });
     let next_queue_sources = build_play_order_sources(
@@ -506,6 +510,13 @@ pub(super) fn current_plugin_queue_source_for_backend(
         return None;
     }
 
+    if let Some(track) = backend.direct_track.as_ref().filter(|track| track.path == current_source || queue_track_source_key(track) == current_source) {
+        if let Some(source) = queue_track_plugin_source_key(track) {
+            let index = queue_order_index_for_source(backend, &source);
+            return Some((source, index));
+        }
+    }
+
     let queue_source = queue_source_key_for_source(&backend.queue_tracks, current_source)
         .unwrap_or_else(|| current_source.to_string());
     if is_plugin_queue_source(&queue_source) {
@@ -576,7 +587,12 @@ fn current_queue_index(backend: &PlayerBackend) -> Option<usize> {
         backend
             .current_source
             .as_ref()
-            .and_then(|source| queue_order_index_for_source(backend, source))
+            .and_then(|source| {
+                queue_order_index_for_source(backend, source).or_else(|| {
+                    let track = backend.direct_track.as_ref().filter(|track| track.path == *source)?;
+                    queue_order_index_for_source(backend, &queue_track_source_key(track))
+                })
+            })
     })
 }
 

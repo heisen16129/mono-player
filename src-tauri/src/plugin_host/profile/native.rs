@@ -42,14 +42,24 @@ const SOURCES: &[&[u8]] = &[
 pub(crate) fn catalog() -> Result<Vec<(Manifest, String)>> {
     SOURCES.iter().map(|source| Ok((host::manifest::parse(source, host::manifest::Trust::Builtin, env!("CARGO_PKG_VERSION"))?, format!("{:x}", Sha256::digest(source))))).collect()
 }
-pub(crate) fn entries() -> Result<Vec<Entry>> {
-    Ok(catalog()?.into_iter().map(|(manifest, _)| Entry { optional: manifest.id == "mono.node-runtime" || manifest.id == "mono.track-info-backend" || host::web::is_component(&manifest.id), name: manifest.id.clone(), disabled: host::web::is_component(&manifest.id) && std::env::var("MONO_WEB_ENABLED").as_deref()!=Ok("1"), id: manifest.id, config: None }).collect())
+pub(crate) fn entries(web_profile: bool) -> Result<Vec<Entry>> {
+    Ok(catalog()?.into_iter().map(|(manifest, _)| {
+        let web_component = host::web::is_component(&manifest.id);
+        Entry {
+            optional: matches!(manifest.id.as_str(), "mono.node-runtime" | "mono.track-info-backend")
+                || (web_component && !web_profile),
+            name: manifest.id.clone(),
+            disabled: web_component && !web_profile && std::env::var("MONO_WEB_ENABLED").as_deref() != Ok("1"),
+            id: manifest.id,
+            config: None,
+        }
+    }).collect())
 }
 fn optional(result: Result<host::gateway::Binding>) -> Result<()> {
     match result { Err(error) if error.code == ErrorCode::PluginDisabled => Ok(()), result => result.map(|_| ()) }
 }
 pub(crate) fn retire_disabled(life: &mut Lifecycle, profile: &Profile) -> Result<()> {
-    for entry in profile.host_entries.iter().filter(|entry| entry.disabled) {
+    for entry in profile.host_entries.iter().filter(|entry| entry.disabled && !host::web::is_component(&entry.id)) {
         if let Some(instance) = life.snapshot().into_iter().find(|instance| instance.plugin_id == entry.id) {
             life.request_stop(&entry.id, &instance.instance_id)?;
             life.stopped(&entry.id, &instance.instance_id)?;

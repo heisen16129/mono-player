@@ -26,6 +26,12 @@ pub(crate) fn open(app:&tauri::AppHandle,context:&CallContext<'_>)->Result<Value
         if window.set_position(tauri::PhysicalPosition::new(x,y)).is_err(){let _=window.close();return Err(HostError::new(ErrorCode::ServiceUnavailable,"Unable to restore desktop lyrics position"));}
     } else if window.center().is_err(){let _=window.close();return Err(HostError::new(ErrorCode::ServiceUnavailable,"Unable to center desktop lyrics"));}
     if let Err(error)=check(){let _=window.close();return Err(error);}
+    let desktop_app = app.clone();
+    window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Destroyed) {
+            crate::plugin_host::playback_remote::emit(&desktop_app, "desktopLyricsClosed", &Value::Null);
+        }
+    });
     Ok(Value::Null)
 }
 pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&CallContext<'_>)->Result<Value>{

@@ -3,18 +3,21 @@ use crate::{models::plugin_host::{HostError, Result}, plugin_host::storage_files
 use std::{io, path::PathBuf};
 
 /// Only this host-selected location is used; a document never supplies paths.
-pub(crate) struct ProfileFiles { root: PathBuf, name: String }
+pub(crate) struct ProfileFiles { root: PathBuf, name: String, web: bool, source: &'static str }
 impl ProfileFiles {
     pub(crate) fn read_document(&self)->Result<Document> {
-        if self.name=="minimal" { Ok(Document::default()) } else { self.read() }
+        self.read()
     }
     
-    pub(crate) fn named(app_data: PathBuf, name: &str) -> Result<Self> {
-        Ok(Self {root:app_data.join("profiles").join(name),name:name.into()})
+    pub(crate) fn named(app_data: PathBuf, name: &str, web: bool) -> Result<Self> {
+        let source = super::catalog::builtin_source(web, name)?;
+        let root = app_data.join("profiles");
+        let root = if web { root.join("web") } else { root };
+        Ok(Self {root:root.join(name),name:name.into(),web,source})
     }
     
     pub(super) fn compose_sources(&self, document: Document, manifests: &[crate::models::plugin_host::Manifest]) -> Result<Profile> {
-        let mut profile=super::include::expand(super::compose_base(document, manifests, &self.name)?, self)?;
+        let mut profile=super::include::expand(super::compose_base(document, manifests, &self.name, self.source, self.web)?, self)?;
         profile.name=self.name.clone();
         profile.snapshot["profile"]=serde_json::json!(self.name);
         Ok(profile)
@@ -30,8 +33,7 @@ impl ProfileFiles {
         let files = TaskFiles::read_scope(self.root.clone()).map_err(|_| HostError::invalid("Profile storage is unavailable"))?;
         match files.read_text(&self.root.join("cordis.patch.json"), MAX_BYTES as u64) {
             Ok(text) => parse(&text).map_err(|error|HostError::new(error.code,format!("Profile {}: {}",self.name,error.message))),
-            Err(error) if error.kind() == io::ErrorKind::NotFound && self.name=="all" => Ok(Document::default()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Err(HostError::new(crate::models::plugin_host::ErrorCode::NotFound,format!("Profile {} does not exist",self.name))),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Document::default()),
             Err(_) => Err(HostError::invalid(&format!("Cannot read profile {}",self.name))),
         }
     }
@@ -39,8 +41,7 @@ impl ProfileFiles {
         let files=TaskFiles::read_scope(self.root.clone()).map_err(|_|HostError::invalid("Profile storage is unavailable"))?;
         match files.metadata(&self.root.join("cordis.patch.json")) {
             Ok(_)=>Ok(()),
-            Err(error) if error.kind()==io::ErrorKind::NotFound && self.name=="all"=>Ok(()),
-            Err(error) if error.kind()==io::ErrorKind::NotFound=>Err(HostError::new(crate::models::plugin_host::ErrorCode::NotFound,"Profile does not exist")),
+            Err(error) if error.kind()==io::ErrorKind::NotFound=>Ok(()),
             Err(_)=>Err(HostError::invalid("Profile file is unavailable")),
         }
     }

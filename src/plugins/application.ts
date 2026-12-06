@@ -38,10 +38,8 @@ import * as sourceSearchUI from './source-search-ui';
 import * as coverSearch from './cover-search';
 import * as trackMetadata from './track-metadata';
 import * as coverEditor from './cover-editor';
-import * as baseProfile from '../plugin-host/boot/profiles/base.json';
 import * as connection from './connection';
 import * as hmr from './hmr';
-import * as desktopProfile from '../plugin-host/boot/profiles/all.json';
 import * as trackInfo from './track-info';
 import * as gateway from './gateway-desktop';
 import * as remoteClient from './remote-client';
@@ -88,12 +86,6 @@ import * as artists from './artists-ui';
 import * as downloads from './downloads-ui';
 import * as pluginManager from './plugin-manager-ui';
 import type { Plugin } from '@deepseek-ai/cordis';
-
-// Required modules are required within their plugin, not across the application.
-// Only these compiled leaf pages may fail without aborting core UI assembly.
-export const optionalApplicationPlugins: ReadonlySet<string> = new Set(
-  [...baseProfile.entries, ...desktopProfile.entries].filter(entry => entry.optional).map(entry => entry.id),
-);
 
 // Closed compile-time allowlist: Manifest entry strings are never dynamic imports.
 export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {

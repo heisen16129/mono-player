@@ -8,6 +8,8 @@ import { t } from '../ui-language/i18n';
 
 const props=defineProps<{playback:CorePlayback}>();
 const state=ref<PlaybackState>({currentPath:null,position:0,isPlaying:false,volume:0.72,speed:1});
+const pendingVolume=ref<number>();
+let volumeRequest=0;
 let active=true,revision=0,stop:(()=>void)|undefined;
 const report=(error:unknown)=>{if(active)console.warn('Playback control failed',error);};
 onMounted(async()=>{try{
@@ -17,7 +19,21 @@ onMounted(async()=>{try{
  if(active && request===revision)state.value=value;
 }catch(error){report(error);}});
 onScopeDispose(()=>{active=false;stop?.();});
-async function change(value:number){try{await props.playback.setMuted(value===0);await props.playback.setVolume(value/100);}catch(error){report(error);}}
+async function change(value:number){
+  const request=++volumeRequest;
+  pendingVolume.value=value;
+  try{
+    await props.playback.setVolume(value/100);
+    if(!active || request!==volumeRequest)return;
+    const before=revision;
+    const confirmed=await props.playback.readState();
+    if(active && request===volumeRequest && before===revision)state.value=confirmed;
+  }catch(error){
+    if(request===volumeRequest)report(error);
+  }finally{
+    if(request===volumeRequest)pendingVolume.value=undefined;
+  }
+}
 function toggle(){void props.playback.setMuted(!state.value.isMuted).catch(report);}
 </script>
-<template><Control :is-muted="Boolean(state.isMuted)" :volume="Math.round(state.volume*100)" :mute-label="t(readSetting('locale'), 'mute')" :restore-label="t(readSetting('locale'), 'restoreVolume')" :volume-label="t(readSetting('locale'), 'volume')" @change="change" @toggle-mute="toggle" /></template>
+<template><Control :is-muted="pendingVolume === undefined && Boolean(state.isMuted)" :volume="pendingVolume ?? Math.round(state.volume*100)" :mute-label="t(readSetting('locale'), 'mute')" :restore-label="t(readSetting('locale'), 'restoreVolume')" :volume-label="t(readSetting('locale'), 'volume')" @change="change" @toggle-mute="toggle" /></template>

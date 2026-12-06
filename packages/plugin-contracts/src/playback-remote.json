@@ -9,7 +9,7 @@
         "additionalProperties": false
       },
       "output": {
-        "type": "string"
+        "type": "object"
       }
     },
     "isPlaying": {
@@ -194,6 +194,12 @@
           "onlyIfEmpty": {
             "type": "boolean"
           },
+          "queueSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "tracks": {
             "type": "array",
             "items": {
@@ -256,6 +262,33 @@
         "type": "null"
       }
     },
+    "playQueueIndex": {
+      "input": {"type":"object","properties":{"index":{"type":"integer","minimum":0}},"required":["index"],"additionalProperties":false},
+      "output": {"type":"object"}
+    },
+    "play": {
+      "input": {
+        "type": "object",
+        "properties": { "track": { "type": "object" } },
+        "required": ["track"],
+        "additionalProperties": false
+      },
+      "output": { "type": "null" }
+    },
+    "replaceQueue": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "tracks": { "type": "array", "items": { "type": "object" } },
+          "playbackMode": { "type": "string", "enum": ["shuffle", "repeat", "fixed", "order", "once"] },
+          "crossfadePlayback": { "type": "boolean" },
+          "crossfadeDurationMs": { "type": "integer", "minimum": 300, "maximum": 30000 }
+        },
+        "required": ["tracks", "playbackMode", "crossfadePlayback", "crossfadeDurationMs"],
+        "additionalProperties": false
+      },
+      "output": { "type": "null" }
+    },
     "startQueue": {
       "input": {
         "type": "object",
@@ -300,9 +333,6 @@
         "required": [
           "tracks",
           "playbackMode",
-          "seamlessPlayback",
-          "crossfadePlayback",
-          "crossfadeDurationMs",
           "requestedSource",
           "startPosition"
         ],
@@ -319,7 +349,7 @@
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": "null"
       }
     },
     "previous": {
@@ -329,7 +359,7 @@
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": "null"
       }
     },
     "changeQuality": {
@@ -425,6 +455,19 @@
       "output": {
         "type": "object"
       }
+    },
+    "publishLyrics": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": { "type": "string", "minLength": 1, "maxLength": 32768 },
+          "content": { "type": ["string", "null"] },
+          "format": { "type": ["string", "null"], "maxLength": 32 }
+        },
+        "required": ["source", "content", "format"],
+        "additionalProperties": false
+      },
+      "output": { "type": "null" }
     },
     "setDesktopContent": {
       "input": {
@@ -629,6 +672,16 @@
       },
       "output": {
         "type": "null"
+      }
+    },
+    "readPlaybackBar": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
       }
     },
     "readCurrent": {
@@ -850,6 +903,16 @@
       ],
       "additionalProperties": false
     },
+    "playbackStatusChanged": {
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["playing", "paused", "stopped"] }
+      },
+      "required": ["status"],
+      "additionalProperties": false
+    },
+    "lyricsChanged": { "type": "object" },
+    "desktopLyricsClosed": { "type": "null" },
     "desktopAction": {
       "type": "null"
     }

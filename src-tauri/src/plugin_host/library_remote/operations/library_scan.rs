@@ -34,7 +34,9 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
         let host=app.state::<HostState>();
         authorized_all(&host.lifecycle,binding,&["library.scan.read","library.scan.write"],||context.check())?;
         let paths=crate::plugin_host::library_remote::library_directories::read_paths(app).map_err(|e|HostError::new(ErrorCode::ServiceUnavailable,e))?;
-        return Ok(app.state::<ScanBatchState>().monitor.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Folder monitor unavailable"))?.poll(paths,input.enabled));
+        let (snapshot,start)=app.state::<ScanBatchState>().monitor.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Folder monitor unavailable"))?.configure(paths,input.enabled);
+        if start {crate::plugin_host::library_remote::scanner::watch::start_delivery(app.clone());}
+        return Ok(snapshot);
     }
     match request.method.as_str() {
         "library.scan.start"=>{

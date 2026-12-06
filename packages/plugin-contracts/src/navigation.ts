@@ -17,6 +17,7 @@ export const DEFAULT_NAVIGATION: NavigationSnapshot = Object.freeze({
   activeFolderPath: null, activePlaylistId: null, activeArtistName: null,
 });
 export interface NavigationService {
+  registerMainView(key: string, open: (params: import('./ui-slots').SlotProps) => void): () => void;
   open(pageKey: string, params?: import('./ui-slots').SlotProps): void;
   readonly libraryHome: {
     rememberLocation(snapshot: NavigationSnapshot): void;

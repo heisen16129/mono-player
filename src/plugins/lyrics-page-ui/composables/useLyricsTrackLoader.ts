@@ -1,13 +1,11 @@
-import { nextTick, onScopeDispose, watch, type ComputedRef, type Ref } from 'vue';
+import { computed, getCurrentInstance, onScopeDispose, watch, type ComputedRef, type Ref } from 'vue';
 import type { LyricsParser } from '../../../../packages/plugin-contracts/src/lyrics';
-import type { LyricLine, Track, TrackLyrics } from '../../../types/music';
+import type { LyricLine, TrackLyrics } from '../../../types/music';
 
 
 export function useLyricsTrackLoader(options: {
   parser: Readonly<Ref<LyricsParser | undefined>>;
-  activeArtwork: ComputedRef<string | null | undefined>;
   activeLyrics: ComputedRef<TrackLyrics | null | undefined>;
-  activeTrack: ComputedRef<Track | null>;
   activeTrackIdentityKey: ComputedRef<string>;
   isLoadingLyrics: Ref<boolean>;
   isLyricSyncOpen: Ref<boolean>;
@@ -16,45 +14,37 @@ export function useLyricsTrackLoader(options: {
   lyricTimeOffset: Ref<number>;
 }) {
   let lyricsLoadRequestId = 0;
+  const view = getCurrentInstance()?.uid;
   onScopeDispose(() => { lyricsLoadRequestId += 1; });
+  const variant = computed(() => {
+    const variants = options.activeLyrics.value?.lyrics;
+    return variants?.find(item => item.format === options.lyricFormat.value) ?? variants?.[0];
+  });
+
+  watch(options.activeTrackIdentityKey, () => {
+    options.lyricTimeOffset.value = 0;
+    options.isLyricSyncOpen.value = false;
+  }, { flush: 'sync' });
 
   watch(
-    () => [
-      options.activeTrackIdentityKey.value,
-      options.activeTrack.value?.path,
-      options.activeTrack.value?.title,
-      options.activeTrack.value?.artist,
-      options.activeArtwork.value,
-      options.activeLyrics.value?.lyrics,
-      options.lyricFormat.value,
-      options.activeTrack.value?.coverVersion,
-      options.parser.value,
-    ] as const,
-    async ([identityKey, path, _title, _artist, _artwork, _lyrics, lyricFormat, _coverVersion], previousValue) => {
+    [options.activeTrackIdentityKey, () => variant.value?.content, () => variant.value?.format, () => options.parser.value],
+    async ([identityKey, content, format, parser], previous) => {
       const requestId = ++lyricsLoadRequestId;
-      options.isLoadingLyrics.value = Boolean(identityKey && path);
-      const previousIdentityKey = previousValue?.[0] ?? null;
-      if (identityKey !== previousIdentityKey) {
-        options.lines.value = [];
-        await nextTick();
-        if (requestId !== lyricsLoadRequestId) return;
-      }
-      options.lyricTimeOffset.value = 0;
-      options.isLyricSyncOpen.value = false;
-      if (!identityKey || !path) {
+      options.lines.value = [];
+      if (!identityKey || !content || !format || !parser) {
         options.isLoadingLyrics.value = false;
-        options.lines.value = [];
         return;
       }
 
+      options.isLoadingLyrics.value = true;
       try {
-        const variant = options.activeLyrics.value?.lyrics.find((item) => item.format === lyricFormat)
-          ?? options.activeLyrics.value?.lyrics[0]
-          ?? null;
-        const document = await options.parser.value?.parse({
-            content: variant?.content ?? null,
-            format: variant?.format ?? null,
-          });
+        const [oldTrack, oldContent, oldFormat, oldParser] = previous;
+        console.info('[lyrics-parse] main', {
+          view, requestId, track: identityKey, previousTrack: oldTrack, format, length: content.length,
+          initial: oldTrack === undefined, contentChanged: content !== oldContent,
+          formatChanged: format !== oldFormat, parserChanged: parser !== oldParser,
+        });
+        const document = await parser.parse({ content, format });
         if (requestId !== lyricsLoadRequestId) return;
         options.lines.value = document?.lines ?? [];
       } catch {
@@ -67,6 +57,6 @@ export function useLyricsTrackLoader(options: {
         options.isLoadingLyrics.value = false;
       }
     },
-    { immediate: true, flush: 'sync' },
+    { immediate: true, flush: 'pre' },
   );
 }

@@ -1,6 +1,51 @@
 use super::{emit_queue_snapshot, queue::*, session, PlayerState};
 use tauri::{AppHandle, Manager};
 
+#[cfg(windows)]
+pub(crate) fn edit_positions(app: &AppHandle, positions: Option<(usize, Option<usize>)>) -> Result<QueueSnapshot, String> {
+    let state = app.state::<PlayerState>();
+    let snapshot = {
+        let mut backend = state.inner.lock().map_err(|error| error.to_string())?;
+        let len = backend.queue_sources.len();
+        let selected = backend.queue_index.and_then(|index| backend.queue_sources.get(index)).cloned();
+        match positions {
+            Some((from, Some(to))) if from < len && to < len => {
+                let source = backend.queue_sources.remove(from);
+                backend.queue_sources.insert(to, source);
+            }
+            Some((from, None)) if from < len => {
+                if Some(from) == backend.queue_index { return Err("Cannot remove the current song".into()); }
+                backend.queue_sources.remove(from);
+            }
+            Some(_) => return Err("Queue position was not found".into()),
+            None => backend.queue_sources.retain(|source| Some(source) == selected.as_ref()),
+        }
+        backend.queue_tracks = backend.queue_sources.iter().filter_map(|source| queue_track_for_source(&backend, source)).collect();
+        refresh_queue_index(&mut backend);
+        backend.queue_revision = backend.queue_revision.wrapping_add(1);
+        queue_snapshot_from_backend(&backend)
+    };
+    session::save(app)?;
+    emit_queue_snapshot(app, "cli_edit", &snapshot);
+    Ok(snapshot)
+}
+
+pub(crate) fn replace(app: &AppHandle, tracks: Vec<QueueTrack>, mode: String, crossfade: bool, duration: u64) -> Result<(), String> {
+    let state = app.state::<PlayerState>();
+    let snapshot = {
+        let mut backend = state.inner.lock().map_err(|error| error.to_string())?;
+        let mut replacement = backend.clone();
+        set_queue_backend(&mut replacement, tracks, None, mode, false, crossfade, duration);
+        if replacement.queue_sources.is_empty() {
+            return Err("No playable queue source.".into());
+        }
+        replace_queue_backend(&mut backend, replacement);
+        queue_snapshot_from_backend(&backend)
+    };
+    emit_queue_snapshot(app, "replace", &snapshot);
+    Ok(())
+}
+
 pub(crate) fn insert_next(app: &AppHandle, track: QueueTrack) -> Result<QueueSnapshot, String> {
     let state = app.state::<PlayerState>();
     let snapshot = {

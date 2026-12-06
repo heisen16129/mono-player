@@ -191,14 +191,35 @@ await refreshStatistics()
 | `exitApp` | 退出应用 | `{}` | 请求退出 Mono |
 | `trayAction` | 执行托盘操作 | `action` | 提交托盘菜单动作 |
 | `trayState` | 读取托盘状态 | `{}` | 获取托盘菜单使用的播放状态 |
+| `openMainView` | 唤起主窗口 | `{ key?, params? }` | 省略 `key` 时只聚焦窗口，传入 `key` 时由主窗口打开已注册的入口 |
 | `closeWindow` | 关闭桌面歌词窗口 | `{}` | 关闭桌面歌词窗口 |
 | `windowVisible` | 查询窗口是否可见 | `{}` | 查询桌面歌词窗口可见性 |
+
+### 使用 openMainView
+
+桌面插件通过 `mono.desktop-access` 调用此方法，需声明 `services.call` 和 `desktop.window.open` 权限。
+
+```ts
+const desktop = await ctx.remote.$mount({
+  namespace: 'mono.desktop-access',
+  methods: ['openMainView'],
+});
+
+await desktop.openMainView({}); // 唤起并聚焦主窗口，保留当前页面
+await desktop.openMainView({ key: 'page.discover' }); // 打开「发现音乐」
+await desktop.openMainView({ key: 'settings.page' }); // 打开设置面板
+await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌词面板
+```
+
+- `key` 可填已注册的内置或第三方页面键。面板可以通过 `mono.navigation.registerMainView(key, handler)` 注册打开入口。
+- `params` 是可选的 JSON 对象，具体字段由目标页面或面板定义。例如 `openMainView({ key: pageKey, params: pageParams })`。
+- 成功响应的 `data` 为 `null`，表示宿主已受理。页面由主窗口打开。如果主窗口还在启动，宿主保留最近一次带页面键的请求，等主窗口就绪后处理。页面不可用时，主窗口记录导航错误，调用方的受理响应不会随之改变。
 
 ### 事件
 
 | 事件名 | 中文名称 | 载荷 | 触发与用法 |
 | --- | --- | --- | --- |
-| `trayChanged` | 托盘状态变化 | `null` | 播放或托盘展示状态更新后，调用 trayState 刷新菜单 |
+| `mainViewRequested` | 主窗口导航请求待处理 | `null` | 主窗口收到后调用 `takeMainView()` 领取页面键和参数。只唤起窗口时无需发送 |
 
 ## 8. 下载任务 · `mono.download-tasks`
 
@@ -414,6 +435,7 @@ await refreshStatistics()
 | `cacheChanged` | 缓存变化 | `null` | 收到通知后调用 cacheStatus 刷新用量 |
 | `outputDeviceFallback` | 输出设备回退 | `previousDeviceId` | 根据 previousDeviceId 提示设备回退并刷新输出状态 |
 | `queue` | 播放队列变化 | `null` | 收到通知后调用 readQueue 刷新队列 |
+| `playbackStatusChanged` | 播放状态变化 | `{ status }` | 状态切换为 `playing`、`paused` 或 `stopped` 时推送，免回执 |
 | `advanced` | 播放已切歌 | `source`、`track`、`position` | 使用 source、track 和 position 同步当前曲目 |
 | `coverChanged` | 歌曲封面变化 | `id`、`path`、`artwork`、`associatedArtwork`、`coverVersion` | 根据歌曲 ID 和封面版本刷新对应封面 |
 | `state` | 播放器状态更新 | `currentPath`、`position`、`isPlaying`、`duration`、`volume`、`speed`、`spectrumLevels`、`isMuted`、`sourceType`、`activeCachePath`、`isBuffering`、`isCrossfading`、`lastError` | 使用进度、播放状态、音量等载荷更新播放栏 |

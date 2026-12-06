@@ -31,8 +31,21 @@ pub(crate) fn show_main_window(app: &AppHandle) {
     }
 }
 
-fn emit_tray_action(app: &AppHandle, action: &str) {
-    crate::plugin_host::desktop_remote::emit_tray_action(app,action);
+static MAIN_VIEW_REQUEST: std::sync::Mutex<Option<serde_json::Value>> = std::sync::Mutex::new(None);
+
+pub(crate) fn open_main_view(app: &AppHandle, request: serde_json::Value) -> Result<(), String> {
+    if request["key"].is_string() {
+        *MAIN_VIEW_REQUEST.lock().map_err(|e| e.to_string())? = Some(request);
+        show_main_window(app);
+        super::emit_main_view_requested(app);
+    } else {
+        show_main_window(app);
+    }
+    Ok(())
+}
+
+pub(crate) fn take_main_view() -> Result<serde_json::Value, String> {
+    Ok(MAIN_VIEW_REQUEST.lock().map_err(|e| e.to_string())?.take().unwrap_or_default())
 }
 
 static TRAY_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -58,7 +71,7 @@ pub(crate) fn show_tray_menu_window(app: &AppHandle, x: f64, y: f64) -> Result<(
 }
 
 fn create_tray_menu_window(app: &AppHandle, x: f64, y: f64, requested: bool) -> Result<(), String> {
-    const WIDTH: f64 = 228.0;
+    const WIDTH: f64 = 184.0;
     let height = 304.0 + 33.0 * crate::plugin_host::wallpaper_backend::platform::tray_items(app).len() as f64;
 
     let position = PhysicalPosition::new(
@@ -143,7 +156,7 @@ pub(crate) fn popup_action(app:&AppHandle,action:&str,plugin_id:Option<&str>)->R
     if let Some(window)=app.get_webview_window("tray-menu"){let _=window.hide();}
     match action {
         "dismiss" => {},
-        "show"=>show_main_window(app),
+        "show"=>open_main_view(app, serde_json::json!({}))?,
         "open-wallpaper"|"exit-wallpaper"=>{
             let plugin = plugin_id.ok_or("Missing tray contribution owner")?;
             crate::plugin_host::wallpaper_backend::platform::tray_action(app,plugin,action).map_err(|error|error.message)?;
@@ -153,7 +166,7 @@ pub(crate) fn popup_action(app:&AppHandle,action:&str,plugin_id:Option<&str>)->R
             if !crate::plugin_host::tray_contributions::tray_items(app).iter().any(|item| item["action"] == "settings" && item["pluginId"].as_str() == plugin_id) {
                 return Err("Settings tray contribution unavailable".into());
             }
-            show_main_window(app);emit_tray_action(app,"settings");
+            open_main_view(app, serde_json::json!({"key":"settings.page"}))?;
         },
         "exit"=>app.exit(0),
         _=>return Err("未知托盘操作".into()),
@@ -163,9 +176,12 @@ pub(crate) fn popup_action(app:&AppHandle,action:&str,plugin_id:Option<&str>)->R
 
 pub(crate) fn tray_snapshot(app: AppHandle) -> ApiResponse<serde_json::Value> {
     ApiResponse::from_result((|| {
-        let (title, artist) = crate::plugin_host::playback_remote::player::current_track_labels(&app)?;
-        let audio = crate::plugin_host::playback_remote::player::player_snapshot(&app)?;
-        Ok(serde_json::json!({"title":title,"artist":artist,"isPlaying":audio.is_playing,
+        let playback = crate::plugin_host::playback_remote::player::current::bar(&app)?;
+        let track = &playback["current"]["track"];
+        let title = track["title"].as_str().unwrap_or("Mono Player");
+        let artist = track["artist"].as_array().into_iter().flatten()
+            .filter_map(serde_json::Value::as_str).collect::<Vec<_>>().join(" & ");
+        Ok(serde_json::json!({"title":title,"artist":artist,"artwork":track["artwork"],"isPlaying":playback["audio"]["isPlaying"],"playbackMode":playback["playbackMode"],
             "menuItems":crate::plugin_host::tray_contributions::tray_items(&app)}))
     })())
 }

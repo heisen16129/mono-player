@@ -10,7 +10,7 @@ pub(super) fn id()->String {format!("{}{}",uuid::Uuid::new_v4().simple(),uuid::U
 pub(super) struct Login {pub csrf:String,expires:Instant,admin:bool}
 impl Login {
     pub fn authorize_control(&self,operation:&str)->Result<()> {
-        if matches!(operation,"bootstrap"|"page/start"|"profile/read"|"configuration/restore"|"reload/begin"|"reload/commit"|"reload/cancel") && !self.admin {return Err(HostError::new(ErrorCode::PermissionDenied,"Browser session cannot manage the host"));}
+        if matches!(operation,"bootstrap"|"page/start"|"profile/list"|"profile/read"|"reload/begin"|"reload/commit"|"reload/cancel") && !self.admin {return Err(HostError::new(ErrorCode::PermissionDenied,"Browser session cannot manage the host"));}
         Ok(())
     }
 }

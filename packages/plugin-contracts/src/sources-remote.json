@@ -373,9 +373,6 @@
             "type": "boolean"
           }
         },
-        "required": [
-          "downloadDir"
-        ],
         "additionalProperties": false
       },
       "output": {

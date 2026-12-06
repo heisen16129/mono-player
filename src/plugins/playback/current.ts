@@ -10,8 +10,8 @@ export interface CurrentPlaybackController {
   getSnapshot(): CurrentPlaybackSnapshot;
   subscribe(listener: () => void): () => void;
 }
-export function createCurrentPlayback(backend: Pick<CorePlayback, 'on' | 'readQueue' | 'readCurrent'>) {
-  let active = true, revision = 0, queueRevision = 0, currentRevision = 0, listRevision = 0;
+export function createCurrentPlayback(backend: Pick<CorePlayback, 'on' | 'readQueue'>) {
+  let active = true, revision = 0, currentRevision = 0, listRevision = 0;
   let tracks: Track[] = [];
   const patches = new Map<string, Partial<Track>>();
   const merge = (track: Track) => { const patch = patches.get(queueSourceKey(track)); return patch ? { ...track, ...patch } : track; };
@@ -32,7 +32,7 @@ export function createCurrentPlayback(backend: Pick<CorePlayback, 'on' | 'readQu
     for (const listener of [...listeners]) listener();
   }
   function receiveQueue(queue: PlaybackQueueSnapshot) {
-    queueRevision++; listRevision++;
+    listRevision++;
     tracks = queue.tracks.map(merge); queueSnapshot = { ...queue, tracks };
     if (snapshot.track) {
       const key = queueSourceKey(snapshot.track), index = queue.sources.indexOf(key);
@@ -42,7 +42,7 @@ export function createCurrentPlayback(backend: Pick<CorePlayback, 'on' | 'readQu
   }
   function receiveCurrent(event: PlaybackAdvanced | null) {
     if (!active) return;
-    queueRevision++; currentRevision++;
+    currentRevision++;
     if (queueSnapshot && event) {
       const key = event.track ? queueSourceKey(event.track) : event.source;
       const index = queueSnapshot.sources.indexOf(key);
@@ -57,12 +57,10 @@ export function createCurrentPlayback(backend: Pick<CorePlayback, 'on' | 'readQu
     const stopAdvanced = await backend.on('advanced', receiveCurrent);
     if (!active) { stopAdvanced(); return; }
     stops.push(stopAdvanced);
-    const before = currentRevision, beforeQueue = listRevision;
-    const [queue, current] = await Promise.all([backend.readQueue(), backend.readCurrent()]);
+    const beforeQueue = listRevision;
+    const queue = await backend.readQueue();
     if (!active) return;
     if (beforeQueue === listRevision) receiveQueue(queue);
-    // A pushed current-track event wins over an older startup query.
-    if (before === currentRevision) receiveCurrent(current);
   }
 
   return {
@@ -82,7 +80,8 @@ export function createCurrentPlayback(backend: Pick<CorePlayback, 'on' | 'readQu
       if (queueSnapshot) queueSnapshot = { ...queueSnapshot, tracks };
       publish(snapshot.track ? applyTrackUpdate(snapshot.track, update) : null, snapshot.position, false);
     },
-    getQueueRevision: () => queueRevision,
+    getCurrentRevision: () => currentRevision,
+    receiveCurrent,
     initialize, receiveQueue, getRevision: () => revision,
     dispose() { active = false; patches.clear(); tracks = []; for (const stop of stops.splice(0)) stop(); listeners.clear(); snapshot = Object.freeze({ track: null, position: 0, queue: null }); },
   };

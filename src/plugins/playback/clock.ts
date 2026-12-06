@@ -1,4 +1,4 @@
-import type { CorePlayback } from '../../../packages/plugin-contracts/src/playback';
+import type { CorePlayback, PlaybackBarSnapshot } from '../../../packages/plugin-contracts/src/playback';
 import type { PlaybackState } from '../../../packages/plugin-contracts/src/playback-events';
 
 export interface PlaybackClockSnapshot { readonly position: number; readonly isPlaying: boolean; readonly speed: number }
@@ -35,7 +35,6 @@ export function createPlaybackClock(backend: Pick<CorePlayback, 'on' | 'readStat
     if (!add(await backend.on('advanced', event => { pending = snapshot.isPlaying ? null : { target: event.position, started: clock.now(), restored: true }; publish(event.position); }))) return;
     if (!add(await backend.on('ended', () => { pending = null; publish(position(), false); }))) return;
     if (!add(await backend.on('queue', queue => { if (!queue.currentSource) { pending = null; publish(0, false); } }))) return;
-    await refresh();
   }
   async function refresh() {
     const before = revision, state = await backend.readState();
@@ -54,6 +53,11 @@ export function createPlaybackClock(backend: Pick<CorePlayback, 'on' | 'readStat
       if (!active) throw new Error('Playback clock has stopped'); listeners.add(listener); return () => { listeners.delete(listener); };
     } } satisfies PlaybackClockController,
     initialize, refresh, getRevision: () => revision,
+    restore(snapshot: PlaybackBarSnapshot) {
+      const position = snapshot.current?.position ?? 0;
+      pending = snapshot.state === 'ready' ? { target: position, started: clock.now(), restored: true } : null;
+      publish(position, (snapshot.state === 'playing' || snapshot.state === 'buffering') && snapshot.audio.isPlaying, snapshot.audio.speed);
+    },
     setPosition(value: number, restored = false) { if (!active) return; pending = { target: Math.max(0, value), started: clock.now(), restored }; publish(value); },
     setPlaying(value: boolean) { publish(position(), value); },
     stop() { pending = null; publish(0, false); },

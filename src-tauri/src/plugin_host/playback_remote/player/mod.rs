@@ -27,6 +27,7 @@ pub(crate) use provider::check_origin as check_provider_origin;
 pub(crate) mod files;
 pub(crate) mod queue_commands;
 pub(crate) mod session;
+pub(crate) mod volume;
 
 use crate::plugin_host::playback_remote::audio::OnlineAudioCacheIdentity;
 use cache::*;
@@ -40,6 +41,7 @@ const PLAYER_STATE_EMIT_EVERY_AUDIO_FRAME_TICKS: u64 = 8;
 pub(crate) struct PlayerState {
     inner: Arc<Mutex<PlayerBackend>>,
     watcher_sequence: std::sync::atomic::AtomicU64,
+    playback_status: std::sync::atomic::AtomicU8,
     cache_dir: Arc<Mutex<PathBuf>>,
     default_cache_dir: PathBuf,
 }
@@ -52,6 +54,7 @@ impl PlayerState {
         let state = Self {
             inner: Arc::new(Mutex::new(PlayerBackend::default())),
             watcher_sequence: std::sync::atomic::AtomicU64::new(0),
+            playback_status: std::sync::atomic::AtomicU8::new(0),
             cache_dir: Arc::new(Mutex::new(cache_dir)),
             default_cache_dir,
         };
@@ -64,6 +67,16 @@ impl PlayerState {
             .lock()
             .map(|path| path.clone())
             .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn update_playback_status(&self, is_playing: bool, has_source: bool) -> Option<&'static str> {
+        let (code, status) = match (is_playing, has_source) {
+            (true, _) => (2, "playing"),
+            (false, true) => (1, "paused"),
+            (false, false) => (0, "stopped"),
+        };
+        let previous = self.playback_status.swap(code, std::sync::atomic::Ordering::AcqRel);
+        (previous != code).then_some(status)
     }
 
     pub(crate) fn default_cache_dir(&self) -> &Path {
@@ -325,13 +338,6 @@ pub(crate) fn player_snapshot(app: &AppHandle) -> Result<PlayerSnapshot, String>
         .state()
 }
 
-pub(crate) fn current_track_labels(app: &AppHandle) -> Result<(String, String), String> {
-    let state = app.state::<PlayerState>();
-    let backend = state.inner.lock().map_err(|e| e.to_string())?;
-    let track = backend.current_source.as_deref().and_then(|source| queue_track_for_source(&backend, source));
-    Ok(track.map(|track| (track.title, track.artist.unwrap_or_default())).unwrap_or_else(|| ("Mono Player".into(), String::new())))
-}
-
 pub(crate) fn read_queue_snapshot(app: &AppHandle) -> Result<QueueSnapshot, String> {
     let state = app.state::<PlayerState>();
     queue_snapshot(&state.inner)
@@ -439,10 +445,8 @@ fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
                 let state = app.state::<PlayerState>();
                 if let Ok(mut backend) = state.inner.lock() {
                     if generation.is_some_and(|value| value != backend.playback_generation) { break; }
-                    if snapshot.current_path.is_some() && snapshot.position.is_finite()
-                        && backend.session_source == backend.current_source {
-                        backend.session_position = snapshot.position.max(0.0);
-                    }
+                    if state.watcher_sequence.load(std::sync::atomic::Ordering::Acquire) != watcher { break; }
+                    session::record_position(&mut backend, snapshot.current_path.as_deref(), snapshot.position);
                 };
             }
             if state_ticks % 30 == 0 { session::save_logged(&app); }
@@ -759,9 +763,12 @@ fn resolve_queue_source_authorized(
 
     let track = {
         let backend = state.lock().map_err(|err| err.to_string())?;
-        queue_index
+        backend.direct_track.as_ref()
+            .filter(|track| queue_track_source_key(track) == source)
+            .cloned()
+            .or_else(|| queue_index
             .and_then(|index| backend.queue_sources.get(index))
-            .and_then(|source| queue_track_for_source(&backend, source))
+            .and_then(|source| queue_track_for_source(&backend, source)))
             .or_else(|| queue_track_for_source(&backend, &source))
             .ok_or_else(|| "Plugin queue track is missing.".to_string())?
     };
@@ -852,7 +859,8 @@ fn playback_advanced_track(
 ) -> Result<Option<QueueTrack>, String> {
     let mut track = {
         let backend = state.lock().map_err(|err| err.to_string())?;
-        queue_track_for_source(&backend, source).or_else(|| {
+        backend.direct_track.as_ref().filter(|track| queue_track_source_key(track) == source || track.path == source).cloned()
+            .or_else(|| queue_track_for_source(&backend, source)).or_else(|| {
             queue_index
                 .and_then(|index| backend.queue_sources.get(index))
                 .and_then(|queue_source| queue_track_for_source(&backend, queue_source))
@@ -865,15 +873,6 @@ fn playback_advanced_track(
 
     if let Some(duration) = playback_duration.filter(|duration| *duration > 0.0) {
         current_track.duration = Some(duration);
-        let track_key = queue_track_source_key(current_track);
-        let mut backend = state.lock().map_err(|err| err.to_string())?;
-        if let Some(queue_track) = backend
-            .queue_tracks
-            .iter_mut()
-            .find(|item| queue_track_source_key(item) == track_key)
-        {
-            queue_track.duration = Some(duration);
-        }
     }
 
     if is_online {

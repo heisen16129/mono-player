@@ -7,10 +7,14 @@ export interface PlaybackState {
 }
 export interface PlaybackAudioFrame {sequence:number;sampleRate:number;channels:number;samples:number[]}
 export interface PlaybackAdvanced {source:string;track:LibraryTrack | null;position:number}
+export interface PlaybackStatusChanged { status: 'playing' | 'paused' | 'stopped' }
 export interface PlaybackCoverChanged {id:number;path:string;artwork:string | null;associatedArtwork:string | null;coverVersion:number}
 export interface PlaybackOutputDeviceFallback {previousDeviceId:string}
+export interface PlaybackLyricsUpdate { source: string; content: string | null; format: string | null }
 export interface PlaybackEventMap {
   desktopAction:null;
+  desktopLyricsClosed:null;
+  lyricsChanged:PlaybackLyricsUpdate;
   state:PlaybackState;audioFrame:PlaybackAudioFrame;advanced:PlaybackAdvanced;queue:PlaybackQueueSnapshot;
   coverChanged:PlaybackCoverChanged;outputDeviceFallback:PlaybackOutputDeviceFallback;error:string;ended:null;cacheChanged:null;
 }

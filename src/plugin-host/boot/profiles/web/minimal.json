@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "mono.theme-ui",
+      "name": "mono.theme-ui",
+      "optional": false
+    },
+    {
+      "id": "mono.connection",
+      "name": "mono.connection",
+      "optional": false
+    },
+    {
+      "id": "mono.gateway-desktop",
+      "name": "mono.gateway-desktop",
+      "optional": false
+    },
+    {
+      "id": "mono.remote-client",
+      "name": "mono.remote-client",
+      "optional": false
+    },
+    {
+      "id": "mono.timer",
+      "name": "mono.timer",
+      "optional": false
+    },
+    {
+      "id": "mono.storage",
+      "name": "mono.storage",
+      "optional": false
+    },
+    {
+      "id": "mono.storage-files",
+      "name": "mono.storage-files",
+      "optional": false
+    },
+    {
+      "id": "mono.file-operations-service",
+      "name": "mono.file-operations-service",
+      "optional": false
+    },
+    {
+      "id": "mono.event-reporting",
+      "name": "mono.event-reporting",
+      "optional": true
+    },
+    {
+      "id": "mono.log-reporting",
+      "name": "mono.log-reporting",
+      "optional": true
+    },
+    {
+      "id": "mono.storage-sqlite",
+      "name": "mono.storage-sqlite",
+      "optional": false
+    },
+    {
+      "id": "mono.storage-json",
+      "name": "mono.storage-json",
+      "optional": false
+    },
+    {
+      "id": "mono.storage-memory",
+      "name": "mono.storage-memory",
+      "optional": false
+    },
+    {
+      "id": "mono.storage-local",
+      "name": "mono.storage-local",
+      "optional": false
+    },
+    {
+      "id": "mono.storage-domain",
+      "name": "mono.storage-domain",
+      "optional": false
+    },
+    {
+      "id": "mono.hmr",
+      "name": "mono.hmr",
+      "optional": true
+    },
+    {
+      "id": "mono.favorite-service",
+      "name": "mono.favorite-service",
+      "optional": false
+    },
+    {
+      "id": "mono.playlist-service",
+      "name": "mono.playlist-service",
+      "optional": false
+    },
+    {
+      "id": "mono.sleep-timer",
+      "name": "mono.sleep-timer",
+      "optional": true
+    },
+    {
+      "id": "mono.playback-queue",
+      "name": "mono.playback-queue",
+      "optional": true
+    },
+    {
+      "id": "mono.sources",
+      "name": "mono.sources",
+      "optional": true,
+      "disabled": true
+    },
+    {
+      "id": "mono.download-service",
+      "name": "mono.download-service",
+      "optional": false
+    },
+    {
+      "id": "mono.playback",
+      "name": "mono.playback",
+      "optional": false
+    },
+    {
+      "id": "mono.library",
+      "name": "mono.library",
+      "optional": false
+    },
+    {
+      "id": "mono.local-lyrics-service",
+      "name": "mono.local-lyrics-service",
+      "optional": false
+    },
+    {
+      "id": "mono.track-info",
+      "name": "mono.track-info",
+      "optional": true
+    },
+    {
+      "id": "mono.track-metadata",
+      "name": "mono.track-metadata",
+      "optional": true
+    },
+    {
+      "id": "mono.cover-editor",
+      "name": "mono.cover-editor",
+      "optional": true
+    },
+    {
+      "id": "mono.lyrics-renderers",
+      "name": "mono.lyrics-renderers",
+      "optional": false
+    },
+    {
+      "id": "mono.lyrics-parser",
+      "name": "mono.lyrics-parser",
+      "optional": false
+    },
+    {
+      "id": "mono.ui-slots",
+      "name": "mono.ui-slots",
+      "optional": false
+    },
+    {
+      "id": "mono.ui-layout",
+      "name": "mono.ui-layout",
+      "optional": false
+    },
+    {
+      "id": "mono.navigation",
+      "name": "mono.navigation",
+      "optional": false
+    },
+    {
+      "id": "mono.content",
+      "name": "mono.content",
+      "optional": false
+    },
+    {
+      "id": "mono.playback-bar",
+      "name": "mono.playback-bar",
+      "optional": false
+    },
+    {
+      "id": "mono.notifications",
+      "name": "mono.notifications",
+      "optional": true
+    },
+    {
+      "id": "mono.ui-settings",
+      "name": "mono.ui-settings",
+      "optional": false
+    },
+    {
+      "id": "mono.settings-general-ui",
+      "name": "mono.settings-general-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.ui-language",
+      "name": "mono.ui-language",
+      "optional": true
+    },
+    {
+      "id": "mono.settings-interface-ui",
+      "name": "mono.settings-interface-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.settings-playback-ui",
+      "name": "mono.settings-playback-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.audio-effects-host",
+      "name": "mono.audio-effects-host",
+      "optional": true
+    },
+    {
+      "id": "mono.audio-effects",
+      "name": "mono.audio-effects",
+      "optional": true
+    },
+    {
+      "id": "mono.playback-behavior",
+      "name": "mono.playback-behavior",
+      "optional": true
+    },
+    {
+      "id": "mono.settings-lyrics-ui",
+      "name": "mono.settings-lyrics-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.settings-plugins-ui",
+      "name": "mono.settings-plugins-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.settings-system-ui",
+      "name": "mono.settings-system-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.lyrics-wallpaper",
+      "name": "mono.lyrics-wallpaper",
+      "optional": true,
+      "disabled": true
+    },
+    {
+      "id": "mono.shortcuts",
+      "name": "mono.shortcuts",
+      "optional": true
+    },
+    {
+      "id": "mono.track-context-menu",
+      "name": "mono.track-context-menu",
+      "optional": true
+    },
+    {
+      "id": "mono.playlist-context-menu",
+      "name": "mono.playlist-context-menu",
+      "optional": true
+    },
+    {
+      "id": "mono.add-to-playlist-dialog",
+      "name": "mono.add-to-playlist-dialog",
+      "optional": true
+    },
+    {
+      "id": "mono.playlist-dialog",
+      "name": "mono.playlist-dialog",
+      "optional": true
+    },
+    {
+      "id": "mono.playlist-cover-crop",
+      "name": "mono.playlist-cover-crop",
+      "optional": true
+    },
+    {
+      "id": "mono.scan-dialog",
+      "name": "mono.scan-dialog",
+      "optional": true
+    },
+    {
+      "id": "mono.playback-speed",
+      "name": "mono.playback-speed",
+      "optional": true
+    },
+    {
+      "id": "mono.volume-control",
+      "name": "mono.volume-control",
+      "optional": true
+    },
+    {
+      "id": "mono.lyrics-page-ui",
+      "name": "mono.lyrics-page-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.library-home-ui",
+      "name": "mono.library-home-ui",
+      "optional": false
+    },
+    {
+      "id": "mono.local-folders",
+      "name": "mono.local-folders",
+      "optional": true
+    },
+    {
+      "id": "mono.all-songs-ui",
+      "name": "mono.all-songs-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.recent-added-ui",
+      "name": "mono.recent-added-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.recent-played-ui",
+      "name": "mono.recent-played-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.library-panel",
+      "name": "mono.library-panel",
+      "optional": true
+    },
+    {
+      "id": "mono.discover-ui",
+      "name": "mono.discover-ui",
+      "optional": true,
+      "disabled": true
+    },
+    {
+      "id": "mono.workspace-view",
+      "name": "mono.workspace-view",
+      "optional": false
+    },
+    {
+      "id": "mono.albums-ui",
+      "name": "mono.albums-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.artists-ui",
+      "name": "mono.artists-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.artist-panel",
+      "name": "mono.artist-panel",
+      "optional": true
+    },
+    {
+      "id": "mono.downloads-ui",
+      "name": "mono.downloads-ui",
+      "optional": true,
+      "disabled": true
+    },
+    {
+      "id": "mono.plugin-manager-ui",
+      "name": "mono.plugin-manager-ui",
+      "optional": true,
+      "disabled": true
+    },
+    {
+      "id": "mono.source-search-ui",
+      "name": "mono.source-search-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.lyrics-search",
+      "name": "mono.lyrics-search",
+      "optional": true,
+      "disabled": true
+    },
+    {
+      "id": "mono.cover-search",
+      "name": "mono.cover-search",
+      "optional": true,
+      "disabled": true
+    },
+    {
+      "id": "mono.track-table",
+      "name": "mono.track-table",
+      "optional": true
+    },
+    {
+      "id": "mono.default-cover",
+      "name": "mono.default-cover",
+      "optional": true
+    },
+    {
+      "id": "mono.empty-state",
+      "name": "mono.empty-state",
+      "optional": true
+    },
+    {
+      "id": "mono.library-content-layout",
+      "name": "mono.library-content-layout",
+      "optional": true
+    },
+    {
+      "id": "mono.account-bar",
+      "name": "mono.account-bar",
+      "optional": false
+    },
+    {
+      "id": "mono.navigation-brand",
+      "name": "mono.navigation-brand",
+      "optional": false
+    },
+    {
+      "id": "mono.navigation-menu",
+      "name": "mono.navigation-menu",
+      "optional": false
+    },
+    {
+      "id": "mono.favorites-ui",
+      "name": "mono.favorites-ui",
+      "optional": false
+    },
+    {
+      "id": "mono.playlists-ui",
+      "name": "mono.playlists-ui",
+      "optional": false
+    },
+    {
+      "id": "mono.online-search",
+      "name": "mono.online-search",
+      "optional": true
+    },
+    {
+      "id": "mono.spinner-icon",
+      "name": "mono.spinner-icon",
+      "optional": true
+    },
+    {
+      "id": "mono.folder-cover",
+      "name": "mono.folder-cover",
+      "optional": true
+    },
+    {
+      "id": "mono.track-cover",
+      "name": "mono.track-cover",
+      "optional": true
+    },
+    {
+      "id": "mono.search-input",
+      "name": "mono.search-input",
+      "optional": true
+    },
+    {
+      "id": "mono.image-cropper",
+      "name": "mono.image-cropper",
+      "optional": true
+    },
+    {
+      "id": "mono.base-dialog",
+      "name": "mono.base-dialog",
+      "optional": true
+    },
+    {
+      "id": "mono.base-context-menu",
+      "name": "mono.base-context-menu",
+      "optional": true
+    }
+  ]
+}

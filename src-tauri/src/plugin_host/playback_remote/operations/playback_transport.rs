@@ -61,8 +61,20 @@ impl Drop for WatchRecovery<'_> {
 
 pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->Result<Value>{
     let binding=&context.access.consumer_binding;
+    let behavior = crate::plugin_host::playback_behavior_service::read(app)?;
+    let mut params = request.params.clone();
+    if request.method == "playback.start" {
+        let fields = params.as_object_mut().ok_or_else(|| HostError::invalid("Invalid playback parameters"))?;
+        for (key, fallback) in [
+            ("seamlessPlayback", behavior["seamlessPlayback"].clone()),
+            ("crossfadePlayback", behavior["crossfadePlayback"].clone()),
+            ("crossfadeDurationMs", json!(3000)),
+        ] {
+            fields.entry(key).or_insert(fallback);
+        }
+    }
     let operation: Operation =
-        serde_json::from_value(json!({"method":request.method,"params":request.params}))
+        serde_json::from_value(json!({"method":request.method,"params":params}))
             .map_err(|_| HostError::invalid("Invalid playback transport parameters"))?;
     let host = app.state::<HostState>();
     let permissions = &["playback.read", "playback.control", "playback.queue.write"];
@@ -116,7 +128,8 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
             return Ok(Value::Null);
         }
     }
-    let switching_track = matches!(&operation, Operation::Start { .. } | Operation::Next {} | Operation::Previous {});
+    let switching_track = matches!(&operation, Operation::Start { .. } | Operation::Play { .. } | Operation::Next {} | Operation::Previous {} | Operation::Index { .. });
+    let returns_queue = !matches!(&operation, Operation::Resume {} | Operation::Play { .. } | Operation::Next {} | Operation::Previous {});
     let mut prepared = authorized_all(&host.lifecycle, binding, permissions, || {
         context.check()?;
         if let Some(generation) = expected_resume_generation {
@@ -130,8 +143,10 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
         generation,
         armed: true,
     };
-    let behavior=crate::plugin_host::playback_behavior_service::read(app)?;
-    if switching_track && !behavior["crossfadePlayback"].as_bool().unwrap_or(false) {
+    let crossfade = params["crossfadePlayback"].as_bool().or_else(|| behavior["crossfadePlayback"].as_bool()).unwrap_or(false);
+    let fade = crossfade || behavior["fadePlayback"].as_bool().unwrap_or(false);
+    let duration = if crossfade { params["crossfadeDurationMs"].as_u64().unwrap_or(3000) } else { 700 };
+    if switching_track && !crossfade {
         let mut worker = audio.lock_worker().map_err(failed)?;
         let pause = WorkerRequest {
             id: uuid::Uuid::new_v4().to_string(),
@@ -148,22 +163,21 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
         authorize(Some(generation))?;
         paused?;
     }
-    let mut remaining = prepared.track_count().max(1);
+    let mut remaining = if request.method == "playback.play" { 1 } else { prepared.track_count().max(1) };
     loop {
-        let result = attempt(app, context, &prepared, &request.request_id);
+        let result = crate::plugin_host::playback_remote::player::execution::attempt(
+            app, Some(context), &prepared, &request.request_id, Some((fade, Some(duration))),
+        );
         if let Err(error)=&result { eprintln!("[playback] trace={} method={} failed code={:?}",request.request_id,request.method,error.code); }
-        if matches!(&result,Err(error) if error.code==ErrorCode::Conflict) {
-            return result;
-        }
         match result {
             Ok(snapshot) => {
                 recovery.armed = false;
                 crate::plugin_host::playback_remote::player::session::save_logged(app);
-                return Ok(if request.method == "playback.resume" {
-                    Value::Null
+                return if returns_queue {
+                    serde_json::to_value(snapshot).map_err(|_| failed("Invalid playback snapshot".into()))
                 } else {
-                    snapshot
-                });
+                    Ok(Value::Null)
+                };
             }
             Err(error) => {
                 if error.code == ErrorCode::Conflict {
@@ -200,9 +214,4 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
             }
         }
     }
-}
-
-fn attempt(app:&tauri::AppHandle,context:&crate::plugin_host::remote::native::CallContext<'_>,prepared:&transport::Prepared,request_id:&str)->Result<Value>{
-    let snapshot=crate::plugin_host::playback_remote::player::execution::attempt(app,Some(context),prepared,request_id,None)?;
-    serde_json::to_value(snapshot).map_err(|_|failed("Invalid playback snapshot".into()))
 }

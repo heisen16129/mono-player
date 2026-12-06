@@ -23,7 +23,9 @@ export async function connectControlService() {
       async request(method: ControlMethod, path: string, body?: unknown) {
         const send = () => bootstrap.request<{ status: number; body: string }>({
           method, path, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        });
+        }, method === 'GET' && /^\/playlists\/-?\d+\/songs(?:\?|$)/.test(path)
+          ? { timeoutMs: 10_000 }
+          : undefined);
         if (method === 'GET') return send();
         const response = pendingWrite.then(send);
         pendingWrite = response.then(() => {}, () => {});

@@ -2,6 +2,7 @@ import { registerQueueState } from './state';
 import type {} from '../playback';
 import { usePlayerStore } from '../../stores/player';
 import { startTracks } from '../playback/startTracks';
+import { isRemoteTrack } from '../playback/utils/playback';
 import { withPluginContext } from '../remote-client/vue';
 import QueueMenuAction from './QueueMenuAction.vue';
 import type { Context } from '@deepseek-ai/cordis';
@@ -27,7 +28,12 @@ export function apply(ctx: Context) {
   ctx.effect(() => () => { active = false; });
   let elements: QueueElements;
   const service = createPlaybackQueueService(() => elements.locate(), reportQueueError, async track => {
-    const queue = await ctx['mono.playback'].readQueue();
+    const playback = ctx['mono.playback'];
+    if (!isRemoteTrack(track)) {
+      await playback.play({ track });
+      return;
+    }
+    const queue = await playback.readQueue();
     const current = queue.tracks.find(item => item.id === track.id && item.path === track.path);
     if (active && current) await startTracks(usePlayerStore(), queue.tracks, current);
   });

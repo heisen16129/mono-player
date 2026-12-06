@@ -1,5 +1,4 @@
 import PlaybackSync from './PlaybackSync.vue';
-import { withArtwork } from '../../composables/useArtworkResource';
 import type {} from '../playback';
 import PlayerAction from './PlayerAction.vue';
 import type {} from '../../../packages/plugin-contracts/src/settings-remote';
@@ -17,7 +16,7 @@ export async function registerDesktopLyricsSettings(ctx: Context) {
   const consumer = ctx.get('mono.application.context') as RemoteContext;
   ctx.inject(['mono.playback'], playbackCtx => {
     playbackCtx.effect(() => slots.whenDeclared('shell.overlay', target => target.register({
-      kind: 'list', id: 'mono.desktop-lyrics.sync', order: 11, component: withArtwork(PlaybackSync, consumer),
+      kind: 'list', id: 'mono.desktop-lyrics.sync', order: 11, component: PlaybackSync,
     })));
     playbackCtx.effect(() => slots.whenDeclared('player.actions', target => target.register({
       kind: 'list', id: 'mono.desktop-lyrics', order: 40, component: PlayerAction,

@@ -3,6 +3,7 @@ import type { RemoteContext } from '../../remote-client/service';
 import type { RemoteNamespace } from '../../../../packages/plugin-contracts/src/remote-client';
 import * as contract from '../../../../packages/plugin-contracts/src/artwork-remote.json';
 import { imageDisplaySource, isThumbnailResource, versionedImageSource, requiresImageProxy } from '../../../platform/resources';
+import { acquireSharedCoverImage } from './sharedCoverImage';
 
 export interface ArtworkResource { url: string; release(): void; retry?: () => Promise<ArtworkResource> }
 export interface ArtworkResources {
@@ -33,7 +34,13 @@ export function createArtworkResources(ctx: Context | RemoteContext): ArtworkRes
   async function acquire(artwork: string, version?: number | null, trackId?: number, original = false, signal?: AbortSignal): Promise<ArtworkResource> {
     check(signal);
     const direct = imageDisplaySource(artwork);
-    if (direct && !(original && isThumbnailResource(artwork))) return { url: versionedImageSource(direct, version), release() {} };
+    if (direct && !(original && isThumbnailResource(artwork))) {
+      const url = versionedImageSource(direct, version);
+      const localOriginal = /^(?:https?:\/\/mono-image\.localhost\/|mono-image:\/\/localhost\/)cover-originals\//i.test(url)
+        || (url.startsWith('/api/mono/resource/') && !isThumbnailResource(url));
+      if (localOriginal) return acquireSharedCoverImage(url, version, signal);
+      return { url, release() {} };
+    }
     const key = JSON.stringify([artwork, version, trackId, original]);
     let entry = entries.get(key);
     if (!entry) {

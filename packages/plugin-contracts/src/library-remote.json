@@ -418,6 +418,9 @@
     }
   },
   "events": {
+    "foldersChanged": {
+      "type": "null"
+    },
     "changed": {
       "type": "null"
     },

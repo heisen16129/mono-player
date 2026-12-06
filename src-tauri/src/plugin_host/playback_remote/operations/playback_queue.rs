@@ -10,6 +10,16 @@ use tauri::Manager;
 #[derive(Deserialize)]
 #[serde(tag = "method", content = "params", deny_unknown_fields)]
 enum Mutation {
+    #[serde(rename = "playback.queue.replace")]
+    Replace {
+        tracks: Vec<QueueTrack>,
+        #[serde(rename = "playbackMode")]
+        playback_mode: String,
+        #[serde(rename = "crossfadePlayback")]
+        crossfade_playback: bool,
+        #[serde(rename = "crossfadeDurationMs")]
+        crossfade_duration_ms: u64,
+    },
     #[serde(rename = "playback.queue.next")]
     Next { track: QueueTrack },
     #[serde(rename = "playback.queue.append")]
@@ -56,6 +66,9 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
             context.check()?;
             // Queue edits return or publish queue snapshots and require read access.
             let result = match mutation {
+                Mutation::Replace { tracks, playback_mode, crossfade_playback, crossfade_duration_ms } =>
+                    queue_commands::replace(app, tracks, playback_mode, crossfade_playback, crossfade_duration_ms)
+                        .map(|()| Value::Null),
                 Mutation::Next { track } => {
                     queue_commands::insert_next(app, track).and_then(|value| {
                         serde_json::to_value(value).map_err(|error| error.to_string())

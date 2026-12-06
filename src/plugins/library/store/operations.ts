@@ -20,20 +20,19 @@ interface LibraryOperationsOptions {
   libraryStatistics: Ref<{ folders: { tracks: Track[] }[] }>;
   loading: Ref<boolean>;
   error: Ref<string | null>;
-  refreshLibrarySearch: () => Promise<unknown>;
   refreshLibraryStatistics: () => Promise<unknown>;
 }
 
 export function createLibraryOperations(options: LibraryOperationsOptions) {
   const { libraryService, playbackService, currentTrack, tracks, latestAddedTracks, filteredTracks,
-    libraryStatistics, loading, error, refreshLibrarySearch, refreshLibraryStatistics } = options;
+    libraryStatistics, loading, error, refreshLibraryStatistics } = options;
   function requireLibrary() {
     if (!libraryService.value) throw new Error('Core library service is unavailable');
     return libraryService.value;
   }
   async function prepareStartupView() {
     await nextTick();
-    await Promise.all([refreshLibrarySearch(), refreshLibraryStatistics()]);
+    await refreshLibraryStatistics();
     await preloadStartupCovers([
       ...filteredTracks.value.slice(0, 24),
       ...libraryStatistics.value.folders.flatMap(folder => folder.tracks.slice(0, 4)),
@@ -126,7 +125,7 @@ export function createLibraryOperations(options: LibraryOperationsOptions) {
       libraryDirectories.value = result.musicDirs;
       tracks.value = result.tracks;
       latestAddedTracks.value = result.latestAddedTracks;
-      await Promise.all([refreshLibraryStatistics(), refreshLibrarySearch()]);
+      await refreshLibraryStatistics();
     } catch (err) {
       if(current())error.value = getErrorMessage(err);
       throw err;

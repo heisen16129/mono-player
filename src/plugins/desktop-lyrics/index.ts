@@ -3,7 +3,8 @@ import pluginStyle0 from './styles/document.css?inline';
 import type {} from '../../../packages/plugin-contracts/src/settings-remote';
 import type { RemoteContext } from '../remote-client/service';
 import { withPluginContext } from '../remote-client/vue';
-import type {DesktopPresentationReader} from '../../../packages/plugin-contracts/src/desktop-presentation';
+import { withArtwork } from '../../composables/useArtworkResource';
+import type { DesktopPlaybackContent } from './services/playbackContent';
 import type {DesktopPlaybackControls} from '../../../packages/plugin-contracts/src/desktop-actions';
 import type {DesktopLyricsWindow} from '../../../packages/plugin-contracts/src/desktop-window';
 import type { Component } from 'vue';
@@ -14,7 +15,7 @@ import DesktopSurface from './DesktopSurface.vue';
 import { createDesktopStyles, withDesktopStyles } from './styles';
 import { createCardLyricsPlugin } from './card';
 
-export function createDesktopLyricsPlugin(parse: LyricsParser['parse'],backend:DesktopLyricsWindow,controls:DesktopPlaybackControls,presentation:DesktopPresentationReader): Plugin<void> {
+export function createDesktopLyricsPlugin(parse: LyricsParser['parse'],backend:DesktopLyricsWindow,controls:DesktopPlaybackControls): Plugin<void> {
   return {
     name: 'mono.desktop-lyrics',
     async apply(ctx: Context) {
@@ -25,10 +26,6 @@ export function createDesktopLyricsPlugin(parse: LyricsParser['parse'],backend:D
       const styles = createDesktopStyles();
       await ctx.plugin(createCardLyricsPlugin(styles));
       let active=true;ctx.effect(()=>()=>{active=false;});
-      ctx.provide('mono.desktop-lyrics.presentation',{async read(afterVersion){
-        if(!active)throw new Error('Desktop presentation has stopped');let result;try{result=await presentation.read(afterVersion);}catch(error){if(!active)throw new Error('Desktop presentation has stopped');throw error;}
-        if(!active)throw new Error('Desktop presentation has stopped');return result;
-      }});
       ctx.provide('mono.desktop-lyrics.controls',{async send(action){
         if(!active)throw new Error('Desktop controls have stopped');let result;try{result=await controls.send(action);}catch(error){if(!active)throw new Error('Desktop controls have stopped');throw error;}
         if(!active)throw new Error('Desktop controls have stopped');return result;
@@ -39,11 +36,12 @@ export function createDesktopLyricsPlugin(parse: LyricsParser['parse'],backend:D
         if(!active)throw new Error('Desktop window service has stopped');
       }});
       await ctx.plugin(createLyricsParserPlugin(parse));
-      ctx.provide('mono.desktop-lyrics.page', {component: withPluginContext(withDesktopStyles(DesktopSurface, styles), ctx)});
+      ctx.provide('mono.desktop-lyrics.page', {component: withArtwork(withPluginContext(withDesktopStyles(DesktopSurface, styles), ctx), ctx)});
     },
   };
 }
 
 declare module '@deepseek-ai/cordis/lib/types/context' {
-  interface Context { 'mono.desktop-lyrics.presentation':DesktopPresentationReader; 'mono.desktop-lyrics.controls':DesktopPlaybackControls; 'mono.desktop-lyrics.window':DesktopLyricsWindow; 'mono.desktop-lyrics.page': {component: Component} }
+  interface Context { 'mono.desktop-lyrics.clock': import('../playback/clock').PlaybackClockController }
+  interface Context { 'mono.desktop-lyrics.content': DesktopPlaybackContent; 'mono.desktop-lyrics.controls':DesktopPlaybackControls; 'mono.desktop-lyrics.window':DesktopLyricsWindow; 'mono.desktop-lyrics.page': {component: Component} }
 }

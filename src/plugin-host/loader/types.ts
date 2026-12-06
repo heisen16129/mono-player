@@ -3,6 +3,7 @@ import type { HostRequest, PluginManifest } from '../../../packages/plugin-contr
 
 export interface Activation {
   manifest: PluginManifest;
+  optional?: boolean;
   instanceId: string;
   packageRevision: string;
   entryId?: string;

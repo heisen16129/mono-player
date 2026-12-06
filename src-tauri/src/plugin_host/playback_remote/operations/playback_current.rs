@@ -6,8 +6,13 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
     let binding=&context.access.consumer_binding;
  validate(&request.params)?;let host=app.state::<HostState>();let active=||authorized(&host.lifecycle,binding,"playback.read",||context.check());active()?;
  // Waiting for the player lock and serializing a queue do not hold lifecycle.
- let snapshot=crate::plugin_host::playback_remote::player::current::read(app).map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Current playback is unavailable"))?;
- let value=serde_json::to_value(snapshot).map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Current playback is unavailable"))?;
+ let unavailable=|_|HostError::new(ErrorCode::ServiceUnavailable,"Current playback is unavailable");
+ let value=if request.method=="playback.bar" {
+     crate::plugin_host::playback_remote::player::current::bar(app).map_err(unavailable)?
+ } else {
+     let snapshot=crate::plugin_host::playback_remote::player::current::read(app).map_err(unavailable)?;
+     serde_json::to_value(snapshot).map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Current playback is unavailable"))?
+ };
  active()?;Ok(value)
 }
 

@@ -12,7 +12,7 @@ function checked(value: string): PlaybackMode {
   if (!modes.has(value)) throw new Error(`Invalid playback mode: ${value}`);
   return value as PlaybackMode;
 }
-export function createPlaybackMode(backend: Pick<CorePlayback, 'readQueue' | 'readSession' | 'setPlaybackMode'> & {
+export function createPlaybackMode(backend: Pick<CorePlayback, 'readQueue' | 'setPlaybackMode'> & {
   on(topic: 'queue', listener: (snapshot: PlaybackQueueSnapshot) => void): Promise<() => void>;
 }) {
   let active = true, value: PlaybackMode | null = null, revision = 0;
@@ -41,11 +41,7 @@ export function createPlaybackMode(backend: Pick<CorePlayback, 'readQueue' | 're
       const request = revision;
       const snapshot = await backend.readQueue();
       live();
-      if (request !== revision) return;
-      // Before queue restoration, the saved session owns the last selected mode.
-      const saved = snapshot.tracks.length ? null : await backend.readSession();
-      live();
-      if (request === revision) publish(checked(saved?.playbackMode ?? snapshot.playbackMode));
+      if (request === revision) publish(checked(snapshot.playbackMode));
     })();
   }
   function enqueue(select: (current: PlaybackMode) => string) {
@@ -57,13 +53,7 @@ export function createPlaybackMode(backend: Pick<CorePlayback, 'readQueue' | 're
       writing = true; buffered = undefined;
       try {
         await backend.setPlaybackMode(next); live();
-        let confirmed = next;
-        const request = revision;
-        try {
-          const snapshot = await backend.readQueue(); live();
-          confirmed = request === revision ? checked(snapshot.playbackMode) : buffered ?? next;
-        } catch { live(); }
-        publish(confirmed);
+        publish(buffered ?? next);
       } finally { writing = false; buffered = undefined; }
     });
     pending = operation.catch(() => {});

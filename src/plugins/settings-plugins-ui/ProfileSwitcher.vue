@@ -6,6 +6,7 @@ import { settingsText } from '../ui-language/settingsText';
 import { onMounted, onScopeDispose, ref, shallowRef } from 'vue';
 import { listBuiltinProfiles, selectBuiltinProfile } from '../../plugin-host/boot/profileAccess';
 import type { ProfileSelection } from '../../plugin-host/boot/profile';
+import { hostClient } from '../../platform/host/index';
 
 defineProps<{ english: boolean }>();
 const status = shallowRef<ProfileSelection>();
@@ -38,6 +39,7 @@ async function apply() {
 }
 let closeChanges: (() => Promise<void>) | undefined;
 onMounted(async () => {
+  if (hostClient.listProfiles) { await load(); return; }
   try {
     const gateway=ctx.get('mono.gateway') as GatewayService;
     const subscription=await gateway.subscribe('mono.plugin-manager-service','profileChanged',() => { if(active)void load(); });

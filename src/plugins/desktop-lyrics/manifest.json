@@ -10,6 +10,7 @@
     "desktop.window.resize",
     "desktop.actions.send",
     "desktop.presentation.read",
+    "playback.read",
     "services.call",
     "files.read",
     "settings.read",
@@ -39,11 +40,15 @@
           "version": "1.0.0"
         },
         {
-          "serviceId": "mono.desktop-lyrics.presentation",
+          "serviceId": "mono.desktop-lyrics.content",
           "version": "1.0.0"
         }
       ],
       "requires": [
+        {
+          "serviceId": "mono.playback-control",
+          "version": "^1.0.0"
+        },
         {
           "serviceId": "mono.playback",
           "version": "^1.0.0",

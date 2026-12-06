@@ -8,16 +8,21 @@ import type { ThemeSnapshot } from '../../../packages/plugin-contracts/src/ui-th
 const ctx = usePluginContext();
 import { SlotOutlet } from '../ui-slots/renderer';
 import TrayMenuActionButton from './components/TrayMenuActionButton.vue';
+import { artistLabel } from '../../utils/artist';
 
 
 const fallbackState: TrayState = {
   title: 'Mono Player',
   artist: '',
+  artwork: null,
   isPlaying: false,
+  playbackMode: 'repeat',
   menuItems: [],
 };
 
 const state = ref(fallbackState);
+let trackRevision = 0;
+let statusRevision = 0;
 const service=async()=>props.service;
 
 async function runAction(action: string, pluginId?: string) {
@@ -31,27 +36,51 @@ function dismissOnEscape(event: KeyboardEvent) {
 }
 
 async function refreshPlaybackState() {
+  const trackAtRequest = trackRevision, statusAtRequest = statusRevision;
   const nextState=await (await service()).state();
-  if(!disposed)state.value=nextState;
+  if (disposed) return;
+  if (trackAtRequest !== trackRevision) {
+    nextState.title = state.value.title;
+    nextState.artist = state.value.artist;
+    nextState.artwork = state.value.artwork;
+  }
+  if (statusAtRequest !== statusRevision) nextState.isPlaying = state.value.isPlaying;
+  state.value = nextState;
 }
 
 async function refreshTrayState() {
-  const [nextState, settings] = await Promise.all([
-    service().then(value=>value.state()),
+  const [, settings] = await Promise.all([
+    refreshPlaybackState(),
     ctx.remote['mono.ui-theme-service'].listThemes<ThemeSnapshot>({}),
   ]);
   if(disposed)return;
-  state.value = nextState;
   const theme = String(settings?.activeTheme || 'blueWhite');
   document.documentElement.dataset.theme = theme.startsWith('custom:') ? 'custom' : theme === 'pink' ? 'pink' : 'blueWhite';
 }
 
 let stopState:(()=>Promise<void>)|undefined;
+let stopTrack:(()=>Promise<void>)|undefined;
 let disposed = false;
 onMounted(async () => {
   window.addEventListener('keydown', dismissOnEscape);
   const provider=await service();if(disposed)return;
-  const stop=await provider.subscribe(()=>refreshPlaybackState());
+  const stopAdvanced = await provider.subscribeTrack(event => {
+    if (disposed) return;
+    trackRevision++;
+    state.value = {
+      ...state.value,
+      title: event.track?.title || fallbackState.title,
+      artist: artistLabel(event.track?.artist, ''),
+      artwork: event.track?.artwork ?? null,
+    };
+  });
+  if (disposed) { await stopAdvanced(); return; }
+  stopTrack = stopAdvanced;
+  const stop = await provider.subscribePlaybackStatus(({ status }) => {
+    if (disposed) return;
+    statusRevision++;
+    state.value = { ...state.value, isPlaying: status === 'playing' };
+  });
   if(disposed){await stop();return;}stopState=stop;
   await refreshTrayState();
   if (disposed) return;
@@ -63,6 +92,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', dismissOnEscape);
   disposed = true;
   void stopState?.().catch(()=>{});
+  void stopTrack?.().catch(()=>{});
   window.removeEventListener('focus', refreshTrayState);
 });
 </script>
@@ -85,6 +115,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .tray-menu-shell {
+  --smw-font-control: 400 13px/1.4 var(--smw-font-sans);
+  --smw-font-nav: 600 13px/1.4 var(--smw-font-sans);
+  --smw-font-caption: 400 12px/1.4 var(--smw-font-sans);
   display: grid;
   grid-template-rows: auto auto auto;
   gap: 7px;
@@ -94,7 +127,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--smw-border);
   border-radius: 10px;
   color: var(--smw-text-body);
-  background: color-mix(in srgb, var(--smw-bg-workspace) 96%, transparent);
+  background: var(--smw-bg-workspace, #fbfdff);
   box-shadow: 0 14px 34px rgb(0 0 0 / 18%);
   font-family: var(--smw-font-sans);
   box-sizing: border-box;

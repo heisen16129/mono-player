@@ -11,7 +11,7 @@ import {
 } from './services/desktopLyrics';
 import { useDesktopLyricsCurrentLine } from './composables/useDesktopLyricsCurrentLine';
 import { useDesktopLyricsLoader } from './composables/useDesktopLyricsLoader';
-import { useDesktopLyricsRuntimeState } from './composables/useDesktopLyricsRuntimeState';
+import { useDesktopLyricsColors } from './composables/useDesktopLyricsColors';
 import { useDesktopLyricsWindowPosition } from './composables/useDesktopLyricsWindowPosition';
 import DesktopLyricsControls from './components/DesktopLyricsControls.vue';
 import DesktopLyricsText from './components/DesktopLyricsText.vue';
@@ -19,19 +19,16 @@ import { useDesktopStyles } from './styles';
 import { useDesktopLyricsAppearance } from './composables/useDesktopLyricsAppearance';
 import { saveDesktopAppearance } from './services/desktopLyricsAppearance';
 import { computed } from 'vue';
-import {startDesktopPresentationReader} from './services/desktopPresentation';
-import { useDesktopPresentation,useDesktopControls,useDesktopWindow,useLyricsParser } from '../../plugin-host/ui/context';
+import { useDesktopControls,useDesktopWindow,useLyricsParser } from '../../plugin-host/ui/context';
 
 const styles = useDesktopStyles();
 const selectedStyle = computed(() => styles.resolve(appearance.value.style));
-const presentation=useDesktopPresentation();
 const desktopWindow=useDesktopWindow();
 const controls=useDesktopControls();
 const { appearance, appearanceStyle }=useDesktopLyricsAppearance(880,120,size=>{const service=desktopWindow.value;if(!service)throw new Error('Desktop window service is unavailable');return service.resize(size);}, style => styles.resolve(style));
 const isLocked = computed(() => appearance.value.locked);
 const isShellHovered = ref(false);
 const isDragging = ref(false);
-let unlistenLyricsUpdate: WindowUnlisten | null = null;
 let unlistenWindowMoved: WindowUnlisten | null = null;
 let disposed = false;
 let hoverTimer: ReturnType<typeof setInterval> | undefined;
@@ -55,7 +52,18 @@ async function refreshPointerPresence() {
   }
 }
 
-const { activeTrack, applyDesktopLyricsState, currentTime, isPlaying, lyricColor, lyricGlowColor, lyricContent, lyricFormat } = useDesktopLyricsRuntimeState();
+const { track: activeTrack, lyricContent, lyricFormat } = ctx['mono.desktop-lyrics.content'];
+const { lyricColor, lyricGlowColor } = useDesktopLyricsColors(ctx, activeTrack);
+const currentTime = ref(0), isPlaying = ref(false);
+const playbackClock = ctx['mono.desktop-lyrics.clock'];
+function syncPlaybackClock() {
+  const state = playbackClock.getSnapshot();
+  currentTime.value = state.position;
+  isPlaying.value = state.isPlaying;
+}
+const stopPlaybackClock = playbackClock.subscribe(syncPlaybackClock);
+syncPlaybackClock();
+onBeforeUnmount(stopPlaybackClock);
 
 const { isLoading, lyricLines, stopLyricsLoading } = useDesktopLyricsLoader({
   parser: useLyricsParser(),
@@ -126,8 +134,6 @@ async function runAction(action: DesktopLyricsAction) {
 onMounted(async () => {
   window.addEventListener('pointerup', finishDrag);
   document.body.classList.add('desktop-lyrics-page');
-  const reader=presentation.value;
-  if(reader)unlistenLyricsUpdate=startDesktopPresentationReader(reader,applyDesktopLyricsState);
   if (hostClient.capabilities.nativeWindows) {
     hoverTimer = setInterval(() => { void refreshPointerPresence(); }, 150);
     const stopMoved = await currentWindow.onMoved(() => {
@@ -148,8 +154,6 @@ onBeforeUnmount(() => {
   document.body.classList.remove('desktop-lyrics-page');
   stopLyricsLoading();
   clearScheduledPositionSave();
-  unlistenLyricsUpdate?.();
-  unlistenLyricsUpdate = null;
   unlistenWindowMoved?.();
   unlistenWindowMoved = null;
   void saveCurrentWindowPosition().catch(() => {});

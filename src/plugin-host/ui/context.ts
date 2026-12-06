@@ -1,4 +1,3 @@
-import type {DesktopPresentationReader} from '../../../packages/plugin-contracts/src/desktop-presentation';
 import type {DesktopPlaybackControls} from '../../../packages/plugin-contracts/src/desktop-actions';
 import type {DesktopLyricsWindow} from '../../../packages/plugin-contracts/src/desktop-window';
 import type {SourcesService} from '../../plugins/sources/types';
@@ -60,8 +59,6 @@ export function useDesktopWindow(){const service=inject(DESKTOP_WINDOW);if(!serv
 export const DESKTOP_CONTROLS:InjectionKey<ShallowRef<DesktopPlaybackControls|undefined>>=Symbol('mono.desktop-lyrics.controls');
 export function useDesktopControls(){const controls=inject(DESKTOP_CONTROLS);if(!controls)throw new Error('Desktop controls host is missing');return controls;}
 
-export const DESKTOP_PRESENTATION:InjectionKey<ShallowRef<DesktopPresentationReader|undefined>>=Symbol('mono.desktop-lyrics.presentation');
-export function useDesktopPresentation(){const service=inject(DESKTOP_PRESENTATION);if(!service)throw new Error('Desktop presentation host is missing');return service;}
 
 import type { TrackInfoService } from '../../plugins/track-info/types';
 export const TRACK_INFO_SERVICE:InjectionKey<ShallowRef<TrackInfoService|undefined>>=Symbol('mono.track-info');

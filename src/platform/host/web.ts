@@ -38,6 +38,15 @@ export function createWebHostClient(options: WebOptions = {}): HostClient {
   const initialConnection = new Promise<void>((resolve, reject) => { initialResolve = resolve; initialReject = reject; });
   void initialConnection.catch(() => {});
   const capabilities = Object.freeze({ nativeWindows: false, systemFonts: false, startupDiagnostics: false });
+  const profileKey = 'mono.web.profile';
+  let runningProfile: string | undefined;
+
+  async function profileStatus() {
+    const names = await call<string[]>('profile/list', {});
+    const saved = globalThis.localStorage.getItem(profileKey) ?? 'all';
+    const selected = names.includes(saved) ? saved : 'all';
+    return { names, selected, current: runningProfile ?? selected };
+  }
 
   function update(next: HostConnectionStatus) {
     status = next;
@@ -228,7 +237,13 @@ export function createWebHostClient(options: WebOptions = {}): HostClient {
     onConnectionStatus(listener) { listeners.add(listener); listener(status); return () => { listeners.delete(listener); }; },
     reconnect() { if (stopped || terminalError) return; retryWaiter.wake(); startRecovery(); },
     traceStartup: (stage, elapsedMs) => call('trace', { stage, elapsedMs }),
-    bootstrap: scope => call('bootstrap', { scope }),
+    bootstrap: async scope => {
+      if (scope !== 'application') return call('bootstrap', { scope });
+      const profile = runningProfile ?? (await profileStatus()).selected;
+      const activations = await call<Awaited<ReturnType<HostClient['bootstrap']>>>('bootstrap', { scope, profile });
+      runningProfile = profile;
+      return activations;
+    },
     startPage: (pluginId, mode = 'page') => call('page/start', { pluginId, mode }),
     ready: (pluginId, instanceId) => call('ready', { pluginId, instanceId }),
     waiting: (pluginId, instanceId) => call('waiting', { pluginId, instanceId }),
@@ -246,7 +261,18 @@ export function createWebHostClient(options: WebOptions = {}): HostClient {
     beginReload: instances => call('reload/begin', { instances }),
     commitReload: token => call('reload/commit', { token }),
     cancelReload: token => call('reload/cancel', { token }),
-    readProfile: name => call('profile/read', name === undefined ? {} : { name }),
-    restoreBuiltinConfiguration: () => call('configuration/restore', {}),
+    readProfile: async name => call('profile/read', { name: name ?? (await profileStatus()).current }),
+    listProfiles: profileStatus,
+    selectProfile: async name => {
+      const status = await profileStatus();
+      if (!status.names.includes(name)) throw new HostCallError('INVALID_ARGUMENT', 'Unknown Web profile');
+      await call('profile/read', { name });
+      globalThis.localStorage.setItem(profileKey, name);
+      return { ...status, selected: name };
+    },
+    restoreBuiltinConfiguration: async () => {
+      globalThis.localStorage.removeItem(profileKey);
+      runningProfile = undefined;
+    },
   };
 }

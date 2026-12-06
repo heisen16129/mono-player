@@ -122,6 +122,21 @@
         "type": "null"
       }
     },
+    "openMainView": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "params": { "type": "object" }
+        },
+        "additionalProperties": false
+      },
+      "output": { "type": "null" }
+    },
+    "takeMainView": {
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": ["object", "null"] }
+    },
     "trayAction": {
       "input": {
         "type": "object",
@@ -172,17 +187,25 @@
           "artist": {
             "type": "string"
           },
+          "artwork": {
+            "type": ["string", "null"]
+          },
           "menuItems": {
             "type": "array"
           },
           "isPlaying": {
             "type": "boolean"
+          },
+          "playbackMode": {
+            "type": "string"
           }
         },
         "required": [
           "title",
           "artist",
+          "artwork",
           "isPlaying",
+          "playbackMode",
           "menuItems"
         ],
         "additionalProperties": false
@@ -225,11 +248,8 @@
     }
   },
   "events": {
-    "trayChanged": {
+    "mainViewRequested": {
       "type": "null"
-    },
-    "trayActionRequested": {
-      "type": "string"
     }
   }
 }

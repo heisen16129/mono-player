@@ -6,7 +6,7 @@ import type { mountTrayPlayback } from './trayRemote';
 import ActionButton from '../tray-menu/components/TrayMenuActionButton.vue';
 import NowPlayingButton from './components/tray/NowPlayingButton.vue';
 import PlaybackModeSubmenu from './components/tray/PlaybackModeSubmenu.vue';
-const props = defineProps<{ state: TrayState; tray: TrayMenuService; controls: Awaited<ReturnType<typeof mountTrayPlayback>>['controls'] }>();
+const props = defineProps<{ state: TrayState; tray: TrayMenuService; controls: Awaited<ReturnType<typeof mountTrayPlayback>> }>();
 const error = ref('');
 const title = computed(() => props.state.title || 'Mono Player');
 const artist = computed(() => props.state.artist || 'Mono Player');
@@ -17,14 +17,14 @@ async function run(action: 'toggle' | 'previous' | 'next') {
 }
 </script>
 <template>
-  <NowPlayingButton :artist="artist" :title="title" @show="tray.action('show')" />
+  <NowPlayingButton :artist="artist" :title="title" :artwork="state.artwork" @show="tray.action('show')" />
   <div class="tray-menu-section">
     <ActionButton :label="state.isPlaying ? '暂停' : '播放'" @action="run('toggle')">
       <template #icon><Pause v-if="state.isPlaying" :size="15" fill="currentColor" /><Play v-else :size="15" fill="currentColor" /></template>
     </ActionButton>
     <ActionButton label="上一首" @action="run('previous')"><template #icon><SkipBack :size="15" fill="currentColor" /></template></ActionButton>
     <ActionButton label="下一首" @action="run('next')"><template #icon><SkipForward :size="15" fill="currentColor" /></template></ActionButton>
-    <PlaybackModeSubmenu @selected="tray.action('dismiss')" />
+    <PlaybackModeSubmenu :mode="state.playbackMode" :set-mode="controls.setPlaybackMode" @selected="tray.action('dismiss')" />
     <span v-if="error" role="alert">{{ error }}</span>
   </div>
 </template>

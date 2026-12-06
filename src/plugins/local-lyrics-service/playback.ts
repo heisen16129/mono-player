@@ -12,9 +12,9 @@ export function registerLocalPlaybackLyrics(ctx: Context, source: LocalLyricsSou
   const results = createPlaybackLyricsResults(localLyricsResult), scope = effectScope();
   ctx.effect(() => () => { scope.stop(); results.dispose(); });
   scope.run(() => {
-    const { activeTrack } = usePlaybackTrack();
+    const { activeTrack, currentPlaybackTrack, isPreparingActiveTrack } = usePlaybackTrack();
     watch(() => activeTrack.value ? queueSourceKey(activeTrack.value) : null, () => results.begin(activeTrack.value), { immediate: true, flush: 'sync' });
-    useLocalLyricsLoader({ localLyricsSource: computed(() => source), activeTrack,
+    useLocalLyricsLoader({ localLyricsSource: computed(() => source), activeTrack, currentPlaybackTrack, isPreparingActiveTrack,
       onlineActiveTrack: computed(() => activeTrack.value && isRemoteTrack(activeTrack.value) ? activeTrack.value : null), isRemoteTrack,
       applyLocalTrackLyrics: (track, lyrics) => results.write(track, { lyrics }), updateLyricsViewStateForRequest: results.status,
     });

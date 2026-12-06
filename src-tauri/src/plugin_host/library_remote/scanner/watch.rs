@@ -1,9 +1,15 @@
 use notify::{RecommendedWatcher, RecursiveMode, Watcher, EventKind};
 use serde_json::{json,Value};
-use std::{collections::BTreeMap,sync::mpsc::{self,Receiver},time::{Instant,Duration}};
+use std::{collections::{BTreeMap,BTreeSet},sync::mpsc::{self,Receiver},time::{Instant,Duration}};
+use tauri::Manager;
 
 #[derive(Default)]
-pub(crate) struct FolderMonitor { roots:BTreeMap<String,Root> }
+pub(crate) struct FolderMonitor {
+ roots:BTreeMap<String,Root>,
+ pending:BTreeSet<String>,
+ enabled:bool,
+ running:bool,
+}
 struct Root { _watcher:Option<RecommendedWatcher>, events:Receiver<notify::Result<notify::Event>>, first:Option<Instant>,last:Option<Instant>,error:Option<String>,attached:Instant }
 impl FolderMonitor {
  pub(crate) fn poll(&mut self,paths:Vec<String>,enabled:bool)->Value {
@@ -30,6 +36,39 @@ impl FolderMonitor {
   }
   json!({"roots":self.roots.iter().map(|(path,root)|json!({"path":path,"error":root.error,"watching":root.error.is_none()})).collect::<Vec<_>>(),"changed":changed})
  }
+
+ pub(crate) fn configure(&mut self, paths:Vec<String>, enabled:bool)->(Value,bool) {
+  self.enabled=enabled;
+  self.pending.retain(|path|enabled && paths.contains(path));
+  let mut snapshot=self.poll(paths,enabled);
+  if let Some(changed)=snapshot["changed"].as_array_mut() {
+   self.pending.extend(changed.iter().filter_map(Value::as_str).map(str::to_owned));
+   *changed=std::mem::take(&mut self.pending).into_iter().map(Value::String).collect();
+  }
+  let start=enabled && !self.running;
+  if start {self.running=true;}
+  (snapshot,start)
+ }
+}
+
+pub(crate) fn start_delivery(app:tauri::AppHandle) {
+ tauri::async_runtime::spawn(async move {
+  loop {
+   tokio::time::sleep(Duration::from_millis(500)).await;
+   let changed={
+    let state=app.state::<super::batch::ScanBatchState>();
+    let Ok(mut monitor)=state.monitor.lock() else {return;};
+    if !monitor.enabled {monitor.running=false;return;}
+    let paths=monitor.roots.keys().cloned().collect();
+    let snapshot=monitor.poll(paths,true);
+    let before=monitor.pending.len();
+    monitor.pending.extend(snapshot["changed"].as_array().into_iter().flatten()
+     .filter_map(Value::as_str).map(str::to_owned));
+    before!=monitor.pending.len()
+   };
+   if changed {let _=crate::plugin_host::service_events::emit_library(&app,"foldersChanged");}
+  }
+ });
 }
 fn relevant(path:&std::path::Path)->bool {
  path.extension().and_then(|s|s.to_str()).map(|s|matches!(s.to_ascii_lowercase().as_str(),"mp3"|"flac"|"wav"|"m4a"|"aac"|"ogg"|"opus"|"ape"|"aiff"|"wma"|"lrc"|"yrc"|"qrc"|"krc"|"ttml"|"txt"|"jpg"|"jpeg"|"png"|"webp"|"gif")).unwrap_or(true)

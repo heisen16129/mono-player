@@ -41,11 +41,17 @@ enum Requirements{Declared,SourceBroker,CompiledPlayback,CompiledDownload}
 pub(crate) fn authorize_playback(db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,provider:&Binding,module:&str,service:&str,method:&str,runtime:ProviderRuntime)->Result<Access>{
  use sha2::{Digest,Sha256};
  if !matches!(method,"qualities"|"resolve"|"readResource"){return Err(denied());}
- let bytes=include_bytes!("../../../../src/plugins/playback/manifest.json");let expected=crate::plugin_host::manifest::parse(bytes,Trust::Builtin,env!("CARGO_PKG_VERSION"))?;
+ let (bytes, consumer_module, host_owned): (&[u8], _, _) = match consumer.plugin_id.as_str() {
+  "mono.playback" => (include_bytes!("../../../../src/plugins/playback/manifest.json"), "service", false),
+  #[cfg(windows)]
+  "mono.cli" => (include_bytes!("../../cli/manifest.json"), "commands", true),
+  _ => return Err(denied()),
+ };
+ let expected=crate::plugin_host::manifest::parse(bytes,Trust::Builtin,env!("CARGO_PKG_VERSION"))?;
  let package=repository::get(db,&consumer.plugin_id)?.ok_or_else(denied)?;
- if consumer.plugin_id!="mono.playback" || package.trust!=Trust::Builtin || package.manifest!=expected || package.revision!=format!("{:x}",Sha256::digest(bytes)) || package.revision!=consumer.revision{return Err(denied());}
- let instance=lifecycle.authorize(&consumer.plugin_id,&consumer.instance_id,None)?;if instance.host_owned{return Err(denied());}
- authorize_inner(db,lifecycle,consumer,"service",provider,module,service,"3.0.0",method,&["playback.read","playback.control","playback.queue.write"],runtime,Requirements::CompiledPlayback)
+ if package.trust!=Trust::Builtin || package.manifest!=expected || package.revision!=format!("{:x}",Sha256::digest(bytes)) || package.revision!=consumer.revision{return Err(denied());}
+ let instance=lifecycle.authorize(&consumer.plugin_id,&consumer.instance_id,None)?;if instance.host_owned != host_owned{return Err(denied());}
+ authorize_inner(db,lifecycle,consumer,consumer_module,provider,module,service,"3.0.0",method,&["playback.read","playback.control","playback.queue.write"],runtime,Requirements::CompiledPlayback)
 }
 pub(crate) fn authorize_download(db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,provider:&Binding,module:&str,service:&str,method:&str,runtime:ProviderRuntime)->Result<Access>{
  if !matches!(method,"qualities"|"resolve"|"readResource"){return Err(denied());}

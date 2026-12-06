@@ -1,5 +1,5 @@
 import type { PlaybackQueueSnapshot } from '../../../packages/plugin-contracts/src/playback';
-import { beginPreparingPlayback, clearPreparingPlayback } from './preparing';
+import { beginPreparingPlayback } from './preparing';
 import { queueTrackForSource } from './utils/queueSource';
 
 function navigationTrack(queue: PlaybackQueueSnapshot | null, direction: 1 | -1, mode = queue?.playbackMode) {
@@ -20,12 +20,7 @@ function navigationTrack(queue: PlaybackQueueSnapshot | null, direction: 1 | -1,
 }
 
 export async function navigateQueue(queue: PlaybackQueueSnapshot | null, direction: 1 | -1,
-  mode: string | undefined, operation: () => Promise<PlaybackQueueSnapshot>) {
-  const track = navigationTrack(queue, direction, mode);
-  if (!track?.sourceProviderId || !track.sourceId) {
-    clearPreparingPlayback();
-    return operation();
-  }
-  beginPreparingPlayback(track);
+  mode: string | undefined, operation: () => Promise<void>) {
+  beginPreparingPlayback(navigationTrack(queue, direction, mode));
   return operation();
 }

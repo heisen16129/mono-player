@@ -7,7 +7,9 @@ export interface CorePlayback {
   isDesktopWindowVisible():Promise<boolean>;
   readQueue():Promise<PlaybackQueueSnapshot>;
   readCurrent():Promise<import('./playback-events').PlaybackAdvanced | null>;
+  readPlaybackBar():Promise<PlaybackBarSnapshot>;
   setDesktopContent(content:import('./desktop-presentation').DesktopPresentationContent):Promise<{version:string}>;
+  publishLyrics(update:import('./playback-events').PlaybackLyricsUpdate):Promise<void>;
   setDesktopClock(clock:import('./desktop-presentation').DesktopPresentationClock):Promise<void>;
   takeDesktopAction():Promise<DesktopAction|null>;
   isPlaying():Promise<boolean>;
@@ -24,9 +26,11 @@ export interface CorePlayback {
   setPlaybackMode(playbackMode:string):Promise<void>;
   restoreQueue(options:PlaybackQueueRestore):Promise<PlaybackQueueSnapshot>;
   resume():Promise<void>;
+  replaceQueue(options: Pick<PlaybackQueueStart, 'tracks' | 'playbackMode' | 'crossfadePlayback' | 'crossfadeDurationMs'>): Promise<void>;
+  play(options: { track: LibraryTrack }): Promise<void>;
   startQueue(options:PlaybackQueueStart):Promise<PlaybackQueueSnapshot>;
-  next():Promise<PlaybackQueueSnapshot>;
-  previous():Promise<PlaybackQueueSnapshot>;
+  next():Promise<void>;
+  previous():Promise<void>;
   changeQuality(options:PlaybackQualityChange):Promise<PlaybackQueueSnapshot>;
   readSession():Promise<PlaybackSession | null>;
   defaultCacheDir():Promise<string>;
@@ -35,6 +39,12 @@ export interface CorePlayback {
   clearCache():Promise<PlaybackCacheCleanup>;
   on:PlaybackEventSubscription;
 }
+export interface PlaybackBarSnapshot {
+  playbackMode: PlaybackMode;
+  current: import('./playback-events').PlaybackAdvanced | null;
+  audio: import('./playback-events').PlaybackState;
+  state: 'idle' | 'ready' | 'playing' | 'paused' | 'buffering';
+}
 export interface PlaybackCacheCleanup {removedFiles:number;removedBytes:number;remainingBytes:number}
 export interface PlaybackCacheStatus {
   files:number;bytes:number;path:string;directories:{name:string;path:string;files:number;bytes:number}[];
@@ -42,6 +52,7 @@ export interface PlaybackCacheStatus {
 export type PlaybackMode = 'shuffle' | 'repeat' | 'fixed' | 'order' | 'once';
 export interface PlaybackSession {
   currentTrack:LibraryTrack | null;queueTracks:LibraryTrack[];currentTime:number;playbackMode:PlaybackMode;
+  queueSources?: string[];
 }
 export interface PlaybackQualityChange {
   quality:string;startPosition:number;providerId?:string | null;sourceId?:string | null;track?:LibraryTrack | null;
@@ -53,6 +64,7 @@ export interface PlaybackQueueStart {
 export interface PlaybackQueueRestore {
   onlyIfEmpty?:boolean;
   tracks:LibraryTrack[];currentSource:string | null;currentTime:number;playbackMode:string;
+  queueSources?: string[];
   seamlessPlayback:boolean;crossfadePlayback:boolean;crossfadeDurationMs:number;
 }
 export interface AudioOutputDevice {id:string;name:string;isDefault:boolean}

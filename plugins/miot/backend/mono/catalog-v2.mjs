@@ -1,6 +1,19 @@
 const libraryService = 'mono.library-data';
 const sourcesService = 'mono.music-source-service';
 
+async function timedRead(stage, read) {
+  const start = performance.now();
+  console.info(`[miot-catalog] ${stage} started`);
+  let outcome = 'failed';
+  try {
+    const result = await read();
+    outcome = 'completed';
+    return result;
+  } finally {
+    console.info(`[miot-catalog] ${stage} ${outcome} elapsed_ms=${Math.round(performance.now() - start)}`);
+  }
+}
+
 function asMiotTrack(track) {
   return {
     id: String(track.id),
@@ -42,9 +55,11 @@ export function createMiotCatalog(remote) {
     if (snapshot && Date.now() < expires) return snapshot;
     expires = Date.now() + 1000;
     const pending = (async () => {
-      const api = await library();
+      const api = await timedRead('mount-library', library);
       const [tracks, favorites, playlists] = await Promise.all([
-        api.list({}), api.favorites({}), api.playlists({}),
+        timedRead('library.list', () => api.list({})),
+        timedRead('library.favorites', () => api.favorites({})),
+        timedRead('library.playlists', () => api.playlists({})),
       ]);
       const byId = new Map([...tracks, ...favorites.items.map(item => item.track),
         ...playlists.flatMap(item => item.tracks)].map(track => [String(track.id), track]));

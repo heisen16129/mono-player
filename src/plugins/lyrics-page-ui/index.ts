@@ -16,6 +16,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import View from './Surface.vue';
 import LyricsRendererHost from './components/LyricsRendererHost.vue';
 import type {} from '../ui-slots';
+import type {} from '../navigation';
 import { createLyricsPresentation } from './presentation';
 import type { LyricsPresentation } from '../../../packages/plugin-contracts/src/lyrics-presentation';
 import { createBackgroundMedia } from '../../platform/backgroundMedia';
@@ -37,6 +38,10 @@ export async function apply(ctx: Context) {
   const presentation = createLyricsPresentation();
   const surface = withPluginContext(withBackgroundMedia(View, createBackgroundMedia(ctx)), ctx);
   ctx.provide('mono.lyrics-page-ui.presentation', presentation);
+  ctx.inject(['mono.navigation'], navigationCtx => navigationCtx.effect(() =>
+    navigationCtx['mono.navigation'].registerMainView('lyrics.page', () => {
+      if (!presentation.getSnapshot().isLyricsOpen) presentation.toggle();
+    })));
   ctx.effect(() => () => presentation.dispose());
   ctx.effect(() => ctx['mono.slots'].whenDeclared('lyrics.page', target => target.register({
     kind: 'single', component: withArtwork(surface, ctx), bindings: { presentation }, children: { 'lyrics.renderer': { kind: 'chain' }, 'lyrics.menu.actions': { kind: 'list' } },

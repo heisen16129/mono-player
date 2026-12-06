@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    { "id": "mono.subprocess", "optional": false },
+    { "id": "mono.gateway", "optional": false },
+    { "id": "mono.plugin-manager-service", "optional": false },
+    { "id": "mono.node-runtime", "optional": true },
+    { "id": "mono.file-operations-backend", "optional": false },
+    { "id": "mono.storage-files-backend", "optional": false },
+    { "id": "mono.library-backend", "optional": false },
+    { "id": "mono.playback-backend", "optional": false },
+    { "id": "mono.download-backend", "optional": true },
+    { "id": "mono.js-runtime", "optional": true },
+    { "id": "mono.music-source-service", "optional": true },
+    { "id": "mono.cli", "optional": false },
+    { "id": "mono.cli-transport", "optional": false }
+  ]
+}

@@ -1,9 +1,6 @@
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/lyrics-popover.css?inline';
 import { createPlaybackEvents } from './events';
-import { createPlaybackStartup } from './startup';
-import { readSetting } from '../../plugin-host/ui/featureSettings';
-import type {} from '../library';
 import { subscribeTrackUpdates } from '../track-info/subscriptions';
 import { createPlaybackClock } from './clock';
 import { createCurrentPlayback } from './current';
@@ -58,13 +55,12 @@ export function createPlaybackPlugin(backend:CorePlayback):Plugin<void> {
     };
     const mode = createPlaybackMode({
       readQueue: () => run(() => backend.readQueue()),
-      readSession: () => run(() => backend.readSession()),
       setPlaybackMode: value => run(() => backend.setPlaybackMode(value)),
       on,
     });
     ctx.effect(() => () => mode.dispose());
     await mode.initialize();
-    const current = createCurrentPlayback({ on, readQueue: () => run(() => backend.readQueue()), readCurrent: () => run(() => backend.readCurrent()) });
+    const current = createCurrentPlayback({ on, readQueue: () => run(() => backend.readQueue()) });
     ctx.effect(() => () => current.dispose());
     await current.initialize();
     const stopPreparing = await on('advanced', () => clearPreparingPlayback());
@@ -92,25 +88,28 @@ export function createPlaybackPlugin(backend:CorePlayback):Plugin<void> {
       await clock.refresh();
       return snapshot;
     };
-    const startup = createPlaybackStartup(() => ctx['mono.playback'], current.getQueueRevision,
-      () => ctx.get('mono.library')?.state.getSnapshot().tracks ?? [], () => ({
-        seamlessPlayback: readSetting('seamlessPlayback'),
-        crossfadePlayback: readSetting('crossfadePlayback'),
-      }));
-    ctx.effect(() => () => startup.dispose());
+    const readPlaybackBar = () => run(() => backend.readPlaybackBar());
+    const initializeStartup = async () => {
+      const currentRevision = current.getCurrentRevision(), clockRevision = clock.getRevision();
+      const snapshot = await readPlaybackBar();
+      if (currentRevision === current.getCurrentRevision()) current.receiveCurrent(snapshot.current);
+      if (clockRevision === clock.getRevision()) clock.restore(snapshot);
+    };
     ctx.provide('mono.playback',{
-      initializeStartup: startup.initialize,
+      initializeStartup,
       mode: mode.controller, current: current.controller, clock: clock.controller, reportError,
       openDesktopWindow:()=>run(()=>backend.openDesktopWindow()),
       closeDesktopWindow:()=>run(()=>backend.closeDesktopWindow()),
       isDesktopWindowVisible:()=>run(()=>backend.isDesktopWindowVisible()),
       setDesktopContent:content=>run(()=>backend.setDesktopContent(content)),
+      publishLyrics:update=>run(()=>backend.publishLyrics(update)),
       setDesktopClock:clock=>run(()=>backend.setDesktopClock(clock)),
       readQueue:()=>run(()=>backend.readQueue()),
       takeDesktopAction:()=>run(()=>backend.takeDesktopAction()),
       isPlaying:()=>run(()=>backend.isPlaying()),
       readState:()=>run(()=>backend.readState()),
       readCurrent:()=>run(()=>backend.readCurrent()),
+      readPlaybackBar,
       pause:async(fade=false)=>{ await run(()=>backend.pause(fade)); clock.setPlaying(false); },
       stop:async(fade=false)=>{ await run(()=>backend.stop(fade)); clock.stop(); },
       seek:async seconds=>{ await run(()=>backend.seek(seconds)); clock.setPosition(seconds); },
@@ -123,9 +122,11 @@ export function createPlaybackPlugin(backend:CorePlayback):Plugin<void> {
       setPlaybackMode: value => mode.controller.set(value),
       restoreQueue:async options=>{ const before = clock.getRevision(); const snapshot = await queue(()=>backend.restoreQueue(options)); if (before === clock.getRevision()) clock.setPosition(options.currentTime, true); return snapshot; },
       resume:async()=>{ await run(()=>backend.resume()); clock.setPlaying(true); },
+      replaceQueue:options=>run(()=>backend.replaceQueue(options)),
+      play:options=>run(()=>backend.play(options)),
       startQueue:options=>playQueue(()=>backend.startQueue(options)),
-      next:()=>navigateQueue(current.controller.getSnapshot().queue, 1, mode.controller.getSnapshot() ?? undefined, ()=>playQueue(()=>backend.next())),
-      previous:()=>navigateQueue(current.controller.getSnapshot().queue, -1, mode.controller.getSnapshot() ?? undefined, ()=>playQueue(()=>backend.previous())),
+      next:()=>navigateQueue(current.controller.getSnapshot().queue, 1, mode.controller.getSnapshot() ?? undefined, ()=>run(()=>backend.next())),
+      previous:()=>navigateQueue(current.controller.getSnapshot().queue, -1, mode.controller.getSnapshot() ?? undefined, ()=>run(()=>backend.previous())),
       changeQuality:options=>playQueue(()=>backend.changeQuality(options)),
       readSession:()=>run(()=>backend.readSession()),
       defaultCacheDir:()=>run(()=>backend.defaultCacheDir()),

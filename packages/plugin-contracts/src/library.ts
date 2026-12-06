@@ -25,7 +25,7 @@ export interface LibraryTrack {
   sourceProviderId?:string | null;
   sourceRaw?:unknown;
 }
-export type LibraryEventTopic = 'changed' | 'recentChanged';
+export type LibraryEventTopic = 'changed' | 'recentChanged' | 'foldersChanged';
 export interface FolderWatchSnapshot {roots:{path:string;watching:boolean;error:string|null}[];changed:string[]}
 export interface CoreLibrary {
   watchFolders(enabled:boolean):Promise<FolderWatchSnapshot>;

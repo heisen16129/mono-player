@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { ChevronRight } from '@lucide/vue';
 import { ref } from 'vue';
-import { usePlaybackModeController } from '../../modeContext';
-import { usePlaybackMode, playbackModeLabel } from '../../useMode';
+import { playbackModeLabel } from '../../useMode';
 import type { PlaybackMode } from '../../../../../packages/plugin-contracts/src/playback';
-const service = usePlaybackModeController();
-const mode = usePlaybackMode(() => service);
+const props = defineProps<{ mode: PlaybackMode; setMode: (mode: PlaybackMode) => Promise<void> }>();
 const error = ref('');
 const emit = defineEmits<{ selected: [] }>();
 async function select(value: PlaybackMode) {
   error.value = '';
-  try { await service.set(value); emit('selected'); }
+  try { if (value !== props.mode) await props.setMode(value); emit('selected'); }
   catch (reason) { error.value = reason instanceof Error ? reason.message : String(reason); }
 }
 </script>

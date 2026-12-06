@@ -158,9 +158,7 @@ const {
 
 useLyricsTrackLoader({
   parser: useLyricsParser(),
-  activeArtwork,
   activeLyrics,
-  activeTrack: activeTrackRef,
   activeTrackIdentityKey,
   isLoadingLyrics,
   isLyricSyncOpen,
@@ -169,7 +167,7 @@ useLyricsTrackLoader({
   lyricTimeOffset,
 });
 
-const subtitleTracks=useLyricsSubtitleTracks(activeLyrics);
+const subtitleTracks=useLyricsSubtitleTracks(activeLyrics,activeTrackIdentityKey);
 const lyricsRendererContext = computed<LyricsRendererContext>(() => ({
   appearance:appearance.settings.value,
   subtitleTracks:subtitleTracks.value,

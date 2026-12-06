@@ -11,6 +11,15 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&CallConte
             if response.code!=1{return Err(HostError::new(ErrorCode::ServiceUnavailable,response.message));}
             serde_json::to_value(response.data).map_err(|_|HostError::new(ErrorCode::Internal,"Cannot encode tray state"))
         },
+        "desktop.main.openView" => {
+            crate::plugin_host::desktop_remote::tray::open_main_view(app, request.params.clone())
+                .map_err(|message| HostError::new(ErrorCode::ServiceUnavailable, message))?;
+            Ok(Value::Null)
+        },
+        "desktop.main.takeView" if binding.plugin_id == "mono.ui-layout" => {
+            crate::plugin_host::desktop_remote::tray::take_main_view()
+                .map_err(|message| HostError::new(ErrorCode::ServiceUnavailable, message))
+        },
         "desktop.tray.action"=>{
             let action=request.params["action"].as_str().ok_or_else(||HostError::invalid("Missing tray action"))?;
             if action=="exit"{crate::plugin_host::requests::authorized_all(&host.lifecycle,binding,&["system.exit"],||context.check())?;}

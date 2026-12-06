@@ -66,8 +66,8 @@ export const usePlayerStore = defineStore('player', () => {
 
   const { recentPlayedTracks, reloadRecentlyPlayed } = createRecentPlayedActions(libraryService);
 
-  const { refreshLibrarySearch, libraryListStatistics, libraryListTotals, filteredTracks, filteredLatestAddedTracks, filteredRecentPlayedTracks } = useLibrarySearch({
-    library:libraryService,tracks, latestAddedTracks, recentPlayedTracks, query, error,
+  const { libraryListStatistics, libraryListTotals, filteredTracks, filteredLatestAddedTracks, filteredRecentPlayedTracks } = useLibrarySearch({
+    tracks, latestAddedTracks, recentPlayedTracks, query,
   });
 
   async function loadStartupTheme() {
@@ -87,7 +87,7 @@ export const usePlayerStore = defineStore('player', () => {
 
   const { prepareStartupView, loadLibrary, isLibraryScanning, cancelLibraryScan, scanLibrary, scanLibraries, setMusicDirs } = createLibraryOperations({
     libraryService, playbackService, currentTrack, tracks, latestAddedTracks, filteredTracks,
-    libraryStatistics, loading, error, refreshLibrarySearch, refreshLibraryStatistics,
+    libraryStatistics, loading, error, refreshLibraryStatistics,
   });
 
   return {

@@ -10,6 +10,14 @@ fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Downlo
 pub(crate) fn dispatch(app:&tauri::AppHandle,params:&Value,context:&CallContext<'_>)->Result<Value>{
  let input:DownloadMusic=serde_json::from_value(params.clone()).map_err(|_|HostError::invalid("Invalid music download parameters"))?;
  let host=app.state::<HostState>();context.check()?;
+ let download_dir = match input.download_dir.filter(|path| !path.trim().is_empty()) {
+  Some(path) => path,
+  None => crate::plugin_host::settings_remote::persistence::read(app)
+   .map_err(|error| HostError::new(ErrorCode::ServiceUnavailable, error))?
+   .and_then(|settings| settings["downloadDir"].as_str().filter(|path| !path.trim().is_empty()).map(str::to_owned))
+   .ok_or_else(|| HostError::invalid("请在 Mono 设置中配置下载目录，或为本次下载指定目录"))?,
+ };
+ context.check()?;
  let reuse_playback=if input.use_playback_source {
   let audio=crate::plugin_host::playback_remote::player::player_snapshot(app).map_err(|e|HostError::new(ErrorCode::ServiceUnavailable,e))?;
   input.track.as_ref().is_some_and(|track|can_reuse_playback(&track.path,audio.current_path.as_deref(),audio.is_buffering))
@@ -20,7 +28,7 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,params:&Value,context:&CallContext<
   let track=input.track.ok_or_else(||HostError::invalid("Missing playback download track"))?;
   let confirmed=&current["track"];
   if confirmed["id"].as_i64()!=Some(track.id) || confirmed["path"].as_str()!=Some(track.path.as_str()) {return Err(HostError::new(ErrorCode::Conflict,"Current playback track changed"));}
-  let request=DownloadTrackRequest{task_id:None,download_dir:input.download_dir,track,preferred_quality:input.quality_id,quality_fallback:None,lyric_format:input.lyric_format,track_lyrics:input.track_lyrics};
+  let request=DownloadTrackRequest{task_id:None,download_dir,track,preferred_quality:input.quality_id,quality_fallback:None,lyric_format:input.lyric_format,track_lyrics:input.track_lyrics};
   return crate::plugin_host::downloads_remote::operations::downloads_enqueue::enqueue_prepared(app,request,context,|app,context,request|{
    let host=app.state::<HostState>();
    let usable=|lyrics:&TrackLyrics|lyrics.lyrics.iter().any(|variant|!variant.content.trim().is_empty());
@@ -55,7 +63,7 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,params:&Value,context:&CallContext<
   }};
   track.path=url;track.source_provider_id=None;
   if let Some(title)=input.title{track.title=title;}
-  return enqueue(app,DownloadTrackRequest{task_id:None,download_dir:input.download_dir,track,preferred_quality:input.quality_id,quality_fallback:input.quality_fallback,lyric_format:input.lyric_format,track_lyrics:input.track_lyrics},context);
+  return enqueue(app,DownloadTrackRequest{task_id:None,download_dir,track,preferred_quality:input.quality_id,quality_fallback:input.quality_fallback,lyric_format:input.lyric_format,track_lyrics:input.track_lyrics},context);
  }
  let source_id=input.source_id.as_deref().filter(|id|!id.is_empty()).ok_or_else(||HostError::invalid("Missing music source identity"))?.to_owned();
  let track_id=input.track_id.as_deref().filter(|id|!id.is_empty()).ok_or_else(||HostError::invalid("Missing source track identity"))?.to_owned();
@@ -66,7 +74,7 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,params:&Value,context:&CallContext<
   if track.source_provider_id.as_deref()!=Some(source_id.as_str()) || track.source_id.as_deref()!=Some(track_id.as_str()){return Err(HostError::invalid("Download track does not match its source"));}track
  },None=>serde_json::from_value(json!({"id":0,"path":format!("plugin://{}/{}",source_id,track_id),"title":track_id})).map_err(|_|HostError::invalid("Cannot create download track"))?};
  track.source_provider_id=Some(source_id);track.source_id=Some(track_id);track.source_name=Some(name);track.source_raw=Some(crate::models::plugin_host::source_origin::SourceOrigin::from_raw(Some(&origin)).unwrap().stamp(track.source_raw.as_ref()));
- enqueue(app,DownloadTrackRequest{task_id:None,download_dir:input.download_dir,track,preferred_quality:input.quality_id,quality_fallback:input.quality_fallback,lyric_format:input.lyric_format,track_lyrics:input.track_lyrics},context)
+ enqueue(app,DownloadTrackRequest{task_id:None,download_dir,track,preferred_quality:input.quality_id,quality_fallback:input.quality_fallback,lyric_format:input.lyric_format,track_lyrics:input.track_lyrics},context)
 }
 pub(crate) fn enqueue(app:&tauri::AppHandle,request:DownloadTrackRequest,context:&CallContext<'_>)->Result<Value>{
  crate::plugin_host::downloads_remote::operations::downloads_enqueue::enqueue_prepared(app,request,context,|app,context,request|{let host=app.state::<HostState>();let binding=&context.access.consumer_binding;prepare(app,binding,request,context.deadline,context.ticket,&||authorized_all(&host.lifecycle,binding,PERMISSIONS,||context.check()))})
@@ -77,7 +85,34 @@ pub(crate) fn prepare(app:&tauri::AppHandle,binding:&Binding,request:&mut Downlo
  let host=app.state::<HostState>();
  let provider=super::music::select_download(&host,binding,request.track.source_provider_id.as_deref().unwrap(),request.track.source_raw.as_ref())?;
  let track_id=request.track.source_id.clone().ok_or_else(||HostError::invalid("Missing provider track identity"))?;
- let music=download_stage("获取歌曲下载地址",||super::music::resolve_music(&host,binding,&provider,&track_id,request.track.source_raw.as_ref(),request.preferred_quality.as_deref().map(str::trim).filter(|quality|!quality.is_empty()),deadline,check,super::music::Mode::Download(parent)))?;check()?;
+ let behavior;
+ let direction = match request.quality_fallback.as_deref() {
+  Some(direction) => direction,
+  None => {
+   behavior = crate::plugin_host::playback_behavior_service::read(app)?;
+   behavior["qualityFallback"].as_str().unwrap_or("none")
+  }
+ };
+ let raw = request.track.source_raw.as_ref();
+ let preferred = request.preferred_quality.as_deref().map(str::trim).filter(|quality|!quality.is_empty());
+ let mode = super::music::Mode::Download(parent);
+ let resolve = |quality: Option<&str>| super::music::resolve_music(&host,binding,&provider,&track_id,raw,quality,deadline,check,mode);
+ let retryable = |error: &HostError| matches!(error.code, ErrorCode::ServiceUnavailable | ErrorCode::NotFound);
+ let music = download_stage("获取歌曲下载地址", || {
+  let mut result = resolve(preferred);
+  if matches!(direction, "lower" | "higher") && result.as_ref().is_err_and(retryable) {
+   let qualities = super::music::qualities(&host,binding,&provider,&track_id,raw,deadline,check,mode)?;
+   if let Some(initial) = preferred.or(qualities.default_quality.as_deref()) {
+    for candidate in crate::plugin_host::playback_behavior_service::retry_order(&qualities.options,initial,direction) {
+     check()?;
+     deadline.check()?;
+     result = resolve(Some(&candidate));
+     if !result.as_ref().is_err_and(retryable) { break; }
+    }
+   }
+  }
+  result
+ })?;check()?;
  let track=&mut request.track;
  track.source_provider_id=Some(provider.clone());
  track.source_raw=Some(crate::models::plugin_host::source_origin::SourceOrigin::from_parts(&music.source.plugin_id,&music.source.revision,&music.source.module_id,&music.source.service_id,"3.0.0").stamp(track.source_raw.as_ref()));

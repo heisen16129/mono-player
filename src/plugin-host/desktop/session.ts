@@ -24,7 +24,6 @@ export function createDesktopSession(bridge: LifecycleBridge & {
       parser: runtime.context['mono.lyrics.parser'],
       window:runtime.context['mono.desktop-lyrics.window'],
       controls:runtime.context['mono.desktop-lyrics.controls'],
-      presentation:runtime.context['mono.desktop-lyrics.presentation'],
     };
   })();
   return {

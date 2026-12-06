@@ -12,7 +12,16 @@ mod workers;
 mod application;
 mod desktop_application;
 mod surface;
+#[cfg(windows)]
+mod cli;
 pub use workers::run_worker_from_args;
+#[cfg(windows)]
+pub use cli::run_cli;
+#[cfg(not(windows))]
+pub fn run_cli() -> i32 {
+    eprintln!("Mono CLI currently supports Windows.");
+    1
+}
 
 pub fn run() { run_surface(surface::Surface::Desktop); }
 pub fn run_web() { run_surface(surface::Surface::Web); }
@@ -37,6 +46,10 @@ fn run_surface(surface:surface::Surface) {
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             application::initialize(app)?;
+            #[cfg(windows)]
+            if let Err(error) = cli::attach(app.handle(), if web_only { "web" } else { "desktop" }) {
+                eprintln!("[cli] local control unavailable: {error}");
+            }
             plugin_host::web::start(app.handle()).map_err(std::io::Error::other)?;
 
             if surface.has_desktop_ui() { desktop_application::initialize(app)?; }

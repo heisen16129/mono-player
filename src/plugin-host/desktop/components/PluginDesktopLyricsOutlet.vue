@@ -4,9 +4,8 @@ import { currentWindow } from '../../../platform/window';
 import type { WindowUnlisten } from '../../../platform/window';
 import type { LyricsParser } from '../../../../packages/plugin-contracts/src/lyrics';
 import type {DesktopLyricsWindow} from '../../../../packages/plugin-contracts/src/desktop-window';
-import type {DesktopPresentationReader} from '../../../../packages/plugin-contracts/src/desktop-presentation';
 import type {DesktopPlaybackControls} from '../../../../packages/plugin-contracts/src/desktop-actions';
-import { DESKTOP_PRESENTATION,DESKTOP_CONTROLS,DESKTOP_WINDOW,LYRICS_PARSER } from '../../ui/context';
+import { DESKTOP_CONTROLS,DESKTOP_WINDOW,LYRICS_PARSER } from '../../ui/context';
 import { createDesktopSession } from '../session';
 import { builtinPluginHost, bootstrapDesktop } from '../../loader/builtinHost';
 
@@ -14,8 +13,6 @@ const component = shallowRef<Component>();
 const parser = shallowRef<LyricsParser>();
 const desktopWindow=shallowRef<DesktopLyricsWindow>();
 const controls=shallowRef<DesktopPlaybackControls>();
-const presentation=shallowRef<DesktopPresentationReader>();
-provide(DESKTOP_PRESENTATION,presentation);
 provide(DESKTOP_CONTROLS,controls);
 provide(DESKTOP_WINDOW,desktopWindow);
 const failed = shallowRef(false);
@@ -45,7 +42,6 @@ void session.ready.then(surface => {
   parser.value = surface?.parser;
   desktopWindow.value=surface?.window;
   controls.value=surface?.controls;
-  presentation.value=surface?.presentation;
   component.value = surface?.component;
   if (!surface) failed.value = true;
 }, error => {
@@ -64,7 +60,6 @@ async function close() {
   parser.value = undefined;
   desktopWindow.value=undefined;
   controls.value=undefined;
-  presentation.value=undefined;
   await nextTick();
   try { await session.dispose(); }
   catch { console.warn('Desktop lyrics cleanup requires window destruction'); }
@@ -89,7 +84,6 @@ onScopeDispose(() => {
   parser.value = undefined;
   desktopWindow.value=undefined;
   controls.value=undefined;
-  presentation.value=undefined;
   unlistenClose?.();
   void session.dispose().catch(() => console.warn('Desktop lyrics cleanup failed'));
 });

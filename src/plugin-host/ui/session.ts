@@ -10,7 +10,8 @@ import {createRemoteDownloadsPlugin} from '../../plugins/download-service/remote
 import type {DownloadService} from '../../plugins/download-service/types';
 import { BuiltinRuntime, BuiltinActivationError } from '../loader/runtime';
 import { type Activation, type LifecycleBridge } from '../loader/types';
-import { applicationPlugins, optionalApplicationPlugins } from '../../plugins/application';
+import { applicationPlugins } from '../../plugins/application';
+import { listenForMainViewRequests } from './mainViewRequests';
 import type { SlotRegistry } from '../../../packages/plugin-contracts/src/ui-slots';
 import { createRemoteLocalLyricsPlugin } from '../../plugins/local-lyrics-service/remote';
 import { createRemoteLyricsParserPlugin } from '../../plugins/lyrics-parser/remote';
@@ -24,7 +25,6 @@ import type { LibraryPanelService } from '../../../packages/plugin-contracts/src
 import { createSettingsLoading } from './settingsLoading';
 
 let builtinModules = applicationPlugins;
-let optionalModules = optionalApplicationPlugins;
 const codeListeners = new Set<() => void>();
 export function subscribeApplicationCode(listener: () => void) {
   codeListeners.add(listener);
@@ -34,7 +34,6 @@ if (import.meta.hot) {
   import.meta.hot.accept('../../plugins/application', next => {
     if (!next) return;
     builtinModules = next.applicationPlugins;
-    optionalModules = next.optionalApplicationPlugins;
     for (const listener of [...codeListeners]) listener();
   });
 }
@@ -83,10 +82,11 @@ export function createApplicationSession(bridge: LifecycleBridge & {
       entries.mounted.add(activation.manifest.id);
       try { await runtime.mount(activation, settingsLoading.wrap(activation.manifest.id, plugin)); }
       catch (error) {
-        if (!(error instanceof BuiltinActivationError) || !optionalModules.has(activation.manifest.id)) throw error;
+        if (!(error instanceof BuiltinActivationError) || !activation.optional) throw error;
         console.warn('Optional builtin page failed to activate', activation.manifest.id);
       }
   };
+  let stopMainViewRequests: (() => void) | undefined;
   const ready = (async (): Promise<SlotRegistry | undefined> => {
     entries.activations = await bridge.bootstrapApplication();
     await runtime.prepareIncludes(entries.activations.flatMap(activation => activation.includePaths ?? []));
@@ -102,6 +102,7 @@ export function createApplicationSession(bridge: LifecycleBridge & {
     if (!runtime.context.get('mono.library')) throw new Error('Core library service did not become ready');
     if (!runtime.context.get('mono.downloads')) throw new Error('Core downloads service did not become ready');
     if (!runtime.context.get('mono.playback')) throw new Error('Core playback service did not become ready');
+    if (!disposed) stopMainViewRequests = listenForMainViewRequests(runtime.context);
     return disposed ? undefined : slots;
   })();
   return {
@@ -134,6 +135,7 @@ export function createApplicationSession(bridge: LifecycleBridge & {
     dispose() {
       if (stopping) return stopping;
       disposed = true;
+      stopMainViewRequests?.();
       for(const release of [...observers])release();
       // Interrupt an in-flight replacement apply without waiting for it to report ready.
       const interrupted = (async () => {

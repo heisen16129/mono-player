@@ -15,11 +15,19 @@ fn authorize(db:&impl crate::plugin_host::repository::Catalog,life:&crate::plugi
 }
 
 pub(crate) fn dispatch(state:&HostState,binding:&Binding,module:&str,request:&Request,deadline:Deadline,sink:super::host_api::EventSink)->Result<Value>{
+    dispatch_authorized(state, binding, module, request, deadline, sink, |db, life| authorize(db, life, binding, module))
+}
+
+pub(crate) fn dispatch_authorized(
+    state: &HostState, binding: &Binding, module: &str, request: &Request, deadline: Deadline,
+    sink: super::host_api::EventSink,
+    authorize: impl FnOnce(&crate::plugin_host::storage::domain::Domains, &crate::plugin_host::lifecycle::Lifecycle) -> Result<()>,
+) -> Result<Value> {
     deadline.check()?;
     let prepared={
         let db = state.domains.as_ref().ok_or_else(unavailable)?;
         let life=state.lifecycle.try_lock().map_err(|_|HostError::new(ErrorCode::Conflict,"Service lifecycle is busy"))?;
-        authorize(db,&life,binding,module)?;
+        authorize(db,&life)?;
         if request.method=="services.cancel"{
             #[derive(serde::Deserialize)]#[serde(rename_all="camelCase",deny_unknown_fields)]struct Cancel{request_id:String}
             let input:Cancel=serde_json::from_value(request.params.clone()).map_err(|_|HostError::invalid("Invalid cancellation"))?;

@@ -51,7 +51,10 @@ fn run(app:&tauri::AppHandle,caller:&Caller,operation:&str,params:&Value)->Resul
     match operation {
         "bootstrap"=>{
             let scope=match text(params,"scope")? {"startup"=>host::builtins::BuiltinScope::Startup,"application"=>host::builtins::BuiltinScope::Application,_=>return Err(HostError::new(ErrorCode::Unsupported,"Browser cannot start native windows"))};
-            let(activations,_profile)=host::commands::bootstrap_entries(app,&state,scope,Some(owner))?;
+            let(activations,profile)=host::commands::bootstrap_entries(app,&state,scope,Some(owner),params["profile"].as_str())?;
+            if profile.is_some() {
+                host::commands::reconcile_startup_nodes(app, &state);
+            }
             Ok(json!(activations))
         },
         "page/start"=>{
@@ -78,8 +81,14 @@ fn run(app:&tauri::AppHandle,caller:&Caller,operation:&str,params:&Value)->Resul
             host::host_operations::transition(caller,&state,plugin,instance,transition)?;
             Ok(Value::Null)
         },
-        "profile/read"=>host::plugin_manager_service::profiles::call(app,"readProfile",params),
-        "configuration/restore"=>host::host_operations::restore(app).map(|_|Value::Null),
+        "profile/list"=>Ok(json!(host::profile::web_names())),
+        "profile/read"=>{
+            let root=app.path().app_data_dir().map_err(|_|HostError::invalid("Profile storage unavailable"))?;
+            let catalog=host::profile::ProfileCatalog::new(root);
+            let files=catalog.web_files(params["name"].as_str().unwrap_or("all"))?;
+            let db=state.domains.as_ref().ok_or_else(||HostError::invalid("Profile storage unavailable"))?;
+            Ok(json!(host::profile::resolve(&files,db,state.packages_root.as_deref(),files.read_document()?)?))
+        },
         "reload/begin"=>{
             let entries=params["instances"].as_array().ok_or_else(||HostError::invalid("Missing instances"))?;
             for entry in entries {
