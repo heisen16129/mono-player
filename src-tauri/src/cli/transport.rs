@@ -13,7 +13,7 @@ pub(crate) fn attach(app: &tauri::AppHandle, carrier: &'static str) -> Result<()
         let mut registry = state.remote_services.lock().map_err(|_| "Service registry is unavailable")?;
         crate::plugin_host::gateway_runtime::ensure(storage, &mut life).map_err(|error| error.message)?;
         use crate::plugin_host::playback_remote as playback;
-        playback::mount(storage, &mut life, &mut registry,
+        playback::mount(app, storage, &mut life, &mut registry,
             playback::implementations(app, playback::operations::dispatch)).map_err(|error| error.message)?;
         let bytes = include_bytes!("manifest.json");
         let manifest = manifest::parse(bytes, Trust::Builtin, env!("CARGO_PKG_VERSION")).map_err(|error| error.message)?;

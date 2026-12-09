@@ -1,5 +1,7 @@
-const libraryService = 'mono.library-data';
-const sourcesService = 'mono.music-source-service';
+const libraryService = 'mono.library-host-service';
+const favoriteService = 'mono.favorite-host-service';
+const playlistService = 'mono.playlist-host-service';
+const sourcesService = 'mono.music-source-host-service';
 
 async function timedRead(stage, read) {
   const start = performance.now();
@@ -37,6 +39,8 @@ function page(items, { cursor, limit = 200 }) {
 
 export function createMiotCatalog(remote) {
   let libraryMount;
+  let favoriteMount;
+  let playlistMount;
   let sourcesMount;
   let snapshot;
   const searchResults = new Map();
@@ -44,8 +48,16 @@ export function createMiotCatalog(remote) {
   let expires = 0;
   const library = () => libraryMount ??= remote.$mount({
     namespace: libraryService,
-    methods: ['list', 'favorites', 'playlists', 'addFavorite', 'removeFavorite', 'editPlaylistTracks'],
+    methods: ['list'],
   }).catch(error => { libraryMount = undefined; throw error; });
+  const favoriteApi = () => favoriteMount ??= remote.$mount({
+    namespace: favoriteService,
+    methods: ['favorites', 'addFavorite', 'removeFavorite'],
+  }).catch(error => { favoriteMount = undefined; throw error; });
+  const playlistApi = () => playlistMount ??= remote.$mount({
+    namespace: playlistService,
+    methods: ['playlists', 'editPlaylistTracks'],
+  }).catch(error => { playlistMount = undefined; throw error; });
   const sources = () => sourcesMount ??= remote.$mount({
     namespace: sourcesService,
     methods: ['listSources', 'search', 'qualities', 'resolveMusic'],
@@ -55,11 +67,10 @@ export function createMiotCatalog(remote) {
     if (snapshot && Date.now() < expires) return snapshot;
     expires = Date.now() + 1000;
     const pending = (async () => {
-      const api = await timedRead('mount-library', library);
       const [tracks, favorites, playlists] = await Promise.all([
-        timedRead('library.list', () => api.list({})),
-        timedRead('library.favorites', () => api.favorites({})),
-        timedRead('library.playlists', () => api.playlists({})),
+        timedRead('library.list', async () => (await library()).list({})),
+        timedRead('library.favorites', async () => (await favoriteApi()).favorites({})),
+        timedRead('library.playlists', async () => (await playlistApi()).playlists({})),
       ]);
       const byId = new Map([...tracks, ...favorites.items.map(item => item.track),
         ...playlists.flatMap(item => item.tracks)].map(track => [String(track.id), track]));
@@ -78,7 +89,7 @@ export function createMiotCatalog(remote) {
   }
   async function editPlaylist(id, ids, add) {
     const tracks = await Promise.all(ids.map(rawTrack));
-    const api = await library();
+    const api = await playlistApi();
     const result = await api.editPlaylistTracks({ id, tracks, add });
     snapshot = undefined;
     return result;
@@ -94,7 +105,7 @@ export function createMiotCatalog(remote) {
     favorites: {
       list: async params => page((await readCatalog()).favorites.map(item => asMiotTrack(item.track)), params),
       async set(id, add) {
-        const api = await library();
+        const api = await favoriteApi();
         const favorite = (await readCatalog()).favorites.find(item => String(item.track.id) === String(id));
         if (add && !favorite) await api.addFavorite({ track: await rawTrack(id) });
         if (!add && favorite) await api.removeFavorite({ id: favorite.id });

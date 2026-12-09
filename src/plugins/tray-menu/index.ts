@@ -11,7 +11,6 @@ import View from './TrayMenuView.vue';
 import { withPluginContext } from '../remote-client/vue';
 import type { Context } from '@deepseek-ai/cordis';
 import * as connection from '../connection';
-import * as gateway from '../gateway-desktop/service';
 import * as remoteClient from '../remote-client/service';
 import type {} from '../../../packages/plugin-contracts/src/ui-theme-service-remote';
 import type { RemoteContext } from '../remote-client/service';
@@ -25,10 +24,9 @@ export async function apply(ctx: Context) {
     { css: pluginStyle0, order: 26 },
   ]);
   await ctx.plugin(connection);
-  await ctx.plugin(gateway);
   await ctx.plugin(remoteClient);
-  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.ui-theme-service', methods: ['listThemes'] });
-  const remote = await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.desktop-access', methods: ['trayState', 'trayAction'] });
+  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.ui-theme-host-service', methods: ['listThemes'] });
+  const remote = await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.desktop-lyrics-host-service', methods: ['trayState', 'trayAction'] });
   const playback = await mountTrayPlayback(ctx);
   const service: TrayMenuService = {
     state: () => remote.trayState<TrayState>({}),

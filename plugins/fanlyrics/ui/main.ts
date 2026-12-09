@@ -24,7 +24,7 @@ async function start() {
 
   client.onClose?.(stop);
   window.addEventListener('pagehide', stop, { once: true, signal: events.signal });
-  void client.remote.$mount({ namespace: 'mono.playback-control', methods: ['seek'] }).then(playback => {
+  void client.remote.$mount({ namespace: 'mono.playback-host-service', methods: ['seek'] }).then(playback => {
     seek = seconds => { void playback.seek({ seconds }).catch(console.warn); };
   }).catch(() => {});
   void createPluginConfig(client).watch<Options>(config => {

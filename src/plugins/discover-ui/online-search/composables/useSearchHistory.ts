@@ -9,7 +9,7 @@ export function useSearchHistory(limit: Ref<number>) {
   function update(action: 'list' | 'record' | 'remove' | 'clear', keyword?: string) {
     const requestedLimit = limit.value;
     const operation = pending.then(async () => {
-      searchHistory.value = await ctx.remote['mono.search-history-access'].updateSearchHistory<string[]>({action,limit:requestedLimit,keyword:keyword??null}, {timeoutMs:30000});
+      searchHistory.value = await ctx.remote['mono.search-history-host-service'].updateSearchHistory<string[]>({action,limit:requestedLimit,keyword:keyword??null}, {timeoutMs:30000});
     });
     pending = operation.catch(() => {});
     return operation;

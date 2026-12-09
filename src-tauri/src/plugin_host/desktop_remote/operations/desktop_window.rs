@@ -8,6 +8,7 @@ pub(crate) fn open(app:&tauri::AppHandle,context:&CallContext<'_>)->Result<Value
     check()?;
     if let Some(window)=app.get_webview_window("desktop-lyrics"){
         window.set_always_on_top(true).and_then(|_|window.show()).map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Unable to show desktop lyrics"))?;
+        super::super::emit(app, "desktopLyricsVisibilityChanged", &Value::Bool(true));
         check()?;return Ok(Value::Null);
     }
     let position=crate::plugin_host::storage::application::store::read_value(app,"desktopLyrics.position").map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Unable to read desktop lyrics position"))?;
@@ -29,9 +30,11 @@ pub(crate) fn open(app:&tauri::AppHandle,context:&CallContext<'_>)->Result<Value
     let desktop_app = app.clone();
     window.on_window_event(move |event| {
         if matches!(event, tauri::WindowEvent::Destroyed) {
-            crate::plugin_host::playback_remote::emit(&desktop_app, "desktopLyricsClosed", &Value::Null);
+            crate::plugin_host::desktop_remote::emit(&desktop_app, "desktopLyricsClosed", &Value::Null);
+            crate::plugin_host::desktop_remote::emit(&desktop_app, "desktopLyricsVisibilityChanged", &Value::Bool(false));
         }
     });
+    super::super::emit(app, "desktopLyricsVisibilityChanged", &Value::Bool(true));
     Ok(Value::Null)
 }
 pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&CallContext<'_>)->Result<Value>{

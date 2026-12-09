@@ -59,7 +59,7 @@ export function createRemoteExports(expected: ServiceExport[], gateway?: Gateway
     }
   }
   return {
-    plugin: { name: 'mono.remote-exports', apply(ctx: Context) { new Exports(ctx); if(gateway)ctx.provide('mono.remote-client',true); } },
+    plugin: { name: 'mono.remote-exports', apply(ctx: Context) { new Exports(ctx); } },
     seal() {
       if (entries.size !== declarations.size) throw Error('SERVICE');
       sealed = true;

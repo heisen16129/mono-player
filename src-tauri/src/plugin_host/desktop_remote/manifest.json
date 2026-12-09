@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.desktop-backend",
-  "name": "桌面平台后端",
+  "id": "mono.desktop-lyrics-host-service",
+  "name": "桌面歌词服务",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.desktop-access",
+          "serviceId": "mono.desktop-lyrics-host-service",
           "version": "1.0.0"
         },
         {

@@ -1,6 +1,6 @@
 import { onScopeDispose } from 'vue';
 import { usePluginContext } from '../remote-client/vue';
-import type {} from '../download-service';
+import type {} from './service';
 import { useNotifications } from '../notifications/composables/useNotifications';
 import { getErrorMessage } from '../../utils/error';
 import type { DownloadItem } from '../../types/music';

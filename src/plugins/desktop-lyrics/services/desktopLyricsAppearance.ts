@@ -7,20 +7,20 @@ export function normalizeDesktopAppearance(value: Partial<DesktopAppearance>): D
   return { locked: value.locked === true, scale: clamp(value.scale, .75, 1.5), opacity: clamp(value.opacity, .2, 1), style: typeof value.style === 'string' && /^(?:[a-z][a-z0-9-]{0,63}|plugin:[a-z0-9-]+(?:\.[a-z0-9-]+)+)$/.test(value.style) && value.style.length <= 135 ? value.style : 'floating' };
 }
 export async function loadDesktopAppearance(ctx: RemoteContext) {
-  return normalizeDesktopAppearance(await ctx.remote['mono.settings'].read<DesktopAppearance>({namespace:'mono.desktop-lyrics'}) ?? {});
+  return normalizeDesktopAppearance(await ctx.remote['mono.settings-host-service'].read<DesktopAppearance>({namespace:'mono.desktop-lyrics'}) ?? {});
 }
 let pending: Promise<unknown> = Promise.resolve();
 export function saveDesktopAppearance(ctx: RemoteContext, value: DesktopAppearance) {
   const settings = normalizeDesktopAppearance(value);
   pending = pending.catch(() => {}).then(async () => {
-    await ctx.remote['mono.settings'].update({namespace:'mono.desktop-lyrics',patch:{...settings}});
+    await ctx.remote['mono.settings-host-service'].update({namespace:'mono.desktop-lyrics',patch:{...settings}});
   });
   return pending;
 }
 
 export async function subscribeDesktopAppearance(ctx:RemoteContext,listener:(value:DesktopAppearance)=>void){
   let active=true;
-  const subscription=await ctx.remote['mono.settings'].$subscribe('changed',async event=>{
+  const subscription=await ctx.remote['mono.settings-host-service'].$subscribe('changed',async event=>{
     if((event as {namespace:string}).namespace!=='mono.desktop-lyrics')return;
     const value=await loadDesktopAppearance(ctx);if(active)listener(value);
   });

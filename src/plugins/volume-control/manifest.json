@@ -23,8 +23,9 @@
           "serviceId": "mono.slots",
           "version": "^1.0.0"
         },
+        { "serviceId": "mono.playback", "version": "^1.0.0" },
         {
-          "serviceId": "mono.playback",
+          "serviceId": "mono.playback-host-service",
           "version": "^1.0.0"
         },
         {
@@ -32,7 +33,7 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.audio-output-service",
+          "serviceId": "mono.audio-output-host-service",
           "version": "^1.0.0"
         }
       ]

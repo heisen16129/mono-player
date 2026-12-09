@@ -6,7 +6,7 @@ import { createLyricsParserPlugin } from './index';
 
 export function createRemoteLyricsParserPlugin(): Plugin<void> {
   return { name: 'mono.lyrics-parser', inject: ['mono.remote-client'], async apply(ctx: Context) {
-    const remote = await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.local-lyrics-access', methods: ['parseLyrics'] });
+    const remote = await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.local-lyrics-host-service', methods: ['parseLyrics'] });
     await ctx.plugin(createLyricsParserPlugin(async input => lyricsDocument(await remote.parseLyrics<LyricLine[]>(input))));
   } };
 }

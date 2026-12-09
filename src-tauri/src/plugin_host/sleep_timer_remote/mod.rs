@@ -4,8 +4,8 @@ use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::Methods,regis
 use crate::models::plugin_host::Result;
 use serde_json::Value;
 pub(crate) use super::remote::builtin::Backend;
-pub(crate) const ID:&str="mono.sleep-timer-backend";
-pub(crate) const SERVICE:&str="mono.sleep-timer-control";
+pub(crate) const ID:&str="mono.sleep-timer-host-service";
+pub(crate) const SERVICE:&str="mono.sleep-timer-host-service";
 const MANIFEST:&[u8]=include_bytes!("manifest.json");
 pub(crate) const METHODS:&[&str]=&["get","start","clear","pause","resume"];
 fn contract()->Value{serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/sleep-timer-remote.json")).expect("compiled sleep timer contract")}

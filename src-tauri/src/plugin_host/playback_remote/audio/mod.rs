@@ -1,4 +1,5 @@
 use crate::plugin_host::storage_files::{local as fs,LocalFile as File};
+use crate::plugin_host::cache_host_service::audio_cache::{self, ReusableAudioCacheTarget};
 use crate::workers::{
     manager::WorkerProcess,
     protocol::{methods, WorkerMessage, WorkerRequest},
@@ -12,19 +13,16 @@ use rodio::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::hash_map::DefaultHasher,
 
-    hash::{Hash, Hasher},
     io::{self, Read, Seek, SeekFrom, Write},
     panic::{catch_unwind, AssertUnwindSafe},
     path::PathBuf,
     sync::atomic::{AtomicBool, AtomicU32, Ordering},
     sync::{Arc, Condvar, Mutex},
     thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
-const CACHE_FILE_PREFIX: &str = "mono-stream-";
 mod pcm_buffer;
 mod staged;
 mod transition;
@@ -33,10 +31,6 @@ pub(crate) mod session_media;
 mod lifecycle;
 mod restart;
 pub(crate) use lifecycle::shutdown;
-const CACHE_FILE_EXTENSION: &str = "audio";
-const REUSABLE_CACHE_TRACKS_DIR: &str = "tracks";
-const REUSABLE_CACHE_METADATA_DIR: &str = "metadata";
-const REUSABLE_CACHE_METADATA_VERSION: u64 = 1;
 const PLAY_FADE_DURATION: Duration = Duration::from_millis(700);
 const PAUSE_FADE_DURATION: Duration = Duration::from_millis(450);
 const STOP_FADE_DURATION: Duration = Duration::from_millis(700);
@@ -126,11 +120,7 @@ impl AudioWorkerState {
         let Ok(cache_dir) = self.cache_dir.lock().map(|path| path.clone()) else {
             return;
         };
-        let Some(target) = reusable_cache_target(&cache_dir, identity.clone()) else {
-            return;
-        };
-        let _ = fs::remove_file(target.audio_path);
-        let _ = fs::remove_file(target.metadata_path);
+        audio_cache::invalidate(&cache_dir, identity.clone());
     }
 
     pub(crate) fn stop(&self, fade: bool) -> Result<(), String> {
@@ -339,7 +329,11 @@ pub(crate) fn handle_request(runtime: &mut AudioWorkerRuntime, request: WorkerRe
         methods::PLAYER_STATE => WorkerMessage::Response {
             id: request.id,
             ok: true,
-            payload: Some(json!(runtime.backend.snapshot())),
+            payload: Some({
+                let mut payload = json!(runtime.backend.snapshot());
+                payload["cacheWriteRevision"] = json!(crate::plugin_host::cache_host_service::files::revision());
+                payload
+            }),
             error: None,
         },
         method => WorkerMessage::Response {
@@ -756,6 +750,7 @@ impl AudioBackend {
                 None
             },
             source_type,
+            cache_write_revision: 0,
             active_cache_path: self
                 .current_cache_path
                 .as_ref()
@@ -1062,34 +1057,10 @@ fn goertzel_energy(samples: &[f32], sample_rate: f32, frequency: f32) -> f32 {
 }
 
 struct StreamingHttpReader {
+    _cache_lease: File,
     shared: Arc<(Mutex<StreamingHttpState>, Condvar)>,
     file: File,
     position: u64,
-}
-
-#[derive(Clone)]
-struct ReusableAudioCacheTarget {
-    identity: OnlineAudioCacheIdentity,
-    cache_key: String,
-    audio_path: PathBuf,
-    metadata_path: PathBuf,
-}
-
-#[derive(Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ReusableAudioCacheMetadata {
-    version: u64,
-    cache_key: String,
-    provider_id: String,
-    track_id: String,
-    quality: String,
-    #[serde(default)]
-    actual_quality: Option<String>,
-    url: String,
-    content_length: Option<u64>,
-    completed: bool,
-    created_at: u64,
-    last_accessed_at: u64,
 }
 
 struct StreamingHttpState {
@@ -1161,7 +1132,7 @@ impl StreamingHttpReader {
         cache_identity: Option<OnlineAudioCacheIdentity>,
     ) -> Result<Self, String> {
         let reusable_cache =
-            cache_identity.and_then(|identity| reusable_cache_target(&cache_dir, identity));
+            cache_identity.and_then(|identity| audio_cache::target(&cache_dir, identity));
         if let Some(target) = &reusable_cache {
             if let Some(reader) = Self::open_completed_cache(&url, target)? {
                 return Ok(reader);
@@ -1184,23 +1155,8 @@ impl StreamingHttpReader {
             .map(|value| value.eq_ignore_ascii_case("bytes"))
             .unwrap_or(false);
 
-        fs::create_dir_all(&cache_dir).map_err(|err| err.to_string())?;
-        let cache_path = reusable_cache
-            .as_ref()
-            .map(|target| target.audio_path.clone())
-            .unwrap_or_else(|| create_cache_file_path(&cache_dir, &url));
-        if let Some(parent) = cache_path.parent() {
-            fs::create_dir_all(parent).map_err(|err| err.to_string())?;
-        }
-        if let Some(target) = &reusable_cache {
-            if let Some(parent) = target.metadata_path.parent() {
-                fs::create_dir_all(parent).map_err(|err| err.to_string())?;
-            }
-        }
-        let writer = File::create(&cache_path)
-            .map_err(|err| err.to_string())?;
-        let file = File::read(&cache_path)
-            .map_err(|err| err.to_string())?;
+        let (cache_path, writer, file, lease) = audio_cache::begin_write(&cache_dir, &url)?;
+        let write_lease = crate::plugin_host::cache_host_service::files::read_lease(&cache_path).map_err(|error| error.to_string())?;
         let shared = Arc::new((
             Mutex::new(StreamingHttpState {
                 cache_path: cache_path.clone(),
@@ -1219,12 +1175,14 @@ impl StreamingHttpReader {
         let writer_shared = Arc::clone(&shared);
 
         thread::spawn(move || {
+            let _lease = write_lease;
             download_http_stream(url, response, writer, writer_shared);
         });
 
         Ok(Self {
             shared,
             file,
+            _cache_lease: lease,
             position: 0,
         })
     }
@@ -1233,34 +1191,14 @@ impl StreamingHttpReader {
         url: &str,
         target: &ReusableAudioCacheTarget,
     ) -> Result<Option<Self>, String> {
-        let Some(metadata) = read_reusable_cache_metadata(target) else {
-            return Ok(None);
-        };
-        if !metadata_matches_target(&metadata, target) || !metadata.completed {
-            return Ok(None);
-        }
-        let Ok(file_metadata) = fs::metadata(&target.audio_path) else {
-            return Ok(None);
-        };
-        if !file_metadata.is_file() || file_metadata.len() == 0 {
-            return Ok(None);
-        }
-        if let Some(content_length) = metadata.content_length {
-            if file_metadata.len() < content_length {
-                return Ok(None);
-            }
-        }
-        let content_length = metadata.content_length.or(Some(file_metadata.len()));
-        touch_reusable_cache_metadata(target, metadata);
-        let file = File::read(&target.audio_path)
-            .map_err(|err| err.to_string())?;
+        let Some((path, file, lease, length)) = audio_cache::get(target)? else { return Ok(None); };
         let shared = Arc::new((
             Mutex::new(StreamingHttpState {
-                cache_path: target.audio_path.clone(),
+                cache_path: path,
                 reusable_cache: Some(target.clone()),
                 url: url.to_string(),
-                content_length,
-                cached_ranges: vec![(0, file_metadata.len())],
+                content_length: Some(length),
+                cached_ranges: vec![(0, length)],
                 requested_range_start: None,
                 supports_range: true,
                 completed: true,
@@ -1272,6 +1210,7 @@ impl StreamingHttpReader {
         Ok(Some(Self {
             shared,
             file,
+            _cache_lease: lease,
             position: 0,
         }))
     }
@@ -1423,7 +1362,7 @@ fn download_http_stream(
                     .map(|state| state.is_fully_cached())
                     .unwrap_or(false)
                 {
-                    mark_http_stream_completed(&shared);
+                    mark_http_stream_completed(&shared, writer.sync_all().is_ok());
                     return;
                 }
                 let next_start = take_requested_range_start(&shared);
@@ -1566,26 +1505,26 @@ fn request_http_range(
     ))
 }
 
-fn mark_http_stream_completed(shared: &Arc<(Mutex<StreamingHttpState>, Condvar)>) {
+fn mark_http_stream_completed(shared: &Arc<(Mutex<StreamingHttpState>, Condvar)>, publish: bool) {
     let (lock, cvar) = &**shared;
     let mut reusable_metadata = None;
     if let Ok(mut state) = lock.lock() {
         state.completed = true;
         state.is_buffering = false;
-        if state.is_fully_cached() {
+        if publish && state.is_fully_cached() {
             reusable_metadata = state.reusable_cache.clone().map(|target| {
                 (
                     target,
                     state.url.clone(),
                     state.content_length,
-                    unix_timestamp_secs(),
+                    state.cache_path.clone(),
                 )
             });
         }
         cvar.notify_all();
     }
-    if let Some((target, url, content_length, timestamp)) = reusable_metadata {
-        write_reusable_cache_metadata(&target, &url, content_length, timestamp);
+    if let Some((target, url, content_length, path)) = reusable_metadata {
+        audio_cache::commit_write(&target, &url, content_length, &path);
     }
 }
 
@@ -1602,148 +1541,12 @@ fn mark_http_stream_failed(shared: &Arc<(Mutex<StreamingHttpState>, Condvar)>, e
         state.error = Some(error);
         state.completed = true;
         state.is_buffering = false;
-        failed_cache = state.reusable_cache.clone();
+        failed_cache = Some(state.cache_path.clone());
         cvar.notify_all();
     }
-    if let Some(target) = failed_cache {
-        remove_failed_reusable_cache(target);
+    if let Some(path) = failed_cache {
+        audio_cache::abort_write(path);
     }
-}
-
-fn remove_failed_reusable_cache(target: ReusableAudioCacheTarget) {
-    thread::spawn(move || {
-        thread::sleep(Duration::from_millis(200));
-        let _ = fs::remove_file(&target.audio_path);
-        let _ = fs::remove_file(&target.metadata_path);
-    });
-}
-
-fn create_cache_file_path(cache_dir: &PathBuf, url: &str) -> PathBuf {
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis())
-        .unwrap_or(0);
-    let mut hasher = DefaultHasher::new();
-    url.hash(&mut hasher);
-    timestamp.hash(&mut hasher);
-    let name = format!(
-        "{}{:x}-{}.{}",
-        CACHE_FILE_PREFIX,
-        hasher.finish(),
-        timestamp,
-        CACHE_FILE_EXTENSION
-    );
-    cache_dir.join(name)
-}
-
-fn reusable_cache_target(
-    cache_dir: &PathBuf,
-    identity: OnlineAudioCacheIdentity,
-) -> Option<ReusableAudioCacheTarget> {
-    let provider_id = identity.provider_id.trim().to_string();
-    let track_id = identity.track_id.trim().to_string();
-    let quality = identity.quality.trim().to_string();
-    if provider_id.is_empty() || track_id.is_empty() || quality.is_empty() {
-        return None;
-    }
-    let identity = OnlineAudioCacheIdentity {
-        provider_id,
-        track_id,
-        quality,
-        actual_quality: identity.actual_quality,
-    };
-    let cache_key = reusable_cache_key(&identity);
-    Some(ReusableAudioCacheTarget {
-        identity,
-        audio_path: cache_dir
-            .join(REUSABLE_CACHE_TRACKS_DIR)
-            .join(format!("{cache_key}.{CACHE_FILE_EXTENSION}")),
-        metadata_path: cache_dir
-            .join(REUSABLE_CACHE_METADATA_DIR)
-            .join(format!("{cache_key}.json")),
-        cache_key,
-    })
-}
-
-fn reusable_cache_key(identity: &OnlineAudioCacheIdentity) -> String {
-    let input = format!(
-        "{}\0{}\0{}",
-        identity.provider_id, identity.track_id, identity.quality
-    );
-    format!("{:016x}", stable_hash64(input.as_bytes()))
-}
-
-fn stable_hash64(bytes: &[u8]) -> u64 {
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in bytes {
-        hash ^= *byte as u64;
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    hash
-}
-
-fn read_reusable_cache_metadata(
-    target: &ReusableAudioCacheTarget,
-) -> Option<ReusableAudioCacheMetadata> {
-    let content = fs::read_to_string(&target.metadata_path).ok()?;
-    serde_json::from_str(&content).ok()
-}
-
-fn metadata_matches_target(
-    metadata: &ReusableAudioCacheMetadata,
-    target: &ReusableAudioCacheTarget,
-) -> bool {
-    metadata.version == REUSABLE_CACHE_METADATA_VERSION
-        && metadata.cache_key == target.cache_key
-        && metadata.provider_id == target.identity.provider_id
-        && metadata.track_id == target.identity.track_id
-        && metadata.quality == target.identity.quality
-}
-
-fn touch_reusable_cache_metadata(
-    target: &ReusableAudioCacheTarget,
-    mut metadata: ReusableAudioCacheMetadata,
-) {
-    metadata.last_accessed_at = unix_timestamp_secs();
-    write_metadata_file(target, &metadata);
-}
-
-fn write_reusable_cache_metadata(
-    target: &ReusableAudioCacheTarget,
-    url: &str,
-    content_length: Option<u64>,
-    timestamp: u64,
-) {
-    let metadata = ReusableAudioCacheMetadata {
-        version: REUSABLE_CACHE_METADATA_VERSION,
-        cache_key: target.cache_key.clone(),
-        provider_id: target.identity.provider_id.clone(),
-        track_id: target.identity.track_id.clone(),
-        quality: target.identity.quality.clone(),
-        actual_quality: target.identity.actual_quality.clone(),
-        url: url.to_string(),
-        content_length,
-        completed: true,
-        created_at: timestamp,
-        last_accessed_at: timestamp,
-    };
-    write_metadata_file(target, &metadata);
-}
-
-fn write_metadata_file(target: &ReusableAudioCacheTarget, metadata: &ReusableAudioCacheMetadata) {
-    if let Some(parent) = target.metadata_path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
-    if let Ok(content) = serde_json::to_string_pretty(metadata) {
-        let _ = fs::write(&target.metadata_path, content);
-    }
-}
-
-fn unix_timestamp_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .unwrap_or(0)
 }
 
 fn ramp_sink_volume(sink: Arc<Sink>, from: f32, to: f32, duration: Duration) {

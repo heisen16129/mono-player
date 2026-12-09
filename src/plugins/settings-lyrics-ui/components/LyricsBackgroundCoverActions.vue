@@ -13,7 +13,7 @@ const ctx = usePluginContext();
 const searchSlot = 'settings.lyrics.cover-search';
 const searchAvailable = useSlotAvailable(searchSlot);
 const searchTrack = shallowRef<Track | null>(null);
-const editor = computed(() => ctx.get('mono.cover-editor.state'));
+const editor = computed(() => ctx.get('mono.change-cover.dialog.state'));
 const editableTrack = computed(() => {
   const track = player.currentTrack;
   return track && !isRemoteTrack(track) && editor.value ? track : null;

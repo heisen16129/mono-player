@@ -14,14 +14,6 @@ pub(crate) fn matches_service_id(id:&str,service:&str)->bool{id.strip_prefix(PRE
 fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Standard source registry is unavailable")}
 fn source_catalog(state: &HostState, consumer: &Binding, lyrics: bool) -> Result<Vec<Value>> {
  let db = state.domains.as_ref().ok_or_else(unavailable)?;
- {
-  let life = state.lifecycle.lock().map_err(|_| unavailable())?;
-  super::access::authorize_source_consumer(db, &life, consumer, SourceRole::Catalog)?;
- }
- if let Err(error) = crate::plugin_host::host_js::ensure_registered(state, db) {
-  if !lyrics { return Err(error); }
-  eprintln!("[host-js] lyrics source registration failed: {}", error.message);
- }
  let life = state.lifecycle.lock().map_err(|_| unavailable())?;
  super::access::authorize_source_consumer(db, &life, consumer, SourceRole::Catalog)?;
  let registry = state.remote_services.lock().map_err(|_| unavailable())?;

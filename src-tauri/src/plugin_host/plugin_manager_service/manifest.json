@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.plugin-manager-service",
+  "id": "mono.plugin-manager-host-service",
   "name": "插件管理服务",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.plugin-manager-service",
+          "serviceId": "mono.plugin-manager-host-service",
           "version": "1.0.0"
         }
       ]

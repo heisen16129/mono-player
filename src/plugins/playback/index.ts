@@ -6,16 +6,14 @@ import { createPlaybackClock } from './clock';
 import { createCurrentPlayback } from './current';
 import { createPlaybackErrorReporter } from './errors';
 import type {} from '../notifications';
-import { listenForDesktopPlayback } from './desktopActions';
 import { clearPreparingPlayback } from './preparing';
-import { navigateQueue } from './queueNavigation';
-import { createPlaybackMode } from './mode';
 import type { PlaybackService } from './types';
+import type { PlaybackBehaviorRemote } from './behavior/types';
 import { registerPlaybackActions } from './ui';
 import type {Context,Plugin} from '@deepseek-ai/cordis';
 import type {CorePlayback} from '../../../packages/plugin-contracts/src/playback';
 
-export function createPlaybackPlugin(backend:CorePlayback):Plugin<void> {
+export function createPlaybackPlugin(backend:CorePlayback, behavior: PlaybackBehaviorRemote):Plugin<void> {
   return {name:'mono.playback',async apply(ctx:Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 22 }]);
     let active = true;
@@ -53,13 +51,6 @@ export function createPlaybackPlugin(backend:CorePlayback):Plugin<void> {
         return pending;
       };
     };
-    const mode = createPlaybackMode({
-      readQueue: () => run(() => backend.readQueue()),
-      setPlaybackMode: value => run(() => backend.setPlaybackMode(value)),
-      on,
-    });
-    ctx.effect(() => () => mode.dispose());
-    await mode.initialize();
     const current = createCurrentPlayback({ on, readQueue: () => run(() => backend.readQueue()) });
     ctx.effect(() => () => current.dispose());
     await current.initialize();
@@ -69,6 +60,10 @@ export function createPlaybackPlugin(backend:CorePlayback):Plugin<void> {
     const clock = createPlaybackClock({ on, readState: () => run(() => backend.readState()) });
     ctx.effect(() => () => clock.dispose());
     await clock.initialize();
+    const stopQueueClock = await on('queue', queue => {
+      if (!queue.currentSource) clock.stop();
+    });
+    ctx.effect(() => stopQueueClock);
     const report = createPlaybackErrorReporter(message => ctx.get('mono.notifications')?.show(message, 'error'));
     const reportError = (error: unknown) => { if (active) report(error); };
     const stopErrors = await on('error', error => {
@@ -79,7 +74,7 @@ export function createPlaybackPlugin(backend:CorePlayback):Plugin<void> {
     ctx.effect(() => stopErrors);
     const queue = async (operation: () => Promise<import('../../../packages/plugin-contracts/src/playback').PlaybackQueueSnapshot>) => {
       const before = current.getRevision();
-      const snapshot = await run(operation); mode.receive(snapshot.playbackMode);
+      const snapshot = await run(operation);
       if (before === current.getRevision()) current.receiveQueue(snapshot);
       return snapshot;
     };
@@ -97,7 +92,7 @@ export function createPlaybackPlugin(backend:CorePlayback):Plugin<void> {
     };
     ctx.provide('mono.playback',{
       initializeStartup,
-      mode: mode.controller, current: current.controller, clock: clock.controller, reportError,
+      current: current.controller, clock: clock.controller, reportError,
       openDesktopWindow:()=>run(()=>backend.openDesktopWindow()),
       closeDesktopWindow:()=>run(()=>backend.closeDesktopWindow()),
       isDesktopWindowVisible:()=>run(()=>backend.isDesktopWindowVisible()),
@@ -105,7 +100,6 @@ export function createPlaybackPlugin(backend:CorePlayback):Plugin<void> {
       publishLyrics:update=>run(()=>backend.publishLyrics(update)),
       setDesktopClock:clock=>run(()=>backend.setDesktopClock(clock)),
       readQueue:()=>run(()=>backend.readQueue()),
-      takeDesktopAction:()=>run(()=>backend.takeDesktopAction()),
       isPlaying:()=>run(()=>backend.isPlaying()),
       readState:()=>run(()=>backend.readState()),
       readCurrent:()=>run(()=>backend.readCurrent()),
@@ -119,25 +113,17 @@ export function createPlaybackPlugin(backend:CorePlayback):Plugin<void> {
       insertNext:track=>queue(()=>backend.insertNext(track)),
       append:track=>queue(()=>backend.append(track)),
       remove:source=>queue(()=>backend.remove(source)),
-      setPlaybackMode: value => mode.controller.set(value),
       restoreQueue:async options=>{ const before = clock.getRevision(); const snapshot = await queue(()=>backend.restoreQueue(options)); if (before === clock.getRevision()) clock.setPosition(options.currentTime, true); return snapshot; },
       resume:async()=>{ await run(()=>backend.resume()); clock.setPlaying(true); },
       replaceQueue:options=>run(()=>backend.replaceQueue(options)),
       play:options=>run(()=>backend.play(options)),
+      playTrackById:trackId=>run(()=>backend.playTrackById(trackId)),
       startQueue:options=>playQueue(()=>backend.startQueue(options)),
-      next:()=>navigateQueue(current.controller.getSnapshot().queue, 1, mode.controller.getSnapshot() ?? undefined, ()=>run(()=>backend.next())),
-      previous:()=>navigateQueue(current.controller.getSnapshot().queue, -1, mode.controller.getSnapshot() ?? undefined, ()=>run(()=>backend.previous())),
       changeQuality:options=>playQueue(()=>backend.changeQuality(options)),
       readSession:()=>run(()=>backend.readSession()),
-      defaultCacheDir:()=>run(()=>backend.defaultCacheDir()),
-      systemTempCacheDir:()=>run(()=>backend.systemTempCacheDir()),
-      cacheStatus:()=>run(()=>backend.cacheStatus()),
-      clearCache:()=>run(()=>backend.clearCache()),
       on,
     });
-    const stopDesktopActions = await listenForDesktopPlayback(ctx['mono.playback'], () => active, reportError);
-    ctx.effect(() => stopDesktopActions);
-    ctx.inject(['mono.slots', 'mono.playback'], registerPlaybackActions);
+    ctx.inject(['mono.slots', 'mono.playback'], child => registerPlaybackActions(child, behavior, reportError));
   }};
 }
 

@@ -3,7 +3,7 @@ import { readSetting } from '../../plugin-host/ui/featureSettings';
 
 import { useMetadataSave } from './useSave';
 import TrackMetadataDialog from './components/TrackMetadataDialog.vue';
-import { useTrackDialogState } from '../track-metadata/useDialogState';
+import { useTrackDialogState } from './useDialogState';
 import type { AppTrackDialogsService } from '../../types/appDialogs';
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ trackDialogs: AppTrackDialogsService }>();

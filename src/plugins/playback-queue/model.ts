@@ -1,7 +1,7 @@
 import type { PlaybackQueueContext, PlaybackQueueService, PlaybackQueueViewSnapshot } from '../../../packages/plugin-contracts/src/playback-queue';
 import type { LibraryTrack } from '../../../packages/plugin-contracts/src/library';
 
-export function createPlaybackQueueService(locate: () => Promise<void>, report: (error: unknown) => void, play: (track: LibraryTrack) => void | Promise<void>): PlaybackQueueService & { updateContext(context: PlaybackQueueContext): void; dispose(): void } {
+export function createPlaybackQueueService(locate: () => Promise<void>, report: (error: unknown) => void, play: (track: LibraryTrack) => void | Promise<void>, playbackMode: PlaybackQueueService['mode'], switchTrack: (action: 'next' | 'previous') => Promise<void>): PlaybackQueueService & { updateContext(context: PlaybackQueueContext): void; dispose(): void } {
   let active = true, generation = 0;
   let state: PlaybackQueueViewSnapshot = Object.freeze({ isOpen: false, context: null });
   const listeners = new Set<() => void>();
@@ -11,6 +11,23 @@ export function createPlaybackQueueService(locate: () => Promise<void>, report: 
     for (const listener of [...listeners]) listener();
   }
   return {
+    mode: {
+      getSnapshot: () => active ? playbackMode.getSnapshot() : null,
+      subscribe(listener) {
+        if (!active) throw new Error('Playback queue service has stopped');
+        return playbackMode.subscribe(listener);
+      },
+      async set(mode) {
+        if (!active) throw new Error('Playback queue service has stopped');
+        await playbackMode.set(mode);
+      },
+      async toggle() {
+        if (!active) throw new Error('Playback queue service has stopped');
+        await playbackMode.toggle();
+      },
+    },
+    next: () => switchTrack('next'),
+    previous: () => switchTrack('previous'),
     getSnapshot: () => state,
     subscribe(listener) { if (!active) throw new Error('Playback queue service has stopped'); listeners.add(listener); return () => { listeners.delete(listener); }; },
     toggle() { if (active && state.context) publish({ isOpen: !state.isOpen }); },

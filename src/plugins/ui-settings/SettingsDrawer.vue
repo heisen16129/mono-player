@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { readSetting } from '../../plugin-host/ui/featureSettings';
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { t } from '../ui-language/i18n';
 import SettingsView from './SettingsView.vue';
 import type { SettingsTabsService } from './model';
@@ -9,6 +9,8 @@ const props = defineProps<{ open: boolean; tabs: SettingsTabsService }>();
 const emit = defineEmits<{ close: [] }>();
 const locale = computed(() => readSetting('locale'));
 const panel = ref<HTMLElement | null>(null);
+const slideDuration = 260;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let previousFocus: HTMLElement | null = null;
 
 function handleKeydown(event: KeyboardEvent) {
@@ -19,26 +21,34 @@ function handleKeydown(event: KeyboardEvent) {
   emit('close');
 }
 
+function handleDockPointerdown(event: PointerEvent) {
+  if (!(event.target instanceof Element) || !event.target.closest('.player-dock')) return;
+  if (document.querySelector('.base-dialog-overlay')) return;
+  emit('close');
+}
+
 watch(() => props.open, async (open, _previous, cleanup) => {
   let cancelled = false;
-  cleanup(() => { cancelled = true; window.removeEventListener('keydown', handleKeydown); });
+  cleanup(() => {
+    cancelled = true;
+    window.removeEventListener('keydown', handleKeydown);
+    window.removeEventListener('pointerdown', handleDockPointerdown, true);
+  });
   if (open) {
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     await nextTick();
     if (cancelled || !props.open) return;
     panel.value?.focus({ preventScroll: true });
     window.addEventListener('keydown', handleKeydown);
+    window.addEventListener('pointerdown', handleDockPointerdown, true);
   } else {
-    window.removeEventListener('keydown', handleKeydown);
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   }
 }, { immediate: true });
-
-onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
 </script>
 
 <template>
-  <Transition name="settings-drawer">
+  <Transition name="settings-drawer" :duration="reducedMotion.matches ? 0 : slideDuration">
     <div v-if="open" class="settings-drawer-layer" @pointerdown.stop.self="emit('close')" @wheel.self.prevent>
       <section ref="panel" class="settings-drawer-panel" role="dialog" :aria-label="t(locale, 'preferences')" tabindex="-1">
         <SettingsView :tabs="tabs" @close="emit('close')" />
@@ -64,7 +74,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
   z-index: 100;
   display: flex;
   justify-content: flex-end;
-  padding: 8px 18px 0;
+  --settings-drawer-gutter: 18px;
+  padding: 8px var(--settings-drawer-gutter) 0;
 }
 
 .settings-drawer-panel {
@@ -114,29 +125,27 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
   }
 }
 
-.settings-drawer-enter-active,
+.settings-drawer-enter-active .settings-drawer-panel {
+  transition: transform calc(v-bind(slideDuration) * 1ms) cubic-bezier(.22, 1, .36, 1);
+}
+
 .settings-drawer-leave-active {
-  transition: opacity 180ms ease;
+  pointer-events: none;
 }
 
-.settings-drawer-enter-active .settings-drawer-panel,
 .settings-drawer-leave-active .settings-drawer-panel {
-  transition: transform 260ms cubic-bezier(.22, 1, .36, 1);
-}
-
-.settings-drawer-enter-from,
-.settings-drawer-leave-to {
-  opacity: 0;
+  transition: transform calc(v-bind(slideDuration) * 1ms) cubic-bezier(.4, 0, 1, 1);
 }
 
 .settings-drawer-enter-from .settings-drawer-panel,
 .settings-drawer-leave-to .settings-drawer-panel {
-  transform: translateX(36px);
+  transform: translateX(calc(100% + var(--settings-drawer-gutter)));
 }
 
 @media (max-width: 600px) {
   .settings-drawer-layer {
-    padding: 4px 8px 0;
+    --settings-drawer-gutter: 8px;
+    padding-top: 4px;
   }
 
   .settings-drawer-panel {
@@ -146,8 +155,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-drawer-enter-active,
-  .settings-drawer-leave-active,
   .settings-drawer-enter-active .settings-drawer-panel,
   .settings-drawer-leave-active .settings-drawer-panel {
     transition: none;

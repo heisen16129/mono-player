@@ -1,67 +1,51 @@
-import { ref, onMounted, onScopeDispose } from 'vue';
+import type { Context } from '@deepseek-ai/cordis';
+import { computed, ref } from 'vue';
 import type { RemoteNamespace } from '../../../../packages/plugin-contracts/src/remote-client';
 import { getErrorMessage } from '../../../utils/error';
+import { createPanelSnapshot } from '../../ui-settings/panelSnapshot';
 
 export type AudioOutputRemote = RemoteNamespace<'listDevices' | 'getState' | 'selectDevice', 'changed'>;
 interface OutputDevice { id: string; name: string; isDefault: boolean }
 
-export function useAudioOutputDevices(remote: AudioOutputRemote) {
-  let active = true;
-  let revision = 0;
-  let close: (() => Promise<void>) | undefined;
-  const selectedDeviceId = ref('');
-  const outputDevices = ref<OutputDevice[]>([]);
-  const loading = ref(false);
-  const error = ref('');
-
-  async function refreshOutputDevices() {
-    if (!active) return;
-    const request = ++revision;
-    loading.value = true;
-    error.value = '';
-    try {
+export function createAudioOutputDevices(ctx: Context, remote: AudioOutputRemote) {
+  const snapshot = createPanelSnapshot(ctx, 'playback', {
+    id: 'mono.volume-control',
+    async load() {
       const [devices, state] = await Promise.all([
         remote.listDevices<OutputDevice[]>({}),
         remote.getState<{ selectedDeviceId: string }>({}),
       ]);
-      if (!active || request !== revision) return;
       if (!Array.isArray(devices) || devices.some(device => !device || typeof device.id !== 'string' || typeof device.name !== 'string') || typeof state?.selectedDeviceId !== 'string') {
         throw new Error('Invalid audio output response');
       }
-      outputDevices.value = devices;
-      selectedDeviceId.value = state.selectedDeviceId;
-    } catch (cause) {
-      if (active && request === revision) error.value = getErrorMessage(cause);
-    } finally {
-      if (active && request === revision) loading.value = false;
-    }
+      return { devices, selectedDeviceId: state.selectedDeviceId };
+    },
+    async subscribe(change, disconnected) {
+      const sub = await remote.$subscribe('changed', () => change());
+      void sub.done.catch(disconnected);
+      return () => sub.close();
+    },
+  });
+  const actionError = ref('');
+  function refreshOutputDevices() {
+    actionError.value = '';
+    snapshot.invalidate();
   }
-
   async function setAudioOutputDevice(deviceId: string) {
-    error.value = '';
+    actionError.value = '';
     try {
       await remote.selectDevice({ deviceId: deviceId || null });
-      if (active) await refreshOutputDevices();
-    } catch (cause) {
-      if (active) error.value = getErrorMessage(cause);
-    }
+      snapshot.invalidate();
+    } catch (cause) { actionError.value = getErrorMessage(cause); }
   }
-
-  onMounted(async () => {
-    try {
-      const subscription = await remote.$subscribe('changed', refreshOutputDevices);
-      close = () => subscription.close();
-      if (!active) { await close(); return; }
-      void subscription.done.catch(cause => { if (active) error.value = getErrorMessage(cause); });
-      await refreshOutputDevices();
-    } catch (cause) {
-      if (active) error.value = getErrorMessage(cause);
-    }
-  });
-  onScopeDispose(() => {
-    active = false;
-    revision++;
-    void close?.().catch(cause => console.warn('Audio output unsubscribe failed', cause));
-  });
-  return { selectedDeviceId, outputDevices, loading, error, refreshOutputDevices, setAudioOutputDevice };
+  return {
+    selectedDeviceId: computed(() => snapshot.value.value?.selectedDeviceId ?? ''),
+    outputDevices: computed(() => snapshot.value.value?.devices ?? []),
+    loading: snapshot.loading,
+    error: computed(() => actionError.value || snapshot.error.value),
+    refreshOutputDevices,
+    setAudioOutputDevice,
+  };
 }
+
+export type AudioOutputDevices = ReturnType<typeof createAudioOutputDevices>;

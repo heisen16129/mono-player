@@ -11,8 +11,8 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-pub(crate) mod cache;
-pub(crate) mod cache_settings;
+pub(crate) use crate::plugin_host::cache_host_service::files as cache;
+
 mod queue;
 mod recent_playback;
 mod resume;
@@ -22,7 +22,6 @@ pub(crate) mod control;
 pub(crate) mod diagnostics;
 mod provider;
 mod transition;
-pub(crate) mod public;
 pub(crate) use provider::check_origin as check_provider_origin;
 pub(crate) mod files;
 pub(crate) mod queue_commands;
@@ -31,7 +30,7 @@ pub(crate) mod volume;
 
 use crate::plugin_host::playback_remote::audio::OnlineAudioCacheIdentity;
 use cache::*;
-pub(crate) use cache::{mono_cache_dir, online_audio_cache_dir};
+pub(crate) use crate::plugin_host::cache_host_service::files::{mono_cache_dir, online_audio_cache_dir};
 use queue::*;
 pub(crate) use queue::{QueueTrack,QueueSnapshot};
 
@@ -42,8 +41,10 @@ pub(crate) struct PlayerState {
     inner: Arc<Mutex<PlayerBackend>>,
     watcher_sequence: std::sync::atomic::AtomicU64,
     playback_status: std::sync::atomic::AtomicU8,
-    cache_dir: Arc<Mutex<PathBuf>>,
+    pub(crate) cache_dir: Arc<Mutex<PathBuf>>,
+    pub(crate) cache_cleanup_revision: Arc<Mutex<u64>>,
     default_cache_dir: PathBuf,
+    pub(crate) selected_lyrics: Mutex<Option<Value>>,
 }
 
 impl PlayerState {
@@ -56,7 +57,9 @@ impl PlayerState {
             watcher_sequence: std::sync::atomic::AtomicU64::new(0),
             playback_status: std::sync::atomic::AtomicU8::new(0),
             cache_dir: Arc::new(Mutex::new(cache_dir)),
+            cache_cleanup_revision: Arc::default(),
             default_cache_dir,
+            selected_lyrics: Mutex::default(),
         };
         start_daily_cache_cleanup(Arc::clone(&state.cache_dir));
         state
@@ -170,6 +173,8 @@ pub(crate) struct PlayerSnapshot {
     pub(crate) audio_frame: Option<AudioFrameSnapshot>,
     pub(crate) source_type: Option<String>,
     pub(crate) active_cache_path: Option<String>,
+    #[serde(default, skip_serializing)]
+    pub(crate) cache_write_revision: u64,
     pub(crate) is_buffering: bool,
     pub(crate) is_crossfading: bool,
     pub(crate) last_error: Option<String>,
@@ -184,7 +189,7 @@ pub(crate) struct AudioFrameSnapshot {
     pub(crate) samples: Vec<f32>,
 }
 
-fn normalize_cache_dir_path(path: &str) -> String {
+pub(crate) fn normalize_cache_dir_path(path: &str) -> String {
     let trimmed = path.trim();
     if let Some(rest) = trimmed.strip_prefix("file:///") {
         #[cfg(target_os = "windows")]
@@ -226,7 +231,7 @@ fn ensure_current_playback_generation(
 }
 
 fn read_playback_failure_action(app: &AppHandle) -> String {
-    crate::plugin_host::playback_behavior_service::read(app).ok().and_then(|value|value["onlinePlaybackFailureAction"].as_str().map(str::to_owned)).unwrap_or_else(||"pause".into())
+    crate::plugin_host::playback_remote::behavior::read(app).ok().and_then(|value|value["onlinePlaybackFailureAction"].as_str().map(str::to_owned)).unwrap_or_else(||"pause".into())
 }
 
 struct ResolvedPlaybackSource {
@@ -362,7 +367,7 @@ pub(crate) fn is_current_plugin_queue_track(
     Ok(current_source == format!("plugin://{provider_id}/{source_id}"))
 }
 
-fn model_track_to_queue_track(track: Track) -> QueueTrack {
+pub(crate) fn model_track_to_queue_track(track: Track) -> QueueTrack {
     QueueTrack {
         quality: None,
         id: track.id,
@@ -405,6 +410,7 @@ fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
         let mut last_online_position = 0.0_f64;
         let mut online_stalled_ticks = 0_u16;
         let mut last_audio_frame_sequence = 0_u64;
+        let mut cache_write_revision = 0;
         let mut recent_playback = recent_playback::RecentPlaybackTracker::default();
         loop {
             if app.state::<PlayerState>().watcher_sequence.load(std::sync::atomic::Ordering::Acquire)!=watcher{break;}
@@ -425,6 +431,11 @@ fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
                     Err(_) => break,
                 }
             };
+
+            if snapshot.cache_write_revision != cache_write_revision {
+                cache_write_revision = snapshot.cache_write_revision;
+                crate::plugin_host::cache_host_service::emit_changed(&app);
+            }
 
             match automatic.tick(&app,&snapshot){
                 Ok(true)=>break,
@@ -790,7 +801,7 @@ fn play_queue_source(
     queue_index: Option<usize>,
     generation: Option<u64>,
 ) -> Result<QueueSnapshot, String> {
-    let behavior=crate::plugin_host::playback_behavior_service::read(app).map_err(|error|error.message)?;
+    let behavior=crate::plugin_host::playback_remote::behavior::read(app).map_err(|error|error.message)?;
     let crossfade=behavior["crossfadePlayback"].as_bool().unwrap_or(false);
     let fade=crossfade || behavior["fadePlayback"].as_bool().unwrap_or(false);
     let fade_duration_ms=Some(if crossfade {3000} else {700});
@@ -886,7 +897,7 @@ fn playback_advanced_track(
         .and_then(|cache_root| {
             crate::plugin_host::artwork::covers::cached_cover_files_in(&cache_root, Path::new(&current_track.path))
         }) {
-        Ok(cover_files) => cover_files.map(|files| files.original_url),
+        Ok(cover_files) => cover_files.map(|files| files.thumbnail_url),
         Err(error) => {
             eprintln!(
                 "[playback] local artwork failed source={} error={}",

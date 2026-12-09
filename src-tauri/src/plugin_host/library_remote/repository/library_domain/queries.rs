@@ -16,6 +16,68 @@ use crate::plugin_host::storage::sqlite::Adapter;
 use crate::plugin_host::storage::sqlite::Session;
 use crate::plugin_host::storage::sqlite::Control;
 
+pub(crate) struct GroupQuery {
+    group: Group,
+    query: String,
+}
+
+impl GroupQuery {
+    pub(crate) fn parse(method: &str, params: &serde_json::Value) -> Result<Self> {
+        let invalid = || HostError::invalid("Invalid library group parameters");
+        let name = || params["name"].as_str().map(str::trim).filter(|name| !name.is_empty()).map(str::to_owned).ok_or_else(invalid);
+        let group = match method {
+            "library.listAlbumTracks" => Group::Album { name: name()? },
+            "library.listArtistTracks" if params.get("name").is_some_and(serde_json::Value::is_null) => Group::Artist { name: None },
+            "library.listArtistTracks" => Group::Artist { name: Some(name()?) },
+            "library.listFolderTracks" => {
+                let path = params["path"].as_str().filter(|path| std::path::Path::new(path).is_absolute()).ok_or_else(invalid)?;
+                Group::Folder { path: path.to_owned() }
+            }
+            _ => return Err(invalid()),
+        };
+        let query = params["query"].as_str().unwrap_or_default().trim().to_lowercase();
+        Ok(Self { group, query })
+    }
+}
+
+enum Group {
+    Album { name: String },
+    Artist { name: Option<String> },
+    Folder { path: String },
+}
+
+pub(crate) fn group_tracks(engine: &Domains, input: GroupQuery, control: &Control) -> Result<Vec<crate::models::Track>> {
+    let mut tracks = super::read(engine, List::All, control)?;
+    let query = input.query;
+    let prefix = match &input.group {
+        Group::Folder { path } => Some(format!("{}/", super::super::library_statistics::normalized_path(path))),
+        _ => None,
+    };
+    tracks.retain(|track| {
+        if !super::super::library_search::matches_query(track, &query) {
+            return false;
+        }
+        match &input.group {
+            Group::Album { name } => track.album.as_deref().map(str::trim) == Some(name.trim()),
+            Group::Artist { name } => {
+                let artists = crate::models::artist_names(track.artist.as_deref().unwrap_or_default());
+                match name {
+                    Some(name) => artists.iter().any(|artist| artist == name.trim()),
+                    None => artists.is_empty(),
+                }
+            }
+            Group::Folder { .. } => prefix.as_ref().is_some_and(|prefix|
+                super::super::library_statistics::normalized_path(&track.path).starts_with(prefix)
+            ),
+        }
+    });
+    if matches!(&input.group, Group::Artist { .. }) {
+        // Keep the previous artist view ordering (SQLite COLLATE NOCASE, then title).
+        tracks.sort_by_cached_key(|track| (track.title.to_ascii_lowercase(), track.title.clone()));
+    }
+    Ok(tracks)
+}
+
 struct Search;
 impl DomainOperation for Search {
     type Input=String;type Output=LibrarySearchResult;

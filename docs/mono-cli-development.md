@@ -73,11 +73,11 @@ src/plugin-host/boot/profiles/
 | `mono songs list --limit 30` | 分页列出本地歌曲 |
 | `mono songs search "走过咖啡屋"` | 按关键词查歌 |
 | `mono songs show 42` | 查看歌曲详情 |
-| `mono play --song 42` | 播放指定歌曲 |
+| `mono play --song 42` | 点播指定歌曲，保留现有队列 |
 | `mono albums list` | 列出专辑及其 ID |
 | `mono play --album "专辑名" --from 3` | 按专辑 ID 或名称选专辑，从第 3 首开始播放 |
 | `mono play --playlist 7 --from 3` | 从歌单第 3 首开始播放 |
-| `mono play --file "D:\music\song.flac"` | 播放指定文件 |
+| `mono play --file "D:\music\song.flac"` | 播放指定文件，保留现有队列 |
 | `mono now` | 查看当前歌曲、播放进度和状态 |
 | `mono pause` / `mono resume` | 暂停或继续 |
 | `mono next` / `mono prev` | 切歌 |
@@ -136,7 +136,7 @@ src/plugin-host/boot/profiles/
 
 `mono sources list` 列出已启用的音乐音源。`mono search "珊瑚海" --source org.mono.gdstudio --limit 20` 搜索指定音源。省略 `--source` 时，使用按现有搜索优先级排列的第一个可用音源。音源参数接受插件 ID、来源 ID 或唯一名称。`--json` 输出歌曲、歌手、专辑、时长和来源。
 
-命令以 `mono.cli` 身份调用 `mono.music-source-service`，复用已安装且已授权的 Host JS 音源。CLI 的 `all` 方案提供这一能力，`offline` 给出方案未启用在线音源的提示。验收时，用两个来源分别搜索同一首歌，检查来源一致，再覆盖无可用音源、无匹配结果及源端失败的情形。
+命令以 `mono.cli` 身份调用 `mono.music-source-host-service`，复用已安装且已授权的 Host JS 音源。CLI 的 `all` 方案提供这一能力，`offline` 给出方案未启用在线音源的提示。验收时，用两个来源分别搜索同一首歌，检查来源一致，再覆盖无可用音源、无匹配结果及源端失败的情形。
 
 ### 第二阶段：在线播放
 
@@ -154,7 +154,7 @@ src/plugin-host/boot/profiles/
 
 ## 8. 插件管理
 
-先用 `mono start` 启动后台。CLI 通过 `mono.plugin-manager-service` 使用与桌面端、Web 相同的插件包目录和授权记录。
+先用 `mono start` 启动后台。CLI 通过 `mono.plugin-manager-host-service` 使用与桌面端、Web 相同的插件包目录和授权记录。
 
 | 命令 | 用途 |
 | --- | --- |

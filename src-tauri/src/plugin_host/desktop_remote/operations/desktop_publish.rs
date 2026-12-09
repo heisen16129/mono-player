@@ -15,14 +15,17 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&CallConte
             if request.params["content"].as_str().is_some_and(|content| content.len() > 4 * 1024 * 1024) {
                 return Err(HostError::invalid("Desktop lyrics exceed content limits"));
             }
+            {
+                let player = app.state::<crate::plugin_host::playback_remote::player::PlayerState>();
+                let mut selected = player.selected_lyrics.lock()
+                    .map_err(|_| HostError::new(ErrorCode::Internal, "Current lyrics state is unavailable"))?;
+                context.check()?;
+                *selected = Some(request.params.clone());
+            }
             if app.get_webview_window("desktop-lyrics").is_some() {
-                crate::plugin_host::playback_remote::emit(app, "lyricsChanged", &request.params);
+                crate::plugin_host::desktop_remote::emit(app, "lyricsChanged", &request.params);
             }
             Ok(Value::Null)
-        },
-        "desktop.actions.take"=>{
-            let lifecycle=host.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Desktop action state is unavailable"))?;
-            crate::plugin_host::desktop_actions::dispatch_checked(&lifecycle,binding,request,||context.check())
         },
         _=>Err(HostError::new(ErrorCode::NotFound,"Unknown desktop publisher method")),
     };

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.local-lyrics-backend",
+  "id": "mono.local-lyrics-host-service",
   "name": "本地歌词后端",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.local-lyrics-access",
+          "serviceId": "mono.local-lyrics-host-service",
           "version": "1.0.0"
         }
       ]

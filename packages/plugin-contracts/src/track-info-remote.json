@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.track-info-access",
+  "serviceId": "mono.track-info-host-service",
   "version": "1.0.0",
   "methods": {
     "readAudioInfo": {
@@ -419,13 +419,13 @@
   "mcp": {
     "tools": [
       {
-        "name": "mono.track-info-access__readCoverOriginal",
+        "name": "mono.track-info-host-service__readCoverOriginal",
         "title": "读取歌曲原始封面",
         "method": "readCoverOriginal",
         "description": "读取歌曲原封面内容。"
       },
       {
-        "name": "mono.track-info-access__readAudioInfo",
+        "name": "mono.track-info-host-service__readAudioInfo",
         "title": "读取歌曲音频信息",
         "method": "readAudioInfo",
         "description": "读取歌曲音频信息。"

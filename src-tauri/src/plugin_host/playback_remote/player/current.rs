@@ -41,5 +41,17 @@ pub(crate) fn bar(app: &AppHandle) -> Result<Value, String> {
     } else {
         "idle"
     };
-    Ok(json!({ "current": current, "audio": audio, "state": state, "playbackMode": mode }))
+    let mut snapshot = json!({ "current": current, "audio": audio, "state": state, "playbackMode": mode });
+    if let Some(track) = current.as_ref() {
+        let player = app.state::<PlayerState>();
+        let selected = player.selected_lyrics.lock().map_err(|error| error.to_string())?;
+        if let Some(lyrics) = selected.as_ref().filter(|lyrics| {
+            lyrics["source"].as_str().is_some_and(|source| {
+                source == track.source || track.track.as_ref().is_some_and(|item| source == queue_track_source_key(item))
+            })
+        }) {
+            snapshot["selectedLyrics"] = lyrics.clone();
+        }
+    }
+    Ok(snapshot)
 }

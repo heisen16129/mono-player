@@ -7,7 +7,7 @@ use std::{sync::Arc, time::Duration};
 use tauri::{AppHandle, Manager};
 
 pub(super) fn library(app: &AppHandle, method: &str, params: Value) -> std::result::Result<Value, String> {
-    call(app, "mono.library-data", method, params).map_err(|error| error.message)
+    call(app, "mono.library-host-service", method, params).map_err(|error| error.message)
 }
 
 pub(super) fn call(app: &AppHandle, service: &str, method: &str, params: Value) -> Result<Value> {

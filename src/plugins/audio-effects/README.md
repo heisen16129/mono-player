@@ -2,9 +2,9 @@
 
 ID：`mono.audio-effects`。随 Mono 编译，默认装配为 optional，可在插件管理中停用。
 
-本插件负责播放设置的音频效果器入口、效果器弹窗、预设及自定义槽、增益曲线和启动恢复。播放设置仅声明 `settings.playback.effects` 插槽，由宿主插件填充；本效果器注册到宿主的 `audio-effects.panels` keyed 插槽。主 App 不再初始化音效。
+本插件负责播放设置的音频效果器入口、效果器弹窗、预设及自定义槽、增益曲线和启动恢复。音频效果宿主将设置卡片注册到 `settings.playback.extensions` 通用插槽；本效果器注册到宿主的 `audio-effects.panels` keyed 插槽。主 App 不再初始化音效。
 
-插件依赖 `mono.slots`、`mono.base-dialog`、`mono.remote-client` / `mono.audio-effects-service`。启用时恢复保存的设置；停用时撤回 UI 并通过音频 worker 旁路效果，保留存储设置。前端音效请求串行，停止后拒绝新的读取/写入，原生服务在调用者授权撤销后自动旁路，避免晚到的拖动请求重新开启处理。
+插件依赖 `mono.slots`、`mono.base.dialog`、`mono.remote-client` / `mono.audio-effects-control-host-service`。启用时恢复保存的设置；停用时撤回 UI 并通过音频 worker 旁路效果，保留存储设置。前端音效请求串行，停止后拒绝新的读取/写入，原生服务在调用者授权撤销后自动旁路，避免晚到的拖动请求重新开启处理。
 
 原生 DSP 位于 `src-tauri/src/plugin_host/mono_audio_effects/equalizer.rs` 和同目录的 `audio_effects.rs`，通过现有音频采样输出执行，不额外创建播放器。此插件不是外部安装包。
 

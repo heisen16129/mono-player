@@ -11,14 +11,19 @@ import FavoriteAction from './components/TrackFavoriteActionButton.vue';
 import FavoriteHeader from './components/FavoriteColumnHeader.vue';
 import type {} from '../workspace-view';
 import type { Context } from '@deepseek-ai/cordis';
+import type { Component } from 'vue';
+import { registerFavoriteService } from '../favorite-service';
 import type {} from '../ui-slots';
 import SidebarFavoritesNavLink from './components/SidebarFavoritesNavLink.vue';
 
-export const name = 'mono.favorites-ui';
-export const inject = ['mono.pages', 'mono.slots', 'mono.workspace-view', 'mono.track-table', 'mono.navigation', 'mono.track-context-menu'];
-export function apply(ctx: Context) {
+export const name = 'mono.favorites-manager';
+export const inject = ['mono.pages', 'mono.slots', 'mono.workspace-view', 'mono.track-table', 'mono.navigation', 'mono.track-context-menu', 'mono.remote-client'];
+export async function apply(ctx: Context) {
+  await registerFavoriteService(ctx);
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 3 }]);
   const page = withPluginContext(withWorkspacePage(ctx['mono.workspace-view'].component, useCollection, 'page.favorites'), ctx);
+  const open = () => openPluginPage(ctx, { activeCollection: 'favorites' }, 'all');
+  ctx.provide('mono.favorites.page', { component: page, open });
   registerWorkspacePlayback(ctx, 'page.favorites');
   ctx.effect(() => ctx['mono.pages'].register({
     key: 'page.favorites',
@@ -39,8 +44,14 @@ export function apply(ctx: Context) {
   ctx.effect(() => tableSlots.whenDeclared('track-table.header.actions', target => target.register({
     kind: 'list', id: name, order: 10, component: FavoriteHeader,
   })));
-  ctx.effect(() => ctx['mono.slots'].whenDeclared('navigation.favorites', target => target.register({ kind: 'single', component: SidebarFavoritesNavLink, bindings: { onOpenFavorites: () => openPluginPage(ctx, { activeCollection: 'favorites' }, 'all') } })));
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('navigation.favorites', target => target.register({ kind: 'single', component: SidebarFavoritesNavLink, bindings: { onOpenFavorites: open } })));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('main.page', target => target.register({
     kind: 'keyed', key: 'page.favorites', component: page, bindings: { workspacePageKey: 'page.favorites' },
   })));
+}
+
+declare module '@deepseek-ai/cordis/lib/types/context' {
+  interface Context {
+    'mono.favorites.page': { component: Component; open(): ReturnType<typeof openPluginPage> };
+  }
 }

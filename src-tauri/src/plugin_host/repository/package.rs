@@ -49,6 +49,6 @@ mod tests {
   let row=|raw:String| (raw,"a".repeat(64),"builtin".into(),"disabled".into(),1,"[]".into());
   let valid=String::from_utf8(include_bytes!("../file_operations/manifest.json").to_vec()).unwrap();
   let result=super::decode_list(vec![row("{invalid".into()),row(valid)]);
-  assert_eq!(result.len(),1);assert_eq!(result[0].manifest.id,"mono.file-operations-backend");
+  assert_eq!(result.len(),1);assert_eq!(result[0].manifest.id,"mono.file-operations-host-service");
  }
 }

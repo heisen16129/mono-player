@@ -47,7 +47,7 @@ pub(crate) fn initialize_with_library_lock(
             if let Err(error) = player::volume::restore(app.handle()) {
                 eprintln!("[playback-volume] unable to restore volume: {error}");
             }
-            player::cache_settings::initialize(app.handle()).map_err(std::io::Error::other)?;
+            plugin_host::cache_host_service::directory::initialize(app.handle()).map_err(std::io::Error::other)?;
             if let Err(error) = player::session::restore(app.handle(), !exclusive) {
                 eprintln!("[playback-session] unable to restore playback: {error}");
             }
@@ -64,6 +64,7 @@ pub(crate) fn initialize_with_library_lock(
 
 /// Both carriers release the same business host in the same order.
 pub(crate) fn shutdown(app:&tauri::AppHandle) {
+                plugin_host::third_party_startup::close(&app.state::<plugin_host::commands::HostState>());
                 plugin_host::reporting::shutdown(app);
                 player::session::save_on_shutdown(app);
                 plugin_host::playback_remote::audio::shutdown(app);

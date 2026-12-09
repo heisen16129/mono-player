@@ -38,7 +38,7 @@
         },
         {
           "version": "^1.0.0",
-          "serviceId": "mono.music-source-service"
+          "serviceId": "mono.music-source-host-service"
         }
       ]
     }

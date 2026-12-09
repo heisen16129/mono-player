@@ -410,11 +410,8 @@
         "name": "再生設定",
         "description": "再生と音声のオプションを設定します。"
       },
-      "mono.wallpaper-engine": {
+      "mono.wallpaper-engine-host-service": {
         "name": "Wallpaper Engine"
-      },
-      "mono.playlist-dialog": {
-        "name": "プレイリスト編集ダイアログ"
       },
       "mono.storage-memory": {
         "name": "メモリストレージ",
@@ -424,10 +421,7 @@
         "name": "アーティストページ",
         "description": "アーティスト別にローカル音楽を表示します。"
       },
-      "mono.playback-speed": {
-        "name": "再生速度"
-      },
-      "mono.music-source-service": {
+      "mono.music-source-host-service": {
         "name": "音楽ソースサービス",
         "description": "音楽ソース、検索、音質、歌詞、アートワークを提供します。"
       },
@@ -435,7 +429,7 @@
         "name": "画面描画",
         "description": "プラグインの画面を表示領域に配置します。"
       },
-      "mono.track-metadata": {
+      "mono.track-metadata.dialog": {
         "name": "メタデータ編集",
         "description": "曲名、アーティスト、アルバムなどの情報を編集します。"
       },
@@ -454,16 +448,13 @@
         "name": "スリープタイマー",
         "description": "指定時間に再生を停止、またはアプリを終了します。"
       },
-      "mono.file-operations-service": {
+      "mono.file-operations-ui": {
         "name": "ファイル操作",
         "description": "フォルダーを開き、ファイルやフォルダーを選択します。"
       },
       "mono.connection": {
         "name": "通信接続",
         "description": "プラグインの識別情報に結び付いたホスト接続を管理します。"
-      },
-      "mono.playlist-context-menu": {
-        "name": "プレイリストのコンテキストメニュー"
       },
       "mono.settings-system-ui": {
         "name": "システム設定",
@@ -473,7 +464,7 @@
         "name": "画面テーマ",
         "description": "画面テーマを管理、適用します。"
       },
-      "mono.scan-dialog": {
+      "mono.scan.dialog": {
         "name": "音楽スキャンダイアログ"
       },
       "mono.settings-plugins-ui": {
@@ -495,29 +486,22 @@
         "name": "音楽ライブラリサービス",
         "description": "ローカル音楽ライブラリのデータサービスを提供します。"
       },
-      "mono.background-media-backend": {
+      "mono.background-media-host-service": {
         "name": "背景とテーマメディアサービス",
         "description": "保存済みの背景、テーマ、壁紙プレビューを読み込みます。"
       },
-      "mono.playback-behavior": {
-        "name": "再生動作",
-        "description": "曲の切り替え、音質の再試行、再生失敗時の動作を設定します。"
-      },
-      "mono.audio-output-service": {
-        "name": "音声出力デバイスサービス"
+      "mono.audio-output-host-service": {
+        "name": "音声出力サービス"
       },
       "mono.plugin-manager-ui": {
         "name": "プラグイン管理",
         "description": "外部プラグインをインストール、認可、管理します。"
       },
-      "mono.playback-behavior-service": {
-        "name": "再生動作サービス"
-      },
       "mono.timer": {
         "name": "タイマー",
         "description": "プラグインに遅延実行と定期実行を提供します。"
       },
-      "mono.desktop-backend": {
+      "mono.desktop-lyrics-host-service": {
         "name": "デスクトップ基盤"
       },
       "mono.library-home-ui": {
@@ -542,11 +526,11 @@
       "mono.navigation-menu": {
         "name": "ナビゲーションメニュー"
       },
-      "mono.favorites-ui": {
+      "mono.favorites-manager": {
         "name": "お気に入りナビゲーション"
       },
-      "mono.playlists-ui": {
-        "name": "プレイリストナビゲーション"
+      "mono.playlist-manager": {
+        "name": "プレイリスト管理"
       },
       "mono.window-controls": {
         "name": "ウィンドウ操作"
@@ -568,10 +552,10 @@
       "mono.search-input": {
         "name": "検索入力"
       },
-      "mono.image-cropper": {
+      "mono.image-crop.dialog": {
         "name": "画像の切り抜き"
       },
-      "mono.base-dialog": {
+      "mono.base.dialog": {
         "name": "基本ダイアログ"
       },
       "mono.base-context-menu": {
@@ -595,7 +579,7 @@
         "name": "曲一覧",
         "description": "共通の曲一覧、列、行の操作を表示します。"
       },
-      "mono.source-search-ui": {
+      "mono.source-search.dialog": {
         "name": "ソース検索ダイアログ",
         "description": "歌詞とアートワークの検索ダイアログ、ソース切り替え、結果一覧を提供します。"
       },
@@ -607,7 +591,7 @@
         "name": "音楽ソース一覧サービス",
         "description": "音楽ソースと検索サービスを提供します。"
       },
-      "mono.library-backend": {
+      "mono.library-host-service": {
         "name": "ライブラリデータ基盤",
         "description": "ライブラリ、お気に入り、プレイリストのデータを読み書きします。"
       },
@@ -619,27 +603,16 @@
         "name": "再生キュー",
         "description": "再生キューと現在の曲を表示します。"
       },
-      "mono.search-history": {
+      "mono.search-history-host-service": {
         "name": "検索履歴"
       },
-      "mono.gateway": {
+      "mono.gateway-host-service": {
         "name": "サービスゲートウェイ",
         "description": "バックエンドサービスの呼び出しとイベント購読を管理します。"
       },
-      "mono.track-info-backend": {
+      "mono.track-info-host-service": {
         "name": "曲情報基盤",
         "description": "ローカルの曲情報を読み書きします。"
-      },
-      "mono.playlist-cover-crop": {
-        "name": "プレイリスト画像の切り抜き"
-      },
-      "mono.gateway-desktop": {
-        "name": "デスクトップゲートウェイ接続",
-        "description": "デスクトッププラグインをネイティブゲートウェイに接続します。"
-      },
-      "mono.download-service": {
-        "name": "ダウンロードサービス",
-        "description": "音楽ダウンロードとタスク管理を提供します。"
       },
       "mono.library-panel": {
         "name": "ライブラリパネル",
@@ -649,12 +622,15 @@
         "name": "SQLite ストレージ",
         "description": "SQLite でデータの保存とトランザクションを処理します。"
       },
-      "mono.settings": {
+      "mono.settings-host-service": {
         "name": "設定サービス"
       },
-      "mono.download-backend": {
-        "name": "ダウンロードタスク基盤",
+      "mono.download-host-service": {
+        "name": "ダウンロード管理サービス",
         "description": "ダウンロードタスク、記録、ファイル操作を提供します。"
+      },
+      "mono.volume-control": {
+        "name": "音量コントロール"
       },
       "mono.playback-bar": {
         "name": "プレーヤーバー",
@@ -668,11 +644,8 @@
         "name": "表示設定",
         "description": "画面と曲一覧の表示を設定します。"
       },
-      "mono.ui-theme-service": {
+      "mono.ui-theme-host-service": {
         "name": "画面テーマサービス"
-      },
-      "mono.volume-control": {
-        "name": "音量コントロール"
       },
       "mono.playback": {
         "name": "再生サービス",
@@ -680,9 +653,6 @@
       },
       "mono.shortcuts": {
         "name": "ショートカット"
-      },
-      "mono.add-to-playlist-dialog": {
-        "name": "プレイリスト追加ダイアログ"
       },
       "mono.content": {
         "name": "ページコンテナー",
@@ -696,15 +666,15 @@
         "name": "ファイルストレージ",
         "description": "音楽、画像、キャッシュ、ログを用途別に保存します。"
       },
-      "mono.artwork-service": {
+      "mono.artwork-host-service": {
         "name": "アートワークリソースサービス",
         "description": "管理対象のアートワークを読み込み、欠けたサムネイルを復元します。"
       },
-      "mono.cover-editor": {
-        "name": "アートワーク編集",
+      "mono.change-cover.dialog": {
+        "name": "アートワーク変更ダイアログ",
         "description": "曲のアートワークを選択、検索、切り抜きします。"
       },
-      "mono.ui-language-service": {
+      "mono.ui-language-host-service": {
         "name": "表示言語サービス"
       },
       "mono.artist-panel": {
@@ -715,11 +685,14 @@
         "name": "歌詞解析",
         "description": "歌詞のテキストとタイミングを解析します。"
       },
-      "mono.playback-backend": {
+      "mono.storage-cache-settings": {
+        "name": "ストレージとキャッシュ"
+      },
+      "mono.playback-host-service": {
         "name": "再生コントロール基盤",
         "description": "再生、キュー、セッション、キャッシュを操作します。"
       },
-      "mono.downloads-ui": {
+      "mono.downloads-manager": {
         "name": "ダウンロードページ",
         "description": "ダウンロードの進行状況と履歴を表示します。"
       },
@@ -735,7 +708,7 @@
         "name": "JSON ストレージ",
         "description": "プラグインのデータを個別の JSON ファイルに保存します。"
       },
-      "mono.sleep-timer-backend": {
+      "mono.sleep-timer-host-service": {
         "name": "スリープタイマー基盤",
         "description": "スリープタイマーと状態通知を管理します。"
       },
@@ -747,7 +720,7 @@
         "name": "ログ記録と送信",
         "description": "アプリのログを記録し、設定に従って送信します。"
       },
-      "mono.plugin-manager-service": {
+      "mono.plugin-manager-host-service": {
         "name": "プラグイン管理サービス"
       },
       "mono.ui-layout": {
@@ -758,15 +731,15 @@
         "name": "プラグインのホットリロード",
         "description": "プラグイン設定を監視し、実行中のプラグインを再読み込みします。"
       },
-      "mono.file-operations-backend": {
+      "mono.file-operations-host-service": {
         "name": "ファイル操作基盤",
         "description": "ネイティブのフォルダー操作とファイル選択を提供します。"
       },
-      "mono.local-lyrics-service": {
+      "mono.local-lyrics-ui": {
         "name": "ローカル歌詞ソース",
         "description": "ローカルの歌詞ファイルを読み込みます。"
       },
-      "mono.storage-files-backend": {
+      "mono.file-storage-host-service": {
         "name": "ファイルストレージ基盤",
         "description": "プラグインのファイルと分割読み書きを管理します。"
       },
@@ -789,19 +762,19 @@
       "mono.ui-audio-output": {
         "name": "音声出力デバイス"
       },
-      "mono.local-lyrics-backend": {
+      "mono.local-lyrics-host-service": {
         "name": "ローカル歌詞基盤"
       },
       "mono.track-context-menu": {
         "name": "曲のコンテキストメニュー"
       },
-      "mono.otel": {
+      "mono.otel-host-service": {
         "description": "必要に応じて独立した OpenTelemetry 送信経路を作成します。"
       },
-      "mono.event-reporting-backend": {
+      "mono.event-reporting-host-service": {
         "description": "イベントを検証し、JSONL に保存して独立した経路で送信します。"
       },
-      "mono.log-reporting-backend": {
+      "mono.log-reporting-host-service": {
         "description": "処理済みのログを重要度別に保存して送信します。"
       },
       "mono.startup-ui": {

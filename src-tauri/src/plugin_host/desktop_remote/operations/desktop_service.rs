@@ -35,12 +35,9 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&CallConte
         },
         "desktop.main.exit"=>{context.check()?;crate::plugin_host::desktop_remote::tray::exit_app(app.clone());Ok(Value::Null)},
         "desktop.lyrics.parse"=>crate::plugin_host::local_lyrics_remote::operations::local_lyrics::parse_cached(&app.state::<crate::plugin_host::storage::domain::Domains>(),&request.params,&crate::plugin_host::storage::sqlite::Control::from_remote(context)),
+        "desktop.presentation.content" | "desktop.presentation.clock" | "desktop.lyrics.publish" =>
+            super::desktop_publish::dispatch(app,request,context),
         "desktop.presentation.read"=>crate::plugin_host::desktop_presentation::dispatch_checked(&host.lifecycle,binding,request,context.deadline,||context.check()),
-        "desktop.actions.send"=>{
-            let value={let lifecycle=host.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Desktop action state is unavailable"))?;
-                crate::plugin_host::desktop_actions::dispatch_checked(&lifecycle,binding,request,||context.check())?};
-            crate::plugin_host::playback_remote::emit(app,"desktopAction",&Value::Null);Ok(value)
-        },
         "desktop.window.close"=>{
             context.check()?;
             if let Some(window)=app.get_webview_window("desktop-lyrics"){window.close().map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Cannot close desktop lyrics"))?;}

@@ -11,7 +11,7 @@ function networkUrl(value) {
 export function connectMiotMedia(remote, catalog) {
   let mounted;
   const sources = catalog.sourceApi ?? (() => mounted ??= remote.$mount({
-    namespace: 'mono.music-source-service', methods: ['qualities', 'resolveMusic'],
+    namespace: 'mono.music-source-host-service', methods: ['qualities', 'resolveMusic'],
   }).catch(error => { mounted = undefined; throw error; }));
 
   return {

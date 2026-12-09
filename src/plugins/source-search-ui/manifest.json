@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.source-search-ui",
+  "id": "mono.source-search.dialog",
   "name": "来源搜索弹窗",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -26,7 +26,7 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.artwork-service",
+          "serviceId": "mono.artwork-host-service",
           "version": "^1.0.0"
         },
         {
@@ -38,13 +38,13 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.base-dialog",
+          "serviceId": "mono.base.dialog",
           "version": "^1.0.0"
         }
       ],
       "provides": [
         {
-          "serviceId": "mono.source-search-ui",
+          "serviceId": "mono.source-search.dialog",
           "version": "1.0.0"
         }
       ]

@@ -26,7 +26,7 @@ const options = computed(() => ({label:'搜索歌词',providerLabel:'歌词来�
   updateQuery:(value:string)=>{state.lyricSearchQuery.value=value;},
 }));
 watchEffect(()=>{if(!state.isSearchDialogOpen.value){dialog?.close();dialog=undefined;return;}
-  if(dialog)dialog.update(options.value);else dialog=ctx['mono.source-search-ui'].open(options.value);
+  if(dialog)dialog.update(options.value);else dialog=ctx['mono.source-search.dialog'].open(options.value);
 });
 onScopeDispose(()=>dialog?.close());
 </script>

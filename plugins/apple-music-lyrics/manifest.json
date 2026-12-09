@@ -18,7 +18,7 @@
       "thumbnailAccent": "#fa2d48",
       "animationFields": ["lineHeight", "lineGap", "alignPosition", "lyricFade", "showCover", "enableBlur", "enableScale", "showWordProgress", "smoothScroll"]
     },
-    "requires": [{ "serviceId": "mono.playback-control", "version": "^1.0.0", "optional": true }]
+    "requires": [{ "serviceId": "mono.playback-host-service", "version": "^1.0.0", "optional": true }]
   }],
   "configSchema": {
     "fields": {

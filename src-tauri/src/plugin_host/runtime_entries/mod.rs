@@ -4,7 +4,7 @@ use super::{builtins, lifecycle::Instance, manifest::Trust, profile::Profile, re
 use crate::models::plugin_host::{DesiredState, Result, Runtime};
 use serde::Serialize;
 
-pub(crate) fn changed(app: &tauri::AppHandle) { super::plugin_manager_service::changed(app); super::sources_remote::changed(app); }
+pub(crate) fn changed(app: &tauri::AppHandle) { super::plugin_manager_service::changed(app); }
 
 #[derive(Default)]
 pub(crate) struct Notifier(std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>);

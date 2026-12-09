@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.track-metadata",
+  "id": "mono.track-metadata.dialog",
   "name": "元数据编辑",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -19,7 +19,7 @@
       "entry": "index.ts",
       "required": true,
       "requires": [
-        {"serviceId":"mono.settings","version":"^1.0.0"},
+        {"serviceId":"mono.settings-host-service","version":"^1.0.0"},
         {
           "serviceId": "mono.slots",
           "version": "^1.0.0"
@@ -33,12 +33,12 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.file-operations-access",
+          "serviceId": "mono.file-operations-host-service",
           "version": "^1.0.0",
           "optional": true
         },
         {
-          "serviceId": "mono.file-storage-access",
+          "serviceId": "mono.file-storage-host-service",
           "version": "^1.0.0",
           "optional": true
         },
@@ -47,7 +47,7 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.base-dialog",
+          "serviceId": "mono.base.dialog",
           "version": "^1.0.0"
         },
         {
@@ -58,7 +58,7 @@
       ],
       "provides": [
         {
-          "serviceId": "mono.track-metadata.state",
+          "serviceId": "mono.track-metadata.dialog.state",
           "version": "1.0.0"
         }
       ]

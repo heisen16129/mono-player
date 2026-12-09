@@ -19,11 +19,11 @@ export const pluginPageHost = createPageLifecycleHost(hostClient);
 
 /** The builtin page owner watches changes; an isolated page receives only its own signal. */
 export function createPluginPageHost(ctx: Pick<Context, 'get'>): PageHost {
-  const gateway=ctx.get('mono.gateway') as GatewayService;
+  const gateway=ctx.get('mono.remote-client') as GatewayService;
   return { ...pluginPageHost,
     listenConfig: async (pluginId,changed) => {
       let active=true;
-      const subscription=await gateway.subscribe('mono.plugin-manager-service','configChanged',value => {
+      const subscription=await gateway.subscribe('mono.plugin-manager-host-service','configChanged',value => {
         if(active && value===pluginId)changed();
       });
       void subscription.done.catch(() => {});

@@ -9,7 +9,7 @@ import type {} from '../timer/service';
 export class Operations extends Service implements FileOperations {
   private active = true;
   private clients = new WeakMap<Fiber, Map<string, Promise<RemoteNamespace>>>();
-  constructor(ctx: Context, name = 'mono.file-operations-service') { super(ctx, name); ctx.effect(() => () => { this.active = false; }); }
+  constructor(ctx: Context, name = 'mono.file-operations-ui') { super(ctx, name); ctx.effect(() => () => { this.active = false; }); }
   private check(ctx: Context) { if (!this.active || ![1, 2].includes(ctx.fiber.state)) throw Error('File operations consumer has stopped'); }
   private async client(ctx: Context, method: string) {
     this.check(ctx);
@@ -23,7 +23,7 @@ export class Operations extends Service implements FileOperations {
     let client = clients.get(key);
     if (!client) {
       // Each permission group has its own namespace instance. A selector must not import write/delete methods.
-      const remote = createRemoteClient(ctx.get('mono.gateway') as GatewayService);
+      const remote = createRemoteClient(ctx.get('mono.remote-client') as GatewayService);
       ctx.effect(() => () => remote.$close());
       client = remote.$mount({ namespace: contract.serviceId, methods });
       clients.set(key, client);

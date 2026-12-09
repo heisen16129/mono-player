@@ -5,7 +5,7 @@ import type { LibraryService } from '../library/types';
 import { getErrorMessage } from '../../utils/error';
 
 export function createAutoScan(library:LibraryService, settings:ReturnType<typeof createSettingsLoading>) {
- const namespace = 'mono.scan-dialog';
+ const namespace = 'mono.scan.dialog';
  const enabled=shallowRef(false), roots=shallowRef<FolderWatchSnapshot['roots']>([]), scanning=shallowRef(''), error=shallowRef('');
  const lastScan=shallowRef<Record<string,string>>({});
  const pending=new Set<string>();let active=true,timer:ReturnType<typeof setTimeout>|undefined,busy=false,ready=false;

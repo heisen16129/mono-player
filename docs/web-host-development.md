@@ -21,7 +21,7 @@
   ├─ 桌面装配 → Tauri 通道 → 桌面界面
   └─ Web 装配 → HTTP / WebSocket → 浏览器界面
 
-两种界面业务 → mono.gateway → 同一组 Remote 服务
+两种界面业务 → mono.gateway-host-service → 同一组 Remote 服务
 ```
 
 1. 业务只有一份，不复制曲库、播放、歌词、设置或插件管理实现。
@@ -104,7 +104,7 @@ WebHostClient 实现现有 HostClient：启动、页面创建、ready、waiting�
 
 ### 7.2 业务通信
 
-`request` 携带原有 HostRequest，经统一宿主操作转交已有 `mono.gateway`、Remote 注册表和业务提供者。禁止增加第二套搜索、播放、设置服务。
+`request` 携带原有 HostRequest，经统一宿主操作转交已有 `mono.gateway-host-service`、Remote 注册表和业务提供者。禁止增加第二套搜索、播放、设置服务。
 
 所有 JSON 业务响应只包一层：
 
@@ -367,7 +367,7 @@ WebHostClient 实现现有 HostClient：启动、页面创建、ready、waiting�
 
 ### 新设计第 7 步执行记录（进行中）
 
-- 核对：平台入口按载体选 DesktopHostClient/WebHostClient；插件运行时继续使用同一个连接层，mono.gateway 服务复用原实现，没有新增 Web 专用曲库、播放或设置网关。
+- 核对：平台入口按载体选 DesktopHostClient/WebHostClient；插件运行时继续使用同一个连接层，mono.gateway-host-service 服务复用原实现，没有新增 Web 专用曲库、播放或设置网关。
 - 修改：将原有通用连接实现从 `transports/desktop.ts` 移至 `transports/host.ts`，命名改为 createHostConnection/HostConnectionBridge；运行时统一引用，不保留旧路径兼容副本。其超时、取消、事件和迟到释放逻辑继续共用。
 - 验证：桌面及 Web HostClient 共 15 项测试通过；`npx vue-tsc --noEmit` 通过，工具仍发出 TLS 监听器数量警告。
 - 剩余：需补平台选择及通用连接运行时的组合验证，确认浏览器路径不会触发原生调用；本步未完成，不进入第 8 步。
@@ -376,7 +376,7 @@ WebHostClient 实现现有 HostClient：启动、页面创建、ready、waiting�
 
 - `src/platform/host/index.ts`：平台选择提取为入口使用的 createHostClient，按载体惰性创建适配器。
 - 组合测试沿真实共用连接 createHostConnection → createBuiltinPluginHost → WebHostClient 发送 services.call，检查 HTTP 出口保留原插件身份、实例、API 版本和方法。桌面工厂设置为一旦构造就抛错，浏览器组合请求正常完成且构造次数为零。
-- 网关核对：现有 mono.gateway 继续通过 mono.connection 访问 Remote 服务；未增加浏览器独立业务网关。原桌面参数和响应测试继续通过。
+- 网关核对：现有 mono.gateway-host-service 继续通过 mono.connection 访问 Remote 服务；未增加浏览器独立业务网关。原桌面参数和响应测试继续通过。
 - 验证：`node --test scripts/tests/web-host.test.mjs scripts/tests/host-client.test.mjs`，16 项通过；`npx vue-tsc --noEmit` 通过。
 - 验证边界：该组合测试是受控传输集成，不是浏览器真实业务端到端验收；后者仍按第 14 步执行。
 - 状态：第 7 步代码与自动化核对通过，可顺序进入第 8 步取消、超时与迟到资源。

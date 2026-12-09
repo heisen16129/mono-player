@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { readSetting, saveSetting, saveSettings } from '../../plugin-host/ui/featureSettings';
-import { settingsText } from '../../plugins/ui-language/settingsText';
+import { settingsText } from '../ui-language/settingsText';
 import { computed } from 'vue';
 import { DEFAULT_SHORTCUT_BINDINGS } from './store/defaults';
 import type { ShortcutAction, ShortcutBindings } from './types/shortcuts';

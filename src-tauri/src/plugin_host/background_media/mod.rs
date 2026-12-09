@@ -6,7 +6,7 @@ use crate::models::plugin_host::{ErrorCode,HostError,Result};
 use serde_json::Value;
 use std::sync::Arc;
 use tauri::Manager;
-const SERVICE:&str="mono.background-media-access";
+const SERVICE:&str="mono.background-media-host-service";
 const METHODS:&[&str]=&["openConfigured","openWallpaperPreview","openTheme","closeResource"];
 fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Background media is unavailable")}
 fn contract()->Value{serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/background-media-remote.json")).expect("compiled background contract")}

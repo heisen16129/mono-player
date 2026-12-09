@@ -37,7 +37,7 @@ export function useLyricsRendererSettings(context?: () => RemoteContext) {
   let active = true;
   onScopeDispose(() => { active = false; });
   const injected = context ? undefined : usePluginContext();
-  const remote = () => (context ? context() : injected!).remote['mono.settings'];
+  const remote = () => (context ? context() : injected!).remote['mono.settings-host-service'];
   async function loadRendererConfig(pluginId: string) {
     const plugin = getLyricsRenderer(pluginId);
     const config = plugin?.packageConfig ? await plugin.packageConfig.read()

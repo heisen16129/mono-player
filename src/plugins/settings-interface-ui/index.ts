@@ -11,8 +11,8 @@ import { createBackgroundMedia } from '../../platform/backgroundMedia';
 import { withBackgroundMedia } from '../../composables/useBackgroundResource';
 
 export const name = 'mono.settings-interface-ui';
-export const inject = ['mono.ui-settings', 'mono.slots', 'mono.storage-files', 'mono.remote-client', 'mono.base-dialog'];
+export const inject = ['mono.ui-settings', 'mono.slots', 'mono.storage-files', 'mono.remote-client', 'mono.base.dialog'];
 export async function apply(ctx: Context) {
-  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.wallpaper-engine-access', methods: ["listWallpaperEngineProjects"] });
+  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.wallpaper-engine-host-service', methods: ["listWallpaperEngineProjects"] });
 registerSettingsTab(ctx, { id: 'interface', label: '界面', englishLabel: 'Interface', order: 20 }, withBaseDialog(withPluginContext(withArtwork(withBackgroundMedia(Panel, createBackgroundMedia(ctx)), ctx), ctx), ctx), ctx['mono.storage-files']);
 }

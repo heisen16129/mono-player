@@ -21,10 +21,10 @@ import Font from './components/LyricsFontSettings.vue';
 import Global from './components/LyricsGlobalSettings.vue';
 
 export const name = 'mono.settings-lyrics-ui';
-export const inject = ['mono.gateway', 'mono.ui-settings', 'mono.slots', 'mono.remote-client', 'mono.base-dialog', 'mono.default-cover', 'mono.storage-files'];
+export const inject = ['mono.remote-client', 'mono.ui-settings', 'mono.slots', 'mono.base.dialog', 'mono.default-cover', 'mono.storage-files'];
 export async function apply(ctx: Context) {
-  await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings', methods:['read','update']});
-  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.wallpaper-engine-access', methods: ['listWallpaperEngineProjects'] });
+  await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings-host-service', methods:['read','update']});
+  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.wallpaper-engine-host-service', methods: ['listWallpaperEngineProjects'] });
   const tabs = createSettingsTabs();
   ctx.provide('mono.lyrics-style-tabs', tabs);
   ctx.effect(() => () => tabs.dispose());

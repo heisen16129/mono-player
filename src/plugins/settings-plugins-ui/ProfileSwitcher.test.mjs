@@ -11,6 +11,24 @@ const script = compileScript(parse(source).descriptor, { id: 'profile-switcher-t
 const compiled = ts.transpileModule(script.content, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
+async function compileModule(path) {
+  const source = await readFile(new URL(path, import.meta.url), 'utf8');
+  return ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+}
+function evaluate(code, imports) {
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', code)(name => {
+    assert.ok(imports[name], `Unexpected import: ${name}`);
+    return imports[name];
+  }, module, module.exports);
+  return module.exports;
+}
+const model = await compileModule('../ui-settings/model.ts');
+const panelSnapshot = await compileModule('../ui-settings/panelSnapshot.ts');
+const profilePanel = await compileModule('./profilePanel.ts');
+
 const profiles = { current: 'all', selected: 'all', names: ['all'] };
 const subscription = () => ({ close: async () => {}, done: Promise.resolve() });
 function deferred() {
@@ -19,22 +37,25 @@ function deferred() {
   return { promise, resolve };
 }
 function fixture(t, { subscribe = async () => subscription(), watch = async () => {}, read = async () => profiles, web = false } = {}) {
-  const mounts = [], cleanups = [];
-  const imports = {
-    vue: { ...vue, onMounted: callback => mounts.push(callback), onScopeDispose: callback => cleanups.push(callback),
-      withDirectives: vnode => vnode },
-    '../remote-client/vue': { usePluginContext: () => ({ get: () => ({ subscribe, call: watch }) }) },
-    '../ui-language/settingsText': { settingsText: key => key },
-    '../../plugin-host/boot/profileAccess': { listBuiltinProfiles: read, selectBuiltinProfile: async () => profiles },
+  const panel = evaluate(model, {}).createSettingsTabs();
+  const child = { 'mono.ui-settings': panel, effect: effect => effect() };
+  const remote = { subscribe, call: watch };
+  const ctx = { 'mono.remote-client': remote, inject: (_keys, run) => run(child), effect: () => {} };
+  const profileAccess = { listBuiltinProfiles: read, selectBuiltinProfile: async () => profiles };
+  const snapshot = evaluate(profilePanel, {
+    '../ui-settings/panelSnapshot': evaluate(panelSnapshot, { vue, '../../utils/error': { getErrorMessage: String } }),
+    '../../plugin-host/boot/profileAccess': profileAccess,
     '../../platform/host/index': { hostClient: web ? { listProfiles: read } : {} },
-  };
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)(name => {
-    assert.ok(imports[name], `Unexpected import: ${name}`);
-    return imports[name];
-  }, module, module.exports);
-  const render = module.exports.default.setup({ english: false });
-  t.after(() => cleanups.forEach(callback => callback()));
+  }).createProfilePanel(ctx);
+  const component = evaluate(compiled, {
+    vue: { ...vue, withDirectives: vnode => vnode },
+    '../remote-client/vue': { usePluginContext: () => ctx },
+    '../ui-language/settingsText': { settingsText: key => key },
+    '../../plugin-host/boot/profileAccess': profileAccess,
+  }).default;
+  const render = component.setup({ english: false, snapshot });
+  let close;
+  t.after(() => { close?.(); panel.dispose(); });
   function nodes(value = render({}, [])) {
     if (Array.isArray(value)) return value.flatMap(child => nodes(child));
     if (!value || typeof value !== 'object') return [];
@@ -42,7 +63,8 @@ function fixture(t, { subscribe = async () => subscription(), watch = async () =
   }
   const text = vnode => typeof vnode?.children === 'string' ? vnode.children : (vnode?.children ?? []).map(text).join('');
   return {
-    mount: () => mounts[0](),
+    mount: () => { close = panel.openPanel('plugins'); return panel.readSettingsPanel({ tab: 'plugins' }); },
+    reopen: () => { close?.(); close = panel.openPanel('plugins'); return panel.readSettingsPanel({ tab: 'plugins' }); },
     button: label => nodes().find(node => node.type === 'button' && text(node) === label),
     loading: () => nodes().some(node => node.type === 'small' && text(node) === 'loading.profiles'),
     hasText: label => nodes().some(node => typeof node.children === 'string' && node.children.includes(label)),
@@ -94,8 +116,18 @@ test('a failed read shows retry, which returns to loading and then the loaded pr
   assert.equal(f.button('retry'), undefined);
   assert.equal(f.loading(), true);
   await retrying;
+  await settle();
   assert.equal(f.hasError(), false);
   assert.equal(f.loading(), false);
   assert.equal(f.button('retry'), undefined);
+  assert.equal(f.hasText('all'), true);
+});
+
+test('reopening the profiles card uses the previous snapshot', async t => {
+  let reads = 0;
+  const f = fixture(t, { read: async () => { reads++; return profiles; } });
+  await f.mount();
+  await f.reopen();
+  assert.equal(reads, 1);
   assert.equal(f.hasText('all'), true);
 });

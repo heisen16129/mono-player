@@ -7,7 +7,9 @@ pub(crate) const TRAY_PLUGIN:&str="mono.tray-menu";
 pub(crate) const DESKTOP_PLUGIN: &str = "mono.desktop-lyrics";
 
 pub(crate) fn bootstrap(label: &str, scope: BuiltinScope) -> Result<()> {
-    if label == "main" || (label == "desktop-lyrics" && matches!(scope, BuiltinScope::Desktop)) || (label=="tray-menu" && matches!(scope,BuiltinScope::Tray)) {
+    if matches!(scope, BuiltinScope::Desktop) {
+        if label == "desktop-lyrics" { return Ok(()); }
+    } else if label == "main" || (label=="tray-menu" && matches!(scope,BuiltinScope::Tray)) {
         return Ok(());
     }
     Err(HostError::new(
@@ -27,9 +29,16 @@ pub(crate) fn instance(label: &str, plugin_id: &str) -> Result<()> {
 }
 
 pub(crate) fn page_instance(state: &HostState, label: &str, plugin_id: &str, instance_id: &str) -> Result<()> {
-    if state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Host state unavailable"))?.snapshot().iter().any(|item|item.instance_id==instance_id && item.owner.is_some()) {
-        return Err(HostError::new(ErrorCode::PermissionDenied,"Instance belongs to a browser page"));
+    let lifecycle = state.lifecycle.lock().map_err(|_| HostError::new(ErrorCode::Internal, "Host state unavailable"))?;
+    if let Some(item) = lifecycle.instance(instance_id) {
+        if item.owner.is_some() {
+            return Err(HostError::new(ErrorCode::PermissionDenied, "Instance belongs to a browser page"));
+        }
+        if item.plugin_id == DESKTOP_PLUGIN && item.desktop_window != (label == "desktop-lyrics") {
+            return Err(HostError::new(ErrorCode::PermissionDenied, "Window does not own this desktop lyrics instance"));
+        }
     }
+    drop(lifecycle);
     if instance(label, plugin_id).is_ok() { return Ok(()); }
     if matches!(label, "desktop-lyrics" | "lyrics-wallpaper") && state.pages.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Page resources unavailable"))?.owns_window(label,plugin_id,instance_id) {
         return Ok(());
@@ -61,9 +70,9 @@ fn retire_window_preserving(lifecycle:&mut Lifecycle,label:&str,preserved:&[Stri
     for instance in lifecycle.snapshot() {
         if instance.host_owned || instance.owner.is_some() || preserved.contains(&instance.instance_id) { continue; }
         let owned = match label {
-            "main" => instance.plugin_id != DESKTOP_PLUGIN && instance.plugin_id != TRAY_PLUGIN,
+            "main" => !instance.desktop_window && instance.plugin_id != TRAY_PLUGIN,
             "tray-menu" => instance.plugin_id == TRAY_PLUGIN,
-            "desktop-lyrics" => instance.plugin_id == DESKTOP_PLUGIN,
+            "desktop-lyrics" => instance.plugin_id == DESKTOP_PLUGIN && instance.desktop_window,
             _ => false,
         };
         if !owned { continue; }
@@ -73,4 +82,24 @@ fn retire_window_preserving(lifecycle:&mut Lifecycle,label:&str,preserved:&[Stri
     Ok(())
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
 
+    #[test]
+    fn desktop_lyrics_and_main_settings_instances_retire_independently() {
+        for label in ["main", "desktop-lyrics"] {
+            let mut lifecycle = Lifecycle::default();
+            let revision = "a".repeat(64);
+            let settings = lifecycle.start(DESKTOP_PLUGIN, &revision, Default::default()).unwrap();
+            let window = lifecycle.start_desktop_window(DESKTOP_PLUGIN, &revision, Default::default()).unwrap();
+            lifecycle.ready(DESKTOP_PLUGIN, &settings.instance_id).unwrap();
+            lifecycle.ready(DESKTOP_PLUGIN, &window.instance_id).unwrap();
+
+            retire_window_preserving(&mut lifecycle, label, &[]).unwrap();
+            let (retired, remaining) = if label == "main" { (settings, window) } else { (window, settings) };
+            assert!(lifecycle.authorize(DESKTOP_PLUGIN, &retired.instance_id, None).is_err());
+            assert!(lifecycle.authorize(DESKTOP_PLUGIN, &remaining.instance_id, None).is_ok());
+        }
+    }
+}

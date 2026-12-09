@@ -16,17 +16,18 @@ import PackagePageAction from './external-pages/PackagePageAction.vue';
 import { withBaseDialog } from '../base-dialog/vue';
 
 export const name = 'mono.content';
-export const inject = ['mono.pages', 'mono.gateway', 'mono.slots', 'mono.navigation', 'mono.layout.panel', 'mono.layout', 'mono.base-dialog'];
+export const inject = ['mono.pages', 'mono.remote-client', 'mono.slots', 'mono.navigation', 'mono.layout.panel', 'mono.layout', 'mono.base.dialog'];
 export function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pageLayoutStyle, order: 10 }]);
+  const host = externalPageCatalogHost(ctx);
   ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.content', target => target.register({
     kind: 'single', component: withPluginContext(View, ctx),
     children: { 'main.page': { kind: 'keyed' } },
   })));
-  ctx.effect(() => createPackageSlotCatalog(ctx['mono.slots'], externalPageCatalogHost(ctx), withPluginContext(PackageSlotView, ctx), undefined,
+  ctx.effect(() => createPackageSlotCatalog(ctx['mono.slots'], host, withPluginContext(PackageSlotView, ctx), undefined,
     { layout: ctx['mono.layout'], menuEntry: withPluginContext(PackageNavigationEntry, ctx), pageDialog: withBaseDialog(withPluginContext(PackagePageAction, ctx), ctx) }));
   ctx.effect(() => {
-    const catalog = createExternalPageCatalog(ctx['mono.slots'], ctx['mono.layout'], externalPageCatalogHost(ctx),
+    const catalog = createExternalPageCatalog(ctx['mono.slots'], ctx['mono.layout'], host,
       { page: withPluginContext(ExternalPage, ctx), root: withPluginContext(ExternalRootPage, ctx) });
     return () => catalog.dispose();
   });

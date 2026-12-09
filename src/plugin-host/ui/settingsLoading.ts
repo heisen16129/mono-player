@@ -11,6 +11,8 @@ type Listener = (namespace: string, value: SettingsPatch) => void;
 const managed = Object.keys(fields).filter(namespace => !['mono.ui-language', 'mono.track-table'].includes(namespace));
 // These saved namespaces predate the frontend plugins that consume them.
 const owners: Record<string, string> = {
+  'mono.download-service': 'mono.downloads-manager',
+  'mono.local-lyrics-service': 'mono.local-lyrics-ui',
   'mono.background-media': 'mono.lyrics-page-ui',
   'mono.search-history': 'mono.discover-ui',
 };
@@ -61,7 +63,7 @@ export function createSettingsLoading() {
           function connect() {
             return connection ??= (async () => {
               const client = (ctx as RemoteContext).remote;
-              const remote = client['mono.settings'] ?? await client.$mount({ namespace: 'mono.settings', methods: ['read', 'update'], events: ['changed'] });
+              const remote = client['mono.settings-host-service'] ?? await client.$mount({ namespace: 'mono.settings-host-service', methods: ['read', 'update'], events: ['changed'] });
               const subscription = await remote.$subscribe('changed', event => {
                 if (!active) return;
                 void refresh.get((event as { namespace: string }).namespace)?.().catch(console.warn);

@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.file-operations-access",
+  "serviceId": "mono.file-operations-host-service",
   "version": "1.0.0",
   "methods": {
     "openDirectory": {

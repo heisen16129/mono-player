@@ -9,13 +9,19 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
   const active = new Map<string, { fingerprint: string; release: () => void }>();
   let generation = 0;
   let disposed = false;
+  let packageRequest: ReturnType<typeof host.list> | undefined;
+  let needsBackground = false;
 
   async function refresh() {
     const request = ++generation;
     try {
-      const packages = await host.list();
+      const pending = packageRequest ??= host.list();
+      const packages = await pending.catch(error => {
+        if (packageRequest === pending) packageRequest = undefined;
+        throw error;
+      });
       if (disposed || request !== generation) return;
-      const needsBackground = packages.some(item => item.desired === 'enabled' &&
+      needsBackground = packages.some(item => item.desired === 'enabled' &&
         item.manifest.modules.some(module => module.uiSlots?.some(spec => spec.requiresBackground)));
       const instances = needsBackground && host.listInstances ? await host.listInstances().catch(error => { host.report(error); return []; }) : [];
       if (disposed || request !== generation) return;
@@ -36,7 +42,7 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
         if (spec.view === 'page-dialog' && !navigation?.pageDialog) continue;
         const menuEntry = spec.slot === 'mono.navigation-menu' && spec.view === 'page';
         if (menuEntry && !navigation?.menuEntry) continue;
-        const base = menuEntry ? { component: navigation!.menuEntry, bindings: { pluginId: item.manifest.id, label: spec.label } } : spec.view === 'page-dialog' ? { component: navigation!.pageDialog, bindings: {
+        const base = menuEntry ? { component: navigation!.menuEntry, bindings: { pluginId: item.manifest.id, label: spec.label } } : spec.view === 'page-dialog' ? { component: navigation!.pageDialog, inheritSlotProps: false, bindings: {
           pluginId: item.manifest.id, expectedRevision: item.revision, label: spec.label, icon: spec.icon,
         } } : { component, bindings: { item, spec } };
         let contribution: SlotContribution;
@@ -77,11 +83,19 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
     } catch (error) { if (!disposed && request === generation) host.report(error); }
   }
 
-  const unsubscribe = host.subscribe(() => { void refresh(); });
+  const unsubscribe = host.subscribe(() => {
+    packageRequest = undefined;
+    void refresh();
+  });
+  const unsubscribeInstances = host.subscribeInstances?.(() => {
+    // A pending catalog read will query the instances once the packages arrive.
+    if (needsBackground) void refresh();
+  });
   void refresh();
   return () => {
     disposed = true;
     unsubscribe();
+    unsubscribeInstances?.();
     for (const entry of active.values()) entry.release();
     active.clear();
   };

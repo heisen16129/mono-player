@@ -5,11 +5,11 @@ mod events;
 use crate::models::plugin_host::Result;
 use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::Methods,registry::{Policies,Registry}}};
 use serde_json::{Value,json};
-const SERVICE:&str="mono.audio-output-service";
+pub(crate) const SERVICE:&str="mono.audio-output-host-service";
 pub(crate) fn mount(app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{
  runtime::restore(app);
  let spec:Value=serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/audio-output-remote.json")).expect("compiled business contract");
- let names=&[("listDevices","playback.read"),("getState","playback.read"),("selectDevice","playback.control")];
+ let names=&[("listDevices","playback.read"),("getState","playback.read"),("selectDevice","playback.control"),("setVolume","playback.control"),("setMuted","playback.control")];
  let policies:Policies=[(SERVICE.into(),names.iter().map(|(name,permission)|((*name).into(),vec!["services.call".into(),(*permission).into()])).collect())].into();
  let implementations:Methods=[(SERVICE.into(),names.iter().map(|(name,_)|{let app=app.clone();let name=*name;let method:super::remote::native::Method=std::sync::Arc::new(move|params,context|{operations::dispatch(&app,name,params,context)});(name.into(),method)}).collect())].into();
  let events:Policies=[(SERVICE.into(),[("changed".into(),vec!["services.subscribe".into(),"playback.read".into()])].into())].into();

@@ -6,8 +6,8 @@ import { bindHmrHost, type HmrHost } from '../hmr-context';
 import {observeApplicationServices,type ApplicationServices} from './services';
 import {createRemoteSourcesPlugin} from '../../plugins/sources/remote';
 import type {SourcesService} from '../../plugins/sources/types';
-import {createRemoteDownloadsPlugin} from '../../plugins/download-service/remote';
-import type {DownloadService} from '../../plugins/download-service/types';
+import { createDownloadsManagerPlugin } from '../../plugins/downloads-ui';
+import type {DownloadService} from '../../plugins/downloads-ui/service/types';
 import { BuiltinRuntime, BuiltinActivationError } from '../loader/runtime';
 import { type Activation, type LifecycleBridge } from '../loader/types';
 import { applicationPlugins } from '../../plugins/application';
@@ -67,13 +67,13 @@ export function createApplicationSession(bridge: LifecycleBridge & {
   const mount = async (activation: Activation) => {
       const plugin = activation.manifest.id==='mono.sources'
         ? createRemoteSourcesPlugin()
-        : activation.manifest.id === 'mono.download-service'
-        ? createRemoteDownloadsPlugin()
+        : activation.manifest.id === 'mono.downloads-manager'
+        ? createDownloadsManagerPlugin(activation.config?.pageEnabled !== false)
         : activation.manifest.id === 'mono.playback'
         ? createRemotePlaybackPlugin()
         : activation.manifest.id === 'mono.library'
         ? createRemoteLibraryPlugin({})
-        : activation.manifest.id === 'mono.local-lyrics-service'
+        : activation.manifest.id === 'mono.local-lyrics-ui'
         ? createRemoteLocalLyricsPlugin()
         : activation.manifest.id === 'mono.lyrics-parser'
           ? createRemoteLyricsParserPlugin()
@@ -125,7 +125,7 @@ export function createApplicationSession(bridge: LifecycleBridge & {
       const release=()=>{stop();observers.delete(release);};observers.add(release);return release;
     },
     get applicationContext():RemoteContext|undefined{return runtime.context.get('mono.application.context');},
-    get localLyricsSource(): LocalLyricsSource | undefined { return runtime.context.get('mono.local-lyrics-service'); },
+    get localLyricsSource(): LocalLyricsSource | undefined { return runtime.context.get('mono.local-lyrics-ui'); },
     get lyricsParser(): LyricsParser | undefined { return runtime.context.get('mono.lyrics.parser'); },
     get sources():SourcesService|undefined {return runtime.context.get('mono.sources');},
     get downloads():DownloadService | undefined {return runtime.context.get('mono.downloads');},

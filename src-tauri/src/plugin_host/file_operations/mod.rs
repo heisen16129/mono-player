@@ -11,7 +11,7 @@ use crate::models::plugin_host::{ErrorCode, HostError, Result};
 use serde_json::Value;
 use std::sync::Arc;
 use tauri::Manager;
-const SERVICE: &str = "mono.file-operations-access";
+const SERVICE: &str = "mono.file-operations-host-service";
 const METHODS: &[(&str, &str)] = &[("revealFile", "files.directory.open"), ("openDirectory", "files.directory.open"), ("beginSelection", "files.select"), ("readSelection", "files.select"), ("cancelSelection", "files.select"), ("stat","files.read"), ("listDirectory","files.read"), ("readChunk","files.read"), ("writeChunk","files.write"), ("createFile","files.write"), ("createDirectory","files.write"), ("rename","files.write"), ("remove","files.delete"), ("releaseEntry","files.select")];
 fn contract() -> Value { serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/file-operations-remote.json")).expect("compiled file operations contract") }
 fn policies() -> Policies { [(SERVICE.into(), METHODS.iter().map(|(method, permission)| ((*method).into(), vec!["services.call".into(), (*permission).into()])).collect())].into() }
@@ -24,7 +24,7 @@ pub(crate) fn mount(db: &impl crate::plugin_host::repository::Catalog, life: &mu
     super::remote::builtin::mount(db, life, registry, include_bytes!("manifest.json"), &serde_json::json!([contract()]), &policies(), &Policies::new(), methods)
 }
 pub(crate) fn managed_directory(root:std::path::PathBuf,life:&Lifecycle,registry:&Registry)->Result<ManagedDirectory>{
-    let binding=registry.rust_provider_binding("mono.file-operations-backend",SERVICE).ok_or_else(unavailable)?;
+    let binding=registry.rust_provider_binding("mono.file-operations-host-service",SERVICE).ok_or_else(unavailable)?;
     let provider=life.authorize(&binding.plugin_id,&binding.instance_id,None)?;
     Ok(ManagedDirectory::issued(root,provider.lease()))
 }

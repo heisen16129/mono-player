@@ -4,11 +4,14 @@ use serde_json::Value;
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Query {query:String}
-pub(crate) fn accepts(method:&str)->bool{matches!(method,"library.list"|"library.latest"|"library.recent"|"library.search"|"library.statistics")}
+pub(crate) fn accepts(method:&str)->bool{matches!(method,"library.list"|"library.listArtistTracks"|"library.listAlbumTracks"|"library.listFolderTracks"|"library.latest"|"library.recent"|"library.search"|"library.statistics")}
 pub(crate) fn read(engine:&Domains,request:&Request,control:&Control)->Result<Value>{
     use crate::models::{storage_memory::MemorySlot,sqlite_domain::Owner};
     let slot=match request.method.as_str(){
         "library.list"=>MemorySlot::Tracks,"library.latest"=>MemorySlot::Latest,"library.recent"=>MemorySlot::Recent,
+        "library.listArtistTracks"=>MemorySlot::ArtistTracks,
+        "library.listAlbumTracks"=>MemorySlot::AlbumTracks,
+        "library.listFolderTracks"=>MemorySlot::FolderTracks,
         "library.search"=>MemorySlot::Search,"library.statistics"=>MemorySlot::Statistics,
         _=>return Err(HostError::new(ErrorCode::NotFound,"Unknown native library read")),
     };
@@ -20,6 +23,10 @@ fn read_uncached(engine:&Domains,request:&Request,control:&Control)->Result<Valu
             if !request.params.as_object().is_some_and(|params|params.is_empty()){return Err(HostError::invalid("Core library reads accept an empty object"));}
             let list=match request.method.as_str(){"library.list"=>List::All,"library.latest"=>List::Latest,_=>List::Recent};
             serde_json::to_value(library_domain::read(engine,list,control)?)
+        },
+        "library.listArtistTracks"|"library.listAlbumTracks"|"library.listFolderTracks" => {
+            let input = library_domain::GroupQuery::parse(&request.method, &request.params)?;
+            serde_json::to_value(library_domain::group_tracks(engine, input, control)?)
         },
         "library.search"=>{
             let input:Query=serde_json::from_value(request.params.clone()).map_err(|_|HostError::invalid("Invalid core library parameters"))?;
@@ -34,4 +41,18 @@ fn read_uncached(engine:&Domains,request:&Request,control:&Control)->Result<Valu
     value.map_err(|_|HostError::new(ErrorCode::Internal,"Library serialization failed"))
 }
 
-
+pub(crate) fn track_by_id(
+    app: &tauri::AppHandle,
+    input: crate::plugin_host::library_remote::models::library_api::TrackQuery,
+    context: &crate::plugin_host::remote::native::CallContext<'_>,
+) -> Result<crate::models::Track> {
+    use tauri::Manager;
+    context.check()?;
+    let track = library_domain::playback::playback_track(
+        &app.state::<Domains>(),
+        input,
+        &Control::from_remote(context),
+    )?;
+    context.check()?;
+    track.ok_or_else(|| HostError::new(ErrorCode::NotFound, "Library track does not exist"))
+}

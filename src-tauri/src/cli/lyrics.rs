@@ -12,7 +12,7 @@ pub(super) fn current(app: &AppHandle) -> Result<Value, String> {
     let mut bundle = track["lyrics"].clone();
     if bundle["lyrics"].as_array().is_none_or(Vec::is_empty) {
         if let (Some(provider), Some(id)) = (track["sourceProviderId"].as_str(), track["sourceId"].as_str()) {
-            bundle = match super::services::call(app, "mono.music-source-service", "resolveLyrics", json!({
+            bundle = match super::services::call(app, "mono.music-source-host-service", "resolveLyrics", json!({
                 "sourceId":provider, "trackId":id, "sourceRaw":track["sourceRaw"],
                 "playbackGuard":{"providerId":provider,"sourceId":id}
             })) {

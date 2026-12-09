@@ -1,6 +1,6 @@
 # Mono 内置 Remote 服务接口手册
 
-当前源码共声明 **26 个 Remote 服务、175 个方法、28 个事件**。本手册逐项列出 Remote 契约。各节链接到对应 JSON，完整类型、嵌套结构、取值范围和返回约束以该契约为准。
+当前源码共声明 **25 个 Remote 服务、175 个方法、28 个事件**。本手册逐项列出 Remote 契约。各节链接到对应 JSON，完整类型、嵌套结构、取值范围和返回约束以该契约为准。
 
 ## 如何调用和订阅
 
@@ -10,7 +10,7 @@
 
 ```ts
 const library = await ctx.remote.$mount({
-  namespace: 'mono.library-data',
+  namespace: 'mono.library-host-service',
   methods: ['statistics'],
   events: ['changed'],
 })
@@ -39,34 +39,36 @@ await refreshStatistics()
 
 | Remote 服务 | 中文名称 | 方法数 | 事件数 |
 | --- | --- | ---: | ---: |
-| `mono.artwork-service` | 封面资源 | 4 | 0 |
+| `mono.artwork-host-service` | 封面资源 | 4 | 0 |
 | `mono.audio-effects-host-service` | 音效处理宿主 | 8 | 1 |
-| `mono.audio-effects-service` | 均衡器和音效 | 4 | 0 |
-| `mono.audio-output-service` | 音频输出设备 | 3 | 1 |
-| `mono.background-media-access` | 背景媒体资源 | 4 | 0 |
+| `mono.audio-effects-control-host-service` | 均衡器和音效 | 4 | 0 |
+| `mono.audio-output-host-service` | 音频输出 | 5 | 1 |
+| `mono.background-media-host-service` | 背景媒体资源 | 4 | 0 |
 | `mono.desktop-card` | 桌面歌词卡片 | 3 | 0 |
-| `mono.desktop-access` | 桌面窗口与托盘 | 11 | 1 |
-| `mono.download-tasks` | 下载任务 | 9 | 1 |
-| `mono.event-recording` | 事件记录 | 3 | 0 |
-| `mono.file-operations-access` | 文件和目录操作 | 14 | 0 |
-| `mono.search-history-access` | 搜索历史 | 1 | 0 |
-| `mono.library-data` | 本地曲库 | 20 | 5 |
-| `mono.local-lyrics-access` | 本地歌词 | 2 | 0 |
-| `mono.log-recording` | 日志记录 | 3 | 0 |
-| `mono.playback-behavior-service` | 播放行为设置 | 2 | 1 |
-| `mono.playback-control` | 播放控制 | 28 | 10 |
-| `mono.plugin-manager-service` | 插件管理 | 1 | 1 |
-| `mono.settings` | 插件设置 | 5 | 1 |
-| `mono.sleep-timer-control` | 定时关闭 | 5 | 1 |
-| `mono.music-source-service` | 统一音源服务 | 7 | 1 |
-| `mono.file-storage-access` | 文件存储 | 10 | 0 |
+| `mono.desktop-lyrics-host-service` | 桌面歌词服务 | 16 | 3 |
+| `mono.download-host-service` | 下载任务 | 9 | 1 |
+| `mono.event-reporting-host-service` | 事件记录 | 3 | 0 |
+| `mono.file-operations-host-service` | 文件和目录操作 | 14 | 0 |
+| `mono.search-history-host-service` | 搜索历史 | 1 | 0 |
+| `mono.library-host-service` | 本地曲库 | 12 | 4 |
+| `mono.playlist-host-service` | 歌单 | 6 | 1 |
+| `mono.favorite-host-service` | 收藏 | 3 | 1 |
+| `mono.local-lyrics-host-service` | 本地歌词 | 2 | 0 |
+| `mono.log-reporting-host-service` | 日志记录 | 3 | 0 |
+| `mono.playback-host-service` | 播放控制 | 15 | 9 |
+| `mono.playback-queue-host-service` | 播放队列 | 11 | 1 |
+| `mono.plugin-manager-host-service` | 插件管理 | 1 | 1 |
+| `mono.settings-host-service` | 插件设置 | 5 | 1 |
+| `mono.sleep-timer-host-service` | 定时关闭 | 5 | 1 |
+| `mono.music-source-host-service` | 统一音源服务 | 7 | 1 |
+| `mono.file-storage-host-service` | 文件存储 | 14 | 1 |
 | `mono.subprocess` | 本地子进程 | 11 | 2 |
-| `mono.track-info-access` | 曲目信息与封面编辑 | 6 | 0 |
-| `mono.ui-language-service` | 界面语言 | 2 | 1 |
-| `mono.ui-theme-service` | 界面主题 | 5 | 1 |
-| `mono.wallpaper-engine-access` | Wallpaper Engine | 4 | 0 |
+| `mono.track-info-host-service` | 曲目信息与封面编辑 | 6 | 0 |
+| `mono.ui-language-host-service` | 界面语言 | 2 | 1 |
+| `mono.ui-theme-host-service` | 界面主题 | 5 | 1 |
+| `mono.wallpaper-engine-host-service` | Wallpaper Engine | 4 | 0 |
 
-## 1. 封面资源 · `mono.artwork-service`
+## 1. 封面资源 · `mono.artwork-host-service`
 
 [artwork-remote.json](../packages/plugin-contracts/src/artwork-remote.json)
 
@@ -106,7 +108,7 @@ await refreshStatistics()
 | --- | --- | --- | --- |
 | `changed` | 音效宿主状态变化 | `null` | 处理器或启用状态变化后，重新调用 getState 或 listProcessors |
 
-## 3. 均衡器和音效 · `mono.audio-effects-service`
+## 3. 均衡器和音效 · `mono.audio-effects-control-host-service`
 
 [audio-effects-remote.json](../packages/plugin-contracts/src/audio-effects-remote.json)
 
@@ -123,7 +125,7 @@ await refreshStatistics()
 
 此服务未声明 Remote 事件。
 
-## 4. 音频输出设备 · `mono.audio-output-service`
+## 4. 音频输出 · `mono.audio-output-host-service`
 
 [audio-output-remote.json](../packages/plugin-contracts/src/audio-output-remote.json)
 
@@ -134,6 +136,8 @@ await refreshStatistics()
 | `listDevices` | 列出输出设备 | `{}` | 枚举可用的系统音频输出设备 |
 | `getState` | 读取输出状态 | `{}` | 读取当前输出选择和运行状态 |
 | `selectDevice` | 切换输出设备 | `deviceId` | 选择设备或恢复系统默认输出 |
+| `setVolume` | 设置音量 | `volume` | 更新播放器音量 |
+| `setMuted` | 设置静音 | `muted` | 切换播放器静音状态 |
 
 ### 事件
 
@@ -141,7 +145,7 @@ await refreshStatistics()
 | --- | --- | --- | --- |
 | `changed` | 输出设备状态变化 | `null` | 收到通知后读取 getState，需要刷新选项时调用 listDevices |
 
-## 5. 背景媒体资源 · `mono.background-media-access`
+## 5. 背景媒体资源 · `mono.background-media-host-service`
 
 [background-media-remote.json](../packages/plugin-contracts/src/background-media-remote.json)
 
@@ -174,7 +178,7 @@ await refreshStatistics()
 
 此服务未声明 Remote 事件。
 
-## 7. 桌面窗口与托盘 · `mono.desktop-access`
+## 7. 桌面窗口与托盘 · `mono.desktop-lyrics-host-service`
 
 [desktop-remote.json](../packages/plugin-contracts/src/desktop-remote.json)
 
@@ -183,7 +187,6 @@ await refreshStatistics()
 | 方法名 | 中文名称 | 入参 | 用途 |
 | --- | --- | --- | --- |
 | `readPresentation` | 读取桌面歌词快照 | `afterVersion?` | 按可选版本读取桌面歌词展示数据 |
-| `sendAction` | 发送桌面歌词操作 | `action` | 把桌面歌词窗口的操作送给宿主 |
 | `resize` | 调整桌面歌词窗口尺寸 | `width`、`height`、`preserveCenter` | 设置窗口宽高，可指定保持中心位置 |
 | `parseLyrics` | 解析桌面歌词 | `content`、`format` | 将歌词内容转换成桌面展示可用的数据 |
 | `openWindow` | 打开桌面歌词窗口 | `{}` | 创建或打开桌面歌词窗口 |
@@ -194,14 +197,25 @@ await refreshStatistics()
 | `openMainView` | 唤起主窗口 | `{ key?, params? }` | 省略 `key` 时只聚焦窗口，传入 `key` 时由主窗口打开已注册的入口 |
 | `closeWindow` | 关闭桌面歌词窗口 | `{}` | 关闭桌面歌词窗口 |
 | `windowVisible` | 查询窗口是否可见 | `{}` | 查询桌面歌词窗口可见性 |
+| `setDesktopContent` | 更新桌面歌词内容 | `track`、`lyricContent`、`lyricFormat`、`lyricColor`、`lyricGlowColor?` | 提交曲目、歌词、格式和颜色供桌面歌词使用 |
+| `setDesktopClock` | 同步桌面歌词时钟 | `version`、`sequence`、`currentTime`、`isPlaying` | 提交版本、序号、时间和播放状态 |
+| `publishLyrics` | 发布桌面歌词 | `source`、`content`、`format` | 向桌面歌词窗口推送歌词 |
+
+### 事件
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `lyricsChanged` | 桌面歌词变化 | 歌词对象 | 刷新窗口里的歌词 |
+| `desktopLyricsClosed` | 桌面歌词关闭 | `null` | 清除窗口的就绪状态 |
+| `mainViewRequested` | 主窗口入口请求 | `null` | 主窗口读取待处理的入口 |
 
 ### 使用 openMainView
 
-桌面插件通过 `mono.desktop-access` 调用此方法，需声明 `services.call` 和 `desktop.window.open` 权限。
+桌面插件通过 `mono.desktop-lyrics-host-service` 调用此方法，需声明 `services.call` 和 `desktop.window.open` 权限。
 
 ```ts
 const desktop = await ctx.remote.$mount({
-  namespace: 'mono.desktop-access',
+  namespace: 'mono.desktop-lyrics-host-service',
   methods: ['openMainView'],
 });
 
@@ -221,7 +235,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | --- | --- | --- | --- |
 | `mainViewRequested` | 主窗口导航请求待处理 | `null` | 主窗口收到后调用 `takeMainView()` 领取页面键和参数。只唤起窗口时无需发送 |
 
-## 8. 下载任务 · `mono.download-tasks`
+## 8. 下载任务 · `mono.download-host-service`
 
 [downloads-remote.json](../packages/plugin-contracts/src/downloads-remote.json)
 
@@ -245,7 +259,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | --- | --- | --- | --- |
 | `event` | 下载任务更新 | `taskId`、`status`、`progress`、`filePath`、`lyricsPath`、`error` | 根据 taskId 更新列表中的进度、状态、文件路径或错误 |
 
-## 9. 事件记录 · `mono.event-recording`
+## 9. 事件记录 · `mono.event-reporting-host-service`
 
 [event-reporting-remote.json](../packages/plugin-contracts/src/event-reporting-remote.json)
 
@@ -261,7 +275,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 此服务未声明 Remote 事件。
 
-## 10. 文件和目录操作 · `mono.file-operations-access`
+## 10. 文件和目录操作 · `mono.file-operations-host-service`
 
 [file-operations-remote.json](../packages/plugin-contracts/src/file-operations-remote.json)
 
@@ -288,7 +302,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 此服务未声明 Remote 事件。
 
-## 11. 搜索历史 · `mono.search-history-access`
+## 11. 搜索历史 · `mono.search-history-host-service`
 
 [history-remote.json](../packages/plugin-contracts/src/history-remote.json)
 
@@ -302,7 +316,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 此服务未声明 Remote 事件。
 
-## 12. 本地曲库 · `mono.library-data`
+## 12. 本地曲库 · `mono.library-host-service`
 
 [library-remote.json](../packages/plugin-contracts/src/library-remote.json)
 
@@ -313,15 +327,6 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | `list` | 列出全部歌曲 | `{}` | 读取曲库歌曲 |
 | `latest` | 列出最近添加 | `{}` | 读取最近入库的歌曲 |
 | `recent` | 列出最近播放 | `{}` | 读取最近播放的歌曲 |
-| `favorites` | 列出收藏 | `{}` | 读取已收藏的歌曲 |
-| `playlists` | 列出歌单 | `{}` | 读取歌单及其数据 |
-| `addFavorite` | 收藏歌曲 | `track` | 把歌曲加入收藏 |
-| `removeFavorite` | 取消收藏 | `id` | 按歌曲 ID 从收藏中移除 |
-| `createPlaylist` | 创建歌单 | `name`、`tracks`、`cover` | 按名称及可选歌曲、封面创建歌单 |
-| `renamePlaylist` | 重命名歌单 | `id`、`name` | 按歌单 ID 更新名称 |
-| `updatePlaylistCover` | 更新歌单封面 | `id`、`cover` | 设置指定歌单的封面 |
-| `deletePlaylist` | 删除歌单 | `id` | 按 ID 删除歌单 |
-| `editPlaylistTracks` | 编辑歌单歌曲 | `id`、`tracks`、`add` | 通过 add 指定把歌曲加入或移出歌单 |
 | `search` | 搜索本地歌曲 | `query` | 按关键词返回匹配歌曲、最近记录及统计 |
 | `statistics` | 读取曲库分组统计 | `directories`、`query`、`unknownArtist` | 返回专辑、艺术家和文件夹分组及其歌曲数据 |
 | `directories` | 读取扫描目录 | `{}` | 获取已配置的本地音乐文件夹 |
@@ -337,11 +342,39 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | --- | --- | --- | --- |
 | `changed` | 曲库变化 | `null` | 扫描或曲库写入后刷新 list、search 或 statistics |
 | `recentChanged` | 最近播放变化 | `null` | 播放历史变化后重新读取 recent |
-| `favoritesChanged` | 收藏变化 | `null` | 收藏增删后重新读取 favorites |
-| `playlistsChanged` | 歌单变化 | `null` | 歌单或成员变更后重新读取 playlists |
 | `scanProgress` | 扫描进度变化 | `null` | 收到通知后调用 scanState 或按任务 ID 查询 scanResult |
+### 收藏 · `mono.favorite-host-service`
 
-## 13. 本地歌词 · `mono.local-lyrics-access`
+[favorite-remote.json](../packages/plugin-contracts/src/favorite-remote.json)
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `favorites` | 列出收藏 | `{}` | 读取已收藏的歌曲 |
+| `addFavorite` | 收藏歌曲 | `track` | 把歌曲加入收藏 |
+| `removeFavorite` | 取消收藏 | `id` | 按歌曲 ID 从收藏中移除 |
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `favoritesChanged` | 收藏变化 | `null` | 收藏增删后重新读取 favorites |
+
+### 歌单 · `mono.playlist-host-service`
+
+[playlist-remote.json](../packages/plugin-contracts/src/playlist-remote.json)
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `playlists` | 列出歌单 | `{}` | 读取歌单及其数据 |
+| `createPlaylist` | 创建歌单 | `name`、`tracks`、`cover` | 按名称及可选歌曲、封面创建歌单 |
+| `renamePlaylist` | 重命名歌单 | `id`、`name` | 按歌单 ID 更新名称 |
+| `updatePlaylistCover` | 更新歌单封面 | `id`、`cover` | 设置指定歌单的封面 |
+| `deletePlaylist` | 删除歌单 | `id` | 按 ID 删除歌单 |
+| `editPlaylistTracks` | 编辑歌单歌曲 | `id`、`tracks`、`add` | 通过 add 指定把歌曲加入或移出歌单 |
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `playlistsChanged` | 歌单变化 | `null` | 歌单或成员变更后重新读取 playlists |
+
+## 13. 本地歌词 · `mono.local-lyrics-host-service`
 
 [local-lyrics-remote.json](../packages/plugin-contracts/src/local-lyrics-remote.json)
 
@@ -356,7 +389,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 此服务未声明 Remote 事件。
 
-## 14. 日志记录 · `mono.log-recording`
+## 14. 日志记录 · `mono.log-reporting-host-service`
 
 [log-reporting-remote.json](../packages/plugin-contracts/src/log-reporting-remote.json)
 
@@ -372,24 +405,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 此服务未声明 Remote 事件。
 
-## 15. 播放行为设置 · `mono.playback-behavior-service`
-
-[playback-behavior-remote.json](../packages/plugin-contracts/src/playback-behavior-remote.json)
-
-### 方法
-
-| 方法名 | 中文名称 | 入参 | 用途 |
-| --- | --- | --- | --- |
-| `read` | 读取播放行为 | `{}` | 获取过渡、音质回退和播放失败策略 |
-| `update` | 更新播放行为 | `seamlessPlayback?`、`fadePlayback?`、`crossfadePlayback?`、`qualityFallback?`、`onlinePlaybackFailureAction?` | 保存指定的播放行为设置 |
-
-### 事件
-
-| 事件名 | 中文名称 | 载荷 | 触发与用法 |
-| --- | --- | --- | --- |
-| `changed` | 播放行为变化 | `seamlessPlayback`、`fadePlayback`、`crossfadePlayback`、`qualityFallback`、`onlinePlaybackFailureAction` | 收到完整设置后同步播放行为面板或播放策略 |
-
-## 16. 播放控制 · `mono.playback-control`
+## 16. 播放控制 · `mono.playback-host-service`
 
 [playback-remote.json](../packages/plugin-contracts/src/playback-remote.json)
 
@@ -397,34 +413,19 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 | 方法名 | 中文名称 | 入参 | 用途 |
 | --- | --- | --- | --- |
-| `readQueue` | 读取播放队列 | `{}` | 获取当前队列及当前项 |
 | `isPlaying` | 查询播放状态 | `{}` | 判断音频是否正在播放 |
 | `pause` | 暂停播放 | `fade` | 暂停当前歌曲，可指定淡出行为 |
 | `stop` | 停止播放 | `fade` | 停止当前播放，可指定淡出行为 |
 | `seek` | 跳转进度 | `seconds` | 跳转到指定秒数 |
-| `setVolume` | 设置音量 | `volume` | 更新播放器音量 |
 | `setSpeed` | 设置倍速 | `speed` | 更新播放速度 |
-| `insertNext` | 插入为下一首 | `track` | 将曲目插入队列的下一播放位置 |
-| `append` | 追加到队列 | `track` | 把曲目加到队列末尾 |
-| `remove` | 移出队列 | `source` | 按播放来源标识移除队列项 |
-| `setPlaybackMode` | 设置播放模式 | `playbackMode` | 更新循环、顺序或随机等模式 |
-| `restoreQueue` | 恢复播放队列 | `onlyIfEmpty?`、`tracks`、`playbackMode`、`seamlessPlayback`、`crossfadePlayback`、`crossfadeDurationMs`、`currentSource`、`currentTime` | 恢复队列、歌曲位置和进度，可限定空队列时执行 |
 | `resume` | 继续播放 | `{}` | 恢复已暂停的歌曲 |
-| `startQueue` | 开始播放队列 | `tracks`、`playbackMode`、`seamlessPlayback`、`crossfadePlayback`、`crossfadeDurationMs`、`requestedSource`、`startPosition` | 提交队列及播放参数，开始播放指定歌曲 |
-| `next` | 播放下一首 | `{}` | 按队列和播放模式切到下一首 |
-| `previous` | 播放上一首 | `{}` | 按队列和播放模式切到上一首 |
 | `changeQuality` | 切换在线音质 | `quality`、`startPosition`、`providerId?`、`sourceId?`、`track?` | 按音源、曲目和音质 ID 切换资源，可指定起播位置 |
 | `readSession` | 读取播放会话 | `{}` | 获取上次保存的播放会话 |
-| `defaultCacheDir` | 读取默认缓存目录 | `{}` | 返回应用默认的缓存目录 |
-| `systemTempCacheDir` | 读取临时缓存目录 | `{}` | 返回系统临时位置对应的缓存目录 |
-| `cacheStatus` | 读取缓存用量 | `{}` | 查询播放相关缓存的占用情况 |
-| `clearCache` | 清理缓存 | `{}` | 清理播放服务管理的缓存 |
-| `setDesktopContent` | 更新桌面歌词内容 | `track`、`lyricContent`、`lyricFormat`、`lyricColor`、`lyricGlowColor?` | 提交曲目、歌词、格式和颜色供桌面歌词使用 |
-| `setDesktopClock` | 同步桌面歌词时钟 | `version`、`sequence`、`currentTime`、`isPlaying` | 提交版本、序号、时间和播放状态 |
-| `takeDesktopAction` | 取出桌面歌词操作 | `{}` | 消费桌面歌词窗口发来的待处理操作 |
 | `readState` | 读取播放器状态 | `{}` | 查询当前音频、进度、时长和控制状态 |
-| `setMuted` | 设置静音 | `muted` | 切换播放器静音状态 |
-| `playLibraryTrack` | 按曲库 ID 播放 | `trackId` | 按本地曲库曲目 ID 启动播放 |
+| `playTrackById` | 按曲库 ID 播放 | `trackId` | 按本地曲库曲目 ID 点播，保留现有队列 |
+
+| `readBehavior` | 读取播放行为 | `{}` | 读取播放过渡、音质回退和失败处理设置 |
+| `updateBehavior` | 更新播放行为 | 设置字段补丁 | 保存并返回当前播放行为设置 |
 
 ### 事件
 
@@ -432,17 +433,38 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | --- | --- | --- | --- |
 | `ended` | 曲目播放结束 | `null` | 收到通知后更新结束状态，必要时读取队列和播放状态 |
 | `error` | 播放错误 | `string` | 读取字符串载荷，用于错误提示或诊断 |
-| `cacheChanged` | 缓存变化 | `null` | 收到通知后调用 cacheStatus 刷新用量 |
 | `outputDeviceFallback` | 输出设备回退 | `previousDeviceId` | 根据 previousDeviceId 提示设备回退并刷新输出状态 |
-| `queue` | 播放队列变化 | `null` | 收到通知后调用 readQueue 刷新队列 |
 | `playbackStatusChanged` | 播放状态变化 | `{ status }` | 状态切换为 `playing`、`paused` 或 `stopped` 时推送，免回执 |
 | `advanced` | 播放已切歌 | `source`、`track`、`position` | 使用 source、track 和 position 同步当前曲目 |
 | `coverChanged` | 歌曲封面变化 | `id`、`path`、`artwork`、`associatedArtwork`、`coverVersion` | 根据歌曲 ID 和封面版本刷新对应封面 |
 | `state` | 播放器状态更新 | `currentPath`、`position`、`isPlaying`、`duration`、`volume`、`speed`、`spectrumLevels`、`isMuted`、`sourceType`、`activeCachePath`、`isBuffering`、`isCrossfading`、`lastError` | 使用进度、播放状态、音量等载荷更新播放栏 |
 | `audioFrame` | 音频采样帧 | `sequence`、`sampleRate`、`channels`、`samplesF32Le` | 按序号、采样率和声道解码 samplesF32Le，用于音频可视化 |
-| `desktopAction` | 桌面歌词操作待处理 | `null` | 收到通知后调用 takeDesktopAction 获取操作 |
+| `behaviorChanged` | 播放行为变化 | 播放行为配置 | 同步配置变化 |
 
-## 17. 插件管理 · `mono.plugin-manager-service`
+### 播放队列 · `mono.playback-queue-host-service`
+
+[playback-queue-remote.json](../packages/plugin-contracts/src/playback-queue-remote.json)
+
+| 方法名 | 中文名称 | 入参 | 用途 |
+| --- | --- | --- | --- |
+| `next` | 播放下一首 | `{}` | 按队列和播放模式切到下一首 |
+| `previous` | 播放上一首 | `{}` | 按队列和播放模式切到上一首 |
+| `readQueue` | 读取播放队列 | `{}` | 获取当前队列及当前项 |
+| `insertNext` | 插入为下一首 | `track` | 将曲目插入队列的下一播放位置 |
+| `append` | 追加到队列 | `track` | 把曲目加到队列末尾 |
+| `remove` | 移出队列 | `source` | 按播放来源标识移除队列项 |
+| `setPlaybackMode` | 设置播放模式 | `playbackMode` | 更新循环、顺序或随机等模式 |
+| `restoreQueue` | 恢复播放队列 | `onlyIfEmpty?`、`tracks`、`playbackMode`、`seamlessPlayback`、`crossfadePlayback`、`crossfadeDurationMs`、`currentSource`、`currentTime` | 恢复队列、歌曲位置和进度，可限定空队列时执行 |
+| `startQueue` | 开始播放队列 | `tracks`、`playbackMode`、`seamlessPlayback`、`crossfadePlayback`、`crossfadeDurationMs`、`requestedSource`、`startPosition` | 提交队列及播放参数，开始播放指定歌曲 |
+| `replaceQueue` | 替换播放队列 | `tracks`、`playbackMode`、过渡设置 | 替换当前队列 |
+| `playQueueIndex` | 按队列位置播放 | `index` | 播放指定索引的歌曲 |
+
+| 事件名 | 中文名称 | 载荷 | 触发与用法 |
+| --- | --- | --- | --- |
+| `queue` | 播放队列变化 | `null` | 收到通知后调用 readQueue 刷新队列 |
+
+
+## 17. 插件管理 · `mono.plugin-manager-host-service`
 
 [plugin-manager-remote.json](../packages/plugin-contracts/src/plugin-manager-remote.json)
 
@@ -458,7 +480,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | --- | --- | --- | --- |
 | `changed` | 插件条目变化 | `null` | 插件安装或运行状态变化后重新调用 snapshot |
 
-## 18. 插件设置 · `mono.settings`
+## 18. 插件设置 · `mono.settings-host-service`
 
 [settings-remote.json](../packages/plugin-contracts/src/settings-remote.json)
 
@@ -478,7 +500,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | --- | --- | --- | --- |
 | `changed` | 设置变化 | `namespace` | 通过 namespace 判断受影响的设置，再调用 read |
 
-## 19. 定时关闭 · `mono.sleep-timer-control`
+## 19. 定时关闭 · `mono.sleep-timer-host-service`
 
 [sleep-timer-remote.json](../packages/plugin-contracts/src/sleep-timer-remote.json)
 
@@ -498,7 +520,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | --- | --- | --- | --- |
 | `changed` | 定时状态变化 | `action`、`endsAtMs`、`isActive`、`isPaused`、`remainingSeconds`、`totalSeconds` | 使用载荷同步倒计时、暂停状态和结束动作 |
 
-## 20. 统一音源服务 · `mono.music-source-service`
+## 20. 统一音源服务 · `mono.music-source-host-service`
 
 [sources-remote.json](../packages/plugin-contracts/src/sources-remote.json)
 
@@ -520,7 +542,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | --- | --- | --- | --- |
 | `sourcesChanged` | 可用来源变化 | `null` | 音源可用性变化后按所需能力重新调用 listSources |
 
-## 21. 文件存储 · `mono.file-storage-access`
+## 21. 文件存储 · `mono.file-storage-host-service`
 
 [storage-files-remote.json](../packages/plugin-contracts/src/storage-files-remote.json)
 
@@ -538,10 +560,14 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | `readChunk` | 分块读取存储文件 | `area`、`id`、`offset`、`maxBytes` | 按区域、文件 ID 和字节偏移读取内容 |
 | `list` | 列出存储文件 | `area`、`offset`、`limit` | 分页列出区域内的文件 |
 | `delete` | 删除存储文件 | `area`、`id` | 删除区域内指定文件 |
+| `cacheStatus` | 读取缓存用量 | `{}` | 查询应用缓存的占用情况 |
+| `clearCache` | 清理缓存 | `{}` | 清理可删除的应用缓存 |
+| `getCacheDirectory` | 查询缓存目录 | `{}` | 返回当前、默认及临时目录 |
+| `setCacheDirectory` | 切换缓存目录 | `path` | 校验并保存目录，空路径恢复默认 |
 
 ### 事件
 
-此服务未声明 Remote 事件。
+`cacheChanged` 在目录、缓存内容或清理结果变化后通知设置卡片。音频 Worker 通过本地缓存能力分块写入，并在完整后发布。封面生成模块通过缓存能力写入对应的文件。
 
 ## 22. 本地子进程 · `mono.subprocess`
 
@@ -570,7 +596,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | `stateChanged` | 子进程状态变化 | `processId`、`pid`、`phase`、`startedAt`、`exitedAt`、`elapsedMs`、`exitCode`、`signal`、`terminationRequested`、`treeExited`、`treeStatus`、`stdout`、`stderr`、`generation`、`restart` | 按 processId 和 generation 更新状态，结合流统计判断是否需要补读 |
 | `output` | 子进程输出 | `processId`、`stream`、`offset`、`retainedFrom`、`nextOffset`、`totalBytes`、`lossy`、`eof`、`dataBase64`、`generation` | 按 stdout 或 stderr 和偏移处理分块，发生缺口时调用 readOutput |
 
-## 23. 曲目信息与封面编辑 · `mono.track-info-access`
+## 23. 曲目信息与封面编辑 · `mono.track-info-host-service`
 
 [track-info-remote.json](../packages/plugin-contracts/src/track-info-remote.json)
 
@@ -589,7 +615,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 此服务未声明 Remote 事件。
 
-## 24. 界面语言 · `mono.ui-language-service`
+## 24. 界面语言 · `mono.ui-language-host-service`
 
 [ui-language-remote.json](../packages/plugin-contracts/src/ui-language-remote.json)
 
@@ -606,7 +632,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | --- | --- | --- | --- |
 | `changed` | 界面语言变化 | 语言快照对象 | 接收新语言快照并重新渲染界面文字 |
 
-## 25. 界面主题 · `mono.ui-theme-service`
+## 25. 界面主题 · `mono.ui-theme-host-service`
 
 [ui-theme-service-remote.json](../packages/plugin-contracts/src/ui-theme-service-remote.json)
 
@@ -626,7 +652,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | --- | --- | --- | --- |
 | `changed` | 主题变化 | `null` | 主题列表或选中项变化后重新调用 listThemes |
 
-## 26. Wallpaper Engine · `mono.wallpaper-engine-access`
+## 26. Wallpaper Engine · `mono.wallpaper-engine-host-service`
 
 [wallpaper-remote.json](../packages/plugin-contracts/src/wallpaper-remote.json)
 

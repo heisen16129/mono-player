@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.audio-output-service",
+  "serviceId": "mono.audio-output-host-service",
   "version": "1.0.0",
   "methods": {
     "listDevices": {
@@ -40,11 +40,64 @@
       "output": {
         "type": "null"
       }
+    },
+    "setVolume": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "volume": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "volume"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "setMuted": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "muted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "muted"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
     }
   },
   "events": {
     "changed": {
       "type": "null"
     }
+  },
+  "mcp": {
+    "tools": [
+      {
+        "name": "mono.audio-output-host-service__setVolume",
+        "title": "设置音量",
+        "description": "设置音量，取值为 0 到 1。",
+        "method": "setVolume"
+      },
+      {
+        "name": "mono.audio-output-host-service__setMuted",
+        "title": "设置静音",
+        "method": "setMuted",
+        "description": "设置静音。"
+      }
+    ],
+    "resources": []
   }
 }

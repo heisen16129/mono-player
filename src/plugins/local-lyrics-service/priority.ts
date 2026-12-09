@@ -4,7 +4,7 @@ import type {} from '../ui-slots';
 import { withPluginContext } from '../remote-client/vue';
 import PrioritySelection from './PrioritySelection.vue';
 
-const name = 'mono.local-lyrics-service';
+const name = 'mono.local-lyrics-ui';
 export function registerPrioritySettings(ctx: Context) {
   ctx.inject(['mono.slots'], slotsCtx => {
     slotsCtx.effect(() => slotsCtx['mono.slots'].whenDeclared('settings.lyrics.priorities', slot => {

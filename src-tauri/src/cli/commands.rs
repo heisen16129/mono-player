@@ -1,7 +1,7 @@
 use crate::{
-    models::{Track, sqlite_domain::CollectionMutation},
+    models::Track,
     plugin_host::{
-        library_remote::{models::library_api::TrackQuery, repository::{collections_domain, library_domain}},
+        library_remote::{models::library_api::TrackQuery, repository::library_domain},
         playback_remote::player,
         requests::Deadline,
         storage::{domain::Domains, sqlite::Control},
@@ -76,14 +76,16 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
         library_domain::playback::playback_track(&domains, TrackQuery { track_id: id }, &control)
             .map_err(|error| error.message)?.ok_or_else(|| format!("Song {id} was not found"))
     };
-    let playlists = || collections_domain::read(&domains, false, &control).map_err(|error| error.message);
+    let favorite = |method:&str, params| super::services::call(app, crate::plugin_host::favorite_host_service::SERVICE, method, params)
+        .map_err(|error| error.message);
+    let call_playlist = |method: &str, params| super::services::call(app, crate::plugin_host::playlist_host_service::SERVICE, method, params)
+        .map_err(|error| error.message);
+    let playlists = || call_playlist("playlists", json!({}));
     let playlist = |id: &str| -> Result<Value, String> {
         playlists()?.as_array().into_iter().flatten()
             .find(|entry| entry["id"].as_str() == Some(id)).cloned()
             .ok_or_else(|| format!("Playlist {id} was not found"))
     };
-    let mutate = |mutation| collections_domain::mutate(&domains, mutation, &control)
-        .map(|(result, _)| result).map_err(|error| error.message);
     match command {
         Command::Plugins { operation } => super::plugins::dispatch(app, operation),
         Command::Status => {
@@ -119,7 +121,7 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
         Command::SearchOnline { query, source, limit } => super::online::search(app, &query, source.as_deref(), limit),
         Command::PlayResult { id } => {
             let track = super::online::result_track(app, &id)?;
-            play_tracks(app, vec![serde_json::from_value(track).map_err(|error| error.to_string())?], 1)
+            play_track(app, serde_json::from_value(track).map_err(|error| error.to_string())?)
         }
         Command::DownloadAdd { id, quality, directory } => super::online::download(app, &id, quality, directory),
         Command::Downloads => downloads(app, "snapshot", json!({})),
@@ -133,7 +135,7 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
             downloads(app, method, json!({"id":id}))
         }
         Command::Lyrics => super::lyrics::current(app),
-        Command::PlaySong { id } => play_tracks(app, vec![track(id)?], 1),
+        Command::PlaySong { id } => playback(app, "playTrackById", json!({"trackId":id})),
         Command::PlayFile { path } => {
             let path = crate::plugin_host::storage_files::local::canonicalize(path).map_err(|error| error.to_string())?;
             if !path.is_file() || !crate::plugin_host::library_remote::scanner::is_audio_file(&path) {
@@ -141,7 +143,7 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
             }
             let track = serde_json::from_value(json!({"id":0,"title":path.file_stem().unwrap_or_default().to_string_lossy(),"path":path}))
                 .map_err(|error| error.to_string())?;
-            play_tracks(app, vec![track], 1)
+            play_track(app, track)
         }
         Command::PlayAlbum { name, from } => {
             let mut tracks = library_domain::read(&domains, library_domain::List::All, &control).map_err(|error| error.message)?;
@@ -167,22 +169,21 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
             play_tracks(app, tracks, from)
         }
         Command::PlaylistCreate { name } => {
-            let result = mutate(CollectionMutation::Create { name: name.clone(), cover: None, tracks: vec![] })?;
+            let result = call_playlist("createPlaylist", json!({"name":name,"cover":null,"tracks":[]}))?;
             result.as_array().into_iter().flatten().find(|entry| entry["name"].as_str() == Some(name.trim()))
                 .cloned().ok_or_else(|| "Created playlist could not be read".into())
         }
-        Command::PlaylistRename { id, name } => mutate(CollectionMutation::Rename { id, name }),
-        Command::PlaylistDelete { id } => { playlist(&id)?; mutate(CollectionMutation::Delete { id }) }
-        Command::PlaylistAdd { id, song } => mutate(CollectionMutation::Tracks { id, tracks: vec![track(song)?], add: true }),
+        Command::PlaylistRename { id, name } => call_playlist("renamePlaylist", json!({"id":id,"name":name})),
+        Command::PlaylistDelete { id } => { playlist(&id)?; call_playlist("deletePlaylist", json!({"id":id})) }
+        Command::PlaylistAdd { id, song } => call_playlist("editPlaylistTracks", json!({"id":id,"tracks":[track(song)?],"add":true})),
         Command::PlaylistRemove { id, position } => {
             let row = playlist(&id)?;
             let item = row["tracks"].get(index(position)?).ok_or("Playlist position was not found")?;
-            let track = serde_json::from_value(item.clone()).map_err(|error| error.to_string())?;
-            mutate(CollectionMutation::Tracks { id, tracks: vec![track], add: false })
+            call_playlist("editPlaylistTracks", json!({"id":id,"tracks":[item],"add":false}))
         }
-        Command::Favorites => collections_domain::read(&domains, true, &control).map_err(|error| error.message),
-        Command::FavoriteAdd { id } => mutate(CollectionMutation::AddFavorite { track: track(id)? }),
-        Command::FavoriteRemove { id } => mutate(CollectionMutation::RemoveFavorite { id }),
+        Command::Favorites => favorite("favorites", json!({})),
+        Command::FavoriteAdd { id } => favorite("addFavorite", json!({"track":track(id)?})),
+        Command::FavoriteRemove { id } => favorite("removeFavorite", json!({"id":id})),
         Command::LibraryFolders => Ok(json!(library_domain::directories(&domains, &control).map_err(|error| error.message)?.unwrap_or_default())),
         Command::LibraryAddFolder { path } => {
             let mut directories = library_domain::directories(&domains, &control).map_err(|error| error.message)?.unwrap_or_default();
@@ -204,8 +205,8 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
             let tracks = library_domain::read(&domains, library_domain::List::Recent, &control).map_err(|error| error.message)?;
             Ok(json!(tracks.into_iter().take(limit).collect::<Vec<_>>()))
         }
-        Command::Queue => Ok(json!(player::read_queue_snapshot(app)?)),
-        Command::QueuePlay { position } => playback(app, "playQueueIndex", json!({"index":index(position)?})),
+        Command::Queue => call_queue(app, "readQueue", json!({})),
+        Command::QueuePlay { position } => call_queue(app, "playQueueIndex", json!({"index":index(position)?})),
         Command::QueueMove { from, to } =>
             Ok(json!(player::queue_commands::edit_positions(app, Some((index(from)?, Some(index(to)?))))?)),
         Command::QueueRemove { position } =>
@@ -219,7 +220,7 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
             };
             if next { tracks.reverse(); }
             for track in tracks {
-                let track = serde_json::from_value(queue_track(app, track)?).map_err(|error| error.to_string())?;
+                let track = player::model_track_to_queue_track(track);
                 if next { player::queue_commands::insert_next(app, track)?; }
                 else { player::queue_commands::append(app, track)?; }
             }
@@ -230,24 +231,22 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
             let value = match mode.as_str() {
                 "off" => "order", "one" => "fixed", "all" => "repeat", _ => return Err("Expected off, one or all".into()),
             };
-            player::queue_commands::set_mode(app, value.into())?;
-            Ok(Value::Null)
+            call_queue(app, "setPlaybackMode", json!({"playbackMode":value}))
         }
         Command::Shuffle { enabled } => {
             let mode = if enabled { "shuffle" } else { "order" };
-            player::queue_commands::set_mode(app, mode.into())?;
-            Ok(Value::Null)
+            call_queue(app, "setPlaybackMode", json!({"playbackMode":mode}))
         }
         Command::PlaybackStop => playback(app, "stop", json!({"fade":false})),
         Command::Pause => {
-            let behavior = crate::plugin_host::playback_behavior_service::read(app).map_err(|error| error.message)?;
+            let behavior = crate::plugin_host::playback_remote::behavior::read(app).map_err(|error| error.message)?;
             playback(app, "pause", json!({"fade":behavior["fadePlayback"]}))
         }
         Command::Resume => playback(app, "resume", json!({})),
-        Command::Next => playback(app, "next", json!({})),
-        Command::Previous => playback(app, "previous", json!({})),
+        Command::Next => call_queue(app, "next", json!({})),
+        Command::Previous => call_queue(app, "previous", json!({})),
         Command::Volume { percent } if percent <= 100 =>
-            playback(app, "setVolume", json!({"volume":f64::from(percent)/100.0})),
+            super::services::call(app, crate::plugin_host::audio_output_service::SERVICE, "setVolume", json!({"volume":f64::from(percent)/100.0})).map_err(|error| error.message),
         Command::Volume { .. } => Err("Volume must be between 0 and 100".into()),
         Command::Seek { seconds } => playback(app, "seek", json!({"seconds":seconds})),
     }
@@ -295,14 +294,14 @@ fn playback_summary(bar: &Value) -> Value {
 }
 
 fn downloads(app: &AppHandle, method: &str, params: Value) -> Result<Value, String> {
-    super::services::call(app, "mono.download-tasks", method, params).map_err(|error| error.message)
+    super::services::call(app, "mono.download-host-service", method, params).map_err(|error| error.message)
 }
 
 fn online_enabled(profile: &str) -> bool {
     crate::plugin_host::profile::cli_profiles().iter().find(|(name, _)| *name == profile)
         .and_then(|(_, source)| serde_json::from_str::<Value>(source).ok())
         .and_then(|profile| profile["entries"].as_array().cloned())
-        .is_some_and(|entries| entries.iter().any(|entry| entry["id"] == "mono.music-source-service"))
+        .is_some_and(|entries| entries.iter().any(|entry| entry["id"] == "mono.music-source-host-service"))
 }
 
 fn album_id(name: &str) -> String {
@@ -314,22 +313,25 @@ fn index(position: usize) -> Result<usize, String> {
     position.checked_sub(1).ok_or_else(|| "Positions start at 1".into())
 }
 
-fn queue_track(app: &AppHandle, track: Track) -> Result<Value, String> {
-    let params = player::public::library_start_parameters(app, track).map_err(|error| error.message)?;
-    Ok(params["tracks"][0].clone())
+fn play_track(app: &AppHandle, track: Track) -> Result<Value, String> {
+    playback(app, "play", json!({"track":player::model_track_to_queue_track(track)}))
 }
 
 fn play_tracks(app: &AppHandle, tracks: Vec<Track>, from: usize) -> Result<Value, String> {
     let index = from.checked_sub(1).filter(|index| *index < tracks.len())
         .ok_or("Requested position is outside the song list")?;
     let source = tracks[index].path.clone();
-    let queue = tracks.into_iter().map(|track| queue_track(app, track)).collect::<Result<Vec<_>, _>>()?;
+    let queue = tracks.into_iter().map(player::model_track_to_queue_track).collect::<Vec<_>>();
     let mode = player::read_queue_snapshot(app)?.playback_mode;
-    playback(app, "startQueue", json!({
+    call_queue(app, "startQueue", json!({
         "tracks":queue,"requestedSource":source,"playbackMode":mode,"startPosition":0
     }))
 }
 
+fn call_queue(app: &AppHandle, method: &str, params: Value) -> Result<Value, String> {
+    super::services::call(app, crate::plugin_host::playback_queue_service::SERVICE, method, params).map_err(|error| error.message)
+}
+
 fn playback(app: &AppHandle, method: &str, params: Value) -> Result<Value, String> {
-    super::services::call(app, "mono.playback-control", method, params).map_err(|error| error.message)
+    super::services::call(app, "mono.playback-host-service", method, params).map_err(|error| error.message)
 }

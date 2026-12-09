@@ -1,5 +1,5 @@
 import type { FavoriteService } from '../plugins/favorite-service/types';
-import type { PlaylistService } from '../plugins/playlist-service/types';
+import type { PlaylistService } from '../plugins/playlist/service/types';
 import type { RemoteContext } from '../plugins/remote-client/service';
 import type {} from '../plugins/ui-layout';
 import { resolveRootContentSurface } from './rootContentSurface';
@@ -7,7 +7,7 @@ import type { TrackInfoService } from '../plugins/track-info/types';
 import { TRACK_INFO_SERVICE } from '../plugin-host/ui/context';
 import type {PlaybackQueueService} from '../../packages/plugin-contracts/src/playback-queue';
 import type {SourcesService} from '../plugins/sources/types';
-import type {DownloadService} from '../plugins/download-service/types';
+import type {DownloadService} from '../plugins/downloads-ui/service/types';
 import type { LibraryService } from '../plugins/library/types';
 import { computed, nextTick, onMounted, onScopeDispose, provide, shallowRef } from 'vue';
 import { createApplicationSession, subscribeApplicationCode } from '../plugin-host/ui/session';

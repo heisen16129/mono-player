@@ -13,7 +13,7 @@ import { createSearchRequests } from './searchRequests';
 import SettingsActions from './SettingsActions.vue';
 import SearchAction from './SearchAction.vue';
 export const name = 'mono.lyrics-search';
-export const inject = ['mono.slots', 'mono.sources', 'mono.source-search-ui', 'mono.remote-client'];
+export const inject = ['mono.slots', 'mono.sources', 'mono.source-search.dialog', 'mono.remote-client'];
 export async function apply(ctx: Context) {
   await registerPrioritySettings(ctx);
   const search = createSearchRequests();

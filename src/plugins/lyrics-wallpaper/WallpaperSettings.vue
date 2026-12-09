@@ -1,41 +1,33 @@
 <script setup lang="ts">
 import type { GatewayService } from '../../../packages/plugin-contracts/src/gateway';
-import { onMounted, onScopeDispose, ref } from 'vue';
+import { computed, ref } from 'vue';
+import type { PanelSnapshot } from '../ui-settings/panelSnapshot';
+export interface WallpaperStatus { supported: boolean; active: boolean }
 import { usePluginContext } from '../remote-client/vue';
 
 const ctx = usePluginContext();
 const navigation = ctx['mono.navigation'];
-const gateway = ctx.get('mono.gateway') as GatewayService;
+const gateway = ctx.get('mono.remote-client') as GatewayService;
 
-const status = ref<{ supported: boolean; active: boolean }>();
+const props = defineProps<{ snapshot: PanelSnapshot<WallpaperStatus> }>();
+const status = props.snapshot.value;
 const busy = ref(false);
-const error = ref('');
-let active = true;
-const listener = gateway.subscribe('mono.wallpaper-access', 'wallpaperChanged', () => { if (active) void refresh(); });
-void listener.then(subscription => { void subscription.done.catch(() => {}); }).catch(failure => { if (active) error.value = String(failure); });
-
-async function refresh(enabled?: boolean) {
-  error.value = '';
-  try {
-    const result = await gateway.call<{ supported: boolean; active: boolean }>('mono.wallpaper-access', 'wallpaper', enabled === undefined ? {} : { enabled });
-    if (!active) return;
-    status.value = result;
-    if (enabled && status.value?.active) navigation.update({ isSettingsOpen: false });
-  } catch (failure) {
-    error.value = typeof failure === 'object' && failure && 'message' in failure
-      ? String(failure.message) : String(failure);
-  }
-}
-
+const actionError = ref('');
+const error = computed(() => actionError.value || props.snapshot.error.value);
 async function select(enabled: boolean) {
   if (!status.value || busy.value || status.value.active === enabled) return;
   busy.value = true;
-  try { await refresh(enabled); }
-  finally { busy.value = false; }
+  actionError.value = '';
+  try {
+    await props.snapshot.write(async () => {
+      const next = await gateway.call<WallpaperStatus>('mono.wallpaper-host-service', 'wallpaper', { enabled });
+      if (enabled && next.active) navigation.update({ isSettingsOpen: false });
+      return next;
+    });
+  } catch (failure) {
+    actionError.value = failure instanceof Error ? failure.message : String(failure);
+  } finally { busy.value = false; }
 }
-
-onMounted(() => { void refresh(); });
-onScopeDispose(() => { active = false; void listener.then(subscription => subscription.close()).catch(() => {}); });
 </script>
 
 <template>

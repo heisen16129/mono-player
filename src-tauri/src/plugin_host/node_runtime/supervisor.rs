@@ -18,7 +18,10 @@ fn busy()->HostError{HostError::new(ErrorCode::Conflict,"Node instance call queu
 impl Supervisor{
  pub(crate) fn set_gateway(&self,gateway:super::host_api::Gateway){if let Some(host)=&self.host_api{host.bind_gateway(gateway);}}
  pub(crate) fn bind_gateway(&self,app:tauri::AppHandle){
-  let notify=app.clone();self.runtime_notifier.bind_notifier(move||crate::plugin_host::runtime_entries::changed(&notify));
+  let notify=app.clone();self.runtime_notifier.bind_notifier(move||{
+   crate::plugin_host::runtime_entries::changed(&notify);
+   crate::plugin_host::sources_remote::notify_availability(&notify);
+  });
   self.set_gateway(Arc::new(move|binding,module,request,deadline,sink|{
    use tauri::Manager;let state=app.state::<crate::plugin_host::commands::HostState>();
    super::remote_client::dispatch(&state,binding,module,request,deadline,sink)

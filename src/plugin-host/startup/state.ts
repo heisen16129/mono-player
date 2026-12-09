@@ -25,3 +25,7 @@ export function createStartupState() {
 }
 
 export const startupState = createStartupState();
+
+export function recordStartupStage(stage: string) {
+  startupState.record(stage, performance.now());
+}

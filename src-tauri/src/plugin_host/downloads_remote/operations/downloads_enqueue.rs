@@ -24,7 +24,7 @@ const PERMISSIONS: &[&str] = &["downloads.read", "downloads.enqueue"];
 pub(super) fn download_lease(app:&tauri::AppHandle)->Result<std::sync::Weak<std::sync::atomic::AtomicBool>>{
     let host=app.state::<HostState>();let life=host.lifecycle.lock().map_err(|_|busy())?;
     let registry=host.remote_services.lock().map_err(|_|busy())?;
-    let binding=registry.rust_provider_binding("mono.download-backend","mono.download-tasks").ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Download service is unavailable"))?;
+    let binding=registry.rust_provider_binding("mono.download-host-service","mono.download-host-service").ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Download service is unavailable"))?;
     Ok(life.authorize(&binding.plugin_id,&binding.instance_id,None)?.lease())
 }
 

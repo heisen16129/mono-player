@@ -81,10 +81,7 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
       <template v-if="isAppReady">
         <SlotOutlet name="settings.page" />
         <SlotOutlet name="shell.overlay" />
-
         <SlotOutlet name="lyrics.page" />
-
-
       </template>
     </template>
 

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.library-backend",
+  "id": "mono.library-host-service",
   "name": "曲库数据后端",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.library-data",
+          "serviceId": "mono.library-host-service",
           "version": "1.0.0"
         }
       ]

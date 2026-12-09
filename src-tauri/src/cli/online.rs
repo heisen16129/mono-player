@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 use std::{collections::VecDeque, sync::Mutex, time::{Duration, Instant}};
 use tauri::{AppHandle, Manager};
 
-const SERVICE: &str = "mono.music-source-service";
+const SERVICE: &str = "mono.music-source-host-service";
 const TTL: Duration = Duration::from_secs(30 * 60);
 const CAPACITY: usize = 256;
 

@@ -5,14 +5,14 @@ pub(super) fn resolve(app:&AppHandle,queue:&Arc<Mutex<PlayerBackend>>,track:&Que
  let binding=playback_binding(&host)?;
  let selected=if restore_origin{music_sources::select_playback(&host,&binding,provider,track.source_raw.as_ref()).map_err(|error|error.message)?}else{provider.into()};
  let track_id=track.source_id.as_deref().filter(|id|!id.is_empty()).ok_or("Provider track identity is missing")?;
- let behavior=crate::plugin_host::playback_behavior_service::read(app).map_err(|error|error.message)?;
+ let behavior=crate::plugin_host::playback_remote::behavior::read(app).map_err(|error|error.message)?;
  let active=||check().map_err(|_|crate::models::plugin_host::HostError::new(crate::models::plugin_host::ErrorCode::Cancelled,"Playback request was replaced"));
  let resolve=|quality:Option<&str>|music_sources::resolve_music(&host,&binding,&selected,track_id,track.source_raw.as_ref(),quality,deadline,&active,music_sources::Mode::Playback);
  let mut result=resolve(quality);
  if result.as_ref().err().is_some_and(|error|matches!(error.code,crate::models::plugin_host::ErrorCode::ServiceUnavailable|crate::models::plugin_host::ErrorCode::NotFound)) && behavior["qualityFallback"]!="none"{
   let qualities=music_sources::playback_qualities(&host,&binding,&selected,track_id,track.source_raw.as_ref(),deadline,&active).map_err(|error|error.message)?;
   if let Some(initial)=quality.or(qualities.default_quality.as_deref()){
-   for candidate in crate::plugin_host::playback_behavior_service::retry_order(&qualities.options,initial,behavior["qualityFallback"].as_str().unwrap_or("none")){
+   for candidate in crate::plugin_host::playback_remote::behavior::retry_order(&qualities.options,initial,behavior["qualityFallback"].as_str().unwrap_or("none")){
     check()?;deadline.check().map_err(|error|error.message)?;
     result=resolve(Some(&candidate));
     if result.is_ok() || result.as_ref().err().is_some_and(|error|!matches!(error.code,crate::models::plugin_host::ErrorCode::ServiceUnavailable|crate::models::plugin_host::ErrorCode::NotFound)){break;}

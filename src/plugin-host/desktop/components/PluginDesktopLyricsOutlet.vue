@@ -23,7 +23,10 @@ let unlistenClose: WindowUnlisten | undefined;
 provide(LYRICS_PARSER, parser);
 
 function formatFailure(error: unknown): string {
-  if (error instanceof Error) return `${error.name}: ${error.message}`;
+  if (error instanceof Error) {
+    return error.cause === undefined ? `${error.name}: ${error.message}`
+      : `${error.message} · ${formatFailure(error.cause)}`;
+  }
   if (typeof error === 'string') return error;
   if (error && typeof error === 'object') {
     const detail = error as { code?: unknown; message?: unknown };
@@ -106,6 +109,7 @@ onScopeDispose(() => {
   gap: 16px;
   height: 100vh;
   color: var(--smw-text-body, #eee);
+  background: var(--smw-bg-panel, #252525);
 }
 .desktop-lyrics-placeholder code {
   max-width: min(70vw, 720px);

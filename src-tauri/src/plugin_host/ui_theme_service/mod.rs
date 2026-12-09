@@ -6,8 +6,8 @@ use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::Methods,regis
 use serde_json::{Value,json};
 use tauri::Manager;
 mod appearance;
-const ID:&str="mono.ui-theme-service";
-const SERVICE:&str="mono.ui-theme-service";
+const ID:&str="mono.ui-theme-host-service";
+const SERVICE:&str="mono.ui-theme-host-service";
 pub(crate) fn mount(app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{
  let spec:Value=serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/ui-theme-service-remote.json")).expect("compiled business contract");
  let appearance=std::sync::Arc::new(std::sync::Mutex::new(appearance::State::default()));

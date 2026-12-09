@@ -29,7 +29,7 @@ frame.onload = () => {
     const config = ${JSON.stringify(config && { ...config, [mode]: JSON.stringify({ useStyleDefaultBackground: capture || process.argv.includes('--native-background') }) }) ?? 'null'};
     if (data.method === 'events.subscribe') window.configRequested = true;
     const permissions = ['playback.read','lyrics.read','files.read','config.read','config.write','services.call','storage.files.read','storage.files.write','storage.files.delete'];
-    const descriptor = { handle:'00000000-0000-4000-8000-000000000001',serviceId:'mono.file-storage-access',methods:Object.fromEntries(['readChunk','begin','writeChunk','commit','abort','delete'].map(name=>[name,{}])),events:{} };
+    const descriptor = { handle:'00000000-0000-4000-8000-000000000001',serviceId:'mono.file-storage-host-service',methods:Object.fromEntries(['readChunk','begin','writeChunk','commit','abort','delete'].map(name=>[name,{}])),events:{} };
     const result = data.method === 'host.describe' ? {permissions,methods:[]} : data.method === 'services.resolve' ? descriptor : data.method === 'lyrics.snapshot' ? snapshot : data.method === 'events.subscribe' && config
       ? {value:config, revision:0, packageRevision:'fixture'} : null;
     port1.postMessage({requestId:data.requestId,code:1,message:'OK',data:result});

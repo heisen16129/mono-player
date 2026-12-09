@@ -5,9 +5,9 @@ import { createHmrController } from './controller';
 import { hostClient } from '../../platform/host/index';
 
 export const name = 'mono.hmr';
-export const inject = ['mono.gateway'];
+export const inject = ['mono.remote-client'];
 export async function apply(ctx: Context) {
-  const gateway=ctx.get('mono.gateway') as GatewayService;
+  const gateway=ctx.get('mono.remote-client') as GatewayService;
   const host = { ...hmrHost(ctx), read: async () => (await hostClient.readProfile()).snapshot };
   let active = true;
   const controller = createHmrController(host, error => console.warn('HMR configuration validation failed; current plugins remain active', error));
@@ -15,10 +15,10 @@ export async function apply(ctx: Context) {
   ctx.provide('mono.hmr', { check: () => controller.check() });
   if (host.subscribeCode) ctx.effect(() => host.subscribeCode!(() => controller.codeChanged()));
   if (hostClient.listProfiles) { await controller.check(); return; }
-  const subscription = await gateway.subscribe('mono.plugin-manager-service','profileChanged',() => { if (active) void controller.check(); });
+  const subscription = await gateway.subscribe('mono.plugin-manager-host-service','profileChanged',() => { if (active) void controller.check(); });
   if (!active) { await subscription.close(); return; }
   void subscription.done.catch(error => { if(active)console.warn('Profile change subscription failed',error); });
   ctx.effect(() => () => subscription.close());
-  await gateway.call('mono.plugin-manager-service','watchProfile',{});
+  await gateway.call('mono.plugin-manager-host-service','watchProfile',{});
   await controller.check();
 }

@@ -23,7 +23,6 @@ export interface HostClient extends ReloadBridge {
   onConnectionStatus?(listener: (status: HostConnectionStatus) => void): () => void;
   reconnect?(): void;
   readonly capabilities: HostCapabilities;
-  traceStartup(stage: string, elapsedMs: number): Promise<void>;
   bootstrap(scope: HostScope): Promise<Activation[]>;
   startPage(pluginId: string, mode?: PageMode): Promise<PageActivation>;
   ready(pluginId: string, instanceId: string): Promise<void>;

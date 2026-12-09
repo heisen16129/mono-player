@@ -24,7 +24,15 @@ function fixture(playlistIds = []) {
     async removeFavorite({ id }) { writes.push(['remove', id]); favorites = favorites.filter(item => item.id !== id); },
     async editPlaylistTracks() { assert.fail('Favorite actions must not edit an ordinary playlist'); },
   };
-  const catalog = createMiotCatalog({ $mount: async () => api });
+  const services = {
+    'mono.library-host-service': ['list'],
+    'mono.favorite-host-service': ['favorites', 'addFavorite', 'removeFavorite'],
+    'mono.playlist-host-service': ['playlists', 'editPlaylistTracks'],
+  };
+  const catalog = createMiotCatalog({ async $mount({ namespace, methods }) {
+    assert.deepEqual(methods, services[namespace]);
+    return Object.fromEntries(methods.map(method => [method, api[method]]));
+  } });
   const library = new Library(catalog, { get: async key => values.get(key) ?? null, set: async (key, value) => values.set(key, value) });
   return { library, writes };
 }

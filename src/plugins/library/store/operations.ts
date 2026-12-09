@@ -3,6 +3,7 @@ import { libraryDirectories } from './projection';
 import { nextTick, watch, type Ref } from 'vue';
 import type { LibraryService } from '../types';
 import type { PlaybackService } from '../../playback/types';
+import type { LibraryStatistics } from '../../../types/library';
 import type { Track } from '../../../types/music';
 import { getErrorMessage } from '../../../utils/error';
 import { resolveLocale } from '../../ui-language/i18n';
@@ -17,7 +18,7 @@ interface LibraryOperationsOptions {
   tracks: Ref<Track[]>;
   latestAddedTracks: Ref<Track[]>;
   filteredTracks: Ref<Track[]>;
-  libraryStatistics: Ref<{ folders: { tracks: Track[] }[] }>;
+  libraryStatistics: Ref<LibraryStatistics>;
   loading: Ref<boolean>;
   error: Ref<string | null>;
   refreshLibraryStatistics: () => Promise<unknown>;
@@ -35,7 +36,7 @@ export function createLibraryOperations(options: LibraryOperationsOptions) {
     await refreshLibraryStatistics();
     await preloadStartupCovers([
       ...filteredTracks.value.slice(0, 24),
-      ...libraryStatistics.value.folders.flatMap(folder => folder.tracks.slice(0, 4)),
+      ...libraryStatistics.value.folders.flatMap(folder => folder.covers),
       ...(currentTrack.value ? [currentTrack.value] : []),
     ]);
   }

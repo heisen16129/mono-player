@@ -15,7 +15,7 @@
 - `backend/`：保留旧版分离引擎、环境准备、Python 工作进程和批处理逻辑。
 - `backend/service.mjs`：由 Mono Node 运行时加载，通过 `ctx.remote.expose()` 发布服务，不自行启动 HTTP 服务。
 - `control.json`：私有 Remote 服务 `org.mono.stem-separation.control` 的方法契约，页面调用后解码 JSON 结果。
-- `ui/`：Vue 页面，文件选择及结果定位使用 `mono.file-operations-access`，无需旧 SDK。
+- `ui/`：Vue 页面，文件选择及结果定位使用 `mono.file-operations-host-service`，无需旧 SDK。
 - `manifest.json`：API 2 清单、权限、Node 后台和宿主配置。菜单入口声明到 `mono.navigation-menu`（list），页面单独声明到 `main.page`（keyed）；点击入口打开 `package:org.mono.stem-separation` 面板。
 
 构建：`node plugins/stem-separation/build.mjs`

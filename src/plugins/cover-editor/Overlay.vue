@@ -2,7 +2,7 @@
 import { useCoverActions } from './useActions';
 import type {} from '../image-cropper';
 import { usePluginContext } from '../remote-client/vue';
-const CoverCropDialog = usePluginContext()['mono.image-cropper'].component;
+const CoverCropDialog = usePluginContext()['mono.image-crop.dialog'].component;
 import { useTrackDialogState } from '../track-metadata/useDialogState';
 import type { AppTrackDialogsService } from '../../types/appDialogs';
 defineOptions({ inheritAttrs: false });

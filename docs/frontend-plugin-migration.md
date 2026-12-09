@@ -44,7 +44,7 @@
 - [x] **M008** `src/composables/useDesktopLyricsRuntimeState.ts` → **mono.desktop-lyrics**。 实际去向：`src/plugins/desktop-lyrics/composables/useDesktopLyricsRuntimeState.ts`。
 - [x] **M009** `src/composables/useDesktopLyricsWindowPosition.ts` → **mono.desktop-lyrics**。 实际去向：`src/plugins/desktop-lyrics/composables/useDesktopLyricsWindowPosition.ts`。
 - [x] **M010** `src/composables/useDownloadManagerItems.ts` → **mono.downloads-ui**。 实际去向：`src/plugins/downloads-ui/composables/useDownloadManagerItems.ts`。
-- [x] **M011** `src/composables/useDownloadState.ts` → **mono.download-service**。 实际去向：`src/plugins/download-service/composables/useDownloadState.ts`。
+- [x] **M011** `src/composables/useDownloadState.ts` → **mono.download-actions-ui**。 实际去向：`src/plugins/download-service/composables/useDownloadState.ts`。
 - [x] **M012** `src/composables/useFolderCoverUrls.ts` → **mono.folder-cover**。 实际去向：`src/plugins/folder-cover/composables/useFolderCoverUrls.ts`。
 - [x] **M013** `src/composables/useLibraryNavigation.ts` → **mono.navigation**。 实际去向：`src/plugins/navigation/composables/useLibraryNavigation.ts`。
 - [x] **M014** `src/composables/useLibraryPanelResize.ts` → **mono.content**。 实际去向：`src/plugins/content/composables/useLibraryPanelResize.ts`。
@@ -69,10 +69,10 @@
 - [x] **M033** `src/composables/usePluginSearchTableTracks.ts` → **mono.discover-ui / mono.online-search**。 实际去向：`src/plugins/discover-ui/composables/usePluginSearchTableTracks.ts`。
 - [x] **M034** `src/composables/useSearchHistory.ts` → **mono.discover-ui / mono.online-search**。 实际去向：`src/plugins/discover-ui/online-search/composables/useSearchHistory.ts`。
 - [x] **M035** `src/composables/useTrackCoverService.ts` → **mono.track-cover（公开服务访问）**。 实际去向：`src/plugins/track-cover/composables/useTrackCoverService.ts`。
-- [x] **M036** `src/composables/useTrackMetadataAudioInfo.ts` → **mono.track-metadata**。 实际去向：`src/plugins/track-metadata/composables/useTrackMetadataAudioInfo.ts`。
-- [x] **M037** `src/composables/useTrackMetadataCoverPreview.ts` → **mono.track-metadata**。 实际去向：`src/plugins/track-metadata/composables/useTrackMetadataCoverPreview.ts`。
-- [x] **M038** `src/composables/useTrackMetadataDisplayLabels.ts` → **mono.track-metadata**。 实际去向：`src/plugins/track-metadata/composables/useTrackMetadataDisplayLabels.ts`。
-- [x] **M039** `src/composables/useTrackMetadataForm.ts` → **mono.track-metadata**。 实际去向：`src/plugins/track-metadata/composables/useTrackMetadataForm.ts`。
+- [x] **M036** `src/composables/useTrackMetadataAudioInfo.ts` → **mono.track-metadata.dialog**。 实际去向：`src/plugins/track-metadata/composables/useTrackMetadataAudioInfo.ts`。
+- [x] **M037** `src/composables/useTrackMetadataCoverPreview.ts` → **mono.track-metadata.dialog**。 实际去向：`src/plugins/track-metadata/composables/useTrackMetadataCoverPreview.ts`。
+- [x] **M038** `src/composables/useTrackMetadataDisplayLabels.ts` → **mono.track-metadata.dialog**。 实际去向：`src/plugins/track-metadata/composables/useTrackMetadataDisplayLabels.ts`。
+- [x] **M039** `src/composables/useTrackMetadataForm.ts` → **mono.track-metadata.dialog**。 实际去向：`src/plugins/track-metadata/composables/useTrackMetadataForm.ts`。
 - [x] **M040** `src/composables/useWallpaperEngineBackground.ts` → **mono.lyrics-page-ui**。 实际去向：`src/plugins/lyrics-page-ui/composables/useWallpaperEngineBackground.ts`。
 - [x] **M041** `src/composables/useWorkspaceCollectionDisplay.ts` → **mono.workspace-view**。 实际去向：`src/plugins/workspace-view/composables/useWorkspaceCollectionDisplay.ts`。
 - [x] **M042** `src/i18n.ts` → **mono.ui-language（公开语言运行时）**。 实际去向：`src/plugins/ui-language/i18n.ts`。
@@ -86,10 +86,10 @@
 - [x] **M050** `src/services/sourceSearch.ts` → **mono.sources（公开搜索辅助）**。 实际去向：`src/plugins/sources/services/sourceSearch.ts`。
 - [x] **M051** `src/services/systemFonts.ts` → **mono.settings-lyrics-ui（系统字体适配）**。 实际去向：`src/plugins/settings-lyrics-ui/services/systemFonts.ts`。
 - [x] **M052** `src/services/themes.ts` → **mono.theme-ui（删除外围转导出并更新引用）**。 实际去向：`packages/plugin-contracts/src/ui-theme.ts`。
-- [x] **M053** `src/stores/player/favoriteActions.ts` → **mono.favorite-service**。 实际去向：`src/plugins/favorite-service/store/favoriteActions.ts`。
+- [x] **M053** `src/stores/player/favoriteActions.ts` → **mono.favorite**。 实际去向：`src/plugins/favorite-service/store/favoriteActions.ts`。
 - [x] **M054** `src/stores/player/pathNormalizers.ts` → **mono.library**。 实际去向：`src/plugins/library/store/pathNormalizers.ts`。
 - [x] **M055** `src/stores/player/playbackState.ts` → **mono.playback**。 实际去向：`src/plugins/playback/store/playbackState.ts`。
-- [x] **M056** `src/stores/player/playlistActions.ts` → **mono.playlist-service**。 实际去向：`src/plugins/playlist-service/store/playlistActions.ts`。
+- [x] **M056** `src/stores/player/playlistActions.ts` → **mono.playlist-manager**。 实际去向：`src/plugins/playlist/service/store/playlistActions.ts`。
 - [x] **M057** `src/stores/player/recentPlayed.ts` → **mono.library**。 实际去向：`src/plugins/library/store/recentPlayed.ts`。
 - [x] **M058** `src/stores/player/scanPlayback.ts` → **mono.playback**。 实际去向：`src/plugins/playback/store/scanPlayback.ts`。
 - [x] **M059** `src/stores/player/settingsNormalizers.ts` → **mono.lyrics-renderers（背景配置归一化）**。 实际去向：`src/plugins/lyrics-renderers/store/settingsNormalizers.ts`。
@@ -98,15 +98,15 @@
 - [x] **M062** `src/types/artists.ts` → **mono.artists-ui**。 实际去向：`src/plugins/artists-ui/types/artists.ts`。
 - [x] **M063** `src/types/discoverMusicPage.ts` → **mono.discover-ui / mono.online-search**。 实际去向：`src/plugins/discover-ui/types/discoverMusicPage.ts`。
 - [x] **M064** `src/types/downloadManager.ts` → **mono.downloads-ui**。 实际去向：`src/plugins/downloads-ui/types/downloadManager.ts`。
-- [x] **M065** `src/types/favorite.ts` → **mono.favorite-service**。 实际去向：`src/plugins/favorite-service/types/favorite.ts`。
+- [x] **M065** `src/types/favorite.ts` → **mono.favorite**。 实际去向：`src/plugins/favorite-service/types/favorite.ts`。
 - [x] **M066** `src/types/lyricsRenderer.ts` → **mono.lyrics-renderers（公开类型）**。 实际去向：`src/plugins/lyrics-renderers/types/lyricsRenderer.ts`。
 - [x] **M067** `src/types/lyricsView.ts` → **mono.lyrics-page-ui**。 实际去向：`src/plugins/lyrics-page-ui/types/lyricsView.ts`。
 - [x] **M068** `src/types/onlineSearch.ts` → **mono.discover-ui / mono.online-search**。 实际去向：`src/plugins/discover-ui/types/onlineSearch.ts`。
 - [x] **M069** `src/types/playerDock.ts` → **mono.playback-bar**。 实际去向：`src/plugins/playback-bar/types/playerDock.ts`。
-- [x] **M070** `src/types/trackMetadataDialog.ts` → **mono.track-metadata**。 实际去向：`src/plugins/track-metadata/types/trackMetadataDialog.ts`。
+- [x] **M070** `src/types/trackMetadataDialog.ts` → **mono.track-metadata.dialog**。 实际去向：`src/plugins/track-metadata/types/trackMetadataDialog.ts`。
 - [x] **M071** `src/types/workspace.ts` → **mono.workspace-view**。 实际去向：`src/plugins/workspace-view/types/workspace.ts`。
 - [x] **M072** `src/utils/downloadedTrack.ts` → **mono.downloads-ui**。 实际去向：`src/plugins/downloads-ui/utils/downloadedTrack.ts`。
-- [x] **M073** `src/utils/favoriteIdentity.ts` → **mono.favorite-service**。 实际去向：`src/plugins/favorite-service/utils/favoriteIdentity.ts`。
+- [x] **M073** `src/utils/favoriteIdentity.ts` → **mono.favorite**。 实际去向：`src/plugins/favorite-service/utils/favoriteIdentity.ts`。
 - [x] **M074** `src/utils/playback.ts` → **mono.playback（公开播放辅助）**。 实际去向：`src/plugins/playback/utils/playback.ts`。
 - [x] **M075** `src/utils/pluginPages.ts` → **mono.plugin-manager-ui**。 实际去向：`src/plugins/plugin-manager-ui/utils/pluginPages.ts`。
 - [x] **M076** `src/utils/shortcuts.ts` → **mono.shortcuts**。 实际去向：`src/plugins/shortcuts/utils/shortcuts.ts`。

@@ -73,6 +73,7 @@ pub(crate) fn ensure_registered(
     let mut life = state.lifecycle.lock().map_err(|_| unavailable())?;
     let mut registry = state.remote_services.lock().map_err(|_| unavailable())?;
     for candidate in missing {
+        if state.third_party_startup.is_closing() { break; }
         let id = &candidate.manifest.id;
         let Some(package) = package_catalog::get(db, id, &control)? else { continue };
         if package.revision != candidate.revision || !supports(&package.manifest) || !authorized(&package) {

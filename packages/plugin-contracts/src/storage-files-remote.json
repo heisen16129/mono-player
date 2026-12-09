@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.file-storage-access",
+  "serviceId": "mono.file-storage-host-service",
   "version": "1.0.0",
   "methods": {
     "openResource": {
@@ -406,6 +406,98 @@
       "output": {
         "type": "boolean"
       }
+    },
+    "cacheStatus": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "clearCache": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "getCacheDirectory": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "defaultPath": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "systemTempPath": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "path",
+          "defaultPath",
+          "systemTempPath"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "setCacheDirectory": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "defaultPath": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "systemTempPath": {
+            "type": "string",
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "path",
+          "defaultPath",
+          "systemTempPath"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "events": {
+    "cacheChanged": {
+      "type": "null"
     }
   }
 }

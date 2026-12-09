@@ -5,7 +5,7 @@ use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::Methods,regis
 use crate::models::plugin_host::Result;
 use serde_json::Value;
 pub(crate) use super::remote::builtin::Backend;
-pub(crate) const SERVICE:&str="mono.local-lyrics-access";
+pub(crate) const SERVICE:&str="mono.local-lyrics-host-service";
 const MANIFEST:&[u8]=include_bytes!("manifest.json");
 pub(crate) const METHODS:&[(&str,&str,&str)]=&[
     ("parseLyrics","lyrics.parse","lyrics.local.read"),

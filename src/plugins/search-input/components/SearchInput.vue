@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Search } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = withDefaults(defineProps<{
   disabled?: boolean;
@@ -18,6 +18,11 @@ const emit = defineEmits<{
   submit: [value: string];
   'update:modelValue': [value: string];
 }>();
+
+const query = computed({
+  get: () => props.modelValue,
+  set: value => emit('update:modelValue', value),
+});
 
 const inputRef = ref<HTMLInputElement | null>(null);
 
@@ -42,11 +47,10 @@ defineExpose({
       <Search :size="iconSize" />
       <input
         ref="inputRef"
-        :value="modelValue"
+        v-model="query"
         type="search"
         :disabled="disabled"
         :placeholder="placeholder"
-        @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       />
       <slot name="after" />
     </form>

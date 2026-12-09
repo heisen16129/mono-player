@@ -1,5 +1,5 @@
 import { createPageClient, type PageClient } from '../../plugins/connection/client';
-import { createPageGateway } from '../../plugins/gateway-desktop/page';
+import { createPageGateway } from '../../plugins/remote-client/pageGateway';
 import { createRemoteClient } from '../../plugins/remote-client/client';
 import type { GatewayService } from '../../../packages/plugin-contracts/src/gateway';
 import type { RemoteClient } from '../../../packages/plugin-contracts/src/remote-client';

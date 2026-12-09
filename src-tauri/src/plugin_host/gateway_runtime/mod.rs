@@ -3,7 +3,7 @@ use super::{gateway::Binding, lifecycle::Lifecycle, manifest::{self, Trust}, rep
 use crate::models::plugin_host::{DesiredState, ErrorCode, HostError, Result, RuntimeState};
 use sha2::{Digest, Sha256};
 
-pub(crate) const ID: &str = "mono.gateway";
+pub(crate) const ID: &str = "mono.gateway-host-service";
 const MANIFEST: &[u8] = include_bytes!("manifest.json");
 
 pub(crate) fn ensure(db: &impl crate::plugin_host::repository::Catalog, lifecycle: &mut Lifecycle) -> Result<Binding> {

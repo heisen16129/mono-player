@@ -8,6 +8,7 @@ use std::sync::{Arc,Mutex};
 use tauri::{Manager, State, WebviewWindow};
 
 pub(crate) struct HostState {
+    pub third_party_startup: super::third_party_startup::Startup,
     #[cfg(any(windows,target_os="linux",target_os="macos"))]
     pub subprocess:Arc<super::subprocess::service::Service>,
     pub packages_root: Option<std::path::PathBuf>,
@@ -54,6 +55,7 @@ impl HostState {
         #[cfg(any(windows,target_os="linux",target_os="macos"))]
         super::runtime_maintenance::start_subprocess(&subprocess);
         Ok(Self {
+            third_party_startup: Default::default(),
             #[cfg(any(windows,target_os="linux",target_os="macos"))]
             subprocess,
             active_profile:Mutex::default(),
@@ -79,7 +81,7 @@ library_remote_backend:None,playback_remote_backend:None,downloads_remote_backen
         let subprocess=Arc::new(super::subprocess::service::Service::default());
         super::runtime_maintenance::start_subprocess(&subprocess);
         let node_runtime=Arc::new(super::node_runtime::service::Service::new(lifecycle.clone(),&remote_services,None,subprocess.clone()));
-        Self{subprocess,profile_watch:Mutex::default(),packages_root:None,lifecycle,node_runtime,active_profile:Mutex::default(),remote_services,remote_calls:Arc::default(),resource_references:Mutex::default(),reporting:Mutex::default(),file_targets:Mutex::default(),file_resources:Mutex::default(),file_selections:Arc::default(),media_cache:Arc::default(),catalog:Arc::default(),domains:None,pages:Mutex::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
+        Self{third_party_startup:Default::default(),subprocess,profile_watch:Mutex::default(),packages_root:None,lifecycle,node_runtime,active_profile:Mutex::default(),remote_services,remote_calls:Arc::default(),resource_references:Mutex::default(),reporting:Mutex::default(),file_targets:Mutex::default(),file_resources:Mutex::default(),file_selections:Arc::default(),media_cache:Arc::default(),catalog:Arc::default(),domains:None,pages:Mutex::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
 library_remote_backend:None,playback_remote_backend:None,downloads_remote_backend:None,sleep_timer_remote_backend:None,sources_remote_backend:None,track_info_remote_backend:None,local_lyrics_remote_backend:None,desktop_remote_backend:None,        }
     }
 }
@@ -120,7 +122,7 @@ pub(crate) async fn plugin_host_bootstrap(
         let state = app.state::<HostState>();
         let (activations, profile) = bootstrap_entries(app, &state, scope, None, None)?;
         if profile.is_some() {
-            reconcile_startup_nodes(app, &state);
+            super::third_party_startup::schedule(app, false);
         }
         Ok(activations)
     }).await.map_err(|_| HostError::new(ErrorCode::Internal, "Profile activation task failed"))?

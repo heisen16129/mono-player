@@ -139,7 +139,7 @@ async function start() {
 
   if (description.permissions.includes('services.subscribe')) {
     void client.remote.$mount({
-      namespace: 'mono.playback-control',
+      namespace: 'mono.playback-host-service',
       methods: [],
       events: ['audioFrame'],
     }, { signal: lifetime.signal }).then(async playback => {
@@ -159,7 +159,7 @@ async function start() {
   function associatedCover(url) {
     if (!coverCache.has(url)) {
       coverCache.set(url, null);
-      const service = coverService ??= client.remote.$mount({ namespace: 'mono.artwork-service', methods: ['readRemote'] }, { signal: lifetime.signal });
+      const service = coverService ??= client.remote.$mount({ namespace: 'mono.artwork-host-service', methods: ['readRemote'] }, { signal: lifetime.signal });
       void service.then(api => api.readRemote({ url })).then(result => {
         if (!lifetime.signal.aborted) coverCache.set(url, result.url);
       }).catch(error => {

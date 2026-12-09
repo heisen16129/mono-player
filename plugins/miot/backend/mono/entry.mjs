@@ -14,7 +14,7 @@ export default createMiotPlugin(async (ctx, catalog) => {
       if (track.lyrics?.lyrics?.length) return track.lyrics;
       if (track.path && !track.sourceProviderId) {
         const api = await (localLyrics ??= ctx.remote.$mount({
-          namespace: 'mono.local-lyrics-access', methods: ['resolve'],
+          namespace: 'mono.local-lyrics-host-service', methods: ['resolve'],
         }).catch(error => { localLyrics = undefined; throw error; }));
         return await api.resolve({
           track: { path: track.path, title: track.title, artist: track.artist ?? null },

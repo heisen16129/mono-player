@@ -61,7 +61,8 @@ impl Drop for WatchRecovery<'_> {
 
 pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->Result<Value>{
     let binding=&context.access.consumer_binding;
-    let behavior = crate::plugin_host::playback_behavior_service::read(app)?;
+    let toggle = request.method == "playback.toggle";
+    let behavior = crate::plugin_host::playback_remote::behavior::read(app)?;
     let mut params = request.params.clone();
     if request.method == "playback.start" {
         let fields = params.as_object_mut().ok_or_else(|| HostError::invalid("Invalid playback parameters"))?;
@@ -74,10 +75,16 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
         }
     }
     let operation: Operation =
-        serde_json::from_value(json!({"method":request.method,"params":params}))
+        serde_json::from_value(json!({"method":if toggle { "playback.resume" } else { &request.method },"params":params}))
             .map_err(|_| HostError::invalid("Invalid playback transport parameters"))?;
     let host = app.state::<HostState>();
-    let permissions = &["playback.read", "playback.control", "playback.queue.write"];
+    let permissions: &[&str] = if toggle {
+        &["playback.control"]
+    } else if matches!(&operation, Operation::Next {} | Operation::Previous {}) {
+        &["playback.read", "playback.control"]
+    } else {
+        &["playback.read", "playback.control", "playback.queue.write"]
+    };
     let authorize = |generation: Option<u64>| {
         authorized_all(&host.lifecycle, binding, permissions, || {
             context.check()?;
@@ -110,10 +117,11 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
             .get("currentPath")
             .is_some_and(|path| path.is_string())
         {
+            let pause = toggle && state["isPlaying"].as_bool().ok_or_else(|| failed(String::new()))?;
             let resume = WorkerRequest {
                 id: uuid::Uuid::new_v4().to_string(),
-                method: methods::PLAYER_RESUME.into(),
-                payload: json!({}),
+                method: if pause { methods::PLAYER_PAUSE } else { methods::PLAYER_RESUME }.into(),
+                payload: if pause { json!({"fade": true}) } else { json!({}) },
             };
             authorized_all(&host.lifecycle, binding, permissions, || {
                 context.check()?;
@@ -124,7 +132,15 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
             drop(worker);
             authorize(Some(generation))?;
             result?;
-            transport::resumed(app, generation);
+            if !pause {
+                transport::resumed(app, generation);
+            }
+            if toggle {
+                if let Ok(mut snapshot) = audio.state() {
+                    snapshot.audio_frame = None;
+                    let _ = crate::plugin_host::service_events::emit(app, "state", &snapshot);
+                }
+            }
             return Ok(Value::Null);
         }
     }

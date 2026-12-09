@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.plugin-manager-service",
+  "serviceId": "mono.plugin-manager-host-service",
   "version": "1.0.0",
   "methods": {
     "isAvailable": {
@@ -372,6 +372,9 @@
     }
   },
   "events": {
+    "catalogChanged": {
+      "type": "null"
+    },
     "changed": {
       "type": "null"
     },

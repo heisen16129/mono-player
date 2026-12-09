@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.ui-theme-service",
+  "serviceId": "mono.ui-theme-host-service",
   "version": "1.0.0",
   "methods": {
     "listThemes": {

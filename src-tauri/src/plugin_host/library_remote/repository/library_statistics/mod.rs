@@ -6,11 +6,11 @@ use crate::plugin_host::library_remote::models::collections::ArtistStatistics;
 use crate::plugin_host::library_remote::models::collections::FolderStatistics;
 use crate::plugin_host::library_remote::models::collections::LibraryStatistics;
 use crate::models::Track;
-use crate::plugin_host::library_remote::models::collections::TrackStatistics;
+use crate::plugin_host::library_remote::models::collections::CoverReference;
 
 
 
-fn normalized_path(path: &str) -> String {
+pub(super) fn normalized_path(path: &str) -> String {
     path.replace('\\', "/")
         .trim_start_matches("//?/")
         .trim_end_matches('/')
@@ -19,22 +19,17 @@ fn normalized_path(path: &str) -> String {
 
 use crate::plugin_host::library_remote::repository::library_search::matches_query;
 
-fn total_seconds(tracks: &[Track]) -> u64 {
-    TrackStatistics::from_tracks(tracks).total_seconds
-}
-
 fn group_albums(tracks: &[Track]) -> Vec<AlbumStatistics> {
-    let mut groups: HashMap<&str, Vec<Track>> = HashMap::new();
+    let mut groups: HashMap<&str, AlbumStatistics> = HashMap::new();
     for track in tracks {
         if let Some(name) = track.album.as_deref().map(str::trim).filter(|name| !name.is_empty()) {
-            groups.entry(name).or_default().push(track.clone());
+            let group = groups.entry(name).or_insert_with(|| AlbumStatistics {
+                name: name.to_owned(), count: 0, cover: track.into(),
+            });
+            group.count += 1;
         }
     }
-    let mut albums: Vec<_> = groups.into_iter().map(|(name, tracks)| AlbumStatistics {
-        name: name.to_owned(),
-        count: tracks.len(),
-        tracks,
-    }).collect();
+    let mut albums: Vec<_> = groups.into_values().collect();
     albums.sort_unstable_by(|a, b| b.count.cmp(&a.count).then_with(|| a.name.cmp(&b.name)));
     albums
 }
@@ -54,29 +49,29 @@ pub(crate) fn build(tracks:Vec<Track>,directories:&[String],query:&str,unknown_a
     for row in ordered {
         let (name, index) = row;
         if artists.last().is_none_or(|group| group.name != name) {
-            artists.push(ArtistStatistics { name, count: 0, total_seconds: 0, tracks: Vec::new() });
+            let unknown = artist_names(tracks[index].artist.as_deref().unwrap_or_default()).is_empty();
+            artists.push(ArtistStatistics { name, unknown, count: 0, total_seconds: 0 });
         }
         let group = artists.last_mut().unwrap();
-        group.tracks.push(tracks[index].clone());
+        group.total_seconds += tracks[index].duration.unwrap_or_default();
         group.count += 1;
     }
-    for group in &mut artists { group.total_seconds = total_seconds(&group.tracks); }
     let mut folders = Vec::new();
     for path in directories {
         let prefix = format!("{}/", normalized_path(path));
-        let folder_tracks: Vec<_> = tracks
-            .iter()
-            .filter(|track| normalized_path(&track.path).starts_with(&prefix))
-            .cloned()
-            .collect();
-        if folder_tracks.is_empty() {
+        let mut count = 0;
+        let mut total_seconds = 0u64;
+        let mut covers = Vec::new();
+        for track in tracks.iter().filter(|track| normalized_path(&track.path).starts_with(&prefix)) {
+            count += 1;
+            total_seconds = total_seconds.saturating_add(track.duration.unwrap_or_default());
+            if covers.len() < 4 {
+                covers.push(CoverReference::from(track));
+            }
+        }
+        if count == 0 {
             continue;
         }
-        let filtered_tracks: Vec<_> = folder_tracks
-            .iter()
-            .filter(|track| matches_query(track, &query))
-            .cloned()
-            .collect();
         let title = path
             .replace('\\', "/")
             .trim_end_matches('/')
@@ -87,12 +82,9 @@ pub(crate) fn build(tracks:Vec<Track>,directories:&[String],query:&str,unknown_a
         folders.push(FolderStatistics {
             path: path.clone(),
             title,
-            count: folder_tracks.len(),
-            total_seconds: total_seconds(&folder_tracks),
-            tracks: folder_tracks,
-            filtered_count: filtered_tracks.len(),
-            filtered_total_seconds: total_seconds(&filtered_tracks),
-            filtered_tracks,
+            count,
+            total_seconds,
+            covers,
         });
     }
     Ok(LibraryStatistics {

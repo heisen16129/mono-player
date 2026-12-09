@@ -698,7 +698,7 @@ function connectPageHost(options = {}) {
 
 // ui/theme.mjs
 async function connectTheme(client2, apply) {
-  const remote = await client2.remote.$mount({ namespace: "mono.ui-theme-service", methods: ["readAppearance"], events: ["appearanceChanged"] });
+  const remote = await client2.remote.$mount({ namespace: "mono.ui-theme-host-service", methods: ["readAppearance"], events: ["appearanceChanged"] });
   let active2 = true, revision = -1;
   const deliver = (value) => {
     if (active2 && value.revision > revision) {
@@ -761,7 +761,7 @@ var connection2;
 var active = true;
 var busy = false;
 var generation = 0;
-var manager = "mono.plugin-manager-service";
+var manager = "mono.plugin-manager-host-service";
 var service = "org.mono.mcp.control";
 function buttons() {
   const running = runtime?.instance?.state === "running";

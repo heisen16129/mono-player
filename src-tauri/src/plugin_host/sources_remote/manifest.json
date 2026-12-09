@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.music-source-service",
+  "id": "mono.music-source-host-service",
   "name": "音乐来源服务",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -15,13 +15,13 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.music-source-service",
+          "serviceId": "mono.music-source-host-service",
           "version": "1.0.0"
         }
       ],
       "requires": [
         {
-          "serviceId": "mono.download-tasks",
+          "serviceId": "mono.download-host-service",
           "version": "^1.0.0"
         }
       ]

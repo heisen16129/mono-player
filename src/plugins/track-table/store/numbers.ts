@@ -6,7 +6,7 @@ import settings from '../settings.json';
 export async function createTrackNumberSettings(ctx: RemoteContext) {
   const namespace = settings.namespace;
   const show = ref(settings.defaults.showTrackNumbers);
-  const remote = await ctx.remote.$mount({ namespace: 'mono.settings', methods: ['read', 'update'], events: ['changed'] });
+  const remote = await ctx.remote.$mount({ namespace: 'mono.settings-host-service', methods: ['read', 'update'], events: ['changed'] });
   let active = true;
   let revision = 0;
   let writes = Promise.resolve();

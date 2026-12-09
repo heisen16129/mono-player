@@ -52,7 +52,7 @@ export function useTrackPlayback(getTracks: () => Track[]) {
       await playback.play({ track });
       if (!active || request !== revision) return;
       if (!matchesQueueSample(tracks, playback.current.getSnapshot().queue?.tracks)) {
-        const playbackMode = await playback.mode.read();
+        const playbackMode = (playback.current.getSnapshot().queue ?? await playback.readQueue()).playbackMode;
         if (!active || request !== revision) return;
         await playback.replaceQueue({
           tracks, playbackMode, crossfadePlayback: readSetting('crossfadePlayback'), crossfadeDurationMs: 3000,

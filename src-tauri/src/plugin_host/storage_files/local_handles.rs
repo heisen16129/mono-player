@@ -4,13 +4,13 @@ use std::{io::{self,Read,Write,Seek,SeekFrom},path::{Path,PathBuf}};
 pub(crate) struct LocalFile{file:ManagedFile,_scope:TaskFiles}
 impl LocalFile{
     pub(crate) fn read(path:impl AsRef<Path>)->io::Result<Self>{let path=path.as_ref();let scope=TaskFiles::read_scope(path.parent().ok_or(io::ErrorKind::InvalidInput)?.to_path_buf())?;let file=scope.open(path)?;Ok(Self{file,_scope:scope})}
-    pub(crate) fn create(path:impl AsRef<Path>)->io::Result<Self>{let mut file=Self::open(path,true,false)?;file.file.set_len(0)?;Ok(file)}
     pub(crate) fn open(path:impl AsRef<Path>,create:bool,exclusive:bool)->io::Result<Self>{
         let path=path.as_ref();let scope=TaskFiles::read_scope(path.parent().ok_or(io::ErrorKind::InvalidInput)?.to_path_buf())?;
         let file=scope.open_rw(path,create,exclusive)?;Ok(Self{file,_scope:scope})
     }
 
     pub(crate) fn sync_all(&self)->io::Result<()>{self.file.sync_all()}
+    pub(crate) fn try_lock_shared(&self)->io::Result<()>{self.file.try_lock_shared()}
     pub(crate) fn try_lock(&self)->io::Result<()>{self.file.try_lock()}
 }
 impl Read for LocalFile{fn read(&mut self,data:&mut[u8])->io::Result<usize>{self.file.read(data)}}

@@ -10,7 +10,7 @@ use std::{collections::BTreeMap,sync::{atomic::{AtomicBool,Ordering},Arc,Weak}};
 pub(crate) type Policies=BTreeMap<String,BTreeMap<String,Vec<String>>>;
 struct Provider{binding:Binding,module:String,runtime:ProviderRuntime,version:String,methods:Value,mcp:Value,policy:BTreeMap<String,Vec<String>>,lease:Weak<AtomicBool>,events:BTreeMap<String,super::schema::Schema>,event_metadata:Value,event_policy:BTreeMap<String,Vec<String>>,native:BTreeMap<String,Arc<super::native::Endpoint>>}
 struct Handle{consumer:Binding,module:String,methods:BTreeMap<String,Access>,events:BTreeMap<String,Access>}
-#[derive(Default)]pub(crate) struct Registry{providers:BTreeMap<String,Arc<Provider>>,handles:BTreeMap<String,Handle>,events:super::events::Events}
+#[derive(Default)]pub(crate) struct Registry{providers:BTreeMap<String,Arc<Provider>>,handles:BTreeMap<String,Handle>,events:super::events::Events,source_instances: Vec<(String,String)>}
 fn denied()->HostError{HostError::new(ErrorCode::PermissionDenied,"Remote service handle is not authorized")}
 fn same(left:&Binding,right:&Binding)->bool{left.plugin_id==right.plugin_id && left.instance_id==right.instance_id && left.revision==right.revision}
 fn live(lease:&Weak<AtomicBool>)->bool{lease.upgrade().is_some_and(|lease|lease.load(Ordering::Acquire))}
@@ -89,15 +89,32 @@ impl Registry{
   access::authorize_playback(db,lifecycle,consumer,&provider.binding,&provider.module,service,method,provider.runtime)
  }
  pub(crate) fn available(&self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle)->Result<Vec<crate::models::plugin_host::ServiceExport>>{
+  self.available_matching(db,lifecycle, |_| true)
+ }
+ fn available_matching(&self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,include:impl Fn(&Provider)->bool)->Result<Vec<crate::models::plugin_host::ServiceExport>>{
   if lifecycle.require_gateway().is_err(){return Ok(Vec::new());}
   let mut services=Vec::new();
   for (id,provider) in &self.providers{
-   if !live(&provider.lease){continue;}let Some(package)=repository::get(db,&provider.binding.plugin_id)? else{continue;};
+   if !include(provider) || !live(&provider.lease){continue;}let Some(package)=repository::get(db,&provider.binding.plugin_id)? else{continue;};
    let Ok(instance)=lifecycle.authorize(&provider.binding.plugin_id,&provider.binding.instance_id,provider.runtime.execute_permission()) else{continue;};
    if provider.runtime.execute_permission().is_some_and(|permission| !package.grants.iter().any(|p|p==permission)) || package.desired!=DesiredState::Enabled || package.revision!=provider.binding.revision || package.data_version!=package.manifest.data_version || instance.revision!=provider.binding.revision || instance.state!=RuntimeState::Running || !instance.host_owned{continue;}
    if package.manifest.modules.iter().any(|module|module.id==provider.module && module.runtime==provider.runtime.module() && module.provides.iter().any(|service|service.service_id==*id && service.version==provider.version)){services.push(crate::models::plugin_host::ServiceExport{service_id:id.clone(),version:provider.version.clone()});}
   }
   Ok(services)
+ }
+ pub(crate) fn publish_source_availability(&mut self,db:&impl crate::plugin_host::repository::Catalog,life:&Lifecycle)->Result<()>{
+  use crate::plugin_host::sources_remote::SERVICE;
+  if self.rust_provider_binding(SERVICE,SERVICE).is_none(){return Ok(());}
+  let next = self.available_matching(db,life,|provider| Self::standard_music(provider) || Self::standard_lyrics(provider) || Self::standard_cover(provider))?
+   .into_iter().filter_map(|export| {
+    let provider = self.providers.get(&export.service_id)?;
+    Some((export.service_id,provider.binding.instance_id.clone()))
+   }).collect::<Vec<_>>();
+  if next != self.source_instances {
+   self.emit_latest_rust(SERVICE,SERVICE,"sourcesChanged",&Value::Null)?;
+   self.source_instances=next;
+  }
+  Ok(())
  }
  pub(crate) fn capture_music_download(&mut self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,id:&str,method:&str)->Result<Access>{
   if !matches!(method,"qualities"|"resolve"){return Err(denied());}self.prune();let (service,provider)=self.providers.iter().find(|(service,provider)|Self::standard_music(provider) && super::sources::provider_id(&provider.binding,service)==id).ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Selected standard music provider is unavailable"))?;
@@ -173,8 +190,8 @@ impl Registry{
   if !same(&captured.consumer_binding,consumer) || captured.method!="readResource" || captured.resource_lease().is_none() || provider.version!="3.0.0" || provider.methods!=super::music::methods(){return Err(denied());}
   let access=if captured.is_compiled_download(){if module!="service"{return Err(denied());}access::authorize_download(db,lifecycle,consumer,&provider.binding,&provider.module,&captured.service,"readResource",provider.runtime)?}else if captured.is_compiled_playback(){if module!="service"{return Err(denied());}access::authorize_playback(db,lifecycle,consumer,&provider.binding,&provider.module,&captured.service,"readResource",provider.runtime)?}else{access::authorize_runtime(db,lifecycle,consumer,module,&provider.binding,&provider.module,&captured.service,&provider.version,"readResource",&["source.use","source.media.read"],provider.runtime)?}.preserve_resource_scope(captured);access.check()?;Ok(access)
  }
- pub(crate) fn subscribe(&mut self,consumer:&Binding,module:&str,id:&str,topic:&str)->Result<Value>{
-  let handle=self.handles.get(id).filter(|h|same(&h.consumer,consumer) && h.module==module).ok_or_else(denied)?;let access=handle.events.get(topic).ok_or_else(denied)?.clone();self.events.subscribe(consumer,module,id,topic,access)
+ pub(crate) fn subscribe(&mut self,consumer:&Binding,module:&str,id:&str,topic:&str,subscription_id:String,defer_activation:bool)->Result<Value>{
+  let handle=self.handles.get(id).filter(|h|same(&h.consumer,consumer) && h.module==module).ok_or_else(denied)?;let access=handle.events.get(topic).ok_or_else(denied)?.clone();self.events.subscribe(consumer,module,id,topic,access,subscription_id,defer_activation)
  }
  pub(crate) fn bind_event_sink(&mut self,consumer:&Binding,module:&str,sink:std::sync::Arc<dyn Fn(Value)+Send+Sync>){self.events.bind_sink(consumer,module,sink);}
  pub(crate) fn activate_event(&mut self,consumer:&Binding,module:&str,id:&str)->Result<()>{self.events.activate(consumer,module,id)}

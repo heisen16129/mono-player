@@ -11,4 +11,4 @@ export function createDownloadMenu() {
   };
 }
 export type DownloadMenuService = ReturnType<typeof createDownloadMenu>;
-declare module '@deepseek-ai/cordis/lib/types/context' { interface Context { 'mono.downloads-ui.menu': DownloadMenuService } }
+declare module '@deepseek-ai/cordis/lib/types/context' { interface Context { 'mono.downloads.page': DownloadMenuService & { openPage(): ReturnType<typeof import('../navigation/open').openPluginPage> } } }

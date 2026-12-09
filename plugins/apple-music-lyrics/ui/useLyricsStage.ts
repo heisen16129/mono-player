@@ -33,7 +33,7 @@ export function useLyricsStage() {
       close = client.close;
       client.onClose?.(stop);
       void createPluginConfig(client).watch<Values>(value => { config.value = { ...defaults, ...value.value }; }).catch(() => {});
-      void client.remote.$mount({ namespace: 'mono.playback-control', methods: ['seek'] }).then(playback => {
+      void client.remote.$mount({ namespace: 'mono.playback-host-service', methods: ['seek'] }).then(playback => {
         seek.value = seconds => { void playback.seek({ seconds }).catch(() => {}); };
       }).catch(() => {});
       async function refresh() {

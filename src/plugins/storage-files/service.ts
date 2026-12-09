@@ -16,7 +16,7 @@ export class Files extends Operations implements FileStorage {
     check();
     let client = this.resources.get(ctx.fiber);
     if (!client) {
-      const resourceClient = createRemoteClient(ctx.get('mono.gateway') as GatewayService);
+      const resourceClient = createRemoteClient(ctx.get('mono.remote-client') as GatewayService);
       ctx.effect(() => () => resourceClient.$close());
       client = resourceClient.$mount({ namespace: contract.serviceId, methods: ['openResource', 'closeResource'] });
       this.resources.set(ctx.fiber, client);
@@ -69,9 +69,9 @@ export class Files extends Operations implements FileStorage {
     check();
     let client = this.bucketClients.get(ctx.fiber);
     if (!client) {
-      const remoteClient = createRemoteClient(ctx.get('mono.gateway') as GatewayService);
+      const remoteClient = createRemoteClient(ctx.get('mono.remote-client') as GatewayService);
       ctx.effect(() => () => remoteClient.$close());
-      client = remoteClient.$mount({ namespace: contract.serviceId, methods: Object.keys(contract.methods).filter(method => !['openResource', 'closeResource'].includes(method)) });
+      client = remoteClient.$mount({ namespace: contract.serviceId, methods: ['begin', 'writeChunk', 'commit', 'abort', 'stat', 'readChunk', 'list', 'delete'] });
       this.bucketClients.set(ctx.fiber, client);
       void client.catch(() => { if (this.bucketClients.get(ctx.fiber) === client) this.bucketClients.delete(ctx.fiber); });
     }

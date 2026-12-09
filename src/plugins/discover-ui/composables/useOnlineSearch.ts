@@ -3,6 +3,7 @@ import type {CoreSources} from '../../../../packages/plugin-contracts/src/source
 import { ref,watch,onScopeDispose } from 'vue';
 import {useSourcesService} from '../../../plugin-host/ui/context';
 import { listPluginSearchProviders, searchPluginMusic } from '../../sources/services/musicSearch';
+import { useSourceCatalog } from '../../sources/useCatalog';
 import type { PluginSearchProvider, PluginSearchTrack } from '../../../types/plugin';
 
 interface OnlineSearchOptions {
@@ -14,6 +15,7 @@ interface OnlineSearchOptions {
 
 export function useOnlineSearch({ loadMoreErrorFallback, normalizeErrorMessage, onError, searchErrorFallback }: OnlineSearchOptions) {
   const sources=useSourcesService();
+  const { catalog } = useSourceCatalog(sources);
   const isOnlineSearchOpen = ref(false);
   const isOnlineSearching = ref(false);
   const isOnlineLoadingMore = ref(false);
@@ -33,6 +35,9 @@ export function useOnlineSearch({ loadMoreErrorFallback, normalizeErrorMessage, 
     cursor=null;sessionOwner=undefined;
   }
   const onlineSearchHasMore = ref(false);
+  watch(() => catalog.value.music, providers => {
+    if (isOnlineSearchOpen.value) onlineSearchProviders.value = providers;
+  });
 
   watch(sources,()=>{closeOnlineSearchState();onlineSearchProviders.value=[];},{flush:'sync'});
   onScopeDispose(()=>{active=false;closeOnlineSearchState();});

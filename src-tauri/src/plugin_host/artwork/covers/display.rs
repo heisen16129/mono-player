@@ -14,7 +14,7 @@ pub(crate) fn parts(value: &str) -> Option<(String, String)> {
     let mut parts = normalized.rsplit('/');
     let name = parts.next()?;
     let area = parts.next()?;
-    if !matches!(area, "cover-originals" | "cover-thumbnails") || name.is_empty()
+    if !matches!(area, "cover-originals" | "cover-thumbnails" | "custom-covers") || name.is_empty()
         || name.len() > 255 || name.contains([':', '\0', '?', '#']) { return None; }
     let extension = name.rsplit('.').next()?.to_ascii_lowercase();
     if !matches!(extension.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp") { return None; }

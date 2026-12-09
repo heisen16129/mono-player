@@ -18,7 +18,6 @@ macro_rules! mono_app_commands {
             plugin_host::commands::plugin_host_waiting,
             plugin_host::commands::plugin_host_stop,
             plugin_host::commands::plugin_host_stopped,
-            startup::startup_trace,
         ]
     };
 }

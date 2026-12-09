@@ -28,7 +28,7 @@ export function registerPackageLanguages(ctx: Context) {
       }
     } catch (error) { if (!disposed) console.warn('Language packages could not refresh', error); }
   }
-  const stop = ctx.on('mono/plugins/runtime-changed', () => { void refresh(); });
+  const stop = ctx.on('mono/plugins/catalog-changed', () => { void refresh(); });
   void refresh();
   return () => {
     disposed = true;

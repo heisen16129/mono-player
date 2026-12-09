@@ -62,15 +62,19 @@ MCP 工具直接复用现有 Remote：曲库 list/search/playlists/favorites、�
 
 | 服务 | 工具方法 |
 | --- | --- |
-| mono.library-data | startScan, scanResult, cancelScan, list, search, playlists, favorites, latest, recent, statistics, directories |
-| mono.playback-control | isPlaying, pause, stop, seek, setVolume, resume, next, previous, playLibraryTrack, readState, readQueue, startQueue, setPlaybackMode, setMuted, setSpeed, changeQuality |
+| mono.library-host-service | startScan, scanResult, cancelScan, list, search, latest, recent, statistics, directories |
+| mono.favorite-host-service | favorites |
+| mono.playlist-host-service | playlists |
+| mono.playback-host-service | isPlaying, pause, stop, seek, resume, playTrackById, readState, setSpeed, changeQuality |
+| mono.audio-output-host-service | setVolume, setMuted |
+| mono.playback-queue-host-service | readQueue, startQueue, setPlaybackMode, next, previous |
 | mono.source-access | providers, openSearch, nextSearch, cancelSearch, lyrics, resolveCover, qualities |
-| mono.sleep-timer-control | get, start, clear, pause, resume |
-| mono.download-tasks | snapshot, enqueue, pause, resume, retry, clearRecord, saveLyrics, saveCover |
-| mono.local-lyrics-access | resolve, parseLyrics |
-| mono.track-info-access | readCoverOriginal, readAudioInfo |
+| mono.sleep-timer-host-service | get, start, clear, pause, resume |
+| mono.download-host-service | snapshot, enqueue, pause, resume, retry, clearRecord, saveLyrics, saveCover |
+| mono.local-lyrics-host-service | resolve, parseLyrics |
+| mono.track-info-host-service | readCoverOriginal, readAudioInfo |
 
-资源：mono-mcp://mono.sleep-timer-control/state、mono-mcp://mono.download-tasks/tasks。
+资源：mono-mcp://mono.sleep-timer-host-service/state、mono-mcp://mono.download-host-service/tasks。
 
 
 ## 系统设置插槽

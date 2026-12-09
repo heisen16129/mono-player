@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.event-recording",
+  "serviceId": "mono.event-reporting-host-service",
   "version": "1.0.0",
   "methods": {
     "record": {

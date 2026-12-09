@@ -2,7 +2,7 @@ import type { RemoteClient } from './remote-client';
 export interface LanguageSnapshot { locale:string; packs:{locale:string;name:string;messages:Record<string,Record<string,string>>}[] }
 /** Call close from the consumer effect or page teardown. */
 export async function connectLanguage(remote:RemoteClient,onChange:(snapshot:LanguageSnapshot)=>void=()=>{}) {
-  const service=await remote.$mount({namespace:'mono.ui-language-service',methods:['snapshot'],events:['changed']});
+  const service=await remote.$mount({namespace:'mono.ui-language-host-service',methods:['snapshot'],events:['changed']});
   let current:LanguageSnapshot={locale:'en-US',packs:[]},active=true,revision=0;
   const receive=(value:LanguageSnapshot)=>{if(active){current=value;onChange(value);}};
   let subscription;

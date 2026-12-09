@@ -27,7 +27,7 @@
   "mono.storage-json": {
     "name": "JSON Storage Backend"
   },
-  "mono.wallpaper-engine": {
+  "mono.wallpaper-engine-host-service": {
     "name": "Wallpaper Engine"
   },
   "mono.navigation-brand": {
@@ -36,11 +36,11 @@
   "mono.navigation-menu": {
     "name": "Navigation Menu"
   },
-  "mono.favorites-ui": {
-    "name": "Favorites Page"
+  "mono.favorites-manager": {
+    "name": "Favorites Manager"
   },
-  "mono.playlists-ui": {
-    "name": "Playlist Page"
+  "mono.playlist-manager": {
+    "name": "Playlist Manager"
   },
   "mono.window-controls-ui": {
     "name": "Window Controls"
@@ -60,10 +60,10 @@
   "mono.search-input": {
     "name": "Search Input"
   },
-  "mono.image-cropper": {
+  "mono.image-crop.dialog": {
     "name": "Image Cropper"
   },
-  "mono.base-dialog": {
+  "mono.base.dialog": {
     "name": "Base Dialog"
   },
   "mono.base-context-menu": {
@@ -85,20 +85,17 @@
     "name": "Track Table",
     "description": "Displays shared song lists, columns and row actions."
   },
-  "mono.source-search-ui": {
+  "mono.source-search.dialog": {
     "name": "Source Search Dialog"
   },
   "mono.lyrics-search": {
     "name": "Lyrics Search"
   },
-  "mono.file-operations-backend": {
+  "mono.file-operations-host-service": {
     "name": "File Operations Backend"
   },
-  "mono.track-metadata": {
+  "mono.track-metadata.dialog": {
     "name": "Metadata Editor"
-  },
-  "mono.download-service": {
-    "name": "Download Service"
   },
   "mono.sleep-timer": {
     "name": "Sleep Timer"
@@ -106,32 +103,29 @@
   "mono.lyrics-page-ui": {
     "name": "Lyrics Page"
   },
-  "mono.artwork-service": {
+  "mono.artwork-host-service": {
     "name": "Artwork Service"
   },
-  "mono.track-info-backend": {
+  "mono.track-info-host-service": {
     "name": "Track Information Backend"
   },
   "mono.settings-plugins-ui": {
     "name": "Plugin Settings"
   },
-  "mono.desktop-backend": {
-    "name": "Desktop Platform Backend"
+  "mono.desktop-lyrics-host-service": {
+    "name": "Desktop Lyrics Service"
   },
   "mono.library-panel": {
     "name": "Library Panel"
   },
-  "mono.download-backend": {
-    "name": "Download Task Backend"
-  },
-  "mono.playlist-cover-crop": {
-    "name": "Playlist Artwork Crop Dialog"
+  "mono.download-host-service": {
+    "name": "Download Management Service"
   },
   "mono.track-context-menu": {
     "name": "Track Context Menu"
   },
-  "mono.downloads-ui": {
-    "name": "Downloads Page"
+  "mono.downloads-manager": {
+    "name": "Downloads Manager"
   },
   "mono.ui-layout": {
     "name": "Default Interface Layout"
@@ -139,37 +133,28 @@
   "mono.discover-ui": {
     "name": "Discover Music"
   },
-  "mono.playback-behavior": {
-    "name": "Playback Behavior"
-  },
   "mono.ui-settings": {
     "name": "Settings Framework"
   },
-  "mono.playlist-context-menu": {
-    "name": "Playlist Context Menu"
-  },
-  "mono.ui-language-service": {
+  "mono.ui-language-host-service": {
     "name": "Interface Language Service"
   },
   "mono.library-home-ui": {
     "name": "Library Page"
   },
-  "mono.storage-files-backend": {
+  "mono.file-storage-host-service": {
     "name": "File Storage Backend"
   },
-  "mono.gateway": {
+  "mono.gateway-host-service": {
     "name": "Service Gateway"
   },
-  "mono.audio-output-service": {
+  "mono.audio-output-host-service": {
     "name": "Audio Output Service"
   },
   "mono.connection": {
     "name": "Connection"
   },
-  "mono.add-to-playlist-dialog": {
-    "name": "Add to Playlist Dialog"
-  },
-  "mono.search-history": {
+  "mono.search-history-host-service": {
     "name": "Search History"
   },
   "mono.playback-queue": {
@@ -184,7 +169,7 @@
   "mono.navigation": {
     "name": "Navigation"
   },
-  "mono.local-lyrics-backend": {
+  "mono.local-lyrics-host-service": {
     "name": "Local Lyrics Backend"
   },
   "mono.ui-language-ja": {
@@ -217,10 +202,10 @@
   "mono.settings-system-ui": {
     "name": "System Settings"
   },
-  "mono.music-source-service": {
+  "mono.music-source-host-service": {
     "name": "Music Source Service"
   },
-  "mono.ui-theme-service": {
+  "mono.ui-theme-host-service": {
     "name": "Interface Theme Service"
   },
   "mono.cover-search": {
@@ -229,20 +214,14 @@
   "mono.storage-domain": {
     "name": "Domain Storage"
   },
-  "mono.file-operations-service": {
+  "mono.file-operations-ui": {
     "name": "File Operations"
   },
-  "mono.settings": {
+  "mono.settings-host-service": {
     "name": "Settings Service"
   },
-  "mono.local-lyrics-service": {
-    "name": "Local Lyrics Service"
-  },
-  "mono.playback-behavior-service": {
-    "name": "Playback Behavior Service"
-  },
-  "mono.playback-speed": {
-    "name": "Playback Speed"
+  "mono.local-lyrics-ui": {
+    "name": "Local Lyrics"
   },
   "mono.storage-local": {
     "name": "Local Storage Backend"
@@ -262,19 +241,22 @@
   "mono.content": {
     "name": "Page Container"
   },
+  "mono.volume-control": {
+    "name": "Volume and Output Devices"
+  },
   "mono.playback-bar": {
     "name": "Player Bar"
   },
-  "mono.scan-dialog": {
+  "mono.scan.dialog": {
     "name": "Music Scan Dialog"
   },
-  "mono.sleep-timer-backend": {
+  "mono.sleep-timer-host-service": {
     "name": "Sleep Timer Backend"
   },
   "mono.storage-files": {
     "name": "File Storage"
   },
-  "mono.background-media-backend": {
+  "mono.background-media-host-service": {
     "name": "Background Media Service"
   },
   "mono.event-reporting": {
@@ -289,10 +271,10 @@
   "mono.settings-general-ui": {
     "name": "General Settings"
   },
-  "mono.library-backend": {
+  "mono.library-host-service": {
     "name": "Library Data Backend"
   },
-  "mono.plugin-manager-service": {
+  "mono.plugin-manager-host-service": {
     "name": "Plugin Manager Service"
   },
   "mono.ui-slots": {
@@ -310,29 +292,23 @@
   "mono.tray-menu": {
     "name": "Tray Menu"
   },
-  "mono.playback-backend": {
-    "name": "Playback Control Backend"
+  "mono.storage-cache-settings": {
+    "name": "Storage and Cache"
   },
-  "mono.playlist-dialog": {
-    "name": "Playlist Editor Dialog"
+  "mono.playback-host-service": {
+    "name": "Playback Service"
   },
   "mono.hmr": {
     "name": "Plugin Hot Reload"
   },
-  "mono.cover-editor": {
-    "name": "Artwork Editor"
-  },
-  "mono.gateway-desktop": {
-    "name": "Desktop Gateway"
+  "mono.change-cover.dialog": {
+    "name": "Change Artwork Dialog"
   },
   "mono.library": {
     "name": "Library Service"
   },
   "mono.shortcuts": {
     "name": "Shortcuts"
-  },
-  "mono.volume-control": {
-    "name": "Volume and Output Devices"
   },
   "mono.timer": {
     "name": "Timer"

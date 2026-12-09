@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.log-recording",
+  "serviceId": "mono.log-reporting-host-service",
   "version": "1.0.0",
   "methods": {
     "record": {

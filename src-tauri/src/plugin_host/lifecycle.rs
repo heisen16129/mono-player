@@ -19,11 +19,11 @@ pub(crate) struct Instance {
     #[serde(skip)]
     pub(crate) owner: Option<String>,
     #[serde(skip)]
+    pub(super) desktop_window: bool,
+    #[serde(skip)]
     settings:bool,
     #[serde(skip)]
     pub(super) event_lease: Arc<AtomicBool>,
-    #[serde(skip)]
-    pub(crate) desktop_actions:Arc<super::desktop_actions::Mailbox>,
     #[serde(skip)]
     pub(crate) presentation:Arc<super::desktop_presentation::Presentation>,
     #[serde(skip)]
@@ -31,7 +31,7 @@ pub(crate) struct Instance {
 }
 
 impl Instance {
-    fn revoke(&self){self.event_lease.store(false,Ordering::Release);self.desktop_actions.clear();self.presentation.clear();}
+    fn revoke(&self){self.event_lease.store(false,Ordering::Release);self.presentation.clear();}
     pub(crate) fn lease(&self)->std::sync::Weak<AtomicBool> {Arc::downgrade(&self.event_lease)}
 }
 
@@ -49,6 +49,10 @@ impl Lifecycle {
         if self.gateway.as_ref().is_some_and(|lease|!lease.upgrade().is_some_and(|lease|lease.load(Ordering::Acquire))){return Err(HostError::new(ErrorCode::ServiceUnavailable,"Service gateway is stopped"));}
         Ok(())
     }
+    pub(super) fn instance(&self, instance_id: &str) -> Option<&Instance> {
+        self.instances.get(instance_id)
+    }
+
     pub fn snapshot(&self) -> Vec<Instance> {
         let mut instances: Vec<_> = self.instances.values().cloned().collect();
         instances.sort_by(|left, right| left.plugin_id.cmp(&right.plugin_id));
@@ -61,24 +65,30 @@ impl Lifecycle {
         revision: &str,
         permissions: BTreeSet<String>,
     ) -> Result<Instance> {
-        self.start_owned(plugin_id,revision,permissions,false,false,false,None)
+        self.start_owned(plugin_id,revision,permissions,false,false,false,None,false)
+    }
+
+    pub(super) fn start_desktop_window(
+        &mut self, plugin_id: &str, revision: &str, permissions: BTreeSet<String>,
+    ) -> Result<Instance> {
+        self.start_owned(plugin_id,revision,permissions,false,false,false,None,true)
     }
 
     pub(crate) fn start_background(&mut self,plugin_id:&str,revision:&str,permissions:BTreeSet<String>)->Result<Instance>{
-        self.start_owned(plugin_id,revision,permissions,true,false,false,None)
+        self.start_owned(plugin_id,revision,permissions,true,false,false,None,false)
     }
 
     pub(super) fn start_preview(&mut self, plugin_id:&str, revision:&str, permissions:BTreeSet<String>)->Result<Instance>{
-        self.start_owned(plugin_id,revision,permissions,false,true,false,None)
+        self.start_owned(plugin_id,revision,permissions,false,true,false,None,false)
     }
 
     pub(super) fn start_settings(&mut self, plugin_id:&str, revision:&str, permissions:BTreeSet<String>)->Result<Instance>{
-        self.start_owned(plugin_id,revision,permissions,false,false,true,None)
+        self.start_owned(plugin_id,revision,permissions,false,false,true,None,false)
     }
 
-    fn start_owned(&mut self,plugin_id:&str,revision:&str,permissions:BTreeSet<String>,host_owned:bool,preview:bool,settings:bool,owner:Option<&str>)->Result<Instance>{
+    fn start_owned(&mut self,plugin_id:&str,revision:&str,permissions:BTreeSet<String>,host_owned:bool,preview:bool,settings:bool,owner:Option<&str>,desktop_window:bool)->Result<Instance>{
         if self.instances.values().any(|instance| instance.plugin_id == plugin_id
-            && ((instance.host_owned == host_owned && instance.preview == preview && instance.settings == settings && instance.owner.as_deref()==owner) || instance.revision != revision)) {
+            && ((instance.host_owned == host_owned && instance.preview == preview && instance.settings == settings && instance.owner.as_deref()==owner && instance.desktop_window==desktop_window) || instance.revision != revision)) {
             return Err(HostError::new(
                 ErrorCode::Conflict,
                 "Plugin instance already exists",
@@ -96,9 +106,9 @@ impl Lifecycle {
             host_owned,
             preview,
             owner: owner.map(str::to_owned),
+            desktop_window,
             settings,
             event_lease: Arc::new(AtomicBool::new(true)),
-            desktop_actions:Arc::default(),
             presentation:Arc::default(),
             runtime_started:Arc::new(AtomicBool::new(false)),
         };
@@ -108,7 +118,7 @@ impl Lifecycle {
     }
 
     pub(crate) fn start_for_owner(&mut self, plugin:&str, revision:&str, permissions:BTreeSet<String>, owner:&str, preview:bool, settings:bool)->Result<Instance> {
-        self.start_owned(plugin,revision,permissions,false,preview,settings,Some(owner))
+        self.start_owned(plugin,revision,permissions,false,preview,settings,Some(owner),false)
     }
 
     pub fn ready(&mut self, plugin_id: &str, instance_id: &str) -> Result<()> {

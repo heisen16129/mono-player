@@ -28,7 +28,7 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.local-lyrics-access",
+          "serviceId": "mono.local-lyrics-host-service",
           "version": "^1.0.0"
         }
       ]

@@ -70,7 +70,7 @@ const AudioEqualizerDialog = (await load('../audio-effects/components/AudioEqual
 })).default;
 
 test('audio effects use the common header actions and a single common close button', async () => {
-  const component = dialogService.withBaseDialog(AudioEqualizerDialog, { 'mono.base-dialog': { component: BaseDialog } });
+  const component = dialogService.withBaseDialog(AudioEqualizerDialog, { 'mono.base.dialog': { component: BaseDialog } });
   const html = await markup(component);
   const header = html.match(/<header[\s\S]*?<\/header>/)[0];
   assert.match(header, /音频效果器/);
@@ -123,7 +123,7 @@ test('the header toggle waits for loaded settings and saves only the enabled cha
 });
 
 test('crop dialogs use the injected common dialog and retain their content and actions', async () => {
-  const component = dialogService.withBaseDialog(MediaCropDialog, { 'mono.base-dialog': { component: BaseDialog } });
+  const component = dialogService.withBaseDialog(MediaCropDialog, { 'mono.base.dialog': { component: BaseDialog } });
   const html = await markup(component, { title: '编辑封面', zIndex: 380 }, {
     default: () => vue.h('div', { class: 'test-crop-stage' }, '裁切区域'),
     actions: () => vue.h('button', { class: 'primary' }, '保存'),
@@ -142,7 +142,7 @@ test('saving blocks crop close actions while an idle crop can close', async () =
     attrs = context.attrs;
     return () => vue.h('div', context.slots.default?.());
   } });
-  const component = dialogService.withBaseDialog(MediaCropDialog, { 'mono.base-dialog': { component: probe } });
+  const component = dialogService.withBaseDialog(MediaCropDialog, { 'mono.base.dialog': { component: probe } });
   for (const busy of [true, false]) {
     await markup(component, { title: '编辑封面', zIndex: 380, busy, onClose: () => { closed++; } });
     assert.equal(attrs['close-disabled'], busy);
@@ -165,12 +165,12 @@ test('interface settings provide the common dialog service to background croppin
     '../../platform/backgroundMedia': { createBackgroundMedia: () => ({}) },
     '../../composables/useBackgroundResource': { withBackgroundMedia: identity },
   });
-  await entry.apply({ remote: { $mount: async () => {} }, 'mono.base-dialog': { component: BaseDialog }, 'mono.storage-files': {} });
+  await entry.apply({ remote: { $mount: async () => {} }, 'mono.base.dialog': { component: BaseDialog }, 'mono.storage-files': {} });
   const html = await markup(registered);
   checkMask(html);
   assert.match(html, /裁切背景媒体/);
   const manifest = JSON.parse(await readFile(new URL('../settings-interface-ui/manifest.json', import.meta.url), 'utf8'));
-  assert.ok(manifest.modules[0].requires.some(item => item.serviceId === 'mono.base-dialog'));
+  assert.ok(manifest.modules[0].requires.some(item => item.serviceId === 'mono.base.dialog'));
 });
 
 test('lyrics style uses one common title bar and retains the preview, styles and settings', async () => {
@@ -197,7 +197,7 @@ test('lyrics style uses one common title bar and retains the preview, styles and
     '../../../stores/player/constants': { fallbackSettings: {} },
     '../../lyrics-renderers/composables/useLyricsAppearance': { useLyricsAppearance: () => ({ settings: vue.ref({}), update: async () => {} }) },
   })).default;
-  const component = dialogService.withBaseDialog(LyricsStyleDialog, { 'mono.base-dialog': { component: BaseDialog } });
+  const component = dialogService.withBaseDialog(LyricsStyleDialog, { 'mono.base.dialog': { component: BaseDialog } });
   const html = await markup(component);
   const headers = html.match(/<header[\s\S]*?<\/header>/g);
   assert.equal(headers.length, 1);

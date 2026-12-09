@@ -5,7 +5,7 @@ import { usePluginContext } from '../remote-client/vue';
 const ctx = usePluginContext();
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import type { WindowUnlisten } from '../../platform/window';
-import { currentWindow, windowPlatform } from '../../platform/window';
+import { currentWindow } from '../../platform/window';
 import {
   type DesktopLyricsAction,
 } from './services/desktopLyrics';
@@ -31,26 +31,6 @@ const isShellHovered = ref(false);
 const isDragging = ref(false);
 let unlistenWindowMoved: WindowUnlisten | null = null;
 let disposed = false;
-let hoverTimer: ReturnType<typeof setInterval> | undefined;
-let checkingPointer = false;
-
-async function refreshPointerPresence() {
-  if (checkingPointer || disposed) return;
-  checkingPointer = true;
-  try {
-    const window = currentWindow;
-    const [cursor, position, size] = await Promise.all([windowPlatform.cursorPosition(), window.innerPosition(), window.innerSize()]);
-    if (disposed) return;
-    const inside = cursor.x >= position.x && cursor.y >= position.y
-      && cursor.x < position.x + size.width && cursor.y < position.y + size.height;
-    isShellHovered.value = inside;
-    if (!inside) finishDrag();
-  } catch {
-    // Keep the current display if the window is temporarily unavailable.
-  } finally {
-    checkingPointer = false;
-  }
-}
 
 const { track: activeTrack, lyricContent, lyricFormat } = ctx['mono.desktop-lyrics.content'];
 const { lyricColor, lyricGlowColor } = useDesktopLyricsColors(ctx, activeTrack);
@@ -88,11 +68,10 @@ async function startDrag(event: PointerEvent) {
   try {
     // Paint the background before native window movement takes over input.
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    if (disposed) return;
+    if (disposed || !isDragging.value || isLocked.value) return;
     await currentWindow.startDragging();
-  } catch (error) {
-    isDragging.value = false;
-    throw error;
+  } finally {
+    finishDrag();
   }
 }
 
@@ -102,14 +81,14 @@ function enterShell() {
   isShellHovered.value = true;
 }
 function leaveShell() {
-  if (isDragging.value) return;
   isShellHovered.value = false;
+  finishDrag();
 }
 
 async function closeWindow() {
   if (!hostClient.capabilities.nativeWindows) return;
   await saveCurrentWindowPosition();
-  await ctx.remote['mono.desktop-access'].closeWindow({});
+  await ctx.remote['mono.desktop-lyrics-host-service'].closeWindow({});
 }
 
 function toggleLocked() {
@@ -133,9 +112,10 @@ async function runAction(action: DesktopLyricsAction) {
 
 onMounted(async () => {
   window.addEventListener('pointerup', finishDrag);
+  window.addEventListener('pointercancel', finishDrag);
+  window.addEventListener('blur', leaveShell);
   document.body.classList.add('desktop-lyrics-page');
   if (hostClient.capabilities.nativeWindows) {
-    hoverTimer = setInterval(() => { void refreshPointerPresence(); }, 150);
     const stopMoved = await currentWindow.onMoved(() => {
       if (!disposed) {
         scheduleSaveWindowPosition();
@@ -143,14 +123,14 @@ onMounted(async () => {
     });
     if (disposed) { stopMoved(); return; }
     unlistenWindowMoved = stopMoved;
-    await controls.value?.send('ready');
   }
 });
 
 onBeforeUnmount(() => {
   disposed = true;
-  if (hoverTimer !== undefined) clearInterval(hoverTimer);
   window.removeEventListener('pointerup', finishDrag);
+  window.removeEventListener('pointercancel', finishDrag);
+  window.removeEventListener('blur', leaveShell);
   document.body.classList.remove('desktop-lyrics-page');
   stopLyricsLoading();
   clearScheduledPositionSave();
@@ -165,8 +145,8 @@ onBeforeUnmount(() => {
     class="desktop-lyrics-shell"
     :class="{ 'is-playing': isPlaying, 'is-locked': isLocked, 'is-dragging': isDragging, 'is-hovered': isShellHovered, 'is-card': selectedStyle.value !== 'floating' }"
     :style="{ ...appearanceStyle, '--desktop-lyric-color': lyricColor, '--desktop-lyric-glow-color': lyricGlowColor }"
-    @mouseenter="enterShell"
-    @mouseleave="leaveShell"
+    @pointerenter="enterShell"
+    @pointerleave="leaveShell"
     @dblclick="closeWindow"
   >
     <DesktopLyricsControls

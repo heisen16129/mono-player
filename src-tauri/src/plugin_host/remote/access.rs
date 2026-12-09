@@ -109,7 +109,7 @@ fn source_consumer_module(db:&impl crate::plugin_host::repository::Catalog,lifec
  let mut candidates=package.manifest.modules.iter().filter(|module|
   matches!(module.runtime,Runtime::Node|Runtime::HostJs|Runtime::Rust)==instance.host_owned);
  let module=candidates.next().filter(|_|candidates.next().is_none()).ok_or_else(denied)?;
- let dependency=module.requires.iter().find(|requirement|requirement.service_id=="mono.music-source-service").ok_or_else(denied)?;
+ let dependency=module.requires.iter().find(|requirement|requirement.service_id=="mono.music-source-host-service").ok_or_else(denied)?;
  if !semver::VersionReq::parse(&dependency.version).map_err(|_|denied())?.matches(&semver::Version::new(1,0,0)){return Err(denied());}
  for permission in ["services.call",role.permission()]{
   if !package.grants.iter().any(|grant|grant==permission){return Err(denied());}

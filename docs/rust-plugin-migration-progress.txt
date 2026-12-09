@@ -148,7 +148,7 @@ src-tauri\src\database\playlists.rs -> src-tauri\src\plugin_host\library_remote\
 src-tauri\src\database\recent_played.rs -> src-tauri\src\plugin_host\library_remote\repository\recent_played\mod.rs
 src-tauri\src\database\scanned_tracks.rs -> src-tauri\src\plugin_host\library_remote\repository\scanned_tracks\mod.rs
 
-归属 library_remote/repository，含查询、统计、目录、扫描、最近播放、歌单和收藏。现有后端协议由 mono.library-backend 承载这些集合读写，跨表集合事务保持不拆；本批没有新增歌单或收藏后端插件。
+归属 library_remote/repository，含查询、统计、目录、扫描、最近播放、歌单和收藏。现有后端协议由 mono.library-host-service 承载这些集合读写，跨表集合事务保持不拆；本批没有新增歌单或收藏后端插件。
 旧 database 子模块文件与声明已移除，初始化编排直接引用实际包路径，无兼容转导出；公共数据库文件仍含元数据更新、初始化与少量共享辅助，未完成全量拆分。
 类型可见性为跨包调用更新，本批产生的未使用导入已清理。cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；未执行真实用户数据库操作。
 剩余：database.rs 混合实现、领域模型、settings/store、托盘和字体归属核对、音频输出分派进一步细分。
@@ -182,7 +182,7 @@ src-tauri\src\database\scanned_tracks.rs -> src-tauri\src\plugin_host\library_re
 第十批：托盘与系统字体实现归入桌面后端插件
 - 根 tray.rs -> plugin_host/desktop_remote/tray.rs：托盘菜单窗口、就绪与焦点管理、操作处理、状态快照和播放提示更新。
 - 根 system_fonts.rs -> plugin_host/desktop_remote/platform/fonts.rs：平台字体枚举。
-以上路径相对 src-tauri/src。两者原本均由 mono.desktop-backend 的服务方法提供，本批按现有插件归属迁移，没有新增独立托盘或字体插件。
+以上路径相对 src-tauri/src。两者原本均由 mono.desktop-lyrics-host-service 的服务方法提供，本批按现有插件归属迁移，没有新增独立托盘或字体插件。
 应用 desktop_application.rs 继续负责托盘图标和事件注册的入口装配，实际操作调用桌面后端插件；所有调用方已更新，旧根模块与文件移除，无兼容转导出。
 验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；旧模块路径扫描无残留。仅原有 publish_into 未使用与缓存硬链接告警，未验证实际托盘弹出和字体列表交互。
 剩余：共享领域契约核对、音频输出分派细分、其余根模块是否含插件业务的复查。
@@ -214,7 +214,7 @@ src-tauri\src\database\scanned_tracks.rs -> src-tauri\src\plugin_host\library_re
 - CoverImage -> plugin_host/artwork/models.rs。
 - WallpaperThemeColor、SystemThemeState -> plugin_host/ui_theme_service/models/system.rs。
 - Favorite、UserPlaylist、FavoriteList、ArtistStatistics、AlbumStatistics、FolderStatistics、LibraryStatistics、LibrarySearchResult、TrackStatistics、LibraryListStatistics 及其统计转换实现 -> plugin_host/library_remote/models/collections.rs。
-以上路径相对 src-tauri/src；调用方直接引用实际插件模块，根 models.rs 删除对应定义，无旧路径转导出。歌单/收藏仍按现有 mono.library-backend 归属，没有新增独立后端插件。
+以上路径相对 src-tauri/src；调用方直接引用实际插件模块，根 models.rs 删除对应定义，无旧路径转导出。歌单/收藏仍按现有 mono.library-host-service 归属，没有新增独立后端插件。
 根 models.rs 现保留共享 Track、歌曲字段序列化和歌词/宿主/存储契约模块声明。迁移未修改序列化字段、统计算法或业务返回格式。
 验证：cargo check --manifest-path src-tauri/Cargo.toml --offline 通过；定向扫描旧模型路径无残留，仅原有 publish_into 未使用与缓存硬链接告警。未执行真实数据读写交互。
 剩余：音频输出入口恢复/监视拆分、共享存储设置钩子依赖边界核对；公共宿主契约和共享歌曲/歌词模型不按单插件业务盲目迁移。
@@ -260,7 +260,7 @@ src-tauri\src\database\scanned_tracks.rs -> src-tauri\src\plugin_host\library_re
 限制：未执行真实声音播放、联网下载或设备切换验收。剩余业务归属：storage/application/records.rs 的记录映射/校验；已归包的音频内部实现仍可按实际职责进一步拆文件，归包不代表全部内部结构优化完毕。
 
 播放对象与队列更新分离
-- 新增 mono.playback-control.readCurrent，独立读取当前播放来源、歌曲（本地原图封面）和位置；前端启动分别读取当前播放对象与队列，延迟查询不能覆盖较新的 advanced 事件。
+- 新增 mono.playback-host-service.readCurrent，独立读取当前播放来源、歌曲（本地原图封面）和位置；前端启动分别读取当前播放对象与队列，延迟查询不能覆盖较新的 advanced 事件。
 - 前端 current.ts 的 queue 更新只替换列表，不再从列表重建当前歌曲；advanced 更新当前歌曲并更新本地队列标记，不触发队列查询。队列更新保留已确认的歌曲与标记，缩略图不再覆盖原图。
 - Rust transport 提交时比较队列内容、顺序与模式，仅实际变化才发布 queue；单纯更换 currentSource/currentIndex 或位置不发布。替换列表、模式或歌曲数据变化仍通知；原有添加/删除/恢复通知保持。
 - 歌词页封面资源明确优先请求原图，缩略图地址也通过资源服务解析对应原图。

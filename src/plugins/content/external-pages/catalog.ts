@@ -7,6 +7,7 @@ export interface ExternalPageCatalogHost {
   list(): Promise<HostPackage[]>;
   listInstances?(): Promise<HostInstance[]>;
   subscribe(changed: () => void): () => void;
+  subscribeInstances?(changed: () => void): () => void;
   report(error: unknown): void;
 }
 

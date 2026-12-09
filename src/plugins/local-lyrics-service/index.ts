@@ -5,7 +5,7 @@ import type { LocalLyricsSource } from '../../../packages/plugin-contracts/src/l
 
 export function createLocalLyricsPlugin(resolve: LocalLyricsSource['resolve']): Plugin<void> {
   return {
-    name: 'mono.local-lyrics-service',
+    name: 'mono.local-lyrics-ui',
     apply(ctx: Context) {
       let active = true;
       ctx.effect(() => () => { active = false; });
@@ -23,11 +23,11 @@ export function createLocalLyricsPlugin(resolve: LocalLyricsSource['resolve']): 
         },
       };
       const subscribeUpdates = registerLocalPlaybackLyrics(ctx, source);
-      ctx.provide('mono.local-lyrics-service', { ...source, subscribeUpdates });
+      ctx.provide('mono.local-lyrics-ui', { ...source, subscribeUpdates });
     },
   };
 }
 
 declare module '@deepseek-ai/cordis/lib/types/context' {
-  interface Context { 'mono.local-lyrics-service': LocalLyricsSource & { subscribeUpdates(listener: (update: TrackUpdate) => void): () => void } }
+  interface Context { 'mono.local-lyrics-ui': LocalLyricsSource & { subscribeUpdates(listener: (update: TrackUpdate) => void): () => void } }
 }

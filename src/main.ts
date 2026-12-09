@@ -4,9 +4,9 @@ import App from './App.vue';
 import PluginDesktopLyricsOutlet from './plugin-host/desktop/components/PluginDesktopLyricsOutlet.vue';
 import TrayMenu from './plugin-host/tray/components/TrayMenu.vue';
 import './styles.css';
-import { traceStartup } from './bootstrap/diagnostics';
+import { recordStartupStage } from './plugin-host/startup/state';
 
-traceStartup('frontend-loaded');
+recordStartupStage('frontend-loaded');
 
 const searchParams = new URLSearchParams(window.location.search);
 if (searchParams.has('tray')) {

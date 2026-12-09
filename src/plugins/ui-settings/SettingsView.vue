@@ -14,8 +14,8 @@ const player = usePlayerStore();
 defineEmits<{ close: [] }>();
 const activeTab = ref('');
 const settingsGroups: Record<string, readonly string[]> = {
-  general: ['mono.ui-layout', 'mono.library', 'mono.search-history', 'mono.scan-dialog', 'mono.shortcuts'],
-  interface: ['mono.track-cover', 'mono.track-metadata', 'mono.cover-editor', 'mono.track-info'],
+  general: ['mono.ui-layout', 'mono.library', 'mono.search-history', 'mono.scan.dialog', 'mono.shortcuts'],
+  interface: ['mono.track-cover', 'mono.track-metadata.dialog', 'mono.change-cover.dialog', 'mono.track-info'],
   playback: ['mono.playback', 'mono.download-service', 'mono.sleep-timer'],
   lyrics: ['mono.lyrics-page-ui', 'mono.background-media', 'mono.playback-bar', 'mono.local-lyrics-service', 'mono.online-search', 'mono.lyrics-search'],
 };
@@ -25,6 +25,9 @@ watch(activeTab, tab => {
     if (activeTab.value === tab) player.error = error instanceof Error ? error.message : String(error);
   });
 }, { immediate: true });
+watch([activeTab, () => props.tabs], ([tab, tabs], _previous, cleanup) => {
+  if (tab) cleanup(tabs.openPanel(tab));
+}, { immediate: true, flush: 'sync' });
 const entries = shallowRef(props.tabs.getSnapshot());
 const stop = watch(() => props.tabs, (tabs, _previous, cleanup) => {
   const update = () => {

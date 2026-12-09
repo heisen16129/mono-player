@@ -55,6 +55,7 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
   <section class="workspace content-page" :class="{ 'favorites-workspace': isWideCollection }">
     <WorkspaceSearchToolbar
       :model-value="modelValue"
+      :live="activeCollection === 'all' && !isPlaylistView"
       :placeholder="t(readSetting('locale'), 'searchPlaceholder')"
       @update:model-value="player.query = $event"
     />

@@ -9,7 +9,7 @@ import * as contract from '../../../packages/plugin-contracts/src/audio-effects-
 import Settings from './components/AudioEffectsSettings.vue';
 
 export const name = 'mono.audio-effects';
-export const inject = ['mono.slots', 'mono.base-dialog', 'mono.remote-client', 'mono.audio-effects-host'];
+export const inject = ['mono.slots', 'mono.base.dialog', 'mono.remote-client', 'mono.audio-effects-host'];
 export async function apply(ctx: Context) {
   const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods: ['read', 'update', 'activate', 'suspend'] });
   const host = await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.audio-effects-host-service', methods: ['registerProcessor'] });

@@ -1,14 +1,26 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.downloads-ui",
-  "name": "下载页面",
+  "id": "mono.downloads-manager",
+  "name": "下载管理",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
   "permissions": [
     "services.call",
-    "files.read"
+    "files.read",
+    "settings.read",
+    "settings.write",
+    "downloads.read",
+    "downloads.control",
+    "downloads.records.write",
+    "downloads.reveal",
+    "downloads.enqueue",
+    "downloads.files.delete",
+    "downloads.lyrics.write",
+    "downloads.covers.write",
+    "downloads.covers.embed",
+    "services.subscribe"
   ],
   "modules": [
     {
@@ -23,11 +35,10 @@
         },
         {
           "serviceId": "mono.remote-client",
-          "version": "^1.0.0",
-          "optional": true
+          "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.artwork-service",
+          "serviceId": "mono.artwork-host-service",
           "version": "^1.0.0",
           "optional": true
         },
@@ -52,21 +63,34 @@
           "version": "1.0.0"
         },
         {
-          "serviceId": "mono.downloads",
-          "version": "^1.0.0"
-        },
-        {
-          "serviceId": "mono.add-to-playlist-dialog.state",
-          "version": "^1.0.0"
-        },
-        {
           "serviceId": "mono.playback",
           "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.settings-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.download-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.music-source-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.track-context-menu",
+          "version": "^1.0.0",
+          "optional": true
         }
       ],
       "provides": [
         {
-          "serviceId": "mono.downloads-ui.menu",
+          "serviceId": "mono.downloads.page",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "mono.downloads",
           "version": "1.0.0"
         }
       ]

@@ -33,7 +33,7 @@ export async function connectStoredImages(client: Pick<ConnectedPageClient, "rem
   const canEdit = ['storage.files.write', 'storage.files.delete', 'config.read', 'config.write']
     .every(permission => permissions.includes(permission));
   const storage = await client.remote.$mount({
-    namespace: 'mono.file-storage-access',
+    namespace: 'mono.file-storage-host-service',
     methods: canEdit ? ['readChunk', 'begin', 'writeChunk', 'commit', 'abort', 'delete'] : ['readChunk'],
   });
   const config = scopedConfig ?? createPluginConfig(client);

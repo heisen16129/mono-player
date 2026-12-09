@@ -5,7 +5,6 @@ mod app_error;
 mod database;
 mod models;
 mod plugin_host;
-mod startup;
 
 mod workers;
 
@@ -30,10 +29,8 @@ fn run_surface(surface:surface::Surface) {
     let web_only = surface == surface::Surface::Web;
     let mut context = tauri::generate_context!();
     surface.configure(context.config_mut());
-    let startup_started = std::time::Instant::now();
     tauri::Builder::default()
         .on_window_event(plugin_host::windows::handle_event)
-        .manage(startup::StartupClock(startup_started))
         .register_uri_scheme_protocol("mono-image", |context, request| {
             plugin_host::storage_files::image_protocol::response(context.app_handle(), context.webview_label(), request)
         })
@@ -53,7 +50,6 @@ fn run_surface(surface:surface::Surface) {
             plugin_host::web::start(app.handle()).map_err(std::io::Error::other)?;
 
             if surface.has_desktop_ui() { desktop_application::initialize(app)?; }
-            eprintln!("[startup] setup-complete app_ms={}", startup_started.elapsed().as_millis());
             Ok(())
         })
         .invoke_handler(mono_app_commands!(generate_handler))

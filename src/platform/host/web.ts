@@ -37,7 +37,7 @@ export function createWebHostClient(options: WebOptions = {}): HostClient {
   let initialReject!: (error: unknown) => void;
   const initialConnection = new Promise<void>((resolve, reject) => { initialResolve = resolve; initialReject = reject; });
   void initialConnection.catch(() => {});
-  const capabilities = Object.freeze({ nativeWindows: false, systemFonts: false, startupDiagnostics: false });
+  const capabilities = Object.freeze({ nativeWindows: false, systemFonts: false });
   const profileKey = 'mono.web.profile';
   let runningProfile: string | undefined;
 
@@ -236,7 +236,6 @@ export function createWebHostClient(options: WebOptions = {}): HostClient {
     get connectionStatus() { return status; },
     onConnectionStatus(listener) { listeners.add(listener); listener(status); return () => { listeners.delete(listener); }; },
     reconnect() { if (stopped || terminalError) return; retryWaiter.wake(); startRecovery(); },
-    traceStartup: (stage, elapsedMs) => call('trace', { stage, elapsedMs }),
     bootstrap: async scope => {
       if (scope !== 'application') return call('bootstrap', { scope });
       const profile = runningProfile ?? (await profileStatus()).selected;

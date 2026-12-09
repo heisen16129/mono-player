@@ -8,6 +8,6 @@ export function useLyricsCover(options: {
   trackId?: ComputedRef<number | undefined>;
 }) {
   const resource = useArtworkResource(() => options.activeArtwork.value, () => options.coverVersion.value,
-    () => options.trackId?.value, () => true, () => false, decodeArtwork);
+    () => options.trackId?.value, () => true, () => true, decodeArtwork);
   return { backgroundCoverUrl: resource.url, displayCoverUrl: resource.url, handleCoverError: resource.fail };
 }

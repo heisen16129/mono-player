@@ -42,6 +42,16 @@ mod tests {
         RgbImage::from_pixel(2, 2, Rgb([255, 0, 0])).save(&cover).unwrap();
         let first = prepare(track.clone(), &root, Ok(None));
         assert!(first.fingerprint.is_some());
+        let cache = crate::plugin_host::cache_host_service::files::mono_cache_dir(&root);
+        let originals = cache.join("cover-originals");
+        assert!(!originals.exists());
+        assert!(crate::plugin_host::cache_host_service::files::read_lease(&originals.join("old.jpg")).is_err());
+        assert!(!originals.exists());
+        let thumbnail = cache.join("cover-thumbnails").join(format!(
+            "{}.jpg", crate::plugin_host::artwork::covers::cover_cache_key(Path::new(&track.path))
+        ));
+        assert_eq!(image::open(&thumbnail).unwrap().width(), 96);
+        std::fs::remove_file(&thumbnail).unwrap();
         assert_eq!(first.fingerprint, prepare(track.clone(), &root, Ok(None)).fingerprint);
         RgbImage::from_pixel(2, 2, Rgb([0, 0, 255])).save(&cover).unwrap();
         let second = prepare(track.clone(), &root, Ok(None));

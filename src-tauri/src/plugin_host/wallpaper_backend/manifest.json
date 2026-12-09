@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.wallpaper-backend",
+  "id": "mono.wallpaper-host-service",
   "name": "壁纸后端",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.wallpaper-access",
+          "serviceId": "mono.wallpaper-host-service",
           "version": "1.0.0"
         }
       ]

@@ -170,6 +170,7 @@ impl ManagedDirectory {
     
 }
 impl ManagedFile {
+    pub(crate) fn try_lock_shared(&self)->io::Result<()>{self.directory.check()?;self.file.try_lock_shared().map_err(io::Error::other)}
     pub(crate) fn try_lock(&self)->io::Result<()>{self.directory.check()?;self.file.try_lock().map_err(io::Error::other)}
     pub(crate) fn set_permissions(&self,permissions:std::fs::Permissions)->io::Result<()>{self.directory.check()?;self.file.set_permissions(permissions)}
     pub(crate) fn len(&self) -> io::Result<u64> { self.directory.check()?; Ok(self.file.metadata()?.len()) }

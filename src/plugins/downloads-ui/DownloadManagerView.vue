@@ -16,7 +16,7 @@ const props = defineProps<DownloadManagerViewProps>();
 
 
 const activeTab = ref<DownloadManagerTab>('downloaded');
-const menu = usePluginContext()['mono.downloads-ui.menu'];
+const menu = usePluginContext()['mono.downloads.page'];
 const downloadContextMenu = shallowRef(menu.getSnapshot());
 onScopeDispose(menu.subscribe(() => { downloadContextMenu.value = menu.getSnapshot(); }));
 const downloadTabs = [

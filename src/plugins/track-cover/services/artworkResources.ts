@@ -31,10 +31,10 @@ export function createArtworkResources(ctx: Context | RemoteContext): ArtworkRes
     entry.controller.abort();
     void entry.close?.().catch(() => {});
   };
-  async function acquire(artwork: string, version?: number | null, trackId?: number, original = false, signal?: AbortSignal): Promise<ArtworkResource> {
+  async function acquire(artwork: string, version?: number | null, trackId?: number, original = false, signal?: AbortSignal, forceHost = false): Promise<ArtworkResource> {
     check(signal);
     const direct = imageDisplaySource(artwork);
-    if (direct && !(original && isThumbnailResource(artwork))) {
+    if (!forceHost && direct && !(original && isThumbnailResource(artwork))) {
       const url = versionedImageSource(direct, version);
       const localOriginal = /^(?:https?:\/\/mono-image\.localhost\/|mono-image:\/\/localhost\/)cover-originals\//i.test(url)
         || (url.startsWith('/api/mono/resource/') && !isThumbnailResource(url));
@@ -90,10 +90,12 @@ export function createArtworkResources(ctx: Context | RemoteContext): ArtworkRes
     async acquire(artwork, version, trackId, original = false, signal) {
       const load = (original: boolean) => acquire(artwork, version, trackId, original, signal);
       const thumbnail = isThumbnailResource(artwork);
+      const legacyOriginal = Boolean(trackId && /^(?:https?:\/\/mono-image\.localhost\/|mono-image:\/\/localhost\/)cover-originals\//i.test(artwork));
       let resource: ArtworkResource;
       try { resource = await load(original); }
       catch (error) {
         check(signal);
+        if (legacyOriginal) return acquire(artwork, version, trackId, true, signal, true);
         if (!thumbnail) throw error;
         return load(!original);
       }

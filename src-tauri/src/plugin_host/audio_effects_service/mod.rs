@@ -2,7 +2,7 @@ pub(crate) mod service;
 use crate::models::plugin_host::{Result,HostError,ErrorCode};
 use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::Methods,registry::{Policies,Registry}}};
 use serde_json::{Value,json};
-const SERVICE:&str="mono.audio-effects-service";
+const SERVICE:&str="mono.audio-effects-control-host-service";
 pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{
     let spec:Value=serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/audio-effects-remote.json")).expect("compiled audio effects contract");
     let names=&[("read","playback.read"),("update","playback.control"),("activate","playback.control"),("suspend","playback.control")];

@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { ChevronRight } from '@lucide/vue';
 import AudioEqualizerDialog from './AudioEqualizerDialog.vue';
 import { useEqualizer } from '../services/equalizer';
-const { readEqualizer } = useEqualizer();
+const { snapshot } = useEqualizer();
 import { selectedEqualizerName } from './equalizerModel';
 const open = ref(false);
-const selectedName = ref('读取中…');
-onMounted(async () => {
-  try { selectedName.value = selectedEqualizerName(await readEqualizer()); }
-  catch { selectedName.value = '音频均衡器'; }
-});
+const selectedName = computed(() => snapshot.value ? selectedEqualizerName(snapshot.value) : '音频均衡器');
 </script>
 
 <template>
@@ -20,7 +16,7 @@ onMounted(async () => {
         <ChevronRight :size="16" aria-hidden="true" />
       </button>
     </div>
-  <AudioEqualizerDialog v-if="open" @close="open = false" @mode-change="selectedName = $event" />
+  <AudioEqualizerDialog v-if="open" @close="open = false" />
 </template>
 
 <style scoped>

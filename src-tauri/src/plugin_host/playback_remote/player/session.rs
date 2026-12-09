@@ -137,7 +137,7 @@ pub(crate) fn restore(app: &AppHandle, select_first_track: bool) -> Result<(), S
     if session.current_track.is_none() && session.playback_mode == "repeat" {
         return Ok(());
     }
-    let behavior = crate::plugin_host::playback_behavior_service::read(app).map_err(|error| error.message)?;
+    let behavior = crate::plugin_host::playback_remote::behavior::read(app).map_err(|error| error.message)?;
     let version = super::restore::version(app)?;
     let options = serde_json::from_value(serde_json::json!({
         "tracks": session.queue_tracks,

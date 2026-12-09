@@ -1,5 +1,5 @@
 {
-  "namespace": "mono.scan-dialog",
+  "namespace": "mono.scan.dialog",
   "defaults": {
     "autoScanEnabled": false
   },

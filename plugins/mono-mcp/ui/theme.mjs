@@ -1,6 +1,6 @@
 /** Subscribe before reading so an initial read cannot overwrite a newer theme event. */
 export async function connectTheme(client, apply) {
-  const remote=await client.remote.$mount({namespace:'mono.ui-theme-service',methods:['readAppearance'],events:['appearanceChanged']});
+  const remote=await client.remote.$mount({namespace:'mono.ui-theme-host-service',methods:['readAppearance'],events:['appearanceChanged']});
   let active=true,revision=-1;
   const deliver=value=>{if(active && value.revision>revision){revision=value.revision;apply(value);}};
   let subscription;

@@ -12,11 +12,11 @@ export interface PlaybackCoverChanged {id:number;path:string;artwork:string | nu
 export interface PlaybackOutputDeviceFallback {previousDeviceId:string}
 export interface PlaybackLyricsUpdate { source: string; content: string | null; format: string | null }
 export interface PlaybackEventMap {
-  desktopAction:null;
   desktopLyricsClosed:null;
+  desktopLyricsVisibilityChanged:boolean;
   lyricsChanged:PlaybackLyricsUpdate;
   state:PlaybackState;audioFrame:PlaybackAudioFrame;advanced:PlaybackAdvanced;queue:PlaybackQueueSnapshot;
-  coverChanged:PlaybackCoverChanged;outputDeviceFallback:PlaybackOutputDeviceFallback;error:string;ended:null;cacheChanged:null;
+  coverChanged:PlaybackCoverChanged;outputDeviceFallback:PlaybackOutputDeviceFallback;error:string;ended:null;
 }
 export type PlaybackEventTopic = keyof PlaybackEventMap;
 export type PlaybackEventSubscription = <K extends PlaybackEventTopic>(topic:K,listener:(value:PlaybackEventMap[K])=>void)=>Promise<()=>void>;

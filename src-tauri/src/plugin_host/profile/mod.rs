@@ -76,7 +76,12 @@ pub(crate) struct Entry {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Layer { schema_version: u32, entries: Vec<Entry> }
+struct Layer {
+    schema_version: u32,
+    entries: Vec<Entry>,
+    #[serde(default)]
+    required_hosts: Vec<String>,
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -168,6 +173,12 @@ fn compose_base(document: Document, manifests: &[Manifest], profile_name: &str, 
         }
     }
     let mut host_entries = native::entries(web)?;
+    for id in layer.required_hosts {
+        let entry = host_entries.iter_mut().find(|entry| entry.id == id)
+            .ok_or_else(|| invalid(format!("Unknown required host entry: {id}")))?;
+        entry.optional = false;
+        entry.disabled = false;
+    }
     let mut patched = HashSet::new();
     for patch in &document.hosts {
         if !patched.insert(&patch.id) { return Err(invalid("Duplicate host profile entry")); }

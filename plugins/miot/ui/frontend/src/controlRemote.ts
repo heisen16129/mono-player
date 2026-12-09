@@ -10,7 +10,7 @@ export async function connectControlService() {
     const { origin, token } = await bootstrap.connection<{ origin: string; token: string }>({});
     if (origin !== 'http://127.0.0.1:17844' || !/^[a-f0-9]{64}$/.test(token)) throw new Error('无效的音箱后台地址');
     const [lyrics] = await Promise.all([
-      client.remote.$mount({ namespace: 'mono.local-lyrics-access', methods: ['parseLyrics'] }).catch(() => null),
+      client.remote.$mount({ namespace: 'mono.local-lyrics-host-service', methods: ['parseLyrics'] }).catch(() => null),
       readHostThemeOnce(client.remote, document.documentElement).catch(error => { console.warn('音箱主题读取失败', error); }),
     ]);
     let pendingWrite = Promise.resolve();

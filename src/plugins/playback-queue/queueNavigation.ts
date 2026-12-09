@@ -1,0 +1,26 @@
+import type { PlaybackQueueSnapshot } from '../../../packages/plugin-contracts/src/playback';
+import { beginPreparingPlayback } from '../playback/preparing';
+import { queueTrackForSource } from '../playback/utils/queueSource';
+
+function navigationTrack(queue: PlaybackQueueSnapshot | null, direction: 1 | -1, mode = queue?.playbackMode) {
+  if (!queue?.sources.length || mode === 'once') return null;
+  const sources = queue.sources;
+  const indexed = queue.currentIndex;
+  const found = queue.currentSource ? sources.indexOf(queue.currentSource) : -1;
+  const current = indexed != null && indexed >= 0 && indexed < sources.length ? indexed : found >= 0 ? found : 0;
+  if (mode === 'fixed') return queueTrackForSource(queue.tracks, sources[current]) ?? null;
+  for (let step = 1; step <= sources.length; step++) {
+    const index = current + direction * step;
+    if (mode === 'order' && (index < 0 || index >= sources.length)) return null;
+    const source = sources[(index % sources.length + sources.length) % sources.length];
+    const track = queueTrackForSource(queue.tracks, source);
+    if (track) return track;
+  }
+  return null;
+}
+
+export async function navigateQueue(queue: PlaybackQueueSnapshot | null, direction: 1 | -1,
+  operation: () => Promise<void>) {
+  beginPreparingPlayback(navigationTrack(queue, direction));
+  return operation();
+}

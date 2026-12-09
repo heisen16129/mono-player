@@ -11,6 +11,7 @@ pub(super) fn run(address: &str, sid: &str, profile: String) -> Result<()> {
         crate::application::initialize_with_library_lock(app, true, mount_subprocess)?;
         app.manage(super::online::Results::default());
         activate_command_plugin(app.handle(), &profile)?;
+        crate::plugin_host::third_party_startup::prepare_host_js(&app.state::<crate::plugin_host::commands::HostState>());
         transport::start(app.handle(), address, sid, profile, "cli")?;
         let handle = app.handle().clone();
         tauri::async_runtime::spawn_blocking(move || {
@@ -57,10 +58,10 @@ fn activate_command_plugin(app: &tauri::AppHandle, profile: &str) -> Result<()> 
     for entry in config["entries"].as_array().ok_or("Invalid CLI profile")? {
         match entry["id"].as_str() {
             Some("mono.subprocess") => continue, // Mounted before workers are started.
-            Some("mono.gateway") => {
+            Some("mono.gateway-host-service") => {
                 crate::plugin_host::gateway_runtime::ensure(storage, &mut life).map_err(|error| error.message)?;
             }
-            Some("mono.plugin-manager-service") => {
+            Some("mono.plugin-manager-host-service") => {
                 crate::plugin_host::plugin_manager_service::mount(app, storage, &mut life, &mut registry)
                     .map_err(|error| error.message)?;
             }
@@ -68,27 +69,40 @@ fn activate_command_plugin(app: &tauri::AppHandle, profile: &str) -> Result<()> 
                 crate::plugin_host::node_runtime::lifecycle::ensure(storage, &mut life)
                     .map_err(|error| error.message)?;
             }
-            Some("mono.file-operations-backend") => {
+            Some("mono.file-operations-host-service") => {
                 file_operations::mount(storage, &mut life, &mut registry, file_operations::implementations(app))
                     .map_err(|error| error.message)?;
             }
-            Some("mono.storage-files-backend") => {
+            Some("mono.file-storage-host-service") => {
                 let files = file_operations::managed_directory(app.path().app_data_dir()?.join("storage-files"), &life, &registry)
                     .map_err(|error| error.message)?;
-                storage_files::mount(storage, &mut life, &mut registry, storage_files::implementations(app, files))
+                storage_files::mount(app, storage, &mut life, &mut registry, files)
                     .map_err(|error| error.message)?;
             }
-            Some("mono.library-backend") => {
+            Some(crate::plugin_host::favorite_host_service::SERVICE) => {
+                crate::plugin_host::favorite_host_service::mount(app, storage, &mut life, &mut registry).map_err(|error| error.message)?;
+            }
+            Some(crate::plugin_host::playlist_host_service::SERVICE) => {
+                crate::plugin_host::playlist_host_service::mount(app, storage, &mut life, &mut registry).map_err(|error| error.message)?;
+            }
+            Some("mono.library-host-service") => {
                 use crate::plugin_host::library_remote as library;
                 library::mount(storage, &mut life, &mut registry,
                     library::implementations(app, library::operations::dispatch)).map_err(|error| error.message)?;
             }
-            Some("mono.playback-backend") => {
+            Some(crate::plugin_host::playback_queue_service::SERVICE) => {
+                crate::plugin_host::playback_queue_service::mount(app, storage, &mut life, &mut registry).map_err(|error| error.message)?;
+            }
+            Some(crate::plugin_host::audio_output_service::SERVICE) => {
+                crate::plugin_host::audio_output_service::mount(app, storage, &mut life, &mut registry)
+                    .map_err(|error| error.message)?;
+            }
+            Some("mono.playback-host-service") => {
                 use crate::plugin_host::playback_remote as playback;
-                playback::mount(storage, &mut life, &mut registry,
+                playback::mount(app, storage, &mut life, &mut registry,
                     playback::implementations(app, playback::operations::dispatch)).map_err(|error| error.message)?;
             }
-            Some("mono.download-backend") => {
+            Some("mono.download-host-service") => {
                 use crate::plugin_host::downloads_remote as downloads;
                 downloads::mount(storage, &mut life, &mut registry,
                     downloads::implementations(app, downloads::operations::dispatch)).map_err(|error| error.message)?;
@@ -97,7 +111,7 @@ fn activate_command_plugin(app: &tauri::AppHandle, profile: &str) -> Result<()> 
                 crate::plugin_host::js_runtime::lifecycle::ensure(storage, &mut life)
                     .map_err(|error| error.message)?;
             }
-            Some("mono.music-source-service") => {
+            Some("mono.music-source-host-service") => {
                 use crate::plugin_host::sources_remote as sources;
                 sources::mount(storage, &mut life, &mut registry,
                     sources::implementations(app, sources::operations::dispatch)).map_err(|error| error.message)?;

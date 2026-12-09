@@ -1,7 +1,7 @@
 import { bindLibraryProjection } from '../plugins/library/store/projection';
 import { createLibraryOperations } from '../plugins/library/store/operations';
 import type { FavoriteService } from '../plugins/favorite-service/types';
-import type { PlaylistService } from '../plugins/playlist-service/types';
+import type { PlaylistService } from '../plugins/playlist/service/types';
 import { useLibrarySearch } from '../plugins/library/composables/useLibrarySearch';
 import { useLibraryStatistics } from '../plugins/library/composables/useLibraryStatistics';
 import { defineStore } from 'pinia';
@@ -12,7 +12,7 @@ import type { RemoteContext } from '../plugins/remote-client/service';
 import type { AppTheme, CustomTheme, Track } from '../types/music';
 import { getErrorMessage } from '../utils/error';
 import { createPlayerFavoriteActions } from '../plugins/favorite-service/store/favoriteActions';
-import { createPlayerPlaylistActions } from '../plugins/playlist-service/store/playlistActions';
+import { createPlayerPlaylistActions } from '../plugins/playlist/service/store/playlistActions';
 import { createPlayerPlaybackState } from '../plugins/playback/store/playbackState';
 import { createRecentPlayedActions } from '../plugins/library/store/recentPlayed';
 import { createPlayerThemeController } from '../plugins/theme-ui/store/theme';
@@ -56,7 +56,7 @@ export const usePlayerStore = defineStore('player', () => {
   const query = ref('');
   const loading = ref(false);
   const error = ref<string | null>(null);
-  const { libraryStatistics, refreshLibraryStatistics } = useLibraryStatistics({ library:libraryService,tracks, query, error });
+  const { libraryStatistics, refreshLibraryStatistics } = useLibraryStatistics({ library:libraryService,tracks, error });
   const { reloadThemes,addCustomTheme,receiveTheme,removeCustomTheme,setTheme } = createPlayerThemeController({
     context:()=>applicationContext.value,theme,customThemes,onSettingsError:err=>{error.value=getErrorMessage(err);},
   });

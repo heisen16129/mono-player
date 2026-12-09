@@ -11,7 +11,7 @@ import Action from './Action.vue';
 import Overlay from './Overlay.vue';
 
 export const name = 'mono.sleep-timer';
-export const inject = ['mono.base-dialog', 'mono.timer', 'mono.slots', 'mono.remote-client'];
+export const inject = ['mono.base.dialog', 'mono.timer', 'mono.slots', 'mono.remote-client'];
 export async function apply(ctx: Context) {
   const DialogOverlay = withBaseDialog(Overlay, ctx);
 
@@ -20,7 +20,7 @@ export async function apply(ctx: Context) {
   ctx.provide('mono.sleep-timer', service);
   ctx.effect(() => () => service.dispose());
   ctx.effect(() => ctx['mono.slots'].whenDeclared('player.actions', target => target.register({ kind: 'list', id: name, order: 10, component: Action, bindings: { service } })));
-  ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.overlay', target => target.register({ kind: 'list', id: name, order: 20, component: DialogOverlay, bindings: { service } })));
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.overlay', target => target.register({ kind: 'list', id: name + '.dialog', order: 20, component: DialogOverlay, bindings: { service } })));
   void service.initialize();
 }
 declare module '@deepseek-ai/cordis/lib/types/context' { interface Context { 'mono.sleep-timer': SleepTimerService } }

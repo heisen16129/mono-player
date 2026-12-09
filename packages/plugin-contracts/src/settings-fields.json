@@ -45,10 +45,10 @@
   "mono.local-lyrics-service": [
     "localLyricFormatOrder"
   ],
-  "mono.track-metadata": [
+  "mono.track-metadata.dialog": [
     "enableTrackMetadataEdit"
   ],
-  "mono.cover-editor": [
+  "mono.change-cover.dialog": [
     "enableTrackCoverEdit"
   ],
   "mono.track-info": [
@@ -69,7 +69,7 @@
   "mono.playback-bar": [
     "lyricsDockMode"
   ],
-  "mono.scan-dialog": [
+  "mono.scan.dialog": [
     "autoScanEnabled"
   ]
 }

@@ -1,15 +1,9 @@
 import { computed, type Ref } from 'vue';
-import type { Track } from '../../../types/music';
+import type { LibraryCoverReference } from '../../../../packages/plugin-contracts/src/library';
 import { useArtworkResource } from '../../../composables/useArtworkResource';
 
-function coverCandidates(tracks: Track[]) {
-  return tracks.length >= 4
-    ? tracks.slice(0, 4)
-    : tracks.filter((track) => track.path).slice(0, 4);
-}
-
-export function useFolderCoverUrls(tracks: Ref<Track[]>, enabled: () => boolean = () => true, preferOriginal: () => boolean = () => false) {
-  const candidates = computed(() => coverCandidates(tracks.value));
+export function useFolderCoverUrls(tracks: Ref<LibraryCoverReference[]>, enabled: () => boolean = () => true, preferOriginal: () => boolean = () => false) {
+  const candidates = computed(() => tracks.value.slice(0, 4));
   const resources = [0,1,2,3].map(index => useArtworkResource(() => candidates.value[index]?.artwork, () => candidates.value[index]?.coverVersion, () => candidates.value[index]?.id, enabled, () => preferOriginal() && tracks.value.length < 4));
   const shouldUseGrid = computed(() => tracks.value.length >= 4);
   const visibleCovers = computed(() => {

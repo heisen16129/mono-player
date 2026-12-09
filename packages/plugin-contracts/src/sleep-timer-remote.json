@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.sleep-timer-control",
+  "serviceId": "mono.sleep-timer-host-service",
   "version": "1.0.0",
   "methods": {
     "get": {
@@ -319,31 +319,31 @@
   "mcp": {
     "tools": [
       {
-        "name": "mono.sleep-timer-control__get",
+        "name": "mono.sleep-timer-host-service__get",
         "title": "查看定时关闭状态",
         "description": "读取定时关闭状态。",
         "method": "get"
       },
       {
-        "name": "mono.sleep-timer-control__start",
+        "name": "mono.sleep-timer-host-service__start",
         "title": "开启定时关闭",
         "description": "设置定时关闭分钟数与结束动作。",
         "method": "start"
       },
       {
-        "name": "mono.sleep-timer-control__clear",
+        "name": "mono.sleep-timer-host-service__clear",
         "title": "取消定时关闭",
         "description": "取消定时关闭。",
         "method": "clear"
       },
       {
-        "name": "mono.sleep-timer-control__pause",
+        "name": "mono.sleep-timer-host-service__pause",
         "title": "暂停定时关闭",
         "description": "暂停定时关闭倒计时。",
         "method": "pause"
       },
       {
-        "name": "mono.sleep-timer-control__resume",
+        "name": "mono.sleep-timer-host-service__resume",
         "title": "继续定时关闭",
         "description": "恢复定时关闭倒计时。",
         "method": "resume"
@@ -351,7 +351,7 @@
     ],
     "resources": [
       {
-        "uri": "mono-mcp://mono.sleep-timer-control/state",
+        "uri": "mono-mcp://mono.sleep-timer-host-service/state",
         "name": "定时关闭状态",
         "description": "当前定时关闭状态。",
         "mimeType": "application/json",

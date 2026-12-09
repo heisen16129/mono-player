@@ -43,7 +43,7 @@ async function refresh() {
   loading.value = true;
   error.value = '';
   try {
-    snapshot.value = await ctx.remote['mono.wallpaper-engine-access'].listWallpaperEngineProjects<WallpaperEngineLibrarySnapshot>({manualRoot:manualRoot.value||null}, {timeoutMs:30000});
+    snapshot.value = await ctx.remote['mono.wallpaper-engine-host-service'].listWallpaperEngineProjects<WallpaperEngineLibrarySnapshot>({manualRoot:manualRoot.value||null}, {timeoutMs:30000});
     previewRevision.value++;
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : String(reason);

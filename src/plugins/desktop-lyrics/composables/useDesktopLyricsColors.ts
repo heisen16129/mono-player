@@ -14,7 +14,7 @@ interface ColorSettings {
 
 export function useDesktopLyricsColors(ctx: RemoteContext, track: Readonly<Ref<Track | null>>) {
   const settings = shallowRef<ColorSettings>({});
-  const service = ctx.remote['mono.settings'];
+  const service = ctx.remote['mono.settings-host-service'];
   let active = true, revision = 0, stop: (() => void) | undefined;
   onScopeDispose(() => { active = false; stop?.(); });
 

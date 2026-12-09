@@ -38,6 +38,9 @@ export interface CoreLibrary {
   onScanProgress(listener:(progress:LibraryScanProgress)=>void, closed?:(error:unknown)=>void):Promise<()=>void>;
   on(topic:LibraryEventTopic, listener:(payload: { scanRevision: number } | null)=>void):Promise<()=>void>;
   list():Promise<LibraryTrack[]>;
+  listArtistTracks(name: string | null, query: string): Promise<LibraryTrack[]>;
+  listAlbumTracks(name: string, query: string): Promise<LibraryTrack[]>;
+  listFolderTracks(path: string, query: string): Promise<LibraryTrack[]>;
   latest():Promise<LibraryTrack[]>;
   recent():Promise<LibraryTrack[]>;
   search(query:string):Promise<LibrarySearchResult>;
@@ -66,13 +69,13 @@ export interface LibrarySearchResult {
   latestAddedTracks:LibraryTrack[];
   recentPlayedTracks:LibraryTrack[];
 }
+export type LibraryCoverReference = Pick<LibraryTrack, 'id' | 'artwork' | 'coverVersion'>;
 export interface LibraryFolder {
-  path:string;title:string;count:number;totalSeconds:number;tracks:LibraryTrack[];
-  filteredCount:number;filteredTotalSeconds:number;filteredTracks:LibraryTrack[];
+  path:string;title:string;count:number;totalSeconds:number;covers:LibraryCoverReference[];
 }
-export interface LibraryArtist {name:string;count:number;totalSeconds:number;tracks:LibraryTrack[]}
+export interface LibraryArtist {name:string;unknown:boolean;count:number;totalSeconds:number}
 export interface LibraryStatistics {
-  albums: { name: string; count: number; tracks: LibraryTrack[] }[];
+  albums: { name: string; count: number; cover: LibraryCoverReference }[];
   artists:LibraryArtist[];artistCount:number;artistTrackCount:number;
   folders:LibraryFolder[];folderTrackCount:number;
 }

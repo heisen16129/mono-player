@@ -30,7 +30,7 @@ test('opening reads the existing appearance API once and releases it without sub
       $subscribe: () => { throw Error('Theme changes must not be subscribed'); },
       $close: async () => { closed++; } };
   } }, root);
-  assert.deepEqual(imports, [{ namespace: 'mono.ui-theme-service', methods: ['readAppearance'] }]);
+  assert.deepEqual(imports, [{ namespace: 'mono.ui-theme-host-service', methods: ['readAppearance'] }]);
   assert.equal(reads, 1);
   assert.equal(closed, 1);
   assert.deepEqual(Object.fromEntries(root.colors), snapshot.properties);

@@ -26,8 +26,8 @@ export const name = 'mono.lyrics-page-ui';
 export const inject = ['mono.slots', 'mono.remote-client'];
 export async function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 4 }, { css: pluginStyle1, order: 21 }, { css: pluginStyle2, order: 38 }, { css: pluginStyle3, order: 125 }]);
-  await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings', methods:['read','update'],events:['changed']});
-  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.wallpaper-engine-access', methods: ["listWallpaperEngineProjects", "startWallpaperEngineScene", "getWallpaperEngineSceneStatus", "stopWallpaperEngineScene"] });
+  await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings-host-service', methods:['read','update'],events:['changed']});
+  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.wallpaper-engine-host-service', methods: ["listWallpaperEngineProjects", "startWallpaperEngineScene", "getWallpaperEngineSceneStatus", "stopWallpaperEngineScene"] });
   const actions=createLyricsPageActions(lyricsPageEnvironment());
   ctx.provide('mono.lyrics-page-ui.actions',actions);
   ctx.effect(() => ctx['mono.slots'].whenDeclared('window.controls.actions', slot => slot.register({

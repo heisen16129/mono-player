@@ -24,7 +24,7 @@
         }
       ],
       "requires": [
-        {"serviceId":"mono.settings","version":"^1.0.0"},
+        {"serviceId":"mono.settings-host-service","version":"^1.0.0"},
         {
           "serviceId": "mono.default-cover",
           "version": "^1.0.0"
@@ -34,7 +34,7 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.artwork-service",
+          "serviceId": "mono.artwork-host-service",
           "version": "^1.0.0"
         },
         {

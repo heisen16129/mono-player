@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.gateway",
+  "id": "mono.gateway-host-service",
   "name": "服务网关",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -12,6 +12,6 @@
     "runtime": "rust",
     "entry": "gateway_runtime.rs",
     "required": true,
-    "provides": [{ "serviceId": "mono.gateway-runtime", "version": "1.0.0" }]
+    "provides": [{ "serviceId": "mono.gateway-host-service", "version": "1.0.0" }]
   }]
 }

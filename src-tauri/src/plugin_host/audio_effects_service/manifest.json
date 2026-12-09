@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.audio-effects-service",
+  "id": "mono.audio-effects-control-host-service",
   "name": "Audio effects service",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.audio-effects-service",
+          "serviceId": "mono.audio-effects-control-host-service",
           "version": "1.0.0"
         }
       ]

@@ -53,7 +53,7 @@ fn run(app:&tauri::AppHandle,caller:&Caller,operation:&str,params:&Value)->Resul
             let scope=match text(params,"scope")? {"startup"=>host::builtins::BuiltinScope::Startup,"application"=>host::builtins::BuiltinScope::Application,_=>return Err(HostError::new(ErrorCode::Unsupported,"Browser cannot start native windows"))};
             let(activations,profile)=host::commands::bootstrap_entries(app,&state,scope,Some(owner),params["profile"].as_str())?;
             if profile.is_some() {
-                host::commands::reconcile_startup_nodes(app, &state);
+                host::third_party_startup::schedule(app, false);
             }
             Ok(json!(activations))
         },
@@ -100,7 +100,6 @@ fn run(app:&tauri::AppHandle,caller:&Caller,operation:&str,params:&Value)->Resul
             Ok(json!({"fullReload":true,"stop":[]}))
         },
         "reload/commit"|"reload/cancel"=>Err(HostError::new(ErrorCode::Conflict,"Browser has no pending subtree reload transaction")),
-        "trace"=>Err(HostError::new(ErrorCode::Unsupported,"Native startup diagnostics are unavailable in browser")),
         _=>Err(HostError::new(ErrorCode::NotFound,"Unknown host operation")),
     }
 }

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.download-backend",
-  "name": "下载任务后端",
+  "id": "mono.download-host-service",
+  "name": "下载管理服务",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.download-tasks",
+          "serviceId": "mono.download-host-service",
           "version": "1.0.0"
         }
       ]

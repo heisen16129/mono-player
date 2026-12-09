@@ -1,19 +1,23 @@
 import {HostCallError,type PageClient,type RequestOptions} from '../connection/client';
+import {createRemoteId} from './id';
 
 export function createRemoteEvents(client:Pick<PageClient,'request'> & Partial<import('../../../packages/plugin-contracts/src/remote-event-push').RemoteEventTransport>,handle:string,topics:Set<string>,active:()=>boolean){
  const subscriptions=new Set<(notify:boolean)=>Promise<void>>();
  return {
   close(){for(const stop of subscriptions)void stop(false);subscriptions.clear();},
-  async subscribe(topic:string,listener:(data:unknown)=>void|Promise<void>,options?:RequestOptions){
+  async subscribe(topic:string,listener:(data:unknown)=>void|Promise<void>,options?:RequestOptions & {deferActivation?:boolean}){
    if(!active())throw new HostCallError('PLUGIN_DISABLED','Remote service handle is closed');
    if(!topics.has(topic))throw new HostCallError('PERMISSION_DENIED','Remote event is not available');
    if(typeof listener!=='function')throw new TypeError('Invalid remote event listener');
-   const response=await client.request<{subscriptionId:string;requiresAck?:boolean}>('services.events.subscribe',{handle,topic},options);
-   if(!response || typeof response.subscriptionId!=='string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(response.subscriptionId))throw new HostCallError('SERVICE_UNAVAILABLE','Invalid event subscription');
+   const subscriptionId=createRemoteId();
+   const deferActivation=options?.deferActivation===true;
+   let ready!:(requiresAck:boolean)=>void;
+   const registration=new Promise<boolean>(resolve=>{ready=resolve;});
    let releasePush:(()=>void)|undefined,finishPush:(()=>void)|undefined;
-   const subscriptionId=response.subscriptionId;let closed=false,closing:Promise<void>|undefined;
+   let registered=false,closed=false,closing:Promise<void>|undefined;
    const stop=(notify=true)=>{
-    closed=true;releasePush?.();finishPush?.();subscriptions.delete(stop);
+    closed=true;ready(false);releasePush?.();finishPush?.();subscriptions.delete(stop);
+    if(!registered)return Promise.resolve();
     return closing??=notify?client.request<void>('services.events.unsubscribe',{subscriptionId}):Promise.resolve();
    };
    if(!active()){await stop().catch(()=>{});throw new HostCallError('PLUGIN_DISABLED','Remote service handle is closed');}
@@ -28,10 +32,12 @@ export function createRemoteEvents(client:Pick<PageClient,'request'> & Partial<i
     try {
       release=await client.receiveRemoteEvents(async frame=>{
         if(closed || frame.subscriptionId!==subscriptionId)return;
+        const requiresAck=await registration;
+        if(closed)return;
         if(frame.type==='mono.remote.event-end'){terminate(frame.error);return;}
         if(!Number.isSafeInteger(frame.sequence) || frame.sequence<1){terminate(Error('Invalid event sequence'));return;}
         if(frame.sequence<=sequence)return;
-        if(response.requiresAck===false){
+        if(!requiresAck){
           sequence=frame.sequence;
           try{await listener(frame.data);}catch(error){terminate(error);}
           return;
@@ -42,10 +48,22 @@ export function createRemoteEvents(client:Pick<PageClient,'request'> & Partial<i
         catch(error){terminate(error);}finally{delivering=false;}
       },terminate);
       releasePush=release;
-      if(closed){release();resolveDone();return {close:()=>stop(),done};}
-      await client.request('services.events.activate',{subscriptionId});
+      if(closed || !active()){release();throw new HostCallError('PLUGIN_DISABLED','Remote service handle is closed');}
+      const response=await client.request<{subscriptionId:string;requiresAck:boolean}>('services.events.subscribe',{handle,topic,subscriptionId,deferActivation},options);
+      if(response?.subscriptionId!==subscriptionId)throw new HostCallError('SERVICE_UNAVAILABLE','Invalid event subscription');
+      registered=true;
+      if(closed || !active())throw new HostCallError('PLUGIN_DISABLED','Remote service handle is closed');
+      if(typeof response.requiresAck!=='boolean')throw new HostCallError('SERVICE_UNAVAILABLE','Invalid event subscription');
+      ready(response.requiresAck);
     }catch(error){terminate(error);throw error;}
-    return {close:async()=>{release?.();await stop();resolveDone();},done};
+    let activation:Promise<void>|undefined;
+    return {
+      activate:()=>closed
+        ? Promise.reject(new HostCallError('PLUGIN_DISABLED','Remote subscription is closed'))
+        : deferActivation ? (activation??=client.request<void>('services.events.activate',{subscriptionId},options)
+          .catch(error=>{activation=undefined;throw error;})) : Promise.resolve(),
+      close:()=>stop(),done,
+    };
    }
    await stop().catch(()=>{});
    throw new HostCallError('UNSUPPORTED','Remote event push transport unavailable');

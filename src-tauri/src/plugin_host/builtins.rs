@@ -133,6 +133,7 @@ fn activate_in_transaction(
     ids: Option<&std::collections::HashSet<String>>,
     owner: Option<&str>,
 ) -> Result<Vec<Activation>> {
+    let desktop_window = matches!(scope, BuiltinScope::Desktop);
     let sources = sources(scope);
     let manifests: Vec<Manifest> = sources
         .iter()
@@ -154,7 +155,7 @@ fn activate_in_transaction(
     for (manifest, enabled) in manifests.iter().zip(&enabled) {
         if ids.is_some_and(|ids|!ids.contains(&manifest.id)) {continue;}
         if !enabled {
-            for instance in lifecycle.snapshot().into_iter().filter(|instance| instance.plugin_id==manifest.id && !instance.host_owned && instance.owner.as_deref()==owner) {
+            for instance in lifecycle.snapshot().into_iter().filter(|instance| instance.plugin_id==manifest.id && !instance.host_owned && instance.owner.as_deref()==owner && instance.desktop_window==desktop_window) {
                 lifecycle.request_stop(&instance.plugin_id,&instance.instance_id)?;
                 lifecycle.stopped(&instance.plugin_id, &instance.instance_id)?;
             }
@@ -177,7 +178,7 @@ fn activate_in_transaction(
         let previous = repository::get(storage, &manifest.id)?;
         // A trusted main-window reload replaces its previous activation rather
         // than authorizing stale fibers to act on the replacement instance.
-        for old in lifecycle.snapshot().into_iter().filter(|instance| instance.plugin_id==manifest.id && !instance.host_owned && instance.owner.as_deref()==owner) {
+        for old in lifecycle.snapshot().into_iter().filter(|instance| instance.plugin_id==manifest.id && !instance.host_owned && instance.owner.as_deref()==owner && instance.desktop_window==desktop_window) {
             lifecycle.request_stop(&old.plugin_id,&old.instance_id)?;
             lifecycle.stopped(&old.plugin_id, &old.instance_id)?;
         }
@@ -197,6 +198,7 @@ fn activate_in_transaction(
         let grants=package.grants.into_iter().collect();
         let instance = match owner {
             Some(owner)=>lifecycle.start_for_owner(&manifest.id,&revision,grants,owner,false,false)?,
+            None if desktop_window=>lifecycle.start_desktop_window(&manifest.id,&revision,grants)?,
             None=>lifecycle.start(&manifest.id,&revision,grants)?,
         };
         let profile_entry = profile.and_then(|profile| profile.entries.iter().find(|entry| entry.id == manifest.id));

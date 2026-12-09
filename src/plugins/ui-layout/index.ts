@@ -18,13 +18,13 @@ export const name = 'mono.ui-layout';
 export const inject = ['mono.slots', 'mono.remote-client', 'mono.theme-ui'];
 export async function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 2 }, { css: pluginStyle1, order: 18 }]);
-  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.settings', methods: ['read', 'update', 'reset'], events: ['changed'] });
+  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.settings-host-service', methods: ['read', 'update', 'reset'], events: ['changed'] });
   const slots = ctx['mono.slots'];
   const layout = createLayoutService(slots, createDesktopActions(ctx));
   ctx.provide('mono.layout', layout);
   ctx.provide('mono.application.context', ctx as RemoteContext);
   ctx.effect(() => () => layout.dispose());
-  const panel = createLibraryPanelService({ readWidth: () => (ctx as RemoteContext).remote['mono.settings'].read<{width:number|null}>({namespace:'mono.ui-layout.panel'}).then(value=>value.width), writeWidth: width => (ctx as RemoteContext).remote['mono.settings'].update({namespace:'mono.ui-layout.panel',patch:{width}}).then(()=>{}) }, browserPanelEnvironment());
+  const panel = createLibraryPanelService({ readWidth: () => (ctx as RemoteContext).remote['mono.settings-host-service'].read<{width:number|null}>({namespace:'mono.ui-layout.panel'}).then(value=>value.width), writeWidth: width => (ctx as RemoteContext).remote['mono.settings-host-service'].update({namespace:'mono.ui-layout.panel',patch:{width}}).then(()=>{}) }, browserPanelEnvironment());
   ctx.provide('mono.layout.panel', panel);
   ctx.effect(() => () => panel.dispose());
   if (typeof window !== 'undefined') ctx.effect(() => {

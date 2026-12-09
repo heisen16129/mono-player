@@ -5,7 +5,7 @@ import { pluginManagementCall } from '../../../plugin-host/management/call';
 import { usePluginContext } from '../../remote-client/vue';
 import type {} from '../../base-dialog/index';
 const ctx = usePluginContext();
-const BaseDialog = ctx['mono.base-dialog'].component;
+const BaseDialog = ctx['mono.base.dialog'].component;
 import { settingsText } from '../../ui-language/settingsText';
 import { getErrorMessage } from '../../../utils/error';
 import { computed, onScopeDispose, ref, shallowRef } from 'vue';

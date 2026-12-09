@@ -4,8 +4,8 @@ use tauri::Manager;
 use crate::models::plugin_host::{ErrorCode,HostError,Result};
 use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::Methods,registry::{Policies,Registry}}};
 use serde_json::{Value,json};
-const ID:&str="mono.search-history";
-const SERVICE:&str="mono.search-history-access";
+const ID:&str="mono.search-history-host-service";
+const SERVICE:&str="mono.search-history-host-service";
 pub(crate) fn mount(app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{
  let spec:Value=serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/history-remote.json")).expect("compiled business contract");
  let names=&[("updateSearchHistory","history.write")];

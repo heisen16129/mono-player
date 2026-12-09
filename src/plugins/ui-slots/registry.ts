@@ -126,7 +126,7 @@ export function createSlotRegistry(): SlotRegistry {
       if (contribution.kind === 'keyed' && contribution.key !== key) continue;
       const selected = contribution.kind === 'chain' ? contribution.select(props) : {};
       if (selected === null) continue;
-      result.push({ owner: entry.owner, component: contribution.component, bindings: { ...props, ...selected, ...contribution.bindings } });
+      result.push({ owner: entry.owner, component: contribution.component, bindings: { ...(contribution.inheritSlotProps === false ? {} : props), ...selected, ...contribution.bindings } });
       if (kind !== 'list') break;
     }
     return result;

@@ -59,7 +59,7 @@ const snapshot = await client.request('lyrics.snapshot', {});
 
 ## 5. advanced 切歌通知
 
-播放服务 `mono.playback-control` 已开放 `advanced` 事件：
+播放服务 `mono.playback-host-service` 已开放 `advanced` 事件：
 
 ```ts
 {
@@ -86,7 +86,7 @@ const snapshot = await client.request('lyrics.snapshot', {});
 
 ```ts
 const playback = await client.remote.$mount({
-  namespace: 'mono.playback-control',
+  namespace: 'mono.playback-host-service',
   methods: [],
   events: ['advanced', 'state', 'coverChanged'],
 });
@@ -101,7 +101,7 @@ const subscription = await playback.$subscribe('advanced', event => {
 
 ## 6. 播放时钟
 
-复用现有 `mono.playback-control.readState` 和 `state`，不新增重复的时钟接口。
+复用现有 `mono.playback-host-service.readState` 和 `state`，不新增重复的时钟接口。
 
 - 初始化读取一次 `readState()`。
 - 订阅 `state`，校准播放位置、播放状态和倍速。
@@ -134,7 +134,7 @@ const subscription = await playback.$subscribe('advanced', event => {
 
 MineRadio 的封面粒子需要读取像素，目前按以下条件处理：
 
-- `associatedArtwork` 有值：调用 `mono.artwork-service.readRemote({ url: associatedArtwork })`，使用返回的 `url`（Base64 Data URL）。同地址复用结果。
+- `associatedArtwork` 有值：调用 `mono.artwork-host-service.readRemote({ url: associatedArtwork })`，使用返回的 `url`（Base64 Data URL）。同地址复用结果。
 - `associatedArtwork` 无值：直接使用原 `cover`，Mono 本地封面不转 Base64。
 - 异步封面结果只能用于对应地址，不能覆盖切换后的新封面。
 - 获取失败应明确提示封面错误，不能停止歌词和时钟。

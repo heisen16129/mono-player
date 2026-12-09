@@ -10,7 +10,7 @@ function applyAppearance(theme) {
   document.documentElement.style.colorScheme=theme.colorScheme;
 }
 let client, runtime, connection, active = true, busy = false, generation = 0;
-const manager = 'mono.plugin-manager-service', service = 'org.mono.mcp.control';
+const manager = 'mono.plugin-manager-host-service', service = 'org.mono.mcp.control';
 function buttons() {
   const running = runtime?.instance?.state === 'running';
   $('start').disabled = busy || !runtime || !!runtime.instance;

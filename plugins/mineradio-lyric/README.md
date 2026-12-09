@@ -1,6 +1,6 @@
 # MineRadio 歌词
 
-Mono API v2 的第三方歌词样式，沿用旧版 MineRadio 2.1.0 的 Three.js 舞台、歌词和视觉预设。预览与播放页加载同一个页面。播放页通过 Mono Remote 的 `mono.playback-control.audioFrame` 订阅原始音频帧，继续使用旧版的 FFT 与节拍分析。设置弹窗的只读预览使用歌词快照驱动时间。
+Mono API v2 的第三方歌词样式，沿用旧版 MineRadio 2.1.0 的 Three.js 舞台、歌词和视觉预设。预览与播放页加载同一个页面。播放页通过 Mono Remote 的 `mono.playback-host-service.audioFrame` 订阅原始音频帧，继续使用旧版的 FFT 与节拍分析。设置弹窗的只读预览使用歌词快照驱动时间。
 
 在 Mono 插件管理安装 `mineradio-lyric-1.1.5.mono-plugin` 并启用。授予歌词、播放状态、封面读取和配置权限，以及订阅服务事件权限。在「设置 → 歌词 → 歌词动画样式」直接选择 Emily 专辑封面、滚筒等独立样式卡片，在右侧「歌词动画」调整该样式的基础画面、粒子与专属动效。各样式独立保存。
 

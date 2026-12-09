@@ -36,7 +36,7 @@ await ctx.remote['mono.desktop-card'].action({ action: 'toggle-play' })
 
 上面相对路径适用于本仓库 `plugin/examples/desktop-card`，外部项目按其目录引入现有通信入口及契约并打包。
 
-- MessagePort 只负责认证传输；读取、动作通过 Remote → 网关 → `mono.desktop-backend`，没有专用方法拦截。
+- MessagePort 只负责认证传输；读取、动作通过 Remote → 网关 → `mono.desktop-lyrics-host-service`，没有专用方法拦截。
 - `read({})`：当前歌曲展示字段、歌词行、播放时间（秒）、播放/锁定状态，不包含磁盘路径或音源内部数据。
 - 桌面歌词宿主通过 `publish` 提交现有渲染快照；只有 `mono.desktop-lyrics` 可以提交，且目标必须是当前桌面窗口内的已验证卡片实例。第三方不能发布快照。
 - 封面仍由文件插件读取，缩为 128×128 JPEG，data URL 上限 24 KiB；没有 `files.read` 权限或读取失败时为 null。

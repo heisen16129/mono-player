@@ -32,7 +32,7 @@ test('waits for every settings owner during startup and shares an in-flight read
         return patch;
       },
     };
-    const ctx = { effect() {}, remote: { 'mono.settings': remote } };
+    const ctx = { effect() {}, remote: { 'mono.settings-host-service': remote } };
     await loading.wrap(id, { name: id, inject: [], apply() {} }).apply(ctx);
   }
   await mount('mono.library', { musicDirs: ['music'] });
@@ -65,9 +65,9 @@ test('reports a failed startup group and lets the owner retry it', async () => {
       return { downloadDir: 'music' };
     },
   };
-  await loading.wrap('mono.download-service', { apply() {} }).apply({
+  await loading.wrap('mono.downloads-manager', { apply() {} }).apply({
     effect() {},
-    remote: { 'mono.settings': remote },
+    remote: { 'mono.settings-host-service': remote },
   });
   assert.deepEqual(await loading.loadStartup(), ['mono.download-service']);
   assert.deepEqual(await loading.read('mono.download-service'), { downloadDir: 'music' });

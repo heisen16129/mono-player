@@ -5,7 +5,7 @@
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
   "permissions": [],
-  "id": "mono.event-reporting-backend",
+  "id": "mono.event-reporting-host-service",
   "name": "事件记录与上报后端",
   "configSchema": {
     "fields": {
@@ -157,17 +157,17 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.event-recording",
+          "serviceId": "mono.event-reporting-host-service",
           "version": "1.0.0"
         }
       ],
       "requires": [
         {
-          "serviceId": "mono.file-storage-access",
+          "serviceId": "mono.file-storage-host-service",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.otel",
+          "serviceId": "mono.otel-host-service",
           "version": "^1.0.0",
           "optional": true
         }

@@ -89,7 +89,7 @@ pub(crate) fn prepare(app:&tauri::AppHandle,binding:&Binding,request:&mut Downlo
  let direction = match request.quality_fallback.as_deref() {
   Some(direction) => direction,
   None => {
-   behavior = crate::plugin_host::playback_behavior_service::read(app)?;
+   behavior = crate::plugin_host::playback_remote::behavior::read(app)?;
    behavior["qualityFallback"].as_str().unwrap_or("none")
   }
  };
@@ -103,7 +103,7 @@ pub(crate) fn prepare(app:&tauri::AppHandle,binding:&Binding,request:&mut Downlo
   if matches!(direction, "lower" | "higher") && result.as_ref().is_err_and(retryable) {
    let qualities = super::music::qualities(&host,binding,&provider,&track_id,raw,deadline,check,mode)?;
    if let Some(initial) = preferred.or(qualities.default_quality.as_deref()) {
-    for candidate in crate::plugin_host::playback_behavior_service::retry_order(&qualities.options,initial,direction) {
+    for candidate in crate::plugin_host::playback_remote::behavior::retry_order(&qualities.options,initial,direction) {
      check()?;
      deadline.check()?;
      result = resolve(Some(&candidate));

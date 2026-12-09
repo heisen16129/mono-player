@@ -145,7 +145,7 @@ export function observeExternalLyricsRenderers(ctx: Context) {
       if (request === generation) console.warn('无法刷新第三方歌词样式', error);
     }
   }
-  const stop = ctx.on('mono/plugins/runtime-changed', () => { void refresh(); });
+  const stop = ctx.on('mono/plugins/catalog-changed', () => { void refresh(); });
   void refresh();
   return () => {
     generation++;

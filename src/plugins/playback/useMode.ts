@@ -1,8 +1,8 @@
 import { onScopeDispose, shallowRef, watch } from 'vue';
-import type { PlaybackModeController } from './mode';
+import type { PlaybackModeController } from '../playback-queue/mode';
 import type { PlaybackMode } from '../../../packages/plugin-contracts/src/playback';
 
-export function usePlaybackMode(service: () => PlaybackModeController) {
+export function usePlaybackMode(service: () => Pick<PlaybackModeController, 'getSnapshot' | 'subscribe'>) {
   const mode = shallowRef<PlaybackMode | null>(null);
   const stop = watch(service, (current, _, cleanup) => {
     mode.value = current.getSnapshot();

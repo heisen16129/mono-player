@@ -2,7 +2,7 @@ import { connectPageHost } from '../../../src/plugin-host/isolated-page/connect'
 import type { StemBatchStatus, StemEnvironmentStatus, StemSeparationStatus } from './types/stemSeparation';
 const host = connectPageHost();
 const control = host.then(client => client.remote.$mount({ namespace: 'org.mono.stem-separation.control', methods: ['getEnvironment', 'checkEnvironment', 'prepareEnvironment', 'cancelEnvironment', 'getTask', 'getBatch', 'startBatch', 'cancelBatch', 'getOutputDirectory'] }));
-const files = host.then(client => client.remote.$mount({ namespace: 'mono.file-operations-access', methods: ['beginSelection', 'readSelection', 'cancelSelection', 'releaseEntry', 'revealFile'] }));
+const files = host.then(client => client.remote.$mount({ namespace: 'mono.file-operations-host-service', methods: ['beginSelection', 'readSelection', 'cancelSelection', 'releaseEntry', 'revealFile'] }));
 void control.catch(() => {}); void files.catch(() => {});
 async function call<T>(method: string, params: unknown = {}): Promise<T> {
   return JSON.parse(await (await control)[method]<string>(params));

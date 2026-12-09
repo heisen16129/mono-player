@@ -26,6 +26,7 @@ fn activate_inner(state:&HostState,assets:&Assets,prepared:PreparedNode,cache:&P
  deadline.check()?;
  let module=prepared.module_id.clone();
  let exports=prepared.exports.clone();
+ let grants=prepared.grants.clone();
  let binding={
   let _gate=state.catalog.lock().map_err(|_|unavailable())?;
   let mut lifecycle=state.lifecycle.lock().map_err(|_|unavailable())?;
@@ -44,9 +45,13 @@ fn activate_inner(state:&HostState,assets:&Assets,prepared:PreparedNode,cache:&P
   };
   let storage=state.catalog.lock().map_err(|_|unavailable())?;let mut lifecycle=state.lifecycle.lock().map_err(|_|unavailable())?;
   deadline.check()?;super::lifecycle::lease(&lifecycle)?;
+  let db=storage.as_ref().ok_or_else(unavailable)?;
+  let current=package_catalog::get(db,&binding.plugin_id,&Control::new(deadline))?.ok_or_else(changed)?;
+  if state.third_party_startup.is_closing() || current.revision!=binding.revision || current.grants!=grants || current.desired!=DesiredState::Enabled
+   || current.data_version!=current.manifest.data_version{return Err(changed());}
   let mut registry=state.remote_services.lock().map_err(|_|unavailable())?;
   lifecycle.ready(&binding.plugin_id,&binding.instance_id)?;
-  if let Err(error)=registry.publish_with_events(storage.as_ref().ok_or_else(unavailable)?,&lifecycle,&binding,&module,&services,policies,event_policies){
+  if let Err(error)=registry.publish_with_events(db,&lifecycle,&binding,&module,&services,policies,event_policies){
    let _=lifecycle.failed(&binding.plugin_id,&binding.instance_id);return Err(error);
   }
   drop(registry);drop(lifecycle);drop(storage);

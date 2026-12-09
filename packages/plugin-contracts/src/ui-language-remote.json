@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.ui-language-service",
+  "serviceId": "mono.ui-language-host-service",
   "version": "1.0.0",
   "methods": {
     "snapshot": {

@@ -1,5 +1,4 @@
-import * as favoriteService from './favorite-service';
-import * as playlistService from './playlist-service';
+import * as playlistService from './playlist';
 import * as baseContextMenu from './base-context-menu';
 import * as baseDialog from './base-dialog';
 import * as windowControls from './window-controls-ui';
@@ -9,7 +8,6 @@ import * as trackCover from './track-cover';
 import * as folderCover from './folder-cover';
 import * as spinnerIcon from './spinner-icon';
 import * as onlineSearch from './discover-ui/online-search/index';
-import * as playlistNav from './playlists-ui';
 import * as favoritesNav from './favorites-ui';
 import * as navigationMenu from './navigation-menu';
 import * as navigationBrand from './navigation-brand';
@@ -25,13 +23,7 @@ import * as trackTable from './track-table';
 import * as audioEffects from './audio-effects';
 import * as audioEffectsHost from './audio-effects-host';
 import * as splitPlugin5 from './scan-dialog';
-import * as splitPlugin4 from './playlist-cover-crop';
-import * as splitPlugin3 from './playlist-dialog';
-import * as splitPlugin2 from './add-to-playlist-dialog';
-import * as splitPlugin1 from './playlist-context-menu';
 import * as splitPlugin0 from './track-context-menu';
-import * as playbackSpeed from './playback-speed';
-import * as volumeControl from './volume-control';
 import * as shortcuts from './shortcuts';
 import * as lyricsSearch from './lyrics-search';
 import * as sourceSearchUI from './source-search-ui';
@@ -41,7 +33,6 @@ import * as coverEditor from './cover-editor';
 import * as connection from './connection';
 import * as hmr from './hmr';
 import * as trackInfo from './track-info';
-import * as gateway from './gateway-desktop';
 import * as remoteClient from './remote-client';
 import * as storageDomain from './storage-domain';
 import * as storageJson from './storage-json';
@@ -62,7 +53,7 @@ import * as settingsPlugins from './settings-plugins-ui';
 import * as settingsLyrics from './settings-lyrics-ui';
 import { registerDesktopLyricsSettings } from './desktop-lyrics/settings';
 import * as settingsPlayback from './settings-playback-ui';
-import * as playbackBehavior from './playback-behavior';
+import * as storageCacheSettings from './storage-cache-settings';
 import * as settingsInterface from './settings-interface-ui';
 import * as settingsGeneral from './settings-general-ui';
 import * as playbackQueue from './playback-queue';
@@ -76,6 +67,7 @@ import * as lyricsRenderers from './lyrics-renderers';
 import * as navigation from './navigation';
 import * as content from './content';
 import * as playbackBar from './playback-bar';
+import * as volumeControl from './volume-control';
 import * as notifications from './notifications';
 import * as settings from './ui-settings';
 import * as lyricsPage from './lyrics-page-ui';
@@ -83,35 +75,32 @@ import * as libraryHome from './library-home-ui';
 import * as discover from './discover-ui';
 import * as workspace from './workspace-view';
 import * as artists from './artists-ui';
-import * as downloads from './downloads-ui';
 import * as pluginManager from './plugin-manager-ui';
 import type { Plugin } from '@deepseek-ai/cordis';
 
 // Closed compile-time allowlist: Manifest entry strings are never dynamic imports.
 export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
-  'mono.favorite-service': favoriteService,
-  'mono.playlist-service': playlistService,
+  'mono.playlist-manager': playlistService,
   'mono.lyrics-search': lyricsSearch,
-  'mono.source-search-ui': sourceSearchUI,
+  'mono.source-search.dialog': sourceSearchUI,
   'mono.track-table': trackTable,
   'mono.default-cover': defaultCover,
   'mono.track-cover': trackCover,
   'mono.spinner-icon': spinnerIcon,
   'mono.empty-state': emptyState,
   'mono.base-context-menu': baseContextMenu,
-  'mono.base-dialog': baseDialog,
-  'mono.image-cropper': imageCropper,
+  'mono.base.dialog': baseDialog,
+  'mono.image-crop.dialog': imageCropper,
   'mono.search-input': searchInput,
   'mono.folder-cover': folderCover,
   'mono.online-search': onlineSearch,
   'mono.library-content-layout': libraryContentLayout,
   'mono.cover-search': coverSearch,
   'mono.track-info': trackInfo,
-  'mono.track-metadata': trackMetadata,
-  'mono.cover-editor': coverEditor,
+  'mono.track-metadata.dialog': trackMetadata,
+  'mono.change-cover.dialog': coverEditor,
   'mono.connection': connection,
   'mono.hmr': hmr,
-  'mono.gateway-desktop': gateway,
   'mono.remote-client': remoteClient,
   'mono.albums-ui': albums,
   'mono.artist-panel': artistPanel,
@@ -119,7 +108,7 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.timer': timer,
   'mono.storage': storage,
   'mono.storage-files': storageFiles,
-  'mono.file-operations-service': fileOperations,
+  'mono.file-operations-ui': fileOperations,
   'mono.event-reporting': eventReporting,
   'mono.log-reporting': logReporting,
   'mono.storage-domain': storageDomain,
@@ -136,18 +125,18 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.ui-language': uiLanguage,
   'mono.navigation-brand': navigationBrand,
   'mono.navigation-menu': navigationMenu,
-  'mono.favorites-ui': favoritesNav,
-  'mono.playlists-ui': playlistNav,
+  'mono.favorites-manager': favoritesNav,
   'mono.navigation': navigation,
   'mono.window-controls-ui': windowControls,
   'mono.account-bar': accountBar,
   'mono.content': content,
   'mono.playback-bar': playbackBar,
+  'mono.volume-control': volumeControl,
   'mono.notifications': notifications,
   'mono.settings-general-ui': settingsGeneral,
   'mono.settings-interface-ui': settingsInterface,
   'mono.settings-playback-ui': settingsPlayback,
-  'mono.playback-behavior': playbackBehavior,
+  'mono.storage-cache-settings': storageCacheSettings,
   'mono.settings-lyrics-ui': settingsLyrics,
   'mono.desktop-lyrics': { name: 'mono.desktop-lyrics', inject: ['mono.slots', 'mono.application.context'], apply: registerDesktopLyricsSettings },
   'mono.settings-plugins-ui': settingsPlugins,
@@ -156,14 +145,8 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.shortcuts': shortcuts,
   'mono.audio-effects': audioEffects,
   'mono.audio-effects-host': audioEffectsHost,
-  'mono.scan-dialog': splitPlugin5,
-  'mono.playlist-cover-crop': splitPlugin4,
-  'mono.playlist-dialog': splitPlugin3,
-  'mono.add-to-playlist-dialog': splitPlugin2,
-  'mono.playlist-context-menu': splitPlugin1,
+  'mono.scan.dialog': splitPlugin5,
   'mono.track-context-menu': splitPlugin0,
-  'mono.playback-speed': playbackSpeed,
-  'mono.volume-control': volumeControl,
   'mono.ui-settings': settings,
   'mono.lyrics-page-ui': lyricsPage,
   'mono.library-home-ui': libraryHome,
@@ -174,6 +157,5 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.discover-ui': discover,
   'mono.workspace-view': workspace,
   'mono.artists-ui': artists,
-  'mono.downloads-ui': downloads,
   'mono.plugin-manager-ui': pluginManager,
 };

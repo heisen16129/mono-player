@@ -34,7 +34,6 @@ export function createPlaybackClock(backend: Pick<CorePlayback, 'on' | 'readStat
     if (!add(await backend.on('state', receive))) return;
     if (!add(await backend.on('advanced', event => { pending = snapshot.isPlaying ? null : { target: event.position, started: clock.now(), restored: true }; publish(event.position); }))) return;
     if (!add(await backend.on('ended', () => { pending = null; publish(position(), false); }))) return;
-    if (!add(await backend.on('queue', queue => { if (!queue.currentSource) { pending = null; publish(0, false); } }))) return;
   }
   async function refresh() {
     const before = revision, state = await backend.readState();

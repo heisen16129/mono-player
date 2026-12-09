@@ -13,7 +13,7 @@ import ExternalCard from './ExternalCard.vue';
 import { withArtwork } from '../../../composables/useArtworkResource';
 
 export function createCardLyricsPlugin(styles: DesktopStyles): Plugin<void> {
-  return { name: 'mono.desktop-lyrics.card', apply(ctx: Context) {
+  return { name: 'mono.desktop-lyrics.card', inject: ['mono.remote-client'], apply(ctx: Context) {
     bindRuntimeEvents(ctx);
     const options = manifest.configSchema.fields.find(field => field.key === 'cardStyle')?.options ?? [];
     ctx.effect(() => styles.register(options.map(option => ({ ...option, width: 380, height: 540, component: DesktopCard }))));

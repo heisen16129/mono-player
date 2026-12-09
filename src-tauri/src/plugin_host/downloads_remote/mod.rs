@@ -10,8 +10,8 @@ use super::{gateway::Binding, lifecycle::Lifecycle, remote::{native::Methods, re
 use crate::models::plugin_host::Result;
 use serde_json::Value;
 pub(crate) use super::remote::builtin::Backend;
-pub(crate) const ID: &str = "mono.download-backend";
-pub(crate) const SERVICE: &str = "mono.download-tasks";
+pub(crate) const ID: &str = "mono.download-host-service";
+pub(crate) const SERVICE: &str = ID;
 const MANIFEST: &[u8] = include_bytes!("manifest.json");
 pub(crate) const METHODS: &[(&str, &str)] = &[
     ("snapshot", "downloads.snapshot"),

@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.wallpaper-engine-access",
+  "serviceId": "mono.wallpaper-engine-host-service",
   "version": "1.0.0",
   "methods": {
     "listWallpaperEngineProjects": {

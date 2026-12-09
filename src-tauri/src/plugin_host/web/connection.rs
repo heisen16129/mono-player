@@ -66,7 +66,7 @@ fn cookie(headers:&HeaderMap)->Result<String> {
 }
 async fn info(Extract(state):Extract<AuthState>,headers:HeaderMap)->Response {
     response((||{check_origin(&state.origins,&headers,false)?;let login=cookie(&headers)?;let sessions=state.sessions.lock().map_err(|_|unavailable())?;let session=sessions.login(&login)?;
-        Ok(json!({"apiVersion":2,"webVersion":1,"csrf":session.csrf,"capabilities":{"nativeWindows":false,"systemFonts":false,"startupDiagnostics":false}}))})())
+        Ok(json!({"apiVersion":2,"webVersion":1,"csrf":session.csrf,"capabilities":{"nativeWindows":false,"systemFonts":false}}))})())
 }
 #[derive(Deserialize)]#[serde(deny_unknown_fields)]struct Token {token:String}
 async fn exchange(Extract(state):Extract<AuthState>,headers:HeaderMap,body:std::result::Result<Json<Token>,axum::extract::rejection::JsonRejection>)->Response {

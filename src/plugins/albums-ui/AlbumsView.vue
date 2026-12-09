@@ -7,6 +7,7 @@ import { useScrollingState } from '../../composables/useScrollingState';
 import { useAlbumListVirtualScroll } from './composables/useAlbumListVirtualScroll';
 import { songCount, t } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
+import { useLibraryGroupTracks } from '../library/composables/useLibraryGroupTracks';
 import { usePlaybackTrack } from '../playback/useTrack';
 import { usePlaybackClock } from '../playback/useClock';
 import type {} from '../track-table';
@@ -32,6 +33,9 @@ const { isScrolling, showScrolling } = useScrollingState();
 const albums = computed(() => player.libraryStatistics.albums);
 
 const selected = computed(() => albums.value.find(album => album.name === selectedName.value) ?? albums.value[0]);
+const { tracks, error } = useLibraryGroupTracks(
+  () => selected.value?.name, (library, name, query) => library.listAlbumTracks(name, query),
+);
 const trackTableRef = ref<InstanceType<typeof TrackTable> | null>(null);
 const actionState = computed(() => trackTableRef.value?.getActionState?.() ?? { canPlayAll: false, canLocateCurrentTrack: false });
 const { setAlbumList, visibleAlbums, listStyle } = useAlbumListVirtualScroll(() => albums.value, albumState);
@@ -52,13 +56,13 @@ const { setAlbumList, visibleAlbums, listStyle } = useAlbumListVirtualScroll(() 
         <div :ref="setAlbumList" class="albums-list transient-scrollbar" :class="{ 'is-scrolling': isScrolling }" :aria-label="t(readSetting('locale'), 'albums')" @scroll="showScrolling()">
           <div class="albums-list-rows" :style="listStyle">
             <button
-              v-for="{ name, count, tracks } in visibleAlbums"
+              v-for="{ name, count, cover } in visibleAlbums"
               :key="name"
               type="button"
               :class="{ selected: name === selected?.name }"
               @click="selectedName = name"
             >
-              <AlbumArtwork :track="tracks[0]" />
+              <AlbumArtwork :track="cover" />
               <span class="album-label">
                 <strong>{{ name }}</strong>
                 <small>{{ songCount(readSetting('locale'), count) }}</small>
@@ -71,18 +75,18 @@ const { setAlbumList, visibleAlbums, listStyle } = useAlbumListVirtualScroll(() 
     <template #detail>
       <section class="workspace content-page">
         <WorkspaceSearchToolbar
-          :model-value="modelValue"
+          :model-value="modelValue" live
           :placeholder="t(readSetting('locale'), 'searchPlaceholder')"
           @update:model-value="player.query = $event"
         />
         <template v-if="selected">
         <header class="collection-hero collection-hero-compact">
-          <AlbumArtwork class="collection-hero-cover" :track="selected.tracks[0]" :icon-size="34" />
+          <AlbumArtwork class="collection-hero-cover" :track="selected.cover" :icon-size="34" />
           <div>
             <h2>{{ selected.name }}</h2>
-            <p>{{ songCount(readSetting('locale'), selected.count) }}</p>
+            <p>{{ songCount(readSetting('locale'), modelValue.trim() ? tracks.length : selected.count) }}</p>
             <CollectionHeroActions
-              :tracks="selected.tracks"
+              :tracks="tracks"
               :can-play="actionState.canPlayAll"
               :can-locate="actionState.canLocateCurrentTrack"
               :play-label="t(readSetting('locale'), 'playAll')"
@@ -99,10 +103,11 @@ const { setAlbumList, visibleAlbums, listStyle } = useAlbumListVirtualScroll(() 
             </CollectionHeroActions>
           </div>
         </header>
+        <p v-if="error" role="alert">{{ error }}</p>
         <TrackTable
           ref="trackTableRef"
           :label="selected.name"
-          :tracks="selected.tracks"
+          :tracks="tracks"
           :active-track="activeTrack"
           :favorite-track-ids="favoriteTrackIds"
           :is-playing="isPlaying"

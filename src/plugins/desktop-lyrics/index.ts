@@ -20,15 +20,15 @@ export function createDesktopLyricsPlugin(parse: LyricsParser['parse'],backend:D
     name: 'mono.desktop-lyrics',
     async apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 125 }]);
-  await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings', methods:['read','update'],events:['changed']});
-      await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.desktop-access', methods: ['closeWindow'] });
+  await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings-host-service', methods:['read','update'],events:['changed']});
+      await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.desktop-lyrics-host-service', methods: ['closeWindow'] });
       await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.desktop-card', methods: ['publish'] });
       const styles = createDesktopStyles();
       await ctx.plugin(createCardLyricsPlugin(styles));
       let active=true;ctx.effect(()=>()=>{active=false;});
       ctx.provide('mono.desktop-lyrics.controls',{async send(action){
-        if(!active)throw new Error('Desktop controls have stopped');let result;try{result=await controls.send(action);}catch(error){if(!active)throw new Error('Desktop controls have stopped');throw error;}
-        if(!active)throw new Error('Desktop controls have stopped');return result;
+        if(!active)throw new Error('Desktop controls have stopped');try{await controls.send(action);}catch(error){if(!active)throw new Error('Desktop controls have stopped');throw error;}
+        if(!active)throw new Error('Desktop controls have stopped');
       }});
       ctx.provide('mono.desktop-lyrics.window',{async resize(size){
         if(!active)throw new Error('Desktop window service has stopped');

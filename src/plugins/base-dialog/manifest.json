@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.base-dialog",
+  "id": "mono.base.dialog",
   "name": "基础弹窗",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.base-dialog",
+          "serviceId": "mono.base.dialog",
           "version": "1.0.0"
         }
       ]

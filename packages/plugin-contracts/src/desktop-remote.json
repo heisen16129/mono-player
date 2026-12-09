@@ -1,7 +1,97 @@
 {
-  "serviceId": "mono.desktop-access",
+  "serviceId": "mono.desktop-lyrics-host-service",
   "version": "1.0.0",
   "methods": {
+    "publishLyrics": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": { "type": "string", "minLength": 1, "maxLength": 32768 },
+          "content": { "type": ["string", "null"] },
+          "format": { "type": ["string", "null"], "maxLength": 32 }
+        },
+        "required": ["source", "content", "format"],
+        "additionalProperties": false
+      },
+      "output": { "type": "null" }
+    },
+    "setDesktopContent": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "track": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "lyricContent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lyricFormat": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32
+          },
+          "lyricColor": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "lyricGlowColor": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "track",
+          "lyricContent",
+          "lyricFormat",
+          "lyricColor"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "setDesktopClock": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currentTime": {
+            "type": "number",
+            "minimum": 0
+          },
+          "isPlaying": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version",
+          "sequence",
+          "currentTime",
+          "isPlaying"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
     "readPresentation": {
       "input": {
         "type": "object",
@@ -19,21 +109,6 @@
       },
       "output": {
         "type": "string"
-      }
-    },
-    "sendAction": {
-      "input": {
-        "type": "object",
-        "properties": {
-          "action": {}
-        },
-        "required": [
-          "action"
-        ],
-        "additionalProperties": false
-      },
-      "output": {
-        "type": "object"
       }
     },
     "resize": {
@@ -248,6 +323,9 @@
     }
   },
   "events": {
+    "lyricsChanged": { "type": "object" },
+    "desktopLyricsClosed": { "type": "null" },
+    "desktopLyricsVisibilityChanged": { "type": "boolean" },
     "mainViewRequested": {
       "type": "null"
     }

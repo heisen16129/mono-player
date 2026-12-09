@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.playback-backend",
-  "name": "播放控制后端",
+  "id": "mono.playback-host-service",
+  "name": "播放服务",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.playback-control",
+          "serviceId": "mono.playback-host-service",
           "version": "1.0.0"
         }
       ]

@@ -3,11 +3,9 @@ import type { RemoteContext } from '../remote-client/service';
 import type { FavoriteService } from './types';
 import { createSnapshotState } from '../../plugin-host/state/snapshot';
 import type {} from '../library';
-import * as contract from '../../../packages/plugin-contracts/src/library-remote.json';
+import * as contract from '../../../packages/plugin-contracts/src/favorite-remote.json';
 
-export const name = 'mono.favorite-service';
-export const inject = ['mono.remote-client'];
-export async function apply(ctx: Context) {
+export async function registerFavoriteService(ctx: Context) {
   const remote = await (ctx as RemoteContext).remote.$mount({
     namespace: contract.serviceId,
     methods: ['favorites', 'addFavorite', 'removeFavorite'],
@@ -36,7 +34,7 @@ export async function apply(ctx: Context) {
       return () => { listening = false; stop?.(); };
     });
   });
-  ctx.provide(name, {
+  ctx.provide('mono.favorite', {
     state: state.controller,
     favorites: () => state.controller.refresh(),
     addFavorite: track => state.update(() => run(() => remote.addFavorite({ track }))),
@@ -51,5 +49,5 @@ export async function apply(ctx: Context) {
   } satisfies FavoriteService);
 }
 declare module '@deepseek-ai/cordis/lib/types/context' {
-  interface Context { 'mono.favorite-service': FavoriteService }
+  interface Context { 'mono.favorite': FavoriteService }
 }

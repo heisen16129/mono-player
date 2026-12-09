@@ -1,4 +1,4 @@
-import { useDownloadState } from '../../download-service/composables/useDownloadState';
+import { useDownloadState } from '../service/composables/useDownloadState';
 import { useDownloadsService } from '../../../plugin-host/ui/context';
 import { computed, watch, type MaybeRefOrGetter, toValue } from 'vue';
 import type { Track } from '../../../types/music';

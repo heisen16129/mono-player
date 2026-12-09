@@ -7,7 +7,20 @@ use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::Methods,regis
 use crate::models::plugin_host::{ErrorCode,HostError,Result};
 use serde_json::Value;
 pub(crate) use super::remote::builtin::Backend;
-pub(crate) const SERVICE:&str="mono.music-source-service";
+pub(crate) const SERVICE:&str="mono.music-source-host-service";
+pub(crate) fn notify_availability(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(host) = app.try_state::<super::commands::HostState>() else { return };
+        let Some(db) = &host.domains else { return };
+        let Ok(life) = host.lifecycle.lock() else { return };
+        let Ok(mut registry) = host.remote_services.lock() else { return };
+        if let Err(error) = registry.publish_source_availability(db, &life) {
+            eprintln!("[music-sources] availability update failed: {}", error.message);
+        }
+    });
+}
 const MANIFEST:&[u8]=include_bytes!("manifest.json");
 pub(crate) const METHODS:&[(&str,&str,&str)]=&[
     ("listSources","sources.providers","sources.read"),
@@ -38,13 +51,4 @@ pub(crate) fn implementations(app:&tauri::AppHandle,backend:Backend)->Methods{
             Ok(value)
         });((*name).into(),method)
     }).collect())].into()
-}
-
-
-pub(crate) fn changed(app:&tauri::AppHandle){
- let app=app.clone();tauri::async_runtime::spawn_blocking(move||{
-  use tauri::Manager;
-  let Some(state)=app.try_state::<super::commands::HostState>()else{return;};
-  if let Ok(mut registry)=state.remote_services.lock(){if registry.rust_provider_binding(SERVICE,SERVICE).is_some(){if let Err(error)=registry.emit_latest_rust(SERVICE,SERVICE,"sourcesChanged",&Value::Null){eprintln!("[music-sources] event failed: {}",error.message);}}};
- });
 }

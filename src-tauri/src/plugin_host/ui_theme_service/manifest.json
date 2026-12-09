@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.ui-theme-service",
+  "id": "mono.ui-theme-host-service",
   "name": "界面主题服务",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.ui-theme-service",
+          "serviceId": "mono.ui-theme-host-service",
           "version": "1.0.0"
         }
       ]

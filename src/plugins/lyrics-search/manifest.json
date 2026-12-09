@@ -20,7 +20,7 @@
       "required": true,
       "requires": [
         {
-          "serviceId": "mono.source-search-ui",
+          "serviceId": "mono.source-search.dialog",
           "version": "^1.0.0"
         },
         {
@@ -36,7 +36,7 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.settings",
+          "serviceId": "mono.settings-host-service",
           "version": "^1.0.0"
         }
       ],

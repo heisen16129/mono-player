@@ -1,0 +1,156 @@
+{
+  "serviceId": "mono.playlist-host-service",
+  "version": "1.0.0",
+  "methods": {
+    "playlists": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    },
+    "createPlaylist": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "cover": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "tracks",
+          "cover"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    },
+    "renamePlaylist": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    },
+    "updatePlaylistCover": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cover": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "cover"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    },
+    "deletePlaylist": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    },
+    "editPlaylistTracks": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "add": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "tracks",
+          "add"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    }
+  },
+  "events": {
+    "playlistsChanged": {
+      "type": "null"
+    }
+  },
+  "mcp": {
+    "tools": [
+      {
+        "name": "mono.playlist-host-service__playlists",
+        "title": "\u67e5\u770b\u6b4c\u5355",
+        "method": "playlists",
+        "description": "\u8bfb\u53d6\u6b4c\u5355\u53ca\u6b4c\u66f2\u3002"
+      }
+    ]
+  }
+}

@@ -21,7 +21,7 @@ const usesPluginBackground = computed(() => {
 
 export function useLyricsAppearance() {
 
-  const remote = usePluginContext().remote['mono.settings'];
+  const remote = usePluginContext().remote['mono.settings-host-service'];
 
   async function hydrate(id = activeLyricsStyleId.value) {
     if (profiles.has(id)) return;

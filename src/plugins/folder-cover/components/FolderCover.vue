@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from 'vue';
 import { useFolderCoverUrls } from '../composables/useFolderCoverUrls';
-import type { Track } from '../../../types/music';
+import type { LibraryCoverReference } from '../../../../packages/plugin-contracts/src/library';
 import { useArtworkResource } from '../../../composables/useArtworkResource';
 import { useElementVisibility } from '../../../composables/useElementVisibility';
 import FolderCoverContent from './FolderCoverContent.vue';
@@ -10,7 +10,7 @@ const props = defineProps<{
   coverUrl?: string | null;
   highResolution?: boolean;
   size?: 'default' | 'mini';
-  tracks: Track[];
+  tracks: LibraryCoverReference[];
   tone?: 'desk' | 'night' | 'mist' | 'road';
 }>();
 

@@ -3,8 +3,7 @@ pub(crate) mod display;
 pub(crate) use remote::read_remote_cover_until;
 use crate::api_response::ApiResponse;
 use crate::plugin_host::artwork::models::CoverImage;
-use crate::plugin_host::playback_remote::player::mono_cache_dir;
-use crate::plugin_host::playback_remote::player::PlayerState;
+use crate::plugin_host::cache_host_service::files::{self as cache, mono_cache_dir};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
@@ -18,7 +17,7 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
-use tauri::State;
+use tauri::Manager;
 
 static FAILED_EMBEDDED_COVER_KEYS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 const COVER_CACHE_VERSION: u8 = 2;
@@ -41,37 +40,32 @@ pub(crate) struct CropCoverImageResult {
 }
 
 pub(crate) struct CachedCoverFiles {
-    pub(crate) original_url: String,
     pub(crate) thumbnail_url: String,
 }
 
 
 
-pub(crate) fn read_track_cover_original(
-    state: State<'_, PlayerState>,
-    path: String,
-) -> ApiResponse<Option<String>> {
+pub(crate) fn read_track_cover_original(path: String) -> ApiResponse<Option<String>> {
     ApiResponse::from_result((|| {
-        let audio_path = PathBuf::from(path.trim());
-        if !file_storage::is_file(&audio_path) {
+        let audio_path = Path::new(path.trim());
+        if !file_storage::is_file(audio_path) {
             return Ok(None);
         }
-        let cache_root = state.cache_dir()?;
-        if cached_cover_files_in(&cache_root, &audio_path)?.is_none() {
-            return Ok(None);
+        let Some(cover) = read_cover_uncached(audio_path)? else { return Ok(None); };
+        if cover.data.len() > 32 * 1024 * 1024 {
+            return Err("Cover image is too large.".to_string());
         }
-        Ok(find_cached_cover_original_path(&cache_root, &audio_path)
-            .map(|cover_path| display::url(&cover_path.to_string_lossy())))
+        let mime = cover_mime_type_from_data(&cover.data)?;
+        Ok(Some(format!("data:{mime};base64,{}", STANDARD.encode(cover.data))))
     })())
 }
 
 pub(crate) fn crop_cover_image(
-    state: State<'_, PlayerState>,
+    app: &tauri::AppHandle,
     request: CropCoverImageRequest,
 ) -> ApiResponse<CropCoverImageResult> {
     ApiResponse::from_result(
-        state
-            .cache_dir()
+        app.path().app_data_dir().map_err(|err| err.to_string())
             .and_then(|root| crop_cover_image_in(&root, request)),
     )
 }
@@ -80,8 +74,7 @@ fn crop_cover_image_in(
     root: &Path,
     request: CropCoverImageRequest,
 ) -> Result<CropCoverImageResult, String> {
-    let cache_root = mono_cache_dir(root);
-    let output_dir = cache_root.join("cover-originals");
+    let output_dir = root.join("custom-covers");
     file_storage::create_dir_all(&output_dir).map_err(|err| err.to_string())?;
     let filename = format!("custom-{}.jpg", uuid::Uuid::new_v4());
     let output_path = output_dir.join(&filename);
@@ -127,11 +120,6 @@ fn crop_cover_image_in(
         file_storage::write(&output_path,&encoded).map_err(|error|error.to_string())?;
     }
 
-    let thumbnail_dir = cache_root.join("cover-thumbnails");
-    file_storage::create_dir_all(&thumbnail_dir).map_err(|err| err.to_string())?;
-    let thumbnail_path = thumbnail_dir.join(filename);
-    let data = file_storage::read(&output_path).map_err(|err| err.to_string())?;
-    file_storage::write(&thumbnail_path, create_cover_thumbnail(&data)?).map_err(|err| err.to_string())?;
     Ok(CropCoverImageResult {
         path: output_path.to_string_lossy().to_string(),
     })
@@ -142,16 +130,13 @@ pub(crate) fn cached_cover_files_in(
     audio_path: &Path,
 ) -> Result<Option<CachedCoverFiles>, String> {
     let thumbnail_path = cover_thumbnail_cache_path(cache_root, audio_path)?;
-    let original_path = find_cached_cover_original_path(cache_root, audio_path);
     if file_storage::is_file(&thumbnail_path) {
-        if let Some(original_path) = original_path {
-            return cached_cover_files(&original_path, &thumbnail_path);
-        }
+        return Ok(Some(CachedCoverFiles { thumbnail_url: cover_asset_url(&thumbnail_path) }));
     }
     let Some(cover) = read_cover_uncached(audio_path)? else {
         return Ok(None);
     };
-    write_cached_cover_files(cache_root, audio_path, &cover, true)
+    write_cached_cover_files(cache_root, audio_path, &cover)
 }
 
 pub(crate) fn refresh_cached_cover_files_in(
@@ -161,7 +146,7 @@ pub(crate) fn refresh_cached_cover_files_in(
     let Some(cover) = read_cover_uncached(audio_path)? else {
         return Ok(None);
     };
-    write_cached_cover_files(cache_root, audio_path, &cover, true)
+    write_cached_cover_files(cache_root, audio_path, &cover)
 }
 
 pub(crate) fn scan_cover_in(
@@ -180,17 +165,8 @@ pub(crate) fn scan_cover_in(
     use sha2::{Digest, Sha256};
     let digest: [u8; 32] = Sha256::digest(&cover.data).into();
 
-    let original = cover_original_cache_path(cache_root, audio_path, &cover.mime_type)?;
-    let thumbnail = cover_thumbnail_cache_path(cache_root, audio_path)?;
-    let cache_hit = file_storage::is_file(&thumbnail)
-        && file_storage::read(&original).is_ok_and(|bytes| bytes == cover.data);
-
-    let files = if cache_hit {
-        cached_cover_files(&original, &thumbnail)?
-    } else {
-        write_cached_cover_files(cache_root, audio_path, &cover, true)?
-    };
-    let files = files.ok_or("Cover cache is unavailable")?;
+    let files = write_cached_cover_files(cache_root, audio_path, &cover)?
+        .ok_or("Cover cache is unavailable")?;
     let version = u64::from_be_bytes(digest[..8].try_into().expect("SHA-256 digest prefix"));
     Ok(Some((display::versioned(&files.thumbnail_url, version), digest)))
 }
@@ -205,86 +181,33 @@ pub(crate) fn refresh_cached_cover_files_from_data_in(
         mime_type: mime_type.to_string(),
         data: cover_data.to_vec(),
     };
-    write_cached_cover_files(cache_root, audio_path, &cover, true)
+    write_cached_cover_files(cache_root, audio_path, &cover)
 }
 
 fn write_cached_cover_files(
     cache_root: &Path,
     audio_path: &Path,
     cover: &CoverImage,
-    overwrite: bool,
 ) -> Result<Option<CachedCoverFiles>, String> {
-    let original_path = cover_original_cache_path(cache_root, audio_path, &cover.mime_type)?;
-    let thumbnail_path = cover_thumbnail_cache_path(cache_root, audio_path)?;
-    if overwrite || !file_storage::is_file(&thumbnail_path) {
+    use sha2::{Digest, Sha256};
+
+    let path = cover_thumbnail_cache_path(cache_root, audio_path)?;
+    let digest = Sha256::digest(&cover.data);
+    // Store the source digest in a JPEG comment so each thumbnail validates itself.
+    let mut prefix = vec![0xff, 0xd8, 0xff, 0xfe, 0, 34];
+    prefix.extend_from_slice(&digest);
+    if !cache::get_cover(&path).is_ok_and(|bytes| bytes.starts_with(&prefix)) {
         let thumbnail = create_cover_thumbnail(&cover.data)?;
-
-        let result = file_storage::write(&thumbnail_path, thumbnail);
-
-        result.map_err(|err| err.to_string())?;
+        prefix.extend_from_slice(&thumbnail[2..]);
+        cache::store_cover(&path, &prefix).map_err(|err| err.to_string())?;
     }
-    if overwrite || !file_storage::is_file(&original_path) {
-
-        let result = file_storage::write(&original_path, &cover.data);
-
-        result.map_err(|err| err.to_string())?;
-    }
-    if overwrite {
-        remove_other_cached_cover_originals(cache_root, audio_path, &original_path);
-    }
-    cached_cover_files(&original_path, &thumbnail_path)
+    Ok(Some(CachedCoverFiles { thumbnail_url: cover_asset_url(&path) }))
 }
 
 fn cover_thumbnail_cache_path(cache_root: &Path, audio_path: &Path) -> Result<PathBuf, String> {
     let cache_dir = mono_cache_dir(cache_root).join("cover-thumbnails");
     file_storage::create_dir_all(&cache_dir).map_err(|err| err.to_string())?;
     Ok(cache_dir.join(format!("{}.jpg", cover_cache_key(audio_path))))
-}
-
-fn cover_original_cache_path(
-    cache_root: &Path,
-    audio_path: &Path,
-    mime_type: &str,
-) -> Result<PathBuf, String> {
-    let cache_dir = mono_cache_dir(cache_root).join("cover-originals");
-    file_storage::create_dir_all(&cache_dir).map_err(|err| err.to_string())?;
-    Ok(cache_dir.join(format!(
-        "{}.{}",
-        cover_cache_key(audio_path),
-        cover_extension(mime_type)
-    )))
-}
-
-fn find_cached_cover_original_path(cache_root: &Path, audio_path: &Path) -> Option<PathBuf> {
-    let cache_dir = mono_cache_dir(cache_root).join("cover-originals");
-    let cache_key = cover_cache_key(audio_path);
-    ["jpg", "png", "webp"]
-        .into_iter()
-        .map(|extension| cache_dir.join(format!("{cache_key}.{extension}")))
-        .find(|path| file_storage::is_file(&path))
-}
-
-fn remove_other_cached_cover_originals(cache_root: &Path, audio_path: &Path, retained_path: &Path) {
-    let cache_dir = mono_cache_dir(cache_root).join("cover-originals");
-    let cache_key = cover_cache_key(audio_path);
-    for extension in ["jpg", "png", "webp"] {
-        let path = cache_dir.join(format!("{cache_key}.{extension}"));
-        if path != retained_path && file_storage::is_file(&path) {
-            let _ = file_storage::remove_file(path);
-        }
-    }
-}
-
-fn cached_cover_files(
-    original_path: &Path,
-    thumbnail_path: &Path,
-) -> Result<Option<CachedCoverFiles>, String> {
-    let original_url = cover_asset_url(original_path);
-    let thumbnail_url = cover_asset_url(thumbnail_path);
-    Ok(Some(CachedCoverFiles {
-        original_url,
-        thumbnail_url,
-    }))
 }
 
 pub(crate) fn write_sidecar_cover_files(
@@ -341,7 +264,7 @@ fn encode_uri_component(value: &str) -> String {
     encoded
 }
 
-fn read_cover_uncached(audio_path: &Path) -> Result<Option<CoverImage>, String> {
+pub(super) fn read_cover_uncached(audio_path: &Path) -> Result<Option<CoverImage>, String> {
     if let Some(cover) = read_embedded_cover_image(audio_path)? {
         return Ok(Some(cover));
     }
@@ -461,6 +384,8 @@ fn cover_mime_type_from_data(data: &[u8]) -> Result<&'static str, String> {
         image::ImageFormat::Jpeg => Ok("image/jpeg"),
         image::ImageFormat::Png => Ok("image/png"),
         image::ImageFormat::WebP => Ok("image/webp"),
+        image::ImageFormat::Gif => Ok("image/gif"),
+        image::ImageFormat::Bmp => Ok("image/bmp"),
         _ => Err("Unsupported artwork image format.".to_string()),
     }
 }

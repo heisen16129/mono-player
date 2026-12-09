@@ -1,4 +1,5 @@
 import type { LibraryTrack } from './library';
+import type { PlaybackMode } from './playback';
 
 export interface PlaybackQueueContext {
   readonly activeTrack: LibraryTrack | null;
@@ -20,4 +21,12 @@ export interface PlaybackQueueService {
   close(): void;
   locate(): Promise<void>;
   play(track: LibraryTrack): Promise<void>;
+  next(): Promise<void>;
+  previous(): Promise<void>;
+  readonly mode: {
+    getSnapshot(): PlaybackMode | null;
+    subscribe(listener: () => void): () => void;
+    set(mode: PlaybackMode): Promise<void>;
+    toggle(): Promise<void>;
+  };
 }

@@ -9,8 +9,8 @@ use super::{gateway::Binding,lifecycle::Lifecycle,remote::{access::Access,native
 use serde_json::{Value,json};
 use std::{collections::BTreeMap,sync::{Arc,Mutex}};
 use tauri::Manager;
-const ID:&str="mono.settings";
-const SERVICE:&str="mono.settings";
+const ID:&str="mono.settings-host-service";
+const SERVICE:&str=ID;
 struct Registration { declaration:model::Declaration, owner:Access }
 type Registrations=Mutex<BTreeMap<String,Registration>>;
 fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Settings service unavailable")}
@@ -19,6 +19,20 @@ pub(crate) fn defaults()->Value{builtins::defaults()}
 pub(crate) fn merge_settings(target:&mut Value,patch:&Value){model::merge(target,patch);}
 fn namespace(params:&Value)->Result<&str>{params["namespace"].as_str().filter(|name|(super::manifest::valid_name(name) || records::get(name).is_some())).ok_or_else(||HostError::invalid("Invalid settings namespace"))}
 fn owner(context:&CallContext<'_>,namespace:&str)->Result<()>{let plugin=&context.access.consumer_binding.plugin_id;if namespace!=plugin && !namespace.starts_with(&format!("{plugin}.")){return Err(HostError::new(ErrorCode::PermissionDenied,"Only the owning plugin can declare settings"));}Ok(())}
+fn owns_settings(plugin: &str, namespace: &str) -> bool {
+    namespace == plugin || namespace.strip_prefix(plugin).is_some_and(|suffix| suffix.starts_with('.'))
+        || matches!((plugin, namespace),
+            ("mono.downloads-manager", "mono.download-service")
+            | ("mono.local-lyrics-ui", "mono.local-lyrics-service"))
+}
+
+#[test]
+fn renamed_frontend_plugins_own_only_their_existing_settings() {
+    assert!(owns_settings("mono.downloads-manager", "mono.download-service"));
+    assert!(owns_settings("mono.local-lyrics-ui", "mono.local-lyrics-service"));
+    assert!(!owns_settings("mono.downloads-manager", "mono.local-lyrics-service"));
+    assert!(!owns_settings("mono.local-lyrics-ui", "mono.local-lyrics-service.other"));
+}
 pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{
  let spec:Value=serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/settings-remote.json")).expect("compiled settings contract");
  let names=[("register","settings.write"),("unregister","settings.write"),("read","settings.read"),("update","settings.write"),("reset","settings.write")];
@@ -59,7 +73,7 @@ fn dispatch(app:&tauri::AppHandle,state:&Registrations,method:&str,params:&Value
   if let Some(entry)=registrations.get(namespace){if entry.owner.consumer_binding.instance_id!=context.access.consumer_binding.instance_id || entry.owner.consumer_module!=context.access.consumer_module{return Err(HostError::new(ErrorCode::PermissionDenied,"Settings declaration belongs to another instance"));}}
   registrations.remove(namespace);return Ok(Value::Null);
  }
- let own=namespace==context.access.consumer_binding.plugin_id || namespace.starts_with(&format!("{}.",context.access.consumer_binding.plugin_id));
+ let own=owns_settings(&context.access.consumer_binding.plugin_id,namespace);
  let permission=if method=="read"{"settings.shared.read"}else{"settings.shared.write"};
  if !own {
   let host=app.state::<super::commands::HostState>();

@@ -2,12 +2,12 @@
 import { settingsText } from '../../ui-language/settingsText';
 import { computed } from 'vue';
 import { ChevronDown, Speaker } from '@lucide/vue';
-import { useAudioOutputDevices, type AudioOutputRemote } from '../composables/useAudioOutputDevices';
+import { type AudioOutputDevices } from '../composables/useAudioOutputDevices';
 import PlaybackAudioOutputDeviceSelect from './PlaybackAudioOutputDeviceSelect.vue';
 import PlaybackAudioOutputRefreshButton from './PlaybackAudioOutputRefreshButton.vue';
 
 const props = defineProps<{
-  remote: AudioOutputRemote;
+  devices: AudioOutputDevices;
   locale: import('../../ui-language/types/locale').Locale;
 }>();
 
@@ -18,7 +18,7 @@ const {
   outputDevices,
   refreshOutputDevices,
   setAudioOutputDevice,
-} = useAudioOutputDevices(props.remote);
+} = props.devices;
 
 const selectedDevice = computed(() => outputDevices.value.find((device) => device.id === selectedDeviceId.value));
 const outputName = computed(() => !selectedDeviceId.value

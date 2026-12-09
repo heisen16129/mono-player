@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.artwork-service",
+  "serviceId": "mono.artwork-host-service",
   "version": "1.0.0",
   "methods": {
     "open": {

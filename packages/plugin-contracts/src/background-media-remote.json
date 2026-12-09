@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.background-media-access",
+  "serviceId": "mono.background-media-host-service",
   "version": "1.0.0",
   "methods": {
     "openTheme": {

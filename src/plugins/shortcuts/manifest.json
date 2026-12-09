@@ -16,7 +16,7 @@
       "entry": "index.ts",
       "required": true,
       "requires": [
-        {"serviceId":"mono.settings","version":"^1.0.0"},
+        {"serviceId":"mono.settings-host-service","version":"^1.0.0"},
         {
           "serviceId": "mono.slots",
           "version": "^1.0.0"

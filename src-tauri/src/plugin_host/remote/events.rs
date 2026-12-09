@@ -37,7 +37,7 @@ impl Events{
 
  pub(crate) fn prune(&mut self){self.subscriptions.retain(|_,s|s.access.check().is_ok());}
  pub(crate) fn release(&mut self,handle:&str){self.subscriptions.retain(|_,s|s.handle!=handle);}
- pub(crate) fn subscribe(&mut self,consumer:&Binding,module:&str,handle:&str,topic:&str,access:Access)->Result<Value>{
+ pub(crate) fn subscribe(&mut self,consumer:&Binding,module:&str,handle:&str,topic:&str,access:Access,id:String,defer_activation:bool)->Result<Value>{
   self.prune();access.check()?;
   if self.subscriptions.len()>=MAX_SUBSCRIPTIONS || self.subscriptions.values().filter(|s|same(&s.consumer,consumer)).count()>=16{return Err(full());}
   let requires_ack = !matches!(
@@ -46,7 +46,11 @@ impl Events{
     | (crate::plugin_host::library_remote::ID, crate::plugin_host::library_remote::SERVICE, "recentChanged" | "scanProgress")
     | (crate::plugin_host::downloads_remote::ID, crate::plugin_host::downloads_remote::SERVICE, "progress")
   );
-  let id=uuid::Uuid::new_v4().to_string();self.subscriptions.insert(id.clone(),Subscription{push_id:id.clone(),consumer:consumer.clone(),module:module.into(),handle:handle.into(),topic:topic.into(),access,sequence:0,acknowledged:0,queue:VecDeque::new(),sink:self.sinks.remove(&(consumer.instance_id.clone(),module.into())),activated:false,sent:false,requires_ack});Ok(json!({"subscriptionId":id,"requiresAck":requires_ack}))
+  if self.subscriptions.contains_key(&id){return Err(HostError::new(ErrorCode::Conflict,"Subscription ID is already in use"));}
+  let sink=self.sinks.remove(&(consumer.instance_id.clone(),module.into()))
+   .ok_or_else(||HostError::new(ErrorCode::Unsupported,"Push transport unavailable"))?;
+  self.subscriptions.insert(id.clone(),Subscription{push_id:id.clone(),consumer:consumer.clone(),module:module.into(),handle:handle.into(),topic:topic.into(),access,sequence:0,acknowledged:0,queue:VecDeque::new(),sink:Some(sink),activated:!defer_activation,sent:false,requires_ack});
+  Ok(json!({"subscriptionId":id,"requiresAck":requires_ack}))
  }
  pub(crate) fn acknowledge(&mut self,consumer:&Binding,module:&str,id:&str,sequence:u64)->Result<()>{
   let s=self.subscriptions.get_mut(id).filter(|s|same(&s.consumer,consumer) && s.module==module).ok_or_else(denied)?;

@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.wallpaper-access",
+  "serviceId": "mono.wallpaper-host-service",
   "version": "1.0.0",
   "methods": {
     "wallpaper": {

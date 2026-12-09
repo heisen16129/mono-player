@@ -9,7 +9,7 @@ export function createMiotArtwork(remote, catalog) {
         return { url: artwork, async close() {} };
       }
       const api = await (mount ??= remote.$mount({
-        namespace: 'mono.artwork-service', methods: ['open', 'close'],
+        namespace: 'mono.artwork-host-service', methods: ['open', 'close'],
       }).catch(error => { mount = undefined; throw error; }));
       const trackId = Number(track.id);
       const resource = await api.open({

@@ -237,7 +237,7 @@ async function start() {
     const canSeek = permissions.includes('services.call') && permissions.includes('playback.control');
     if (!canSubscribe && !canSeek) return;
     const playback = await client.remote.$mount({
-      namespace: 'mono.playback-control',
+      namespace: 'mono.playback-host-service',
       methods: canSeek ? ['seek'] : [],
       events: canSubscribe ? (needsAudioFrame ? ['state', 'audioFrame'] : ['state']) : [],
     });

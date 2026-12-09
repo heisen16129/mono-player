@@ -9,11 +9,10 @@
   "permissions": [
     "settings.read", "settings.write",
     "files.read",
+    "library.read",
     "playback.control",
     "playback.read",
     "playback.queue.write",
-    "playback.cache.read",
-    "playback.cache.clear",
     "desktop.actions.receive",
     "desktop.presentation.write",
     "services.call",
@@ -35,17 +34,19 @@
         }
       ],
       "requires": [
-        {"serviceId":"mono.settings","version":"^1.0.0"},
+        {"serviceId":"mono.settings-host-service","version":"^1.0.0"},
         {
           "serviceId": "mono.remote-client",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.playback-control",
+          "serviceId": "mono.playback-host-service",
           "version": "^1.0.0"
         },
+        { "serviceId": "mono.audio-output-host-service", "version": "^1.0.0", "optional": true },
+        { "serviceId": "mono.playback-queue-host-service", "version": "^1.0.0" },
         {
-          "serviceId": "mono.desktop-access",
+          "serviceId": "mono.desktop-lyrics-host-service",
           "version": "^1.0.0",
           "optional": true
         },

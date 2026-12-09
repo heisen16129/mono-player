@@ -25,10 +25,24 @@ pub(crate) struct UserPlaylist {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ArtistStatistics {
+    pub(crate) unknown: bool,
     pub(crate) name: String,
     pub(crate) count: usize,
     pub(crate) total_seconds: u64,
-    pub(crate) tracks: Vec<Track>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CoverReference {
+    pub(crate) id: i64,
+    #[serde(serialize_with = "crate::plugin_host::artwork::covers::display::serialize")]
+    pub(crate) artwork: Option<String>,
+}
+
+impl From<&Track> for CoverReference {
+    fn from(track: &Track) -> Self {
+        Self { id: track.id, artwork: track.artwork.clone() }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -36,7 +50,7 @@ pub(crate) struct ArtistStatistics {
 pub(crate) struct AlbumStatistics {
     pub(crate) name: String,
     pub(crate) count: usize,
-    pub(crate) tracks: Vec<Track>,
+    pub(crate) cover: CoverReference,
 }
 
 #[derive(Debug, Serialize)]
@@ -46,10 +60,7 @@ pub(crate) struct FolderStatistics {
     pub(crate) title: String,
     pub(crate) count: usize,
     pub(crate) total_seconds: u64,
-    pub(crate) tracks: Vec<Track>,
-    pub(crate) filtered_count: usize,
-    pub(crate) filtered_total_seconds: u64,
-    pub(crate) filtered_tracks: Vec<Track>,
+    pub(crate) covers: Vec<CoverReference>,
 }
 
 #[derive(Debug, Serialize)]

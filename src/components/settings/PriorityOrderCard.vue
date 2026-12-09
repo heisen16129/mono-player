@@ -2,13 +2,12 @@
 import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, inject, ref, shallowRef, watch, onMounted, onScopeDispose } from 'vue';
 import { SOURCES_SERVICE } from '../../plugin-host/ui/context';
-import type {} from '../../plugins/sources/events';
-import type { SourceKind, SourceProvider } from '../../../packages/plugin-contracts/src/sources';
+import type { SourceProvider } from '../../../packages/plugin-contracts/src/sources';
 import { resolveLocale } from '../../plugins/ui-language/i18n';
 
 import { usePluginContext } from '../../plugins/remote-client/vue';
 import { useNotifications } from '../../plugins/notifications/composables/useNotifications';
-const props = defineProps<{ capability?: SourceKind; namespace: string }>();
+const props = defineProps<{ capability?: 'music' | 'lyrics'; namespace: string }>();
 const providers = ref<SourceProvider[]>([]);
 const sources = inject(SOURCES_SERVICE, undefined);
 const field = props.capability === 'music' ? 'musicSearchProviderOrder'
@@ -23,24 +22,17 @@ const ready = ref(false);
 let active = true;
 let pending: Promise<void> = Promise.resolve();
 let committed: string[] = [];
-let refreshVersion = 0;
-async function refreshProviders() {
-  if (!props.capability) return;
-  const version = ++refreshVersion;
-  const service = sources?.value;
-  if (!service) { providers.value = []; return; }
-  try {
-    const list = await service.listSources({ capability: props.capability });
-    if (active && version === refreshVersion) providers.value = list;
-  } catch (error) { if (active && version === refreshVersion) notify(String(error), 'error'); }
-}
-const stop = props.capability ? ctx.on('mono/sources/changed', () => { void refreshProviders(); }) : undefined;
-if (props.capability && sources) watch(sources, () => { void refreshProviders(); });
+const stopCatalog = watch(() => sources?.value, (service, _previous, cleanup) => {
+  const capability = props.capability;
+  if (!service || !capability) { providers.value = []; return; }
+  const update = () => { providers.value = Array.from(service.catalog.getSnapshot()[capability]); };
+  const stop = service.catalog.subscribe(update);
+  update();
+  cleanup(stop);
+}, { immediate: true });
 onMounted(async () => {
-  const refresh = refreshProviders();
   try {
     const value = (await settingsLoading.read(namespace) as Record<string, string[]> | undefined)?.[field];
-    await refresh;
     if (active) { committed = saved.value = value ?? []; ready.value = true; }
   } catch (error) { if (active) notify(String(error), 'error'); }
 });
@@ -51,7 +43,7 @@ const stopSettings = settingsLoading.subscribe((changed, patch) => {
   if (saved.value === committed) saved.value = value;
   committed = value;
 });
-onScopeDispose(() => { active = false; stop?.(); stopSettings(); });
+onScopeDispose(() => { active = false; stopCatalog(); stopSettings(); });
 function save(order: string[]) {
   const next = [...order];
   saved.value = next;
@@ -59,7 +51,7 @@ function save(order: string[]) {
     const result = (await settingsLoading.update(namespace, { [field]: next }) as Record<string, string[]>)[field];
     committed = result ?? next;
     if (saved.value === next) saved.value = committed;
-    if (active && props.capability && next.length === 0) await refreshProviders();
+    if (active && props.capability && next.length === 0) await sources?.value?.listSources({ capability: props.capability });
   }).catch(error => {
     if (saved.value === next) saved.value = committed;
     if (active) notify(String(error), 'error');

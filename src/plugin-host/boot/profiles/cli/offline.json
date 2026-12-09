@@ -2,12 +2,16 @@
   "schemaVersion": 1,
   "entries": [
     { "id": "mono.subprocess", "optional": false },
-    { "id": "mono.gateway", "optional": false },
-    { "id": "mono.plugin-manager-service", "optional": false },
-    { "id": "mono.file-operations-backend", "optional": false },
-    { "id": "mono.storage-files-backend", "optional": false },
-    { "id": "mono.library-backend", "optional": false },
-    { "id": "mono.playback-backend", "optional": false },
+    { "id": "mono.gateway-host-service", "optional": false },
+    { "id": "mono.plugin-manager-host-service", "optional": false },
+    { "id": "mono.file-operations-host-service", "optional": false },
+    { "id": "mono.file-storage-host-service", "optional": false },
+    { "id": "mono.library-host-service", "optional": false },
+    { "id": "mono.favorite-host-service", "optional": false },
+    { "id": "mono.playlist-host-service", "optional": false },
+    { "id": "mono.audio-output-host-service", "optional": false },
+    { "id": "mono.playback-host-service", "optional": false },
+    { "id": "mono.playback-queue-host-service", "optional": false },
     { "id": "mono.cli", "optional": false },
     { "id": "mono.cli-transport", "optional": false }
   ]

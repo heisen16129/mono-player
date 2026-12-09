@@ -31,7 +31,7 @@ export async function apply(ctx: Context) {
   const ViewWithDefaultCover = withSpinnerIcon(withEmptyState(withDefaultCover(View, ctx), ctx), ctx);
   const NavigationEntryWithDefaultCover = withDefaultCover(NavigationEntry, ctx);
 
-  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.search-history-access', methods: ["updateSearchHistory"] });
+  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.search-history-host-service', methods: ["updateSearchHistory"] });
   const search = createDiscoverSearchService<PluginSearchTrack>();
   ctx.provide('mono.discover-ui.search', search);
   ctx.effect(() => () => search.dispose());

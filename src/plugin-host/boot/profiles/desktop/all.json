@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "requiredHosts": ["mono.playback-host-service", "mono.playback-queue-host-service"],
   "entries": [
     {
       "id": "mono.theme-ui",
@@ -9,11 +10,6 @@
     {
       "id": "mono.connection",
       "name": "mono.connection",
-      "optional": false
-    },
-    {
-      "id": "mono.gateway-desktop",
-      "name": "mono.gateway-desktop",
       "optional": false
     },
     {
@@ -37,8 +33,8 @@
       "optional": false
     },
     {
-      "id": "mono.file-operations-service",
-      "name": "mono.file-operations-service",
+      "id": "mono.file-operations-ui",
+      "name": "mono.file-operations-ui",
       "optional": false
     },
     {
@@ -82,13 +78,8 @@
       "optional": true
     },
     {
-      "id": "mono.favorite-service",
-      "name": "mono.favorite-service",
-      "optional": false
-    },
-    {
-      "id": "mono.playlist-service",
-      "name": "mono.playlist-service",
+      "id": "mono.playlist-manager",
+      "name": "mono.playlist-manager",
       "optional": false
     },
     {
@@ -112,11 +103,6 @@
       "optional": true
     },
     {
-      "id": "mono.download-service",
-      "name": "mono.download-service",
-      "optional": false
-    },
-    {
       "id": "mono.playback",
       "name": "mono.playback",
       "optional": false
@@ -127,8 +113,8 @@
       "optional": false
     },
     {
-      "id": "mono.local-lyrics-service",
-      "name": "mono.local-lyrics-service",
+      "id": "mono.local-lyrics-ui",
+      "name": "mono.local-lyrics-ui",
       "optional": false
     },
     {
@@ -137,13 +123,13 @@
       "optional": true
     },
     {
-      "id": "mono.track-metadata",
-      "name": "mono.track-metadata",
+      "id": "mono.track-metadata.dialog",
+      "name": "mono.track-metadata.dialog",
       "optional": true
     },
     {
-      "id": "mono.cover-editor",
-      "name": "mono.cover-editor",
+      "id": "mono.change-cover.dialog",
+      "name": "mono.change-cover.dialog",
       "optional": true
     },
     {
@@ -207,6 +193,11 @@
       "optional": true
     },
     {
+      "id": "mono.storage-cache-settings",
+      "name": "mono.storage-cache-settings",
+      "optional": true
+    },
+    {
       "id": "mono.settings-playback-ui",
       "name": "mono.settings-playback-ui",
       "optional": true
@@ -219,11 +210,6 @@
     {
       "id": "mono.audio-effects",
       "name": "mono.audio-effects",
-      "optional": true
-    },
-    {
-      "id": "mono.playback-behavior",
-      "name": "mono.playback-behavior",
       "optional": true
     },
     {
@@ -257,33 +243,8 @@
       "optional": true
     },
     {
-      "id": "mono.playlist-context-menu",
-      "name": "mono.playlist-context-menu",
-      "optional": true
-    },
-    {
-      "id": "mono.add-to-playlist-dialog",
-      "name": "mono.add-to-playlist-dialog",
-      "optional": true
-    },
-    {
-      "id": "mono.playlist-dialog",
-      "name": "mono.playlist-dialog",
-      "optional": true
-    },
-    {
-      "id": "mono.playlist-cover-crop",
-      "name": "mono.playlist-cover-crop",
-      "optional": true
-    },
-    {
-      "id": "mono.scan-dialog",
-      "name": "mono.scan-dialog",
-      "optional": true
-    },
-    {
-      "id": "mono.playback-speed",
-      "name": "mono.playback-speed",
+      "id": "mono.scan.dialog",
+      "name": "mono.scan.dialog",
       "optional": true
     },
     {
@@ -352,9 +313,9 @@
       "optional": true
     },
     {
-      "id": "mono.downloads-ui",
-      "name": "mono.downloads-ui",
-      "optional": true
+      "id": "mono.downloads-manager",
+      "name": "mono.downloads-manager",
+      "optional": false
     },
     {
       "id": "mono.plugin-manager-ui",
@@ -362,8 +323,8 @@
       "optional": true
     },
     {
-      "id": "mono.source-search-ui",
-      "name": "mono.source-search-ui",
+      "id": "mono.source-search.dialog",
+      "name": "mono.source-search.dialog",
       "optional": true
     },
     {
@@ -412,13 +373,8 @@
       "optional": false
     },
     {
-      "id": "mono.favorites-ui",
-      "name": "mono.favorites-ui",
-      "optional": false
-    },
-    {
-      "id": "mono.playlists-ui",
-      "name": "mono.playlists-ui",
+      "id": "mono.favorites-manager",
+      "name": "mono.favorites-manager",
       "optional": false
     },
     {
@@ -447,8 +403,8 @@
       "optional": true
     },
     {
-      "id": "mono.image-cropper",
-      "name": "mono.image-cropper",
+      "id": "mono.image-crop.dialog",
+      "name": "mono.image-crop.dialog",
       "optional": true
     },
     {
@@ -457,8 +413,8 @@
       "optional": false
     },
     {
-      "id": "mono.base-dialog",
-      "name": "mono.base-dialog",
+      "id": "mono.base.dialog",
+      "name": "mono.base.dialog",
       "optional": true
     },
     {

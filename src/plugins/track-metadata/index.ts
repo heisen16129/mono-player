@@ -10,8 +10,8 @@ import type {} from '../storage-files';
 import type { Track } from '../../types/music';
 import Overlay from './Overlay.vue';
 import MenuAction from './MenuAction.vue';
-export const name = 'mono.track-metadata';
-export const inject = ['mono.base-dialog', 'mono.default-cover', 'mono.slots', 'mono.storage-files', 'mono.track-info'];
+export const name = 'mono.track-metadata.dialog';
+export const inject = ['mono.base.dialog', 'mono.default-cover', 'mono.slots', 'mono.storage-files', 'mono.track-info'];
 export function apply(ctx: Context) {
   registerTrackMenuSetting(ctx);
   const DialogOverlay = withBaseDialog(Overlay, ctx);
@@ -19,7 +19,7 @@ export function apply(ctx: Context) {
   const OverlayWithDefaultCover = withDefaultCover(DialogOverlay, ctx);
 
   const service=createTrackDialogsService<Track>(()=>selectCoverPath(ctx['mono.storage-files']));
-  ctx.provide('mono.track-metadata.state',service);ctx.effect(()=>()=>service.dispose());
+  ctx.provide('mono.track-metadata.dialog.state',service);ctx.effect(()=>()=>service.dispose());
   ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.overlay', slot => slot.register({
     kind: 'list', id: name, order: 21, component: withPluginContext(OverlayWithDefaultCover, ctx), bindings: { trackDialogs: service },
   })));
@@ -28,4 +28,4 @@ export function apply(ctx: Context) {
   })));
 }
 
-declare module '@deepseek-ai/cordis/lib/types/context'{interface Context{'mono.track-metadata.state':import('../../types/appDialogs').AppTrackDialogsService}}
+declare module '@deepseek-ai/cordis/lib/types/context'{interface Context{'mono.track-metadata.dialog.state':import('../../types/appDialogs').AppTrackDialogsService}}

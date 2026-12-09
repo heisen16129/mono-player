@@ -63,7 +63,7 @@ and `round` rounds the previews. `source` binds an existing choice field using
 `{ key, custom, fallback }`. `enabledBy` binds a boolean in the same group and displays
 the control after that toggle while it is enabled.
 
-Image operations use the renderer module's authorized `mono.file-storage-access`
+Image operations use the renderer module's authorized `mono.file-storage-host-service`
 service. Preview requires `services.call`, `config.read`, and `storage.files.read`.
 Edits also require `config.write`, `storage.files.write`, and `storage.files.delete`.
 

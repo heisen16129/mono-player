@@ -1,12 +1,17 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.favorites-ui",
-  "name": "收藏页面",
+  "id": "mono.favorites-manager",
+  "name": "收藏管理",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
-  "permissions": [],
+  "permissions": [
+    "favorites.read",
+    "favorites.write",
+    "services.call",
+    "services.subscribe"
+  ],
   "modules": [
     {
       "id": "ui",
@@ -31,10 +36,6 @@
           "version": "1.0.0"
         },
         {
-          "serviceId": "mono.favorite-service",
-          "version": "^1.0.0"
-        },
-        {
           "serviceId": "mono.navigation",
           "version": "^1.0.0"
         },
@@ -45,6 +46,24 @@
         {
           "serviceId": "mono.playback",
           "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.favorite-host-service",
+          "version": "^1.0.0"
+        }
+      ],
+      "provides": [
+        {
+          "serviceId": "mono.favorite",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "mono.favorites.page",
+          "version": "1.0.0"
         }
       ]
     }

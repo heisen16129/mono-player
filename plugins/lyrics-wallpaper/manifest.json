@@ -17,6 +17,6 @@
       { "id": "open-wallpaper", "slot": "tray.menu.items", "kind": "list", "view": "label", "label": "开启壁纸模式" },
       { "id": "exit-wallpaper", "slot": "tray.menu.items", "kind": "list", "view": "label", "label": "退出壁纸模式" }
     ],
-    "requires": [{ "serviceId": "mono.desktop-access", "version": "^1.0.0" }]
+    "requires": [{ "serviceId": "mono.desktop-lyrics-host-service", "version": "^1.0.0" }]
   }]
 }

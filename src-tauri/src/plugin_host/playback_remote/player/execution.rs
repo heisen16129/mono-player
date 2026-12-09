@@ -14,7 +14,16 @@ fn response(worker:&mut WorkerProcess,request:&WorkerRequest)->Result<Value>{
 fn guarded<T>(app:&tauri::AppHandle,context:Option<&CallContext<'_>>,prepared:&transport::Prepared,operation:impl FnOnce()->Result<T>)->Result<T>{
     if let Some(context)=context {
         let host=app.state::<HostState>();
-        authorized_all(&host.lifecycle,&context.access.consumer_binding,&["playback.read","playback.control","playback.queue.write"],||{context.check()?;prepared.check(app).map_err(failed)?;operation()})
+        // Recheck the permissions for the gateway-authorized operation.
+        let mut permissions: Vec<_> = context.access.permissions.iter().map(String::as_str).collect();
+        if !permissions.contains(&"playback.control") {
+            permissions.push("playback.control");
+        }
+        authorized_all(&host.lifecycle, &context.access.consumer_binding, &permissions, || {
+            context.check()?;
+            prepared.check(app).map_err(failed)?;
+            operation()
+        })
     }else{prepared.check(app).map_err(failed)?;operation()}
 }
 pub(crate) fn attempt(
@@ -33,7 +42,13 @@ pub(crate) fn attempt(
         authorize().map_err(|error| error.message)?;
         prepared.check(app)
     };
-    let (mut payload,provider_asset,provider_origin) = prepared.resolve(app, deadline, &check).map_err(failed)?;
+    let (mut payload, provider_asset, provider_origin) = match prepared.resolve(app, deadline, &check) {
+        Ok(source) => source,
+        Err(error) => {
+            authorize()?;
+            return Err(failed(error));
+        }
+    };
     if let Some((fade,duration))=fade {payload["fade"]=json!(fade);payload["fadeDurationMs"]=json!(duration);}
     trace.step("source-ready");
     let provider_origin=provider_origin.or_else(||provider_asset.as_ref().map(|asset|asset.receipt.source.clone()));

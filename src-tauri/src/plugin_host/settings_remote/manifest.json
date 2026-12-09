@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.settings",
+  "id": "mono.settings-host-service",
   "name": "设置服务",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.settings",
+          "serviceId": "mono.settings-host-service",
           "version": "1.0.0"
         }
       ]

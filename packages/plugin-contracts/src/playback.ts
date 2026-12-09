@@ -1,4 +1,3 @@
-import type {DesktopAction} from './desktop-actions';
 import type {LibraryTrack} from './library';
 import type {PlaybackEventSubscription} from './playback-events';
 export interface CorePlayback {
@@ -11,7 +10,6 @@ export interface CorePlayback {
   setDesktopContent(content:import('./desktop-presentation').DesktopPresentationContent):Promise<{version:string}>;
   publishLyrics(update:import('./playback-events').PlaybackLyricsUpdate):Promise<void>;
   setDesktopClock(clock:import('./desktop-presentation').DesktopPresentationClock):Promise<void>;
-  takeDesktopAction():Promise<DesktopAction|null>;
   isPlaying():Promise<boolean>;
   readState():Promise<import('./playback-events').PlaybackState>;
   pause(fade?:boolean):Promise<void>;
@@ -23,23 +21,18 @@ export interface CorePlayback {
   insertNext(track:LibraryTrack):Promise<PlaybackQueueSnapshot>;
   append(track:LibraryTrack):Promise<PlaybackQueueSnapshot>;
   remove(source:string):Promise<PlaybackQueueSnapshot>;
-  setPlaybackMode(playbackMode:string):Promise<void>;
   restoreQueue(options:PlaybackQueueRestore):Promise<PlaybackQueueSnapshot>;
   resume():Promise<void>;
   replaceQueue(options: Pick<PlaybackQueueStart, 'tracks' | 'playbackMode' | 'crossfadePlayback' | 'crossfadeDurationMs'>): Promise<void>;
   play(options: { track: LibraryTrack }): Promise<void>;
+  playTrackById(trackId: number): Promise<void>;
   startQueue(options:PlaybackQueueStart):Promise<PlaybackQueueSnapshot>;
-  next():Promise<void>;
-  previous():Promise<void>;
   changeQuality(options:PlaybackQualityChange):Promise<PlaybackQueueSnapshot>;
   readSession():Promise<PlaybackSession | null>;
-  defaultCacheDir():Promise<string>;
-  systemTempCacheDir():Promise<string>;
-  cacheStatus():Promise<PlaybackCacheStatus>;
-  clearCache():Promise<PlaybackCacheCleanup>;
   on:PlaybackEventSubscription;
 }
 export interface PlaybackBarSnapshot {
+  selectedLyrics?: import('./playback-events').PlaybackLyricsUpdate;
   playbackMode: PlaybackMode;
   current: import('./playback-events').PlaybackAdvanced | null;
   audio: import('./playback-events').PlaybackState;

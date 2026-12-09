@@ -51,7 +51,7 @@
           "optional": true
         },
         {
-          "serviceId": "mono.background-media-access",
+          "serviceId": "mono.background-media-host-service",
           "version": "^1.0.0",
           "optional": true
         },
@@ -60,12 +60,12 @@
           "serviceId": "mono.slots"
         },
         {
-          "serviceId": "mono.desktop-access",
+          "serviceId": "mono.desktop-lyrics-host-service",
           "version": "^1.0.0",
           "optional": true
         },
         {
-          "serviceId": "mono.settings",
+          "serviceId": "mono.settings-host-service",
           "version": "^1.0.0"
         }
       ]

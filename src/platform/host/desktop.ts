@@ -10,7 +10,6 @@ import type { HostClient } from './types';
 export function createDesktopHostClient(native = { invoke, listen }): HostClient {
   return {
     get capabilities() { return desktopCapabilities(isTauri(), typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)); },
-    traceStartup: (stage, elapsedMs) => native.invoke('startup_trace', { stage, elapsedMs }),
     bootstrap: scope => native.invoke('plugin_host_bootstrap', { scope }),
     startPage: (pluginId, mode = 'page') => native.invoke('plugin_host_start_page', {
       pluginId, ...(mode === 'settings' ? { settings: true } : mode === 'preview' ? { preview: true } : {}),

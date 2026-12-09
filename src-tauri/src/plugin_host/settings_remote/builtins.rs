@@ -12,7 +12,7 @@ fn specifications()->Vec<Value>{[
  include_bytes!("../../../../src/plugins/lyrics-search/settings.json").as_slice(),
  include_bytes!("../../../../src/plugins/discover-ui/online-search/settings.json").as_slice(),
  include_bytes!("../background_media/settings.json").as_slice(),
- include_bytes!("../../../../src/plugins/download-service/settings.json").as_slice(),
+ include_bytes!("../../../../src/plugins/downloads-ui/service/settings.json").as_slice(),
  include_bytes!("../../../../src/plugins/playback/settings.json").as_slice(),
  include_bytes!("../audio_output_service/settings.json").as_slice(),
  include_bytes!("../history_remote/settings.json").as_slice(),

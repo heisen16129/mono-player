@@ -13,7 +13,7 @@ import NavigationEntry from './NavigationEntry.vue';
 import { getPluginManagerState } from './services/state';
 
 export const name = 'mono.plugin-manager-ui';
-export const inject = ['mono.pages', 'mono.gateway', 'mono.slots', 'mono.storage-files', 'mono.remote-client', 'mono.base-dialog'];
+export const inject = ['mono.pages', 'mono.remote-client', 'mono.slots', 'mono.storage-files', 'mono.base.dialog'];
 export async function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 12 }]);
   ctx.effect(() => ctx['mono.pages'].register({

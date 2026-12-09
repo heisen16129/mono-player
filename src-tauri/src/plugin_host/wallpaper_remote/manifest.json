@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.wallpaper-engine",
+  "id": "mono.wallpaper-engine-host-service",
   "name": "Wallpaper Engine",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.wallpaper-engine-access",
+          "serviceId": "mono.wallpaper-engine-host-service",
           "version": "1.0.0"
         }
       ]

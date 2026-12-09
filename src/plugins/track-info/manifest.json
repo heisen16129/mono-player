@@ -25,13 +25,13 @@
         }
       ],
       "requires": [
-        {"serviceId":"mono.settings","version":"^1.0.0"},
+        {"serviceId":"mono.settings-host-service","version":"^1.0.0"},
         {
           "serviceId": "mono.remote-client",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.track-info-access",
+          "serviceId": "mono.track-info-host-service",
           "version": "^1.0.0"
         },
         {

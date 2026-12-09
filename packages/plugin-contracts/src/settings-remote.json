@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.settings",
+  "serviceId": "mono.settings-host-service",
   "version": "1.0.0",
   "methods": {
     "register": {

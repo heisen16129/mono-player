@@ -8,7 +8,7 @@
     "services.call",
     "files.directory.open"
   ],
-  "id": "mono.file-operations-service",
+  "id": "mono.file-operations-ui",
   "name": "鏂囦欢鎿嶄綔",
   "modules": [
     {
@@ -18,13 +18,13 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.file-operations-service",
+          "serviceId": "mono.file-operations-ui",
           "version": "1.0.0"
         }
       ],
       "requires": [
         {
-          "serviceId": "mono.file-operations-access",
+          "serviceId": "mono.file-operations-host-service",
           "version": "^1.0.0",
           "optional": true
         },

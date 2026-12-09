@@ -7,8 +7,11 @@ import * as contract from '../../../packages/plugin-contracts/src/playback-remot
 export async function mountTrayPlayback(ctx: Context) {
   const remote = await (ctx as RemoteContext).remote.$mount({
     namespace: contract.serviceId,
-    methods: ['setPlaybackMode', 'isPlaying', 'pause', 'resume', 'next', 'previous'],
+    methods: ['isPlaying', 'pause', 'resume'],
     events: ['advanced', 'playbackStatusChanged'],
+  });
+  const queue = await (ctx as RemoteContext).remote.$mount({
+    namespace: 'mono.playback-queue-host-service', methods: ['setPlaybackMode', 'next', 'previous'],
   });
   return {
     async subscribeTrack(listener: (event: PlaybackAdvanced) => void) {
@@ -21,12 +24,12 @@ export async function mountTrayPlayback(ctx: Context) {
       void subscription.done.catch(error => console.warn('Tray playback status subscription stopped', error));
       return () => subscription.close();
     },
-    async setPlaybackMode(playbackMode: PlaybackMode) { await remote.setPlaybackMode({ playbackMode }); },
+    async setPlaybackMode(playbackMode: PlaybackMode) { await queue.setPlaybackMode({ playbackMode }); },
     async toggle() {
       if (await remote.isPlaying<boolean>({})) await remote.pause({ fade: false });
       else await remote.resume({});
     },
-    async previous() { await remote.previous({}); },
-    async next() { await remote.next({}); },
+    async previous() { await queue.previous({}); },
+    async next() { await queue.next({}); },
   };
 }

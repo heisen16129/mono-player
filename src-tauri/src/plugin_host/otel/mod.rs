@@ -8,7 +8,7 @@ use super::{gateway::Binding,lifecycle::Lifecycle,manifest::{self,Trust},reposit
 use crate::models::plugin_host::{DesiredState,ErrorCode,HostError,Result,RuntimeState};
 use sha2::{Digest,Sha256};
 use std::sync::{Arc,Weak,atomic::AtomicBool};
-pub(crate) const ID:&str="mono.otel";
+pub(crate) const ID:&str="mono.otel-host-service";
 #[derive(Clone)]
 pub(crate) struct Factory {lease:Weak<AtomicBool>}
 impl Factory {

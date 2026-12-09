@@ -3,6 +3,7 @@ import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, ref } from 'vue';
 import { songCount, t } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
+import { useLibraryGroupTracks } from '../library/composables/useLibraryGroupTracks';
 import type { ArtistTrackListProps } from './types/artists';
 import type { ArtistGroup } from '../../types/library';
 import type { Track } from '../../types/music';
@@ -34,12 +35,20 @@ const selectedArtist = computed(() => {
   return props.artistGroups.find((group) => group.name === props.activeArtistName) ?? props.artistGroups[0] ?? null;
 });
 
+const { tracks, error } = useLibraryGroupTracks(
+  () => {
+    const artist = selectedArtist.value;
+    return artist ? (artist.unknown ? null : artist.name) : undefined;
+  },
+  (library, name, query) => library.listArtistTracks(name, query),
+);
+
 const artistHeroTitle = computed(() => {
   return selectedArtist.value?.name || t(readSetting('locale'), 'artists');
 });
 
 const artistHeroTrackCount = computed(() => {
-  return songCount(readSetting('locale'), selectedArtist.value?.count || 0);
+  return songCount(readSetting('locale'), props.modelValue.trim() ? tracks.value.length : selectedArtist.value?.count ?? 0);
 });
 
 const artistTrackListProps = computed<ArtistTrackListProps>(() => ({
@@ -47,7 +56,7 @@ const artistTrackListProps = computed<ArtistTrackListProps>(() => ({
   favoriteTrackIds: props.favoriteTrackIds,
   isPlaying: props.isPlaying,
   label: t(readSetting('locale'), 'artistSongs'),
-  tracks: selectedArtist.value?.tracks ?? null,
+  tracks: selectedArtist.value ? tracks.value : null,
 }));
 
 const trackListRef = ref<InstanceType<typeof ArtistTrackList> | null>(null);
@@ -66,7 +75,7 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
     <template #detail>
       <section class="workspace content-page">
         <WorkspaceSearchToolbar
-          :model-value="modelValue"
+          :model-value="modelValue" live
           :placeholder="t(readSetting('locale'), 'searchPlaceholder')"
           @update:model-value="player.query = $event"
         />
@@ -74,7 +83,7 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
         <ArtistHero :title="artistHeroTitle" :track-count-label="artistHeroTrackCount">
           <template #actions>
             <CollectionHeroActions
-              :tracks="selectedArtist?.tracks ?? []"
+              :tracks="tracks"
               :can-play="actionState.canPlayAll"
               :can-locate="actionState.canLocateCurrentTrack"
               :play-label="t(readSetting('locale'), 'playAll')"
@@ -92,6 +101,7 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
           </template>
         </ArtistHero>
 
+        <p v-if="error" role="alert">{{ error }}</p>
         <ArtistTrackList
           ref="trackListRef"
           v-bind="{ ...artistTrackListProps }"

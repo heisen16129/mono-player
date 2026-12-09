@@ -63,12 +63,20 @@ fn dispatch(app:&tauri::AppHandle,method:&str,params:Value,context:&CallContext<
   }else{context.check()?;window.close().map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Cannot close desktop lyrics"))?;}
   return Ok(Value::Null);
  }
- {
-  let life=host.lifecycle.lock().map_err(|_|invalid())?;
-  life.authorize(&binding.plugin_id,&binding.instance_id,Some("playback.control"))?;
-  super::desktop_actions::send_card(&life,binding,action.clone(),||context.check())?;
- }
- super::playback_remote::emit(app,"desktopAction",&Value::Null);context.check()?;Ok(Value::Null)
+ use crate::models::plugin_host::desktop_actions::{Action, Command};
+ let action: Action = serde_json::from_value(action.clone())
+  .map_err(|_| HostError::invalid("Invalid card playback action"))?;
+ let (method, params) = match action {
+  Action::Command(Command::Previous) => ("playback.previous", serde_json::json!({})),
+  Action::Command(Command::Next) => ("playback.next", serde_json::json!({})),
+  Action::Command(Command::TogglePlay) => ("playback.toggle", serde_json::json!({})),
+  Action::Seek(seek) => ("playback.seek", serde_json::json!({"seconds": seek.time})),
+ };
+ let request = crate::models::plugin_host::Request {
+  api_version: 2,
+  request_id: uuid::Uuid::new_v4().to_string(),
+  method: method.into(),
+  params,
+ };
+ super::playback_remote::operations::dispatch(app, &request, context)
 }
-
-

@@ -1,6 +1,6 @@
-# mono.image-cropper 图片裁剪插件
+# mono.image-crop.dialog 图片裁剪插件
 
-提供前端本地组件服务 mono.image-cropper.component。私有 CoverCropDialog / CoverCropEditor 拥有弹窗、图片预览、拖动缩放、裁剪框和图片导出。自身声明图片资源 Remote 依赖与权限，不依赖调用页面替它提供 artwork provider。
+提供前端本地组件服务 mono.image-crop.dialog.component。私有 CoverCropDialog / CoverCropEditor 拥有弹窗、图片预览、拖动缩放、裁剪框和图片导出。自身声明图片资源 Remote 依赖与权限，不依赖调用页面替它提供 artwork provider。
 
 参数和事件沿用现有契约：imagePath、saving、canChooseImage、canSearchImage、searchQuery；发出 chooseImage、close、confirm（坐标、大小、imageDataUrl）。无图片时可打开、准备完成后才能保存。图片持久化及歌曲／歌单更新由调用插件负责。
 

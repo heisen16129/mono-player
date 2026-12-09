@@ -3,8 +3,8 @@ use crate::models::plugin_host::{ErrorCode,HostError,Result};
 use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::Methods,registry::{Policies,Registry}}};
 use serde_json::{Value,json};
 use tauri::Manager;
-const ID:&str="mono.wallpaper-engine";
-const SERVICE:&str="mono.wallpaper-engine-access";
+const ID:&str="mono.wallpaper-engine-host-service";
+const SERVICE:&str=ID;
 pub(crate) fn mount(app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{
  let spec:Value=serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/wallpaper-remote.json")).expect("compiled business contract");
  let names=&[("listWallpaperEngineProjects","wallpaper.read"),("startWallpaperEngineScene","wallpaper.control"),("getWallpaperEngineSceneStatus","wallpaper.read"),("stopWallpaperEngineScene","wallpaper.control")];

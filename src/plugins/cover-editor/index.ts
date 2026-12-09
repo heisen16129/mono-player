@@ -12,14 +12,14 @@ import type {} from '../storage-files';
 import type { Track } from '../../types/music';
 import Overlay from './Overlay.vue';
 import MenuAction from './MenuAction.vue';
-export const name = 'mono.cover-editor';
-export const inject = ['mono.image-cropper', 'mono.slots', 'mono.storage-files', 'mono.track-info', 'mono.remote-client', 'mono.playback'];
+export const name = 'mono.change-cover.dialog';
+export const inject = ['mono.image-crop.dialog', 'mono.slots', 'mono.storage-files', 'mono.track-info', 'mono.remote-client', 'mono.playback'];
 export function apply(ctx: Context) {
   registerTrackMenuSetting(ctx);
   const service=createCoverEditorService<Track>(()=>selectCoverPath(ctx['mono.storage-files']));
   const opening = createCoverOpenAction(service, ctx['mono.track-info'], error => { usePlayerStore().error = getErrorMessage(error); });
   ctx.effect(() => () => opening.dispose());
-  ctx.provide('mono.cover-editor.state',service);
+  ctx.provide('mono.change-cover.dialog.state',service);
   ctx.effect(()=>()=>service.dispose());
   ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.overlay', slot => slot.register({
     kind: 'list', id: name, order: 22, component: withPluginContext(Overlay, ctx), children: { 'cover.search': { kind: 'single' } }, bindings: { trackDialogs: service },
@@ -29,4 +29,4 @@ export function apply(ctx: Context) {
   })));
 }
 
-declare module '@deepseek-ai/cordis/lib/types/context'{interface Context{'mono.cover-editor.state':import('../../types/appDialogs').AppTrackDialogsService}}
+declare module '@deepseek-ai/cordis/lib/types/context'{interface Context{'mono.change-cover.dialog.state':import('../../types/appDialogs').AppTrackDialogsService}}

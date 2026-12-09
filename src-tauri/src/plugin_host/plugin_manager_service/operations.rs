@@ -48,14 +48,20 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
    let root=state.packages_root.as_ref().ok_or_else(unavailable)?;
    let installed={let _gate=state.catalog.lock().map_err(|_|unavailable())?;
     host::installer::install(state.domains.as_ref().ok_or_else(unavailable)?,root,std::path::Path::new(&text(&params,"path")?),&state)?};
-   host::node_runtime::automatic::start(app,&state,&installed.plugin_id,&installed.revision,context.deadline)?;
+   super::emit(app,"catalogChanged",Value::Null);
+   let started=host::node_runtime::automatic::start(app,&state,&installed.plugin_id,&installed.revision,context.deadline);
+   host::third_party_startup::schedule(app,true);
+   started?;
    encode(installed)?
   },
   "authorize"=>{
    let permissions=serde_json::from_value(params["permissions"].clone()).map_err(|_|HostError::invalid("Invalid permissions"))?;
    let id=text(&params,"pluginId")?;let revision=text(&params,"revision")?;
    host::catalog_management::authorize(&state,PackageAuthorization{key:PackageKey{id:id.clone(),revision:revision.clone()},grants:permissions})?;
-   host::node_runtime::automatic::start(app,&state,&id,&revision,context.deadline)?;Value::Null
+   super::emit(app,"catalogChanged",Value::Null);
+   let started=host::node_runtime::automatic::start(app,&state,&id,&revision,context.deadline);
+   host::third_party_startup::schedule(app,true);
+   started?;Value::Null
   },
   "disable"=>{
    let id=text(&params,"pluginId")?;let revision=text(&params,"revision")?;
@@ -93,6 +99,11 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
   },
   _=>return Err(HostError::invalid("Unknown plugin management method")),
  };
+ if matches!(method,"disable"|"uninstall"){
+  super::emit(app,"catalogChanged",Value::Null);
+  host::third_party_startup::schedule(app,true);
+  host::sources_remote::notify_availability(app);
+ }
  if !matches!(method,"ownRuntime"|"listPackages"|"listInstances"|"getConfig"|"readProfile"|"listProfiles"|"watchProfile"){host::runtime_entries::changed(app);}
  context.check()?;Ok(result)
 }

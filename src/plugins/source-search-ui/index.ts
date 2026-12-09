@@ -9,8 +9,8 @@ import { createSourceSearchUI } from './model';
 import type { SourceSearchUIService } from './types';
 import Overlay from './Overlay.vue';
 
-export const name = 'mono.source-search-ui';
-export const inject = ['mono.base-dialog', 'mono.search-input', 'mono.default-cover', 'mono.slots', 'mono.remote-client'];
+export const name = 'mono.source-search.dialog';
+export const inject = ['mono.base.dialog', 'mono.search-input', 'mono.default-cover', 'mono.slots', 'mono.remote-client'];
 export function apply(ctx: Context) {
   const DialogOverlay = withBaseDialog(Overlay, ctx);
 
@@ -24,5 +24,5 @@ export function apply(ctx: Context) {
   })));
 }
 declare module '@deepseek-ai/cordis/lib/types/context' {
-  interface Context { 'mono.source-search-ui': SourceSearchUIService }
+  interface Context { 'mono.source-search.dialog': SourceSearchUIService }
 }

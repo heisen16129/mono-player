@@ -2,7 +2,7 @@ use crate::models::plugin_host::{HostError,Result};
 use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::Methods,registry::{Policies,Registry}}};
 use serde_json::{Value,json};
 use tauri::Manager;
-const ID:&str="mono.plugin-manager-service";
+const ID:&str="mono.plugin-manager-host-service";
 mod operations;
 mod availability;
 pub(crate) mod profiles;
@@ -22,7 +22,7 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,li
  }
  let policies:Policies=[(ID.into(),entries.keys().map(|name|(name.clone(),vec!["services.call".into()])).collect())].into();
  let methods:Methods=[(ID.into(),entries)].into();
- let events:Policies=[(ID.into(),["changed","profileChanged","configChanged"].into_iter().map(|name|(name.into(),vec!["services.subscribe".into()])).collect::<std::collections::BTreeMap<_,_>>().into())].into();
+ let events:Policies=[(ID.into(),["changed","catalogChanged","profileChanged","configChanged"].into_iter().map(|name|(name.into(),vec!["services.subscribe".into()])).collect::<std::collections::BTreeMap<_,_>>().into())].into();
  super::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&json!([spec]),&policies,&events,methods)
 }
 pub(crate) fn changed(app:&tauri::AppHandle){

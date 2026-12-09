@@ -38,19 +38,15 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.settings",
+          "serviceId": "mono.settings-host-service",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.ui-language-service",
+          "serviceId": "mono.ui-language-host-service",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.gateway",
-          "version": "^1.0.0"
-        },
-        {
-          "serviceId": "mono.plugin-manager-service",
+          "serviceId": "mono.plugin-manager-host-service",
           "version": "^1.0.0"
         }
       ]

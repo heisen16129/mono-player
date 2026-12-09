@@ -1,56 +1,35 @@
 <script setup lang="ts">
-import type { GatewayService } from '../../../packages/plugin-contracts/src/gateway';
 import { usePluginContext } from '../remote-client/vue';
 const ctx = usePluginContext();
 import { settingsText } from '../ui-language/settingsText';
-import { onMounted, onScopeDispose, ref, shallowRef } from 'vue';
-import { listBuiltinProfiles, selectBuiltinProfile } from '../../plugin-host/boot/profileAccess';
+import { computed, ref, watch } from 'vue';
+import { selectBuiltinProfile } from '../../plugin-host/boot/profileAccess';
 import type { ProfileSelection } from '../../plugin-host/boot/profile';
-import { hostClient } from '../../platform/host/index';
+import type { PanelSnapshot } from '../ui-settings/panelSnapshot';
 
-defineProps<{ english: boolean }>();
-const status = shallowRef<ProfileSelection>();
+const props = defineProps<{ english: boolean; snapshot: PanelSnapshot<ProfileSelection> }>();
+const { value: status, loading, error: readError } = props.snapshot;
 const chosen = ref('');
-const busy = ref(false);
-const error = ref('');
-let active = true;
+const saving = ref(false);
+const writeError = ref('');
+const busy = computed(() => loading.value || saving.value);
 function message(failure: unknown): string {
   const code = failure && typeof failure === 'object' && 'code' in failure ? failure.code : '';
   if (code === 'CONFLICT') return settingsText('that.profile.already.exists');
   return settingsText('unable.to.update.profiles.the.running.profile.is.unchanged');
 }
-async function load() {
-  if (!active || busy.value) return;
-  busy.value = true; error.value = '';
-  try {
-    const next = await listBuiltinProfiles(ctx);
-    if (active) { status.value = next; chosen.value = next.selected; }
-  } catch (failure) { if (active) error.value = message(failure); }
-  finally { if (active) busy.value = false; }
-}
+const error = computed(() => writeError.value || (readError.value ? message(readError.value) : ''));
+watch(() => status.value?.selected, next => { if (next !== undefined) chosen.value = next; }, { immediate: true });
+function load() { writeError.value = ''; props.snapshot.invalidate(); }
 async function apply() {
-  if (!active || busy.value || !chosen.value) return;
-  busy.value = true; error.value = '';
-  try {
-    const next = await selectBuiltinProfile(ctx, chosen.value);
-    if (active) status.value = next;
-  } catch (failure) { if (active) error.value = message(failure); }
-  finally { if (active) busy.value = false; }
+  if (busy.value || !chosen.value) return;
+  saving.value = true;
+  writeError.value = '';
+  const next = chosen.value;
+  try { await props.snapshot.write(() => selectBuiltinProfile(ctx, next)); }
+  catch (failure) { writeError.value = message(failure); }
+  finally { saving.value = false; }
 }
-let closeChanges: (() => Promise<void>) | undefined;
-onMounted(async () => {
-  if (hostClient.listProfiles) { await load(); return; }
-  try {
-    const gateway=ctx.get('mono.gateway') as GatewayService;
-    const subscription=await gateway.subscribe('mono.plugin-manager-service','profileChanged',() => { if(active)void load(); });
-    if(!active){await subscription.close();return;}
-    void subscription.done.catch(() => {});
-    closeChanges=()=>subscription.close();
-    await gateway.call('mono.plugin-manager-service','watchProfile',{});
-    await load();
-  } catch(failure){if(active)error.value=message(failure);}
-});
-onScopeDispose(() => { active = false; void closeChanges?.().catch(() => {}); });
 </script>
 
 <template>

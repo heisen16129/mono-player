@@ -50,7 +50,7 @@ async function confirm() {
 </script>
 
 <template>
-  <MediaCropDialog :title="uiText('编辑封面')" :z-index="380" :busy="saving || isExporting" @close="emit('close')">
+  <MediaCropDialog :title="uiText('更换封面')" :z-index="380" :busy="saving || isExporting" @close="emit('close')">
     <CoverCropEditor ref="editor" :image-path="searchedImage || imagePath" :saving="saving" />
     <template #actions>
       <button v-if="canChooseImage && canSearchImage && searchAvailable" type="button" :disabled="saving || isExporting" @click="searchOpen = true"><Search :size="16" aria-hidden="true" />{{ uiText('搜索封面') }}</button>

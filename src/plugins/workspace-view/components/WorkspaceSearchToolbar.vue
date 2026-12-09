@@ -7,6 +7,7 @@ const SearchInput = usePluginContext()['mono.search-input'].component;
 const props = defineProps<{
   modelValue: string;
   placeholder: string;
+  live?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -15,7 +16,13 @@ const emit = defineEmits<{
 const draftQuery = ref(props.modelValue);
 watch(() => props.modelValue, value => { draftQuery.value = value; });
 
+function updateQuery(value: string) {
+  draftQuery.value = value;
+  if (props.live) emit('update:modelValue', value);
+}
+
 function submitSearch(value: string) {
+  if (props.live) return;
   draftQuery.value = value;
   emit('update:modelValue', value);
 }
@@ -23,7 +30,7 @@ function submitSearch(value: string) {
 
 <template>
   <header class="workspace-toolbar">
-    <SearchInput :model-value="draftQuery" :placeholder="placeholder" @update:model-value="draftQuery = $event" @submit="submitSearch" />
+    <SearchInput :model-value="draftQuery" :placeholder="placeholder" @update:model-value="updateQuery" @submit="submitSearch" />
   </header>
 </template>
 

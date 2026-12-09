@@ -32,14 +32,14 @@ export function useWallpaperEngineBackground(
     window.clearTimeout(healthTimer);
     healthTimer = window.setTimeout(async () => {
       try {
-        const status = await ctx.remote['mono.wallpaper-engine-access'].getWallpaperEngineSceneStatus<WallpaperEngineSceneStatus>({}, {timeoutMs:30000});
+        const status = await ctx.remote['mono.wallpaper-engine-host-service'].getWallpaperEngineSceneStatus<WallpaperEngineSceneStatus>({}, {timeoutMs:30000});
         if (request !== generation || disposed) return;
         if (!status.active || status.sessionId !== sessionId) throw new Error('Wallpaper Engine 背景连接已断开');
         pollHealth(request, sessionId, projectId);
       } catch (error) {
         if (request !== generation || disposed) return;
         publish('error', projectId, '', String(error));
-        void ctx.remote['mono.wallpaper-engine-access'].stopWallpaperEngineScene({sessionId}, {timeoutMs:30000}).catch(console.warn);
+        void ctx.remote['mono.wallpaper-engine-host-service'].stopWallpaperEngineScene({sessionId}, {timeoutMs:30000}).catch(console.warn);
       }
     }, 1200);
   }
@@ -53,17 +53,17 @@ export function useWallpaperEngineBackground(
       const selected = open && source === 'wallpaper' && type === 'scene' && !!projectId;
       publish(selected ? 'loading' : 'idle', selected ? projectId : '');
       // Cancel pending native work immediately when closing or switching.
-      const stopped = ctx.remote['mono.wallpaper-engine-access'].stopWallpaperEngineScene({sessionId:null}, {timeoutMs:30000}).catch((error) => console.warn('[Wallpaper Engine] 停止失败', error));
+      const stopped = ctx.remote['mono.wallpaper-engine-host-service'].stopWallpaperEngineScene({sessionId:null}, {timeoutMs:30000}).catch((error) => console.warn('[Wallpaper Engine] 停止失败', error));
       transition = transition.then(async () => {
         await stopped;
         if (disposed || request !== generation || !selected) return;
         try {
           // The project index is process-local; restore it after app restart.
-          await ctx.remote['mono.wallpaper-engine-access'].listWallpaperEngineProjects({manualRoot:background.value.wallpaperRoot||null}, {timeoutMs:30000});
+          await ctx.remote['mono.wallpaper-engine-host-service'].listWallpaperEngineProjects({manualRoot:background.value.wallpaperRoot||null}, {timeoutMs:30000});
           if (disposed || request !== generation) return;
-          const status = await ctx.remote['mono.wallpaper-engine-access'].startWallpaperEngineScene<WallpaperEngineSceneStatus>({projectId}, {timeoutMs:30000});
+          const status = await ctx.remote['mono.wallpaper-engine-host-service'].startWallpaperEngineScene<WallpaperEngineSceneStatus>({projectId}, {timeoutMs:30000});
           if (disposed || request !== generation) {
-            await ctx.remote['mono.wallpaper-engine-access'].stopWallpaperEngineScene({sessionId:status.sessionId}, {timeoutMs:30000});
+            await ctx.remote['mono.wallpaper-engine-host-service'].stopWallpaperEngineScene({sessionId:status.sessionId}, {timeoutMs:30000});
             return;
           }
           if (!status.active) throw new Error('Wallpaper Engine 背景窗口未就绪');
@@ -83,7 +83,7 @@ export function useWallpaperEngineBackground(
     generation += 1;
     window.clearTimeout(healthTimer);
     publish('idle');
-    void ctx.remote['mono.wallpaper-engine-access'].stopWallpaperEngineScene({sessionId:null}, {timeoutMs:30000}).catch(console.warn);
+    void ctx.remote['mono.wallpaper-engine-host-service'].stopWallpaperEngineScene({sessionId:null}, {timeoutMs:30000}).catch(console.warn);
   });
 
   return {

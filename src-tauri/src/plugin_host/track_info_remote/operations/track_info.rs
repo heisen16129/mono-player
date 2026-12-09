@@ -22,11 +22,11 @@ pub(crate) fn dispatch(app: &tauri::AppHandle, request: &Request, context: &Call
                     return Err(HostError::invalid("Expected an absolute image path"));
                 }
             }
-            return encode(crate::plugin_host::artwork::covers::crop_cover_image(app.state::<crate::plugin_host::playback_remote::player::PlayerState>(),decode(params)?));
+            return encode(crate::plugin_host::artwork::covers::crop_cover_image(app,decode(params)?));
         }
         validate_local_reference(params)?;
         if request.method=="tracks.cover.original" {
-            return encode(crate::plugin_host::artwork::covers::read_track_cover_original(app.state::<crate::plugin_host::playback_remote::player::PlayerState>(),params["path"].as_str().unwrap().into()));
+            return encode(crate::plugin_host::artwork::covers::read_track_cover_original(params["path"].as_str().unwrap().into()));
         }
         if request.method != "tracks.info.read" {
             let identity=crate::models::sqlite_domain::TrackIdentity{

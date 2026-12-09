@@ -163,7 +163,7 @@ pub(crate) fn commit(
                     &data,
                 )?
             }
-            .map(|files| files.original_url);
+            .map(|files| files.thumbnail_url);
             if artwork.is_some() {
                 library_domain::change_track(engine,TrackChange::CoverForTrack{identity:TrackIdentity{id:request.track_id,path:track_path.into()},artwork:artwork.clone()},
                     &Control::new(Deadline::after(Duration::from_secs(5)))).map_err(|error|error.to_string())?;

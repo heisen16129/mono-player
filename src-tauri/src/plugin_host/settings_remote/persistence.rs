@@ -23,17 +23,20 @@ pub(crate) fn settings_patch(app: &AppHandle, patch: &Value) -> Result<Value, St
         super::merge_settings(&mut next,patch);
         let mut normalized=super::normalize::normalize(next);
         crate::plugin_host::library_remote::library_directories::apply_settings(app,values,&mut normalized)?;
-        if crate::plugin_host::playback_remote::player::cache_settings::changed(&previous,&normalized) {
-            crate::plugin_host::playback_remote::player::cache_settings::apply(app,&normalized,true)?;
-        }
+        let pending_cache = if crate::plugin_host::cache_host_service::directory::changed(&previous, &normalized) {
+            Some(crate::plugin_host::cache_host_service::directory::PendingDirectory::apply(app, previous, &normalized)?)
+        } else { None };
         values.insert(super::normalize::KEY.into(),normalized.clone());
-        Ok((normalized, saved_previous))
-    }, |(_, previous), values| saved_values(app, previous.clone(), values)).map(|(value, _)| value)
+        Ok((normalized, saved_previous, std::cell::RefCell::new(pending_cache)))
+    }, |(_, previous, pending_cache), values| {
+        if let Some(cache) = pending_cache.borrow_mut().as_mut() { cache.commit(); }
+        saved_values(app, previous.clone(), values);
+    }).map(|(value, _, _)| value)
 }
 
 fn saved_values(app:&AppHandle,previous:Option<Value>,values:&Map<String,Value>){
     super::saved(app,previous.as_ref(),values.get(super::normalize::KEY));
-    if let Some(value)=values.get(super::normalize::KEY){crate::plugin_host::playback_behavior_service::saved(app,value);}
+    if let Some(value)=values.get(super::normalize::KEY){crate::plugin_host::playback_remote::behavior::saved(app,value);}
     if previous.as_ref()==values.get(super::normalize::KEY){return;}
     if let Some(domains)=app.try_state::<Domains>(){
         if let Err(error)=domains.invalidate_memory(Owner::Host,MemoryDomain::Settings){eprintln!("[settings] memory invalidation failed: {error}");}

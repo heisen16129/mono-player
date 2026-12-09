@@ -5,7 +5,7 @@
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
   "permissions": [],
-  "id": "mono.file-operations-backend",
+  "id": "mono.file-operations-host-service",
   "name": "文件操作后端",
   "modules": [
     {
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.file-operations-access",
+          "serviceId": "mono.file-operations-host-service",
           "version": "1.0.0"
         }
       ]

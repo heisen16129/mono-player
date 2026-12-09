@@ -6,7 +6,7 @@ import { createLocalLyricsPlugin } from './index';
 
 export function createRemoteLocalLyricsPlugin(): Plugin<void> {
   return {
-    name: 'mono.local-lyrics-service',
+    name: 'mono.local-lyrics-ui',
     inject: ['mono.remote-client'],
     async apply(ctx: Context) {
       const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods: Object.keys(contract.methods) });

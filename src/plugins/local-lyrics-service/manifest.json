@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.local-lyrics-service",
-  "name": "本地歌词服务",
+  "id": "mono.local-lyrics-ui",
+  "name": "本地歌词",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
@@ -21,7 +21,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.local-lyrics-service",
+          "serviceId": "mono.local-lyrics-ui",
           "version": "1.0.0"
         }
       ],
@@ -31,11 +31,11 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.local-lyrics-access",
+          "serviceId": "mono.local-lyrics-host-service",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.settings",
+          "serviceId": "mono.settings-host-service",
           "version": "^1.0.0"
         },
         {

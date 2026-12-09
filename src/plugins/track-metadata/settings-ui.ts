@@ -4,6 +4,6 @@ import TrackMenuSetting from './TrackMenuSetting.vue';
 
 export function registerTrackMenuSetting(ctx: Context) {
   ctx.effect(() => ctx['mono.slots'].whenDeclared('track-table.menu.settings', target => target.register({
-    kind: 'list', id: 'mono.track-metadata', order: 10, component: TrackMenuSetting,
+    kind: 'list', id: 'mono.track-metadata.dialog', order: 10, component: TrackMenuSetting,
   })));
 }

@@ -9,16 +9,15 @@ use super::{gateway::Binding, lifecycle::Lifecycle, remote::{native::Methods, re
 use crate::models::plugin_host::{ErrorCode, HostError, Result};
 use serde_json::Value;
 
-pub(crate) const ID: &str = "mono.library-backend";
-pub(crate) const SERVICE: &str = "mono.library-data";
+pub(crate) const ID: &str = "mono.library-host-service";
+pub(crate) const SERVICE: &str = "mono.library-host-service";
 const MANIFEST: &[u8] = include_bytes!("manifest.json");
 pub(crate) const METHODS: &[(&str, &str)] = &[
     ("list", "library.list"), ("latest", "library.latest"), ("recent", "library.recent"),
-    ("favorites", "library.favorites"), ("playlists", "library.playlists"),
-    ("addFavorite", "library.favorites.add"), ("removeFavorite", "library.favorites.remove"),
-    ("createPlaylist", "library.playlists.create"), ("renamePlaylist", "library.playlists.rename"),
-    ("updatePlaylistCover", "library.playlists.cover"), ("deletePlaylist", "library.playlists.delete"),
-    ("editPlaylistTracks", "library.playlists.tracks"), ("search", "library.search"), ("statistics", "library.statistics"),
+    ("listArtistTracks", "library.listArtistTracks"),
+    ("listAlbumTracks", "library.listAlbumTracks"),
+    ("listFolderTracks", "library.listFolderTracks"),
+    ("search", "library.search"), ("statistics", "library.statistics"),
     ("directories", "library.directories.read"), ("setDirectories", "library.directories.write"),
     ("startScan", "library.scan.start"), ("scanResult", "library.scan.result"),
     ("cancelScan", "library.scan.cancel"), ("scanState", "library.scan.state"), ("watchFolders", "library.scan.watch"),
@@ -37,7 +36,6 @@ fn policies() -> Policies {
 pub(crate) const EVENTS: &[(&str, &str)] = &[
     ("changed", "library.read"), ("recentChanged", "library.read"),
     ("foldersChanged", "library.scan.read"),
-    ("favoritesChanged", "favorites.read"), ("playlistsChanged", "playlists.read"),
     ("scanProgress", "library.scan.read"),
 ];
 fn event_policies() -> Policies {
@@ -52,7 +50,10 @@ pub(crate) fn mount(db: &impl crate::plugin_host::repository::Catalog, life: &mu
 }
 pub(crate) use super::remote::builtin::Backend;
 pub(crate) fn implementations(app: &tauri::AppHandle, backend: Backend) -> Methods {
-    [(SERVICE.into(), METHODS.iter().map(|(name,business)| {
+    service_implementations(app,backend,SERVICE,METHODS)
+}
+pub(super) fn service_implementations(app:&tauri::AppHandle,backend:Backend,service:&str,methods:&[(&str,&'static str)])->Methods {
+    [(service.into(), methods.iter().map(|(name,business)| {
         let app=app.clone();let business=*business;
         let method:super::remote::native::Method=std::sync::Arc::new(move |params,context| {
 

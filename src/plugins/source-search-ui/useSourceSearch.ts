@@ -2,6 +2,8 @@ import { mergePluginSearchTracks } from '../sources/utils/trackKey';
 import type {CoreSources} from '../../../packages/plugin-contracts/src/sources';
 import { computed,ref,shallowRef,watch,onScopeDispose } from 'vue';
 import {useSourcesService} from '../../plugin-host/ui/context';
+import { usePluginContext } from '../remote-client/vue';
+import type {} from '../sources/events';
 
 import type { PluginSearchProvider, PluginSearchTrack } from '../../types/plugin';
 import { getErrorMessage } from '../../utils/error';
@@ -35,9 +37,16 @@ export function useSourceSearch({ defaultQuery, capability = 'lyrics' }: LyricsS
   const isLyricSearchEnd = ref(true);
   const resolvingLyricTrackKey = ref<string | null>(null);
   let lyricSearchRequestId = 0;
+  let providerRevision = 0;
 
   watch(sources,()=>{closeLyricSearchDialog();lyricSearchProviders.value=[];lyricSearchResults.value=[];},{flush:'sync'});
-  onScopeDispose(()=>closeLyricSearchDialog());
+  const stopAvailability = usePluginContext().on('mono/sources/changed', () => {
+    if (!isSearchDialogOpen.value || !sources.value) return;
+    void refreshProviders().catch(error => {
+      if (isSearchDialogOpen.value) lyricSearchStatus.value = getErrorMessage(error);
+    });
+  });
+  onScopeDispose(()=>{stopAvailability();closeLyricSearchDialog();});
 
   const lyricProviderTabItems = computed(() => [
     { id: null, label: '全部' },
@@ -60,6 +69,17 @@ export function useSourceSearch({ defaultQuery, capability = 'lyrics' }: LyricsS
     return lyricSearchRequestId;
   }
 
+  async function refreshProviders() {
+    const revision = ++providerRevision;
+    const providers = await sources.value!.listSources({capability});
+    if (revision !== providerRevision || !isSearchDialogOpen.value) return;
+    lyricSearchProviders.value = providers;
+    const selected = lyricSearchProviderId.value;
+    if (providers.some(provider => provider.enabled && provider.id === selected)) return;
+    lyricSearchProviderId.value = providers.find(provider => provider.enabled)?.id ?? null;
+    if (selected || lyricSearchQuery.value) await searchPluginLyrics();
+  }
+
   async function openLyricSearchDialog() {
     if (!available.value) return;
     lyricSearchQuery.value = defaultQuery();
@@ -67,26 +87,21 @@ export function useSourceSearch({ defaultQuery, capability = 'lyrics' }: LyricsS
     lyricSearchStatus.value = '';
     resetLyricSearchPaging();
     resolvingLyricTrackKey.value = null;
-    const requestId = nextLyricSearchRequestId();
+    nextLyricSearchRequestId();
+    lyricSearchProviderId.value = null;
     isSearchingPluginLyrics.value = false;
     isSearchDialogOpen.value = true;
 
     try {
-      const providers = await sources.value!.listSources({capability});
-      if (requestId !== lyricSearchRequestId) return;
-      lyricSearchProviders.value = providers;
-      const enabledProvider = lyricSearchProviders.value.find((provider) => provider.enabled);
-      lyricSearchProviderId.value = enabledProvider?.id ?? null;
-      if (lyricSearchQuery.value) {
-        await searchPluginLyrics();
-      }
+      await refreshProviders();
     } catch (error) {
-      if (requestId !== lyricSearchRequestId) return;
+      if (!isSearchDialogOpen.value) return;
       lyricSearchStatus.value = getErrorMessage(error);
     }
   }
 
   function closeLyricSearchDialog() {
+    providerRevision++;
     isSearchDialogOpen.value = false;
     isSearchingPluginLyrics.value = false;
     cancelCurrentSearch();

@@ -16,6 +16,7 @@ fn path(root: &Path, uri: &str) -> Option<PathBuf> {
 }
 
 fn read(files: &super::super::file_operations::ManagedDirectory, target: &Path) -> Result<(&'static str, Vec<u8>), u16> {
+    let _lease = crate::plugin_host::cache_host_service::files::read_lease(target).map_err(|_|503u16)?;
     let mut file = files.open(target).map_err(|_|404u16)?;
     const LIMIT: u64 = 32 * 1024 * 1024;
     if file.len().map_err(|_|404u16)? > LIMIT { return Err(413); }
@@ -39,20 +40,27 @@ pub(crate) fn response_for_carrier(app:&tauri::AppHandle,allowed:bool,request:Re
         let player = app.try_state::<crate::plugin_host::playback_remote::player::PlayerState>().ok_or(503u16)?;
         let cache = player.cache_dir().map_err(|_|503u16)?;
         let root = crate::plugin_host::playback_remote::player::mono_cache_dir(&cache);
-        let mut target = path(&root, &request.uri().to_string()).ok_or(404u16)?;
+        let uri = request.uri().to_string();
+        let (area, _) = super::covers::display::parts(&uri).ok_or(404u16)?;
+        let root = if area == "custom-covers" {
+            app.path().app_data_dir().map_err(|_|503u16)?
+        } else {
+            root
+        };
+        let mut target = path(&root, &uri).ok_or(404u16)?;
         let files = {
             let life = host.lifecycle.lock().map_err(|_|503u16)?;
             let registry = host.remote_services.lock().map_err(|_|503u16)?;
-            let binding = registry.rust_provider_binding("mono.artwork-service", super::SERVICE).ok_or(503u16)?;
+            let binding = registry.rust_provider_binding("mono.artwork-host-service", super::SERVICE).ok_or(503u16)?;
             let lease = life.authorize(&binding.plugin_id, &binding.instance_id, None).map_err(|_|503u16)?.lease();
-            super::super::storage_files::managed_scope(root.clone(), &life, &registry).map_err(|_|503u16)?.bound_to(lease)
+            let scope = if area == "custom-covers" { root.join(&area) } else { root.clone() };
+            super::super::storage_files::managed_scope(scope, &life, &registry).map_err(|_|503u16)?.bound_to(lease)
         };
         let original=tauri::Url::parse(&request.uri().to_string()).ok().is_some_and(|url|url.query_pairs().any(|(key,value)|key=="original" && value=="1"));
         if original || !files.exists(&target).map_err(|_|404u16)? {
             if let Some(original) = super::resolve::original(&root, &target) { target = original; }
         }
         let result = read(&files, &target)?;
-        if !player.cache_dir_is_current(&cache) { return Err(503); }
         Ok(result)
     })();
     reply(request.method(),result)

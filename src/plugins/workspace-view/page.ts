@@ -5,6 +5,7 @@ import { usePlaybackClock } from '../playback/useClock';
 import type { WorkspaceViewProps } from './types/workspace';
 
 export type WorkspaceCollectionData = Pick<WorkspaceViewProps, 'activeCollection' | 'activePlaylistId' | 'libraryFilter' | 'libraryTitle' | 'tracks'> & {
+  error?: string | null;
   statistics: { count: number; totalSeconds: number };
 };
 export function withWorkspacePage(component: Component, useCollection: () => ComputedRef<WorkspaceCollectionData>, workspacePageKey: string, coverEntry = 'default') {
@@ -16,7 +17,7 @@ export function withWorkspacePage(component: Component, useCollection: () => Com
       return h(component, { ...content, workspacePageKey, coverEntry,
         activeTrack: activeTrack.value, isPlaying: isAudioPlaying.value, isPlaylistView: Boolean(content.activePlaylistId),
         preparingTrackId: isPreparingActiveTrack.value ? activeTrack.value?.id ?? null : null,
-        favoriteTrackIds: player.favoriteTrackIds, error: player.error, modelValue: player.query,
+        favoriteTrackIds: player.favoriteTrackIds, error: content.error ?? player.error, modelValue: player.query,
         libraryMeta: { ...statistics, minutes: Math.round(statistics.totalSeconds / 60) },
       } satisfies WorkspaceViewProps);
     };

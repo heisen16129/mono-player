@@ -19,7 +19,7 @@ Mono 对应划分：
 | Harness 概念 | Mono 对应职责 |
 | --- | --- |
 | Connection | `src/platform/host/web.ts`：HTTP/WebSocket 建连、重试、状态和 generation |
-| Gateway 逻辑流 | 现有 `mono.gateway` Remote 事件接收与订阅 |
+| Gateway 逻辑流 | 现有 `mono.gateway-host-service` Remote 事件接收与订阅 |
 | 页面 Peer/作用域 | Rust `mono.web-connection` 的登录会话和页面租约 |
 | Client 模型/基线 | 新连接代次中的内置插件树；各业务服务重新读取自身快照 |
 | UI 连接状态 | `useBuiltinUI` 与恢复页面：连接中、恢复中、未授权、宿主不可用 |

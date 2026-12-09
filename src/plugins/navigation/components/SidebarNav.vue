@@ -5,7 +5,7 @@ const NavigationSlot = useSlotOutlet();
 import type { SidebarMainNavLinksProps } from '../../navigation-menu/types/sidebar';
 import type { SidebarNavProps } from '../types/sidebar';
 import type { SidebarFavoritesNavLinkProps } from '../../favorites-ui/types/sidebar';
-import type { SidebarPlaylistCreateControlProps, SidebarPlaylistNavListProps } from '../../playlists-ui/types/sidebar';
+import type { SidebarPlaylistCreateControlProps, SidebarPlaylistNavListProps } from '../../playlist/page/types/sidebar';
 
 const props = defineProps<SidebarNavProps>();
 

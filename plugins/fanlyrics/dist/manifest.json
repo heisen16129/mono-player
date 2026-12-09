@@ -28,7 +28,7 @@
       },
       "requires": [
         {
-          "serviceId": "mono.playback-control",
+          "serviceId": "mono.playback-host-service",
           "version": "^1.0.0",
           "optional": true
         }

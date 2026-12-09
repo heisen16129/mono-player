@@ -226,7 +226,7 @@ impl Prepared {
         if !is_rust_playable_url(&resolved.source) && !crate::plugin_host::storage_files::local::is_file(&resolved.source) {
             return Err("Audio file does not exist.".into());
         }
-        let behavior=crate::plugin_host::playback_behavior_service::read(app).map_err(|error|error.message)?;
+        let behavior=crate::plugin_host::playback_remote::behavior::read(app).map_err(|error|error.message)?;
         let crossfade=behavior["crossfadePlayback"].as_bool().unwrap_or(false);
         let fade=crossfade || behavior["fadePlayback"].as_bool().unwrap_or(false);
         Ok((json!({"source":resolved.source,"position":self.position,"cacheIdentity":resolved.cache_identity,"fade":fade,"fadeDurationMs":if crossfade {3000} else {700}}),resolved.provider_asset,resolved.provider_origin))
@@ -329,15 +329,19 @@ fn queue_contents_changed(before: &PlayerBackend, after: &PlayerBackend) -> Resu
 mod tests {
     use super::*;
     #[test]
-    fn direct_play_selects_the_supplied_track_without_a_queue() {
+    fn direct_play_preserves_an_existing_queue() {
         let mut backend = PlayerBackend::default();
+        let queued_path = r"D:\music\queued.flac";
+        let queued_track = serde_json::from_value(json!({"id":2,"path":queued_path,"title":"Queued"})).unwrap();
+        set_queue_backend(&mut backend, vec![queued_track], None, "order".into(), false, false, 3000);
         let path = r"D:\music\song.flac";
         let track = serde_json::from_value(json!({"id":1,"path":path,"title":"Song"})).unwrap();
         let prepared = select_in(&mut backend, Operation::Play { track }).unwrap();
         assert_eq!(prepared.source, path);
         assert_eq!(prepared.index, None);
         let selected = prepared.queue.lock().unwrap();
-        assert!(selected.queue_sources.is_empty());
+        assert_eq!(selected.queue_sources, [queued_path]);
+        assert_eq!(selected.queue_tracks[0].id, 2);
         assert_eq!(selected.direct_track.as_ref().unwrap().path, path);
     }
 

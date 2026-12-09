@@ -8,7 +8,7 @@
 
 该集成需要重新运行更新后的 Mono，涉及 Rust 内置清单注册，单独热更新页面包不足以切换布局。恢复默认布局时，在 `src/plugin-host/boot/profiles/desktop.json` 中启用 `mono.ui-layout`、停用 `mono.folia-layout`（先将后者设为 optional）；两个条目都要保留，不要同时启用两个根布局提供者。
 
-新的浮动控件经 API 2 `mono.playback-control` 的 state 事件同步播放状态，可调用上一曲、下一曲、播放/暂停。需要授予清单中的播放读写及服务调用权限。代码不创建新的音频实例。宿主连接失败会在页面显示错误。此链路已构建，尚未完成真实桌面安装验收。
+新的浮动控件经 API 2 `mono.playback-host-service` 的 state 事件同步播放状态，可调用上一曲、下一曲、播放/暂停。需要授予清单中的播放读写及服务调用权限。代码不创建新的音频实例。宿主连接失败会在页面显示错误。此链路已构建，尚未完成真实桌面安装验收。
 
 ## 查看本轮效果
 
@@ -43,7 +43,7 @@ main 是可变分支，以上摘要标识本次实际检查的归档，不将 pa
 | 首页 | `src/components/app/Home.tsx`、`src/library/` | 将宿主曲库、歌单、收藏转换为上游首页模型 |
 | 歌词 | `src/components/visualizer/VisualizerRenderer.tsx` | 将宿主歌词转换为 `Line[]`，同步播放时钟与行索引 |
 | 视觉输入 | `src/components/visualizer/definition.ts` | 封面、曲名、歌手、时长、播放状态及音频分析数据 |
-| 播放 | 上游播放端口 | API 2 `mono.playback-control` 服务；不创建第二个 audio 播放链路 |
+| 播放 | 上游播放端口 | API 2 `mono.playback-host-service` 服务；不创建第二个 audio 播放链路 |
 | 页面生命周期 | React root | 页面关闭或插件停用时卸载 root、订阅、动画及远程服务句柄 |
 
 当前外部页面支持安装包、隔离 iframe 和 MessagePort；旧 `plugin.json` API 1 歌词包不适用于本次开发。宿主内部的歌词注册表不能当作第三方已开放的安装接口。

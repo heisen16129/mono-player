@@ -5,8 +5,8 @@ import type { RemoteNamespace } from './remote-client';
 
 declare module './remote-client' {
   interface RemoteNamespaceMap {
-    'mono.wallpaper-engine-access': RemoteNamespace<keyof typeof wallpaper.methods>;
-    'mono.search-history-access': RemoteNamespace<keyof typeof history.methods>;
-    'mono.settings': RemoteNamespace<keyof typeof contract.methods, keyof typeof contract.events>;
+    'mono.wallpaper-engine-host-service': RemoteNamespace<keyof typeof wallpaper.methods>;
+    'mono.search-history-host-service': RemoteNamespace<keyof typeof history.methods>;
+    'mono.settings-host-service': RemoteNamespace<keyof typeof contract.methods, keyof typeof contract.events>;
   }
 }

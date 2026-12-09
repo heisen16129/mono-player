@@ -25,10 +25,19 @@ pub(super) fn validate(platform: &str, profiles: &[(String, String)]) {
         .filter_map(|entry| entry["id"].as_str())
         .collect();
 
+    let required_hosts: HashSet<_> = rows(&default["requiredHosts"]).map(|id| {
+        id.as_str().expect("required host plugin ID")
+    }).collect();
+
     for (name, source) in profiles {
         let label = format!("{platform}/{name}.json");
         let document: Value = serde_json::from_str(source).unwrap_or_else(|error| panic!("{label}: {error}"));
-        check_keys(&document, &["schemaVersion", "entries"], &label);
+        check_keys(&document, &["schemaVersion", "entries", "requiredHosts"], &label);
+        let hosts: Vec<_> = document["requiredHosts"].as_array()
+            .expect("requiredHosts array").iter().map(|id| id.as_str().expect("required host plugin ID")).collect();
+        let unique: HashSet<_> = hosts.iter().copied().collect();
+        assert_eq!(hosts.len(), unique.len(), "{label}: duplicate required host plugin");
+        assert_eq!(unique, required_hosts, "{label}: inconsistent required host plugins");
         assert_eq!(document["schemaVersion"].as_u64(), Some(1), "{label}: unsupported schema version");
         assert!(document["entries"].is_array(), "{label}: missing entries array");
         let mut ids = HashSet::new();
@@ -83,11 +92,17 @@ fn rows(value: &Value) -> impl Iterator<Item = &Value> {
 }
 
 pub(super) fn validate_cli(profiles: &[(String, String)]) {
-    let required = [
-        "mono.subprocess", "mono.gateway", "mono.plugin-manager-service", "mono.file-operations-backend", "mono.storage-files-backend",
-        "mono.library-backend", "mono.playback-backend", "mono.cli", "mono.cli-transport",
+    let infrastructure = [
+        "mono.subprocess", "mono.gateway-host-service", "mono.plugin-manager-host-service", "mono.file-operations-host-service", "mono.file-storage-host-service",
+        "mono.library-host-service", "mono.favorite-host-service", "mono.playlist-host-service", "mono.cli", "mono.cli-transport",
     ];
-    assert!(profiles.iter().any(|(name, _)| name == "all"), "missing cli/all.json");
+    let (_, default) = profiles.iter().find(|(name, _)| name == "all").expect("missing cli/all.json");
+    let default: Value = serde_json::from_str(default).expect("valid cli/all.json");
+    let required: HashSet<_> = rows(&default["entries"])
+        .filter(|entry| entry["optional"].as_bool() == Some(false))
+        .filter_map(|entry| entry["id"].as_str())
+        .collect();
+    assert!(infrastructure.iter().all(|id| required.contains(id)), "cli/all.json: missing CLI infrastructure");
     for (name, source) in profiles {
         let label = format!("cli/{name}.json");
         let document: Value = serde_json::from_str(source).unwrap_or_else(|error| panic!("{label}: {error}"));
@@ -97,15 +112,15 @@ pub(super) fn validate_cli(profiles: &[(String, String)]) {
         for entry in rows(&document["entries"]) {
             check_keys(entry, &["id", "optional"], &label);
             let id = entry["id"].as_str().expect("CLI entry requires an ID");
-            let optional = matches!(id, "mono.download-backend" | "mono.js-runtime" | "mono.music-source-service" | "mono.node-runtime");
+            let optional = matches!(id, "mono.download-host-service" | "mono.js-runtime" | "mono.music-source-host-service" | "mono.node-runtime");
             assert!(required.contains(&id) || optional, "{label}: unknown plugin {id}");
             assert!(ids.insert(id), "{label}: duplicate plugin {id}");
-            assert_eq!(entry["optional"].as_bool(), Some(optional), "{label}: incorrect optional flag for {id}");
+            assert_eq!(entry["optional"].as_bool(), Some(!required.contains(id)), "{label}: incorrect optional flag for {id}");
         }
         assert!(required.iter().all(|id| ids.contains(id)), "{label}: missing mandatory CLI plugin");
-        assert!(!ids.contains("mono.music-source-service") || ids.contains("mono.download-backend"),
-            "{label}: mono.music-source-service requires mono.download-tasks");
-        assert!(!ids.contains("mono.music-source-service") || ids.contains("mono.js-runtime"),
+        assert!(!ids.contains("mono.music-source-host-service") || ids.contains("mono.download-host-service"),
+            "{label}: mono.music-source-host-service requires mono.download-host-service");
+        assert!(!ids.contains("mono.music-source-host-service") || ids.contains("mono.js-runtime"),
             "{label}: CLI online sources require the Host JS runtime");
     }
 }

@@ -35,15 +35,19 @@
       ],
       "requires": [
         {
-          "serviceId": "mono.desktop-access",
+          "serviceId": "mono.desktop-lyrics-host-service",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.ui-theme-service",
+          "serviceId": "mono.ui-theme-host-service",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.playback-control",
+          "serviceId": "mono.playback-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.playback-queue-host-service",
           "version": "^1.0.0"
         }
       ]

@@ -24,11 +24,11 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.base-dialog",
+          "serviceId": "mono.base.dialog",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.audio-effects-service",
+          "serviceId": "mono.audio-effects-control-host-service",
           "version": "^1.0.0"
         },
         {

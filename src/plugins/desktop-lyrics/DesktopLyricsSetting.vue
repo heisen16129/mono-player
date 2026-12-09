@@ -4,37 +4,33 @@ import { translations } from '../ui-language/translations';
 import { usePluginContext } from '../remote-client/vue';
 const ctx = usePluginContext();
 import { useNotifications } from '../notifications/composables/useNotifications';
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { usePlayerStore } from '../../stores/player';
 import { openSelectedDesktopLyrics, closeDesktopLyrics, isDesktopLyricsVisible } from './services/desktopLyricsOptions';
-import { subscribeDesktopAppearance, defaultDesktopAppearance, loadDesktopAppearance, normalizeDesktopAppearance, saveDesktopAppearance } from './services/desktopLyricsAppearance';
+import { defaultDesktopAppearance, normalizeDesktopAppearance, saveDesktopAppearance, type DesktopAppearance } from './services/desktopLyricsAppearance';
+import type { PanelSnapshot } from '../ui-settings/panelSnapshot';
 import { useDesktopStyles } from './styles';
+const props = defineProps<{ snapshot: PanelSnapshot<DesktopAppearance>; visible: PanelSnapshot<boolean> }>();
 const styles = useDesktopStyles();
 const desktopLyricsStyles = styles.entries;
 const appearance = ref({ ...defaultDesktopAppearance });
 const selectedStyle = computed({ get: () => styles.resolve(appearance.value.style).value, set: value => { appearance.value.style = value; } });
-const desktopVisible = ref(false);
+const desktopVisible = computed(() => props.visible.value.value ?? false);
+watch(props.snapshot.value, value => { if (value) appearance.value = normalizeDesktopAppearance(value); }, { immediate: true });
 const lockBusy = ref(false);
-let visibilityTimer: ReturnType<typeof setInterval> | undefined;
-let appearanceUnlisten: (()=>void) | undefined;
-let disposed = false;
-let appearanceRevision = 0;
-async function refreshVisibility() {
-  const playback=player.getPlaybackService();
-  if (!busy.value && playback) desktopVisible.value = await isDesktopLyricsVisible(playback);
-}
 async function toggleLock() {
   if (lockBusy.value) return;
   lockBusy.value = true;
   try {
     const next = { ...appearance.value, locked: !appearance.value.locked };
-    await saveDesktopAppearance(ctx, next);
+    await props.snapshot.write(async () => { await saveDesktopAppearance(ctx, next); return next; });
     appearance.value = next;
   } catch (cause) { notify(String(cause), 'error'); }
   finally { lockBusy.value = false; }
 }
 async function updateAppearance() {
-  try { await saveDesktopAppearance(ctx, { ...appearance.value }); }
+  const next = normalizeDesktopAppearance(appearance.value);
+  try { await props.snapshot.write(async () => { await saveDesktopAppearance(ctx, next); return next; }); }
   catch (cause) { notify(String(cause), 'error'); }
 }
 const { notify } = useNotifications();
@@ -44,31 +40,16 @@ async function run() {
   if (busy.value) return;
   busy.value = true;
   try {
-    if (await isDesktopLyricsVisible(player.getPlaybackService()!)) await closeDesktopLyrics(player.getPlaybackService()!);
-    else await openSelectedDesktopLyrics(player.requirePlayback());
-    desktopVisible.value = await isDesktopLyricsVisible(player.getPlaybackService()!);
+    const playback = player.requirePlayback();
+    await props.visible.write(async () => {
+      if (await isDesktopLyricsVisible(playback)) await closeDesktopLyrics(playback);
+      else await openSelectedDesktopLyrics(playback);
+      return isDesktopLyricsVisible(playback);
+    });
   }
   catch (cause) { notify(cause instanceof Error ? cause.message : String(cause), 'error'); }
   finally { busy.value = false; }
 }
-onMounted(async () => {
-  appearanceUnlisten = await subscribeDesktopAppearance(ctx, value => {
-    if (disposed) return;
-    appearanceRevision++;
-    appearance.value = normalizeDesktopAppearance(value);
-  });
-  if (disposed) { appearanceUnlisten(); return; }
-  await refreshVisibility();
-  if (disposed) return;
-  visibilityTimer = setInterval(() => { void refreshVisibility().catch(() => {}); }, 1000);
-  const revision = appearanceRevision;
-  try {
-    const value = await loadDesktopAppearance(ctx);
-    if (!disposed && revision === appearanceRevision) appearance.value = value;
-  }
-  catch (cause) { notify(String(cause), 'error'); }
-});
-onBeforeUnmount(() => { disposed = true; appearanceUnlisten?.(); clearInterval(visibilityTimer); });
 </script>
 <template>
   <details class="desktop-setting" open>

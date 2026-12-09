@@ -15,13 +15,16 @@ pub(crate) fn emit<T: serde::Serialize>(
                 super::playback_remote::emit(app, "playbackStatusChanged", &serde_json::json!({ "status": status }));
             }
         }
+        if topic == "queue" { super::playback_queue_service::emit(app); }
         if super::playback_remote::has_event(topic) { super::playback_remote::emit(app,topic,&value); }
     }
     result
 }
 
 pub(crate) fn emit_library(app: &tauri::AppHandle, topic: &str) -> tauri::Result<()> {
-    super::library_remote::emit(app, topic, &serde_json::Value::Null);
+    if topic == super::favorite_host_service::CHANGED { super::favorite_host_service::emit_changed(app); }
+    else if topic == super::playlist_host_service::CHANGED { super::playlist_host_service::emit_changed(app); }
+    else { super::library_remote::emit(app, topic, &serde_json::Value::Null); }
     Ok(())
 }
 

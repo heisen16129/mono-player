@@ -14,8 +14,8 @@ use tauri::Manager;
 pub(crate) enum Kind {Event,Log}
 impl Kind {
     pub(crate) fn label(self)->&'static str{if self==Self::Event{"event"}else{"log"}}
-    pub(crate) fn plugin(self)->&'static str{if self==Self::Event{"mono.event-reporting-backend"}else{"mono.log-reporting-backend"}}
-    pub(crate) fn service(self)->&'static str{if self==Self::Event{"mono.event-recording"}else{"mono.log-recording"}}
+    pub(crate) fn plugin(self)->&'static str{if self==Self::Event{"mono.event-reporting-host-service"}else{"mono.log-reporting-host-service"}}
+    pub(crate) fn service(self)->&'static str{self.plugin()}
     pub(crate) fn permission(self)->&'static str{if self==Self::Event{"events.record"}else{"logs.record"}}
     fn purpose(self)->&'static str{if self==Self::Event{"events"}else{"application"}}
     fn headers_env(self)->&'static str{if self==Self::Event{"MONO_EVENT_REPORTING_HEADERS"}else{"MONO_LOG_REPORTING_HEADERS"}}

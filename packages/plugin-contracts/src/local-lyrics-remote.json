@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.local-lyrics-access",
+  "serviceId": "mono.local-lyrics-host-service",
   "version": "1.0.0",
   "methods": {
     "resolve": {
@@ -79,13 +79,13 @@
   "mcp": {
     "tools": [
       {
-        "name": "mono.local-lyrics-access__resolve",
+        "name": "mono.local-lyrics-host-service__resolve",
         "title": "获取本地歌曲歌词",
         "method": "resolve",
         "description": "解析本地歌曲对应的歌词来源。"
       },
       {
-        "name": "mono.local-lyrics-access__parseLyrics",
+        "name": "mono.local-lyrics-host-service__parseLyrics",
         "title": "解析歌词内容",
         "method": "parseLyrics",
         "description": "解析歌词内容。"

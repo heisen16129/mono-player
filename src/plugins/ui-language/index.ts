@@ -27,10 +27,10 @@ if (import.meta.hot) {
 }
 
 export const name='mono.ui-language';
-export const inject=['mono.slots','mono.remote-client','mono.gateway'];
+export const inject=['mono.slots', 'mono.remote-client'];
 export async function apply(ctx:Context){
-  const remote=await (ctx as RemoteContext).remote.$mount({namespace:'mono.settings',methods:['read','update'],events:['changed']});
-  const channel=await (ctx as RemoteContext).remote.$mount({namespace:'mono.ui-language-service',methods:['publish'],events:[]});
+  const remote=await (ctx as RemoteContext).remote.$mount({namespace:'mono.settings-host-service',methods:['read','update'],events:['changed']});
+  const channel=await (ctx as RemoteContext).remote.$mount({namespace:'mono.ui-language-host-service',methods:['publish'],events:[]});
   let active=true;
   refreshSystemLanguage();
   const language=createUiLanguage({read:()=>remote.read<LanguagePreferences>({namespace:name}),write:locale=>remote.update<LanguagePreferences>({namespace:name,patch:{locale}})},locale=>{preferredLocale.value=locale;});

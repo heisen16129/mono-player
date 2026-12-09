@@ -11,7 +11,11 @@ pub(crate) mod dependencies;
 pub(crate) mod gateway;
 pub(crate) mod gateway_runtime;
 pub(crate) mod library_remote;
+pub(crate) mod favorite_host_service;
+pub(crate) mod playlist_host_service;
 pub(crate) mod playback_remote;
+pub(crate) mod cache_host_service;
+pub(crate) mod playback_queue_service;
 pub(crate) mod downloads_remote;
 pub(crate) mod sleep_timer_remote;
 pub(crate) mod sources_remote;
@@ -44,12 +48,12 @@ pub(crate) mod requests;
 pub(crate) mod service_events;
 
 
-pub(crate) mod desktop_actions;
 pub(crate) mod node_runtime;
 #[cfg(any(windows,target_os="linux",target_os="macos"))]
 pub(crate) mod subprocess;
 pub(crate) mod runtime_quota;
 pub(crate) mod runtime_entries;
+pub(crate) mod third_party_startup;
 pub(crate) mod runtime_maintenance;
 pub(crate) mod remote;
 
@@ -72,7 +76,6 @@ pub(crate) mod host_js;
 pub(crate) mod audio_effects_service;
 pub(crate) mod mono_audio_effects;
 pub(crate) mod audio_effects_host;
-pub(crate) mod playback_behavior_service;
 
 pub(crate) mod tray_contributions;
 

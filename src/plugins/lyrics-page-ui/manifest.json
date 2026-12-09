@@ -29,7 +29,7 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.background-media-access",
+          "serviceId": "mono.background-media-host-service",
           "version": "^1.0.0",
           "optional": true
         },
@@ -38,16 +38,16 @@
           "serviceId": "mono.slots"
         },
         {
-          "serviceId": "mono.artwork-service",
+          "serviceId": "mono.artwork-host-service",
           "version": "^1.0.0",
           "optional": true
         },
         {
-          "serviceId": "mono.wallpaper-engine-access",
+          "serviceId": "mono.wallpaper-engine-host-service",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.settings",
+          "serviceId": "mono.settings-host-service",
           "version": "^1.0.0"
         }
       ],

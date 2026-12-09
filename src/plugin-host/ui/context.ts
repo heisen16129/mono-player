@@ -4,7 +4,7 @@ import type {SourcesService} from '../../plugins/sources/types';
 import { inject, onScopeDispose, shallowRef, watch, type InjectionKey, type ShallowRef } from 'vue';
 import type { LayoutService, LayoutSnapshot, LibraryPanelService } from '../../../packages/plugin-contracts/src/ui-layout';
 import type { LyricsParser } from '../../../packages/plugin-contracts/src/lyrics';
-import type {DownloadService} from '../../plugins/download-service/types';
+import type {DownloadService} from '../../plugins/downloads-ui/service/types';
 import type { NotificationsService } from '../../../packages/plugin-contracts/src/notifications';
 
 export const NOTIFICATIONS_SERVICE: InjectionKey<ShallowRef<NotificationsService | undefined>> = Symbol('mono.notifications');

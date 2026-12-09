@@ -5,7 +5,7 @@ import { uiLanguageDefaults } from '../../plugins/ui-language/store/defaults';
 import { sleepTimerDefaults } from '../../plugins/sleep-timer/store/defaults';
 import { playbackBarDefaults } from '../../plugins/playback-bar/store/defaults';
 import { lyricsRenderersDefaults } from '../../plugins/lyrics-renderers/store/defaults';
-import { downloadServiceDefaults } from '../../plugins/download-service/store/defaults';
+import { downloadServiceDefaults } from '../../plugins/downloads-ui/service/store/defaults';
 import { playbackDefaults } from '../../plugins/playback/store/defaults';
 import { discoverUiDefaults } from '../../plugins/discover-ui/store/defaults';
 import { trackTableDefaults } from '../../plugins/track-table/store/defaults';

@@ -40,7 +40,7 @@ pub(crate) fn response_for_carrier(app:&tauri::AppHandle,allowed:bool,request:Re
         let files={
             let life=host.lifecycle.lock().map_err(|_|503u16)?;
             let registry=host.remote_services.lock().map_err(|_|503u16)?;
-            let binding=registry.rust_provider_binding("mono.background-media-backend",super::SERVICE).ok_or(503u16)?;
+            let binding=registry.rust_provider_binding("mono.background-media-host-service",super::SERVICE).ok_or(503u16)?;
             let lease=life.authorize(&binding.plugin_id,&binding.instance_id,None).map_err(|_|503u16)?.lease();
             super::super::storage_files::managed_scope(path.parent().ok_or(404u16)?.to_path_buf(),&life,&registry).map_err(|_|503u16)?.bound_to(lease)
         };

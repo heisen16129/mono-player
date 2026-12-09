@@ -58,7 +58,7 @@ for (const mode of modes) {
     permissions: ['playback.read', 'lyrics.read', 'files.read', 'services.call', 'services.subscribe', 'playback.control'],
     modules: [{
       id: 'renderer', runtime: 'isolated-web', entry: filename, required: true, lyricsRenderer: true,
-      requires: [{ serviceId: 'mono.playback-control', version: '^1.0.0', optional: true }],
+      requires: [{ serviceId: 'mono.playback-host-service', version: '^1.0.0', optional: true }],
     }],
   };
   const fields = animationFields(tunings[mode], labels, mode === 'tempera' ? temperaFields : undefined);
@@ -72,7 +72,7 @@ for (const mode of modes) {
   }
   if (['tempera', 'monet', 'cappella'].includes(mode)) {
     manifest.permissions.push('storage.files.read', 'storage.files.write', 'storage.files.delete');
-    manifest.modules[0].requires.push({ serviceId: 'mono.file-storage-access', version: '^1.0.0', optional: true });
+    manifest.modules[0].requires.push({ serviceId: 'mono.file-storage-host-service', version: '^1.0.0', optional: true });
     fields.canvasImages = { type: 'string', title: mode === 'monet' ? '立绘图片' : '画布图片', default: '[]', maxLength: 4096, secret: true };
     if (mode === 'monet') fields.portraitSource = { type: 'string', title: '立绘来源', default: 'cover', enum: ['cover', 'custom'], secret: true };
     if (mode === 'cappella') {
@@ -209,8 +209,8 @@ const manifest = {
         view: 'default-background', configKey: 'useStyleDefaultBackground', rendererThumbnails, rendererIds: defaultBackgroundStyles
           .map(style => `org.mono.folia-lyrics.${style.mode}`) },
     ],
-    requires: [{ serviceId: 'mono.playback-control', version: '^1.0.0', optional: true },
-      { serviceId: 'mono.file-storage-access', version: '^1.0.0', optional: true }] }],
+    requires: [{ serviceId: 'mono.playback-host-service', version: '^1.0.0', optional: true },
+      { serviceId: 'mono.file-storage-host-service', version: '^1.0.0', optional: true }] }],
   configSchema: { fields: Object.fromEntries(catalog.flatMap(style => [
     [style.mode, { type: 'string', title: style.name, default: '{}', maxLength: 4096, secret: true }],
     ...(['tempera', 'monet', 'cappella'].includes(style.mode)

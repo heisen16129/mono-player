@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.audio-output-service",
-  "name": "音频输出设备服务",
+  "id": "mono.audio-output-host-service",
+  "name": "音频输出服务",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.audio-output-service",
+          "serviceId": "mono.audio-output-host-service",
           "version": "1.0.0"
         }
       ]

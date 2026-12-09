@@ -6,7 +6,7 @@ pub(crate) use scan::{commit_scan};
 mod directories;
 pub(crate) use directories::replace_directories;
 mod queries;
-pub(crate) use queries::{search,statistics};
+pub(crate) use queries::{group_tracks,search,statistics,GroupQuery};
 
 pub(crate) enum List { All,Latest,Recent }
 struct ReadTracks;
@@ -89,16 +89,16 @@ impl Adapter for ChangeTrack {
     }
 }
 pub(crate) fn change_track(engine:&Domains,change:TrackChange,control:&Control)->Result<usize>{engine.run::<ChangeTrack>(Owner::Library,change,control)}
-struct TrackPath;
-impl DomainOperation for TrackPath {
-    type Input=i64;type Output=Option<String>;
-    const DECLARATION:&'static OperationDeclaration=&OperationDeclaration{name:"library.trackPath",domains:&[DomainId::Library],reads:&[TableId::Tracks],writes:&[],mode:OperationMode::ReadOnly};
+struct TrackArtworkSource;
+impl DomainOperation for TrackArtworkSource {
+    type Input=i64;type Output=Option<(String, Option<String>)>;
+    const DECLARATION:&'static OperationDeclaration=&OperationDeclaration{name:"library.trackArtworkSource",domains:&[DomainId::Library],reads:&[TableId::Tracks],writes:&[],mode:OperationMode::ReadOnly};
     fn validate(_: &i64)->Result<()>{Ok(())}
 }
-impl Adapter for TrackPath {
-    fn execute(session:&Session<'_>,id:i64)->Result<Option<String>>{Ok(session.query("SELECT path FROM tracks WHERE id=?1",[id],|row|row.get(0))?.into_iter().next())}
+impl Adapter for TrackArtworkSource {
+    fn execute(session:&Session<'_>,id:i64)->Result<Option<(String, Option<String>)>>{Ok(session.query("SELECT path, artwork FROM tracks WHERE id=?1",[id],|row|Ok((row.get(0)?, row.get(1)?)))?.into_iter().next())}
 }
-pub(crate) fn track_path(engine:&Domains,id:i64,control:&Control)->Result<Option<String>>{engine.run::<TrackPath>(Owner::Library,id,control)}
+pub(crate) fn track_artwork_source(engine:&Domains,id:i64,control:&Control)->Result<Option<(String, Option<String>)>>{engine.run::<TrackArtworkSource>(Owner::Library,id,control)}
 
 
 

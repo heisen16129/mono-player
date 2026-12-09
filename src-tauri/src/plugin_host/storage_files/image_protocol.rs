@@ -4,7 +4,7 @@ use tauri::{Manager,http::{Request,Response,Method}};
 enum Route{Cover,Background,Resource,Unknown}
 fn route(path:&str)->Route{
     match path.split('/').nth(1){
-        Some("cover-originals"|"cover-thumbnails")=>Route::Cover,
+        Some("cover-originals"|"cover-thumbnails"|"custom-covers")=>Route::Cover,
         Some("project"|"configured")=>Route::Background,
         Some("resource")=>Route::Resource,
         _=>Route::Unknown,

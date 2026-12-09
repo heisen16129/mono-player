@@ -14,10 +14,10 @@ defineProps<{ track: Track | null }>();
 const ctx = usePluginContext();
 const player = usePlayerStore();
 async function openFolder(track: Track) {
-  const trackMenu=ctx.get('mono.track-context-menu'),downloadMenu=ctx.get('mono.downloads-ui.menu');
+  const trackMenu=ctx.get('mono.track-context-menu'),downloadMenu=ctx.get('mono.downloads.page');
   const previousTrackMenu=trackMenu?.getSnapshot(),previousDownloadMenu=downloadMenu?.getSnapshot();
   try {
-    const service=ctx.get('mono.file-operations-service');
+    const service=ctx.get('mono.file-operations-ui');
     if(!service)throw new Error('文件操作服务不可用');
     await service.revealFile(track.path);
   } catch (error) {

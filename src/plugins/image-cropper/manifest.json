@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.image-cropper",
+  "id": "mono.image-crop.dialog",
   "name": "图片裁剪",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -18,7 +18,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.image-cropper",
+          "serviceId": "mono.image-crop.dialog",
           "version": "1.0.0"
         }
       ],
@@ -28,11 +28,11 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.artwork-service",
+          "serviceId": "mono.artwork-host-service",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.base-dialog",
+          "serviceId": "mono.base.dialog",
           "version": "^1.0.0"
         }
       ]

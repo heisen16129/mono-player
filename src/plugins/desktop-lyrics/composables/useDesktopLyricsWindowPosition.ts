@@ -9,7 +9,7 @@ export function useDesktopLyricsWindowPosition() {
   async function saveCurrentWindowPosition() {
     if (!hostClient.capabilities.nativeWindows) return;
     const position = await currentWindow.outerPosition();
-    await ctx.remote['mono.settings'].update({ namespace:'mono.desktop-lyrics.position',patch: {
+    await ctx.remote['mono.settings-host-service'].update({ namespace:'mono.desktop-lyrics.position',patch: {
       x: position.x,
       y: position.y,
     } });

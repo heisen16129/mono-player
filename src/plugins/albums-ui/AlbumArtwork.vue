@@ -3,7 +3,7 @@ import { Disc3 } from '@lucide/vue';
 import { useArtworkResource } from '../../composables/useArtworkResource';
 import type { Track } from '../../types/music';
 
-const props = withDefaults(defineProps<{ track?: Track; iconSize?: number }>(), { iconSize: 18 });
+const props = withDefaults(defineProps<{ track?: Pick<Track, 'id' | 'artwork' | 'associatedArtwork' | 'coverVersion'>; iconSize?: number }>(), { iconSize: 18 });
 const { url, fail } = useArtworkResource(
   () => props.track?.associatedArtwork || props.track?.artwork,
   () => props.track?.coverVersion,

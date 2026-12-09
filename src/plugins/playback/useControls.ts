@@ -7,16 +7,14 @@ export function usePlaybackControls(getTrack: () => Track | null, isPlaying: () 
   const player = usePlayerStore();
   let active = true;
   onScopeDispose(() => { active = false; });
-  async function run(action: 'toggle' | 'next' | 'previous') {
+  async function toggle() {
     const track = getTrack();
     if (!active || !track) return;
     const playback = player.requirePlayback();
     try {
-      if (action === 'toggle') {
-        if (isPlaying()) await playback.pause(readSetting('fadePlayback'));
-        else await playback.resume();
-      } else await playback[action]();
+      if (isPlaying()) await playback.pause(readSetting('fadePlayback'));
+      else await playback.resume();
     } catch (error) { if (active && getTrack() === track) playback.reportError(error); }
   }
-  return { toggle: () => run('toggle'), next: () => run('next'), previous: () => run('previous') };
+  return { toggle };
 }

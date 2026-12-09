@@ -5,7 +5,7 @@ import type { ConfigSnapshot, ConfigValues } from '../../../packages/plugin-cont
 import { createLyricsPageSession } from '../../plugin-host/pages/lyricsSession';
 import { pluginPageHost } from '../../plugin-host/pages/host';
 import { startLyricsSettings } from './services/pages';
-import { createPageGateway } from '../gateway-desktop/page';
+import { createPageGateway } from '../remote-client/pageGateway';
 import { createPluginConfig } from '../plugin-config/client';
 import { createRemoteClient } from '../remote-client/client';
 import type { PageClient } from '../connection/client';

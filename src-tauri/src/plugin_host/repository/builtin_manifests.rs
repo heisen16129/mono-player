@@ -56,7 +56,7 @@ mod tests {
   let mut db=Connection::open_in_memory().unwrap();super::super::schema::initialize(&mut db).unwrap();
   refresh(&mut db).unwrap();
   assert_eq!(db.query_row("SELECT count(*) FROM plugin_host_packages",[],|row|row.get::<_,u32>(0)).unwrap(),0);
-  db.execute("INSERT INTO plugin_host_packages VALUES('mono.event-reporting-backend','{}','external','untrusted','disabled',1,'[]')",[]).unwrap();
+  db.execute("INSERT INTO plugin_host_packages VALUES('mono.event-reporting-host-service','{}','external','untrusted','disabled',1,'[]')",[]).unwrap();
   refresh(&mut db).unwrap();
   assert_eq!(db.query_row("SELECT manifest FROM plugin_host_packages",[],|row|row.get::<_,String>(0)).unwrap(),"{}");
  }

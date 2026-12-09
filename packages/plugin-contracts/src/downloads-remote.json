@@ -1,5 +1,5 @@
 {
-  "serviceId": "mono.download-tasks",
+  "serviceId": "mono.download-host-service",
   "version": "1.0.0",
   "methods": {
     "statuses": {
@@ -296,43 +296,43 @@
   "mcp": {
     "tools": [
       {
-        "name": "mono.download-tasks__snapshot",
+        "name": "mono.download-host-service__snapshot",
         "title": "查看下载任务",
         "method": "snapshot",
         "description": "读取下载任务及结果。"
       },
       {
-        "name": "mono.download-tasks__pause",
+        "name": "mono.download-host-service__pause",
         "title": "暂停下载",
         "method": "pause",
         "description": "暂停下载任务。"
       },
       {
-        "name": "mono.download-tasks__resume",
+        "name": "mono.download-host-service__resume",
         "title": "继续下载",
         "method": "resume",
         "description": "恢复下载任务。"
       },
       {
-        "name": "mono.download-tasks__retry",
+        "name": "mono.download-host-service__retry",
         "title": "重试下载",
         "method": "retry",
         "description": "重试下载任务。"
       },
       {
-        "name": "mono.download-tasks__clearRecord",
+        "name": "mono.download-host-service__clearRecord",
         "title": "清除下载记录",
         "method": "clearRecord",
         "description": "清除下载任务记录。"
       },
       {
-        "name": "mono.download-tasks__saveLyrics",
+        "name": "mono.download-host-service__saveLyrics",
         "title": "保存歌词文件",
         "method": "saveLyrics",
         "description": "保存歌词文件。"
       },
       {
-        "name": "mono.download-tasks__saveCover",
+        "name": "mono.download-host-service__saveCover",
         "title": "保存封面文件",
         "method": "saveCover",
         "description": "保存封面文件。"
@@ -340,7 +340,7 @@
     ],
     "resources": [
       {
-        "uri": "mono-mcp://mono.download-tasks/tasks",
+        "uri": "mono-mcp://mono.download-host-service/tasks",
         "name": "下载任务",
         "description": "当前下载任务及结果。",
         "mimeType": "application/json",

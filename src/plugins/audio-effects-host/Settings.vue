@@ -1,22 +1,9 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
 import { SlotOutlet } from '../ui-slots/renderer';
-import type { AudioHostRemote, AudioHostState } from './types';
-const props=defineProps<{remote:AudioHostRemote}>();
-const state=ref<AudioHostState>();
-const error=ref('');
-let stopped=false,unsubscribe:(()=>Promise<void>)|undefined;
-let revision=0;
-async function refresh(){
- const current=++revision;
- try{const value=await props.remote.getState<AudioHostState>({});if(!stopped&&current===revision){state.value=value;error.value='';}}
- catch(cause){if(!stopped)error.value=String(cause);}
-}
-onMounted(async()=>{
- try{const subscription=await props.remote.$subscribe('changed',refresh);if(stopped){await subscription.close();return;}unsubscribe=()=>subscription.close();await refresh();}
- catch(cause){if(!stopped)error.value=String(cause);}
-});
-onUnmounted(()=>{stopped=true;void unsubscribe?.();});
+import type { AudioHostState } from './types';
+import type { PanelSnapshot } from '../ui-settings/panelSnapshot';
+const props = defineProps<{ snapshot: PanelSnapshot<AudioHostState> }>();
+const { value: state, error } = props.snapshot;
 </script>
 <template>
  <details class="audio-host-settings">

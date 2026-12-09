@@ -1,5 +1,5 @@
 {
-  "namespace": "mono.cover-editor",
+  "namespace": "mono.change-cover.dialog",
   "defaults": {
     "enableTrackCoverEdit": false
   },

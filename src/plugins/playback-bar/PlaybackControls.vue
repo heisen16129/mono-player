@@ -44,7 +44,7 @@ const { url: coverUrl, fail: handleCoverError } = useArtworkResource(
   () => activeTrack.value?.coverVersion,
   () => activeTrack.value?.id,
   () => props.scene === 'lyrics',
-  () => false,
+  () => true,
   decodeArtwork,
 );
 const transport=computed(()=>({activeTrack:activeTrack.value,isFavorite:player.isFavorite(activeTrack.value),isPlaying:isAudioPlaying.value,locale:readSetting('locale')}));

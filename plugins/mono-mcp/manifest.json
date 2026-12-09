@@ -78,37 +78,53 @@
       ],
       "requires": [
         {
-          "serviceId": "mono.library-data",
+          "serviceId": "mono.library-host-service",
           "version": "^1.0.0",
           "optional": true
         },
         {
-          "serviceId": "mono.playback-control",
+          "serviceId": "mono.playlist-host-service",
           "version": "^1.0.0",
           "optional": true
         },
         {
-          "serviceId": "mono.sleep-timer-control",
+          "serviceId": "mono.favorite-host-service",
           "version": "^1.0.0",
           "optional": true
         },
         {
-          "serviceId": "mono.music-source-service",
+          "serviceId": "mono.playback-host-service",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        { "serviceId": "mono.audio-output-host-service", "version": "^1.0.0", "optional": true },
+        {
+          "serviceId": "mono.playback-queue-host-service",
           "version": "^1.0.0",
           "optional": true
         },
         {
-          "serviceId": "mono.download-tasks",
+          "serviceId": "mono.sleep-timer-host-service",
           "version": "^1.0.0",
           "optional": true
         },
         {
-          "serviceId": "mono.local-lyrics-access",
+          "serviceId": "mono.music-source-host-service",
           "version": "^1.0.0",
           "optional": true
         },
         {
-          "serviceId": "mono.track-info-access",
+          "serviceId": "mono.download-host-service",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.local-lyrics-host-service",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.track-info-host-service",
           "version": "^1.0.0",
           "optional": true
         }
@@ -141,11 +157,11 @@
           "optional": true
         },
         {
-          "serviceId": "mono.plugin-manager-service",
+          "serviceId": "mono.plugin-manager-host-service",
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.ui-theme-service",
+          "serviceId": "mono.ui-theme-host-service",
           "version": "^1.0.0"
         }
       ]

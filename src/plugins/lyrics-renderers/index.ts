@@ -26,7 +26,7 @@ const classicLyricsRenderer: LyricsRendererPlugin = {
 };
 
 export const name = 'mono.lyrics-renderers';
-export const inject = ['mono.gateway', 'mono.empty-state', 'mono.default-cover', 'mono.slots'];
+export const inject = ['mono.remote-client', 'mono.empty-state', 'mono.default-cover', 'mono.slots'];
 export function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 31 }, { css: pluginStyle1, order: 34 }]);
 

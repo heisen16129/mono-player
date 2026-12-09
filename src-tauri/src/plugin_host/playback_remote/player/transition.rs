@@ -60,7 +60,7 @@ fn request(
 }
 impl Automatic {
     pub(super) fn validate(&mut self, app: &AppHandle) -> Result<(), String> {
-        let settings = crate::plugin_host::playback_behavior_service::read(app)
+        let settings = crate::plugin_host::playback_remote::behavior::read(app)
             .map_err(|error| error.message)?;
         let options = (
             settings["seamlessPlayback"].as_bool().unwrap_or(false),

@@ -51,7 +51,7 @@ async function refreshPlaybackState() {
 async function refreshTrayState() {
   const [, settings] = await Promise.all([
     refreshPlaybackState(),
-    ctx.remote['mono.ui-theme-service'].listThemes<ThemeSnapshot>({}),
+    ctx.remote['mono.ui-theme-host-service'].listThemes<ThemeSnapshot>({}),
   ]);
   if(disposed)return;
   const theme = String(settings?.activeTheme || 'blueWhite');

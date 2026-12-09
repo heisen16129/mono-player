@@ -21,6 +21,7 @@ export interface SlotDeclaration { kind: SlotKind }
 export interface SlotBase {
   component: unknown;
   bindings?: SlotProps;
+  inheritSlotProps?: boolean;
   children?: Readonly<Record<string, SlotDeclaration>>;
 }
 export type SlotContribution = SlotBase & (

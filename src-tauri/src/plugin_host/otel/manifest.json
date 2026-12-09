@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apiVersion": 2,
-  "id": "mono.otel",
+  "id": "mono.otel-host-service",
   "name": "OpenTelemetry 通道工厂",
   "version": "1.0.0",
   "minHostVersion": "0.1.0",
@@ -15,7 +15,7 @@
       "required": true,
       "provides": [
         {
-          "serviceId": "mono.otel",
+          "serviceId": "mono.otel-host-service",
           "version": "1.0.0"
         }
       ]

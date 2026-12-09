@@ -70,6 +70,9 @@ export function createLibraryPlugin(backend:CoreLibrary):Plugin<void> {
         scanState:()=>run(()=>backend.scanState()),
         list:() => read('list'),latest:() => read('latest'),
         recent:() => run(() => backend.recent()),
+        listArtistTracks: (name, query) => run(() => backend.listArtistTracks(name, query)),
+        listAlbumTracks: (name, query) => run(() => backend.listAlbumTracks(name, query)),
+        listFolderTracks: (path, query) => run(() => backend.listFolderTracks(path, query)),
         search:query => run(() => backend.search(query)),
         statistics:input => run(() => backend.statistics(input)),
       });

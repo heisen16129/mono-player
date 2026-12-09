@@ -20,7 +20,7 @@ export async function connectPlayback() {
   try {
     client = await connectPageHost();
     if (disposed) { client.close(); return; }
-    remote = await createRemoteServices(client).resolve('mono.playback-control');
+    remote = await createRemoteServices(client).resolve('mono.playback-host-service');
     if (disposed) { await remote.close(); return; }
     transport.replaceChildren();
     let playing = false;

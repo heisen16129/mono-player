@@ -2,7 +2,7 @@ import type { RemoteContext } from '../plugins/remote-client/service';
 import { onMounted, watch, type Ref } from 'vue';
 import type { usePlayerStore } from '../stores/player';
 import { getErrorMessage } from '../utils/error';
-import { traceStartup } from '../bootstrap/diagnostics';
+import { recordStartupStage } from '../plugin-host/startup/state';
 import type {LibraryService} from '../plugins/library/types';
 import type { PlaybackService } from '../plugins/playback/types';
 import type { HostConnectionStatus } from '../platform/host/types';
@@ -46,24 +46,25 @@ export function useAppBootstrap({
   }
   async function initializeOnce() {
     isAppReady.value = false;
-    traceStartup('bootstrap-start');
+    recordStartupStage('bootstrap-start');
     try {
       const context = await applicationContext();
       player.setApplicationContext(context);
       const [failedSettings] = await Promise.all([
-        context.get('mono.settings-loading')?.loadStartup(), player.loadStartupTheme(),
+        context.get('mono.settings-loading')?.loadStartup(),
+        player.loadStartupTheme(),
       ]);
-      traceStartup('preferences-ready');
+      recordStartupStage('preferences-ready');
       await loadLibraryPanelWidth();
       const [library,playback]=await Promise.all([libraryService(),playbackService()]);
       player.setLibraryService(library);
       player.setPlaybackService(playback);
       await playback.initializeStartup();
-      traceStartup('library-ready');
-      traceStartup('queue-ready');
+      recordStartupStage('library-ready');
+      recordStartupStage('queue-ready');
       await player.prepareStartupView();
       if (failedSettings?.length) player.error = `部分设置读取失败：${failedSettings.join('、')}。打开对应设置面板可重试。`;
-      traceStartup('shell-ready');
+      recordStartupStage('shell-ready');
     } finally {
       isAppReady.value = true;
     }

@@ -2,7 +2,7 @@ import type { Track } from '../../../types/music';
 import { trackArtworkSource } from '../utils/source';
 import { usableArtworkDisplaySrc } from '../../../platform/images';
 
-export async function preloadStartupCovers(tracks: Track[]) {
+export async function preloadStartupCovers(tracks: Pick<Track, 'artwork'>[]) {
   if (typeof Image === 'undefined') return;
   const sources = new Set(tracks.map(track => usableArtworkDisplaySrc(trackArtworkSource(track))).filter(Boolean));
   await Promise.all([...sources].map(source => new Promise<void>(resolve => {
