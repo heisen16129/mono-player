@@ -129,7 +129,7 @@ pub(crate) fn mount_for_carrier(app:&tauri::AppHandle,state:&HostState,db:&impl 
             },
             "mono.file-operations-host-service" => { optional(host::file_operations::mount(db, life, registry, host::file_operations::implementations(app)))?; },
             "mono.file-storage-host-service" => {
-                let root = app.path().app_data_dir().map_err(|_| HostError::new(ErrorCode::Internal, "Application storage directory unavailable"))?.join("storage-files");
+                let root = crate::paths::data(app.path()).map_err(|_| HostError::new(ErrorCode::Internal, "Application storage directory unavailable"))?.join("storage-files");
                 if let Ok(files) = host::file_operations::managed_directory(root, life, registry) {
                     optional(host::storage_files::mount(app, db, life, registry, files))?;
                 }

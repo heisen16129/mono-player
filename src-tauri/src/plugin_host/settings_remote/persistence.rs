@@ -23,13 +23,16 @@ pub(crate) fn settings_patch(app: &AppHandle, patch: &Value) -> Result<Value, St
         super::merge_settings(&mut next,patch);
         let mut normalized=super::normalize::normalize(next);
         crate::plugin_host::library_remote::library_directories::apply_settings(app,values,&mut normalized)?;
-        let pending_cache = if crate::plugin_host::cache_host_service::directory::changed(&previous, &normalized) {
-            Some(crate::plugin_host::cache_host_service::directory::PendingDirectory::apply(app, previous, &normalized)?)
-        } else { None };
+        let limit_changed = previous["audioCacheMaxMb"] != normalized["audioCacheMaxMb"];
         values.insert(super::normalize::KEY.into(),normalized.clone());
-        Ok((normalized, saved_previous, std::cell::RefCell::new(pending_cache)))
-    }, |(_, previous, pending_cache), values| {
-        if let Some(cache) = pending_cache.borrow_mut().as_mut() { cache.commit(); }
+        Ok((normalized, saved_previous, limit_changed))
+    }, |(settings, previous, limit_changed), values| {
+        if *limit_changed {
+            if let Err(error) = crate::plugin_host::cache_host_service::directory::schedule_cleanup(app, settings) {
+                eprintln!("[cache] unable to schedule cleanup: {error}");
+            }
+            crate::plugin_host::cache_host_service::emit_changed(app);
+        }
         saved_values(app, previous.clone(), values);
     }).map(|(value, _, _)| value)
 }

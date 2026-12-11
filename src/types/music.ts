@@ -30,7 +30,6 @@ export interface PlayerSettings {
   lyricGlowColor?: string;
   lyricsBackground: LyricsBackgroundSettings;
   downloadDir: string;
-  audioCacheDir: string;
   audioCacheMaxMb: number;
   searchHistoryLimit: number;
   showTrackCovers: boolean;

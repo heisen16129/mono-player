@@ -150,7 +150,7 @@ pub(crate) fn update_track_cover(
     ApiResponse::from_result((|| {
         let track_path = Path::new(&request.path);
         let cover_path = Path::new(&request.cover_path);
-        let cache_root = player_state.cache_dir()?;
+        let cache_root = player_state.cache_dir();
         let artwork = if request.embed_metadata {
             let cover_data = fs::read(cover_path).map_err(|err| err.to_string())?;
             crate::plugin_host::artwork::covers::refresh_cached_cover_files_from_data_in(

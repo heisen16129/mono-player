@@ -9,8 +9,15 @@ import DockDownloadButton from './components/DockDownloadButton.vue';
 import DownloadAction from './components/TrackDownloadActionButton.vue';
 import DownloadHeader from './components/DownloadColumnHeader.vue';
 import DownloadMenuAction from './components/DownloadMenuAction.vue';
+import DownloadDirectorySetting from './components/DownloadDirectorySetting.vue';
+import { withFileStorage } from '../../storage-files/vue';
+import type {} from '../../storage-files';
 
 export function registerDownloadUI(ctx: Context) {
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('settings.storage.extensions', slot => slot.register({
+    kind: 'list', id: 'mono.downloads-manager.directory', order: 10,
+    component: withFileStorage(DownloadDirectorySetting, ctx['mono.storage-files']),
+  })));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('lyrics.format.footer', slot => slot.register({
     kind: 'list', id: 'mono.downloads-manager.cover', order: 10, component: withPluginContext(LyricMenuCoverDownload, ctx),
   })));

@@ -73,6 +73,9 @@ impl Adapter for ChangeTrack {
             TrackChange::Metadata{identity,title,artist,album}=>session.execute("UPDATE tracks SET title=?1,artist=?2,album=?3,updated_at=CURRENT_TIMESTAMP WHERE id=?4 OR path=?5",params![title,artist,album,identity.id,identity.path]),
             TrackChange::Duration{identity,duration}=>session.execute("UPDATE tracks SET duration=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?2 OR path=?3",params![duration,identity.id,identity.path]),
             TrackChange::Cover{path,artwork}=>session.execute("UPDATE tracks SET artwork=?1,updated_at=CURRENT_TIMESTAMP WHERE path=?2",params![artwork,path]),
+            TrackChange::RepairThumbnail{identity,previous,artwork}=>session.execute(
+                "UPDATE tracks SET artwork=?1 WHERE id=?2 AND path=?3 AND artwork=?4",
+                params![artwork,identity.id,identity.path,previous]),
             TrackChange::CoverForTrack{identity,artwork}=>{
                 let stored:Option<String>=session.optional("SELECT path FROM tracks WHERE id=?1",[identity.id],|row|row.get(0))?;
                 match stored.filter(|path|super::track_mapping::normalized_track_path(path)==super::track_mapping::normalized_track_path(&identity.path)) {

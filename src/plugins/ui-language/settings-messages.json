@@ -279,22 +279,6 @@
     "en-US": "Renderer",
     "zh-CN": "页面样式"
   },
-  "audio.cache.directory": {
-    "en-US": "Audio cache directory",
-    "zh-CN": "音频缓存目录"
-  },
-  "app.cache.directory": {
-    "en-US": "App cache directory",
-    "zh-CN": "应用缓存目录"
-  },
-  "system.temp": {
-    "en-US": "System temp",
-    "zh-CN": "系统临时目录"
-  },
-  "default": {
-    "en-US": "Default",
-    "zh-CN": "默认目录"
-  },
   "cache.management": {
     "en-US": "Cache management",
     "zh-CN": "缓存管理"
@@ -319,9 +303,9 @@
     "en-US": "Download location and cache usage",
     "zh-CN": "下载位置与缓存占用"
   },
-  "cache.directory": {
-    "en-US": "Cache directory",
-    "zh-CN": "缓存目录"
+  "cache.usage": {
+    "en-US": "Cache usage",
+    "zh-CN": "缓存用量"
   },
   "cached.files": {
     "en-US": "cached files",

@@ -166,3 +166,37 @@ impl Store {
         }
     }
 }
+
+#[cfg(test)]
+#[test]
+fn private_cache_survives_player_cleanup_and_is_isolated_by_plugin() {
+    use std::sync::Arc;
+    use crate::plugin_host::{cache_host_service::files, file_operations::worker_scope};
+    let temp = std::env::temp_dir().join(format!("mono-private-cache-{}", uuid::Uuid::new_v4()));
+    let root = temp.clone();
+    #[cfg(windows)]
+    let root = root.join("deep-install-path".repeat(8));
+    let cache = root.join("cache");
+    let public = files::mono_cache_dir(&cache).join("cover-thumbnails");
+    std::fs::create_dir_all(&public).unwrap();
+    std::fs::write(public.join("example.jpg"), b"test").unwrap();
+    let lease = Arc::new(AtomicBool::new(true));
+    let mut store = Store::new(worker_scope(root.join("storage-files"), Arc::downgrade(&lease)));
+    let mut call = |plugin: &str, method: &str, params: Value| {
+        let owner = Binding { plugin_id: plugin.into(), instance_id: "test".into(), revision: "1".into() };
+        store.dispatch(method, &params, &owner, Arc::downgrade(&lease), &|| Ok(()))
+    };
+    let upload = call("a", "begin", json!({"area":"cache","name":"sample","size":3})).unwrap();
+    call("a", "writeChunk", json!({"uploadId":upload["uploadId"],"offset":0,"dataBase64":"YWJj"})).unwrap();
+    let saved = call("a", "commit", upload).unwrap();
+    let key = json!({"area":"cache","id":saved["id"]});
+    assert_eq!(call("b", "stat", key.clone()).unwrap_err().code, ErrorCode::NotFound);
+    assert_eq!(call("b", "delete", key.clone()).unwrap(), false);
+    let result = files::clear_cache_files_checked(&cache, &[], || Ok::<_, ()>(())).unwrap();
+    assert_eq!(result.removed_files, 1);
+    let chunk = call("a", "readChunk", json!({"area":"cache","id":saved["id"],"offset":0,"maxBytes":3})).unwrap();
+    assert_eq!(chunk["dataBase64"], "YWJj");
+    assert_eq!(call("a", "delete", key).unwrap(), true);
+    drop(store);
+    std::fs::remove_dir_all(temp).unwrap();
+}

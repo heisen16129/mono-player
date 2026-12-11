@@ -5,7 +5,7 @@ fn unavailable()->HostError {HostError::new(ErrorCode::ServiceUnavailable,"Reloa
 #[tauri::command]
 pub(crate) fn plugin_host_reload_begin(window:WebviewWindow,state:State<'_,HostState>,instances:Vec<Expected>)->Result<Begin> {
     main_window(&window)?;
-    let root=window.app_handle().path().app_data_dir().map_err(|_|unavailable())?;
+    let root=crate::paths::data(window.app_handle().path()).map_err(|_|unavailable())?;
     let mut active=state.active_profile.lock().map_err(|_|unavailable())?;
     let catalog=ProfileCatalog::new(root);let files=catalog.files(&active.current(&catalog)?)?;
     let storage=state.catalog.lock().map_err(|_|unavailable())?;let db=storage.as_ref().ok_or_else(unavailable)?;

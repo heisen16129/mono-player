@@ -11,6 +11,6 @@ const state = useQueueView(() => props.service);
   <Teleport to=".mono-window">
     <PlaybackQueuePanel v-if="state.isOpen && state.context" v-bind="state.context"
       @locate="service.locate()" @play-track="service.play($event)" @set-control="elements.setControl($event)"
-      @set-track-ref="(id, element) => elements.setTrack(id, element)" />
+      @set-locator="elements.setLocator($event)" />
   </Teleport>
 </template>

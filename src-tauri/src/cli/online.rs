@@ -14,7 +14,7 @@ pub(super) fn result_track(app: &AppHandle, id: &str) -> Result<Value, String> {
     let mut results = state.0.lock().map_err(|_| "Search results are unavailable")?;
     results.retain(|(_, timestamp, _)| timestamp.elapsed() < TTL);
     results.iter().find(|(key, _, _)| key == id).map(|(_, _, track)| track.clone())
-        .ok_or_else(|| "Search result is unknown or expired. Run mono search again.".into())
+        .ok_or_else(|| "Search result is unknown or expired. Run mono-cli search again.".into())
 }
 
 pub(super) fn sources(app: &AppHandle) -> Result<Vec<Value>, String> {
@@ -36,7 +36,7 @@ pub(super) fn search(app: &AppHandle, query: &str, source: Option<&str>, limit: 
         Some(source) => {
             let mut matches = sources.iter().filter(|item| ["id", "pluginId", "name"]
                 .iter().any(|key| item[*key].as_str() == Some(source)));
-            let provider = matches.next().ok_or("Music source is unavailable. Run mono sources list.")?;
+            let provider = matches.next().ok_or("Music source is unavailable. Run mono-cli sources list.")?;
             if matches.next().is_some() {
                 return Err("More than one source matches. Use the source ID from mono sources list.".into());
             }

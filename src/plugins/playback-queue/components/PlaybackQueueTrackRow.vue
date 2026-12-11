@@ -20,13 +20,11 @@ defineProps<{
 
 const emit = defineEmits<{
   playTrack: [track: Track];
-  setTrackRef: [trackId: number, element: unknown];
 }>();
 </script>
 
 <template>
   <button
-    :ref="(element) => emit('setTrackRef', track.id, element)"
     class="queue-track"
     :class="{
       'is-current': active,
@@ -51,7 +49,8 @@ const emit = defineEmits<{
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
-  min-height: 48px;
+  box-sizing: border-box;
+  height: var(--queue-row-height);
   border: 0;
   border-radius: 6px;
   color: var(--smw-text-body);

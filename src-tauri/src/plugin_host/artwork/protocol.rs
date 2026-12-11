@@ -38,12 +38,12 @@ pub(crate) fn response_for_carrier(app:&tauri::AppHandle,allowed:bool,request:Re
         if request.method() != Method::GET && request.method() != Method::HEAD { return Err(405); }
         let host = app.try_state::<super::super::commands::HostState>().ok_or(503u16)?;
         let player = app.try_state::<crate::plugin_host::playback_remote::player::PlayerState>().ok_or(503u16)?;
-        let cache = player.cache_dir().map_err(|_|503u16)?;
+        let cache = player.cache_dir();
         let root = crate::plugin_host::playback_remote::player::mono_cache_dir(&cache);
         let uri = request.uri().to_string();
         let (area, _) = super::covers::display::parts(&uri).ok_or(404u16)?;
         let root = if area == "custom-covers" {
-            app.path().app_data_dir().map_err(|_|503u16)?
+            crate::paths::data(app.path()).map_err(|_|503u16)?
         } else {
             root
         };

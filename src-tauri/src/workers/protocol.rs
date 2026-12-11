@@ -6,7 +6,6 @@ pub(crate) mod methods {
     pub(crate) const WORKER_HEALTH: &str = "worker.health";
     pub(crate) const WORKER_SHUTDOWN: &str = "worker.shutdown";
 
-    pub(crate) const PLAYER_SET_CACHE_DIR: &str = "player.setCacheDir";
     pub(crate) const PLAYER_OUTPUT_DEVICES: &str = "player.outputDevices";
 
     pub(crate) const PLAYER_PLAY_SESSION: &str = "player.playSession";

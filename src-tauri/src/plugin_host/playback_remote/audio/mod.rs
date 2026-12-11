@@ -1,4 +1,4 @@
-use crate::plugin_host::storage_files::{local as fs,LocalFile as File};
+use crate::plugin_host::storage_files::LocalFile as File;
 use crate::plugin_host::cache_host_service::audio_cache::{self, ReusableAudioCacheTarget};
 use crate::workers::{
     manager::WorkerProcess,
@@ -47,7 +47,7 @@ const HTTP_STREAM_READ_TIMEOUT: Duration = Duration::from_secs(8);
 pub(crate) struct AudioWorkerState {
     subprocess:Arc<crate::plugin_host::subprocess::service::Service>,
     closing: Arc<AtomicBool>,
-    cache_dir: Arc<Mutex<PathBuf>>,
+    cache_dir: Arc<PathBuf>,
     desired_output: Arc<Mutex<Option<String>>>,
     desired_audio_extension: Arc<Mutex<std::collections::BTreeMap<String,Value>>>,
     worker: Arc<Mutex<WorkerProcess>>,
@@ -82,7 +82,7 @@ impl AudioWorkerState {
     pub(crate) fn start(subprocess:Arc<crate::plugin_host::subprocess::service::Service>,cache_dir: PathBuf) -> Result<Self, String> {
         let state=Self {
             closing: Arc::new(AtomicBool::new(false)),
-            cache_dir: Arc::new(Mutex::new(cache_dir.clone())),
+            cache_dir: Arc::new(cache_dir.clone()),
             desired_output: Arc::new(Mutex::new(None)),
             desired_audio_extension: Arc::default(),
             worker: Arc::new(Mutex::new(start_audio_worker(&subprocess,&cache_dir)?)),
@@ -103,24 +103,8 @@ impl AudioWorkerState {
         Ok(message)
     }
 
-    pub(crate) fn set_cache_dir(&self, cache_dir: PathBuf) -> Result<(), String> {
-        self.expect_ok(WorkerRequest {
-            id: "audio-set-cache-dir".to_string(),
-            method: methods::PLAYER_SET_CACHE_DIR.to_string(),
-            payload: json!({ "cacheDir": cache_dir }),
-        })?;
-        let mut current = self.cache_dir.lock().map_err(|err| err.to_string())?;
-        *current = cache_dir;
-        Ok(())
-    }
-
-
-
     pub(crate) fn remove_cached_track(&self, identity: &OnlineAudioCacheIdentity) {
-        let Ok(cache_dir) = self.cache_dir.lock().map(|path| path.clone()) else {
-            return;
-        };
-        audio_cache::invalidate(&cache_dir, identity.clone());
+        audio_cache::invalidate(&self.cache_dir, identity.clone());
     }
 
     pub(crate) fn stop(&self, fade: bool) -> Result<(), String> {
@@ -251,13 +235,6 @@ pub(crate) fn handle_request(runtime: &mut AudioWorkerRuntime, request: WorkerRe
                 error: Some(error),
             },
         },
-        methods::PLAYER_SET_CACHE_DIR => response_from_result(request.id, || {
-            let payload = serde_json::from_value::<CacheDirPayload>(request.payload)
-                .map_err(|err| err.to_string())?;
-            fs::create_dir_all(&payload.cache_dir).map_err(|err| err.to_string())?;
-            runtime.cache_dir = payload.cache_dir.to_string_lossy().to_string();
-            Ok(())
-        }),
         methods::PLAYER_PREPARE_TRANSITION => response_from_result(request.id, || runtime.backend.prepare_transition(request.payload, &runtime.cache_dir)),
         methods::PLAYER_CANCEL_TRANSITION => response_from_result(request.id, || {runtime.backend.cancel_transition(request.payload["token"].as_str());Ok(())}),
         methods::PLAYER_TRANSITION_STATE => WorkerMessage::Response{id:request.id,ok:true,payload:Some(runtime.backend.transition_state()),error:None},
@@ -354,12 +331,6 @@ struct PlayUrlPayload {
     fade_duration_ms: Option<u64>,
     #[serde(default, rename = "cacheIdentity")]
     cache_identity: Option<OnlineAudioCacheIdentity>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CacheDirPayload {
-    cache_dir: PathBuf,
 }
 
 #[derive(Deserialize)]

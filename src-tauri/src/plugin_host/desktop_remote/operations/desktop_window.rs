@@ -13,7 +13,7 @@ pub(crate) fn open(app:&tauri::AppHandle,context:&CallContext<'_>)->Result<Value
     }
     let position=crate::plugin_host::storage::application::store::read_value(app,"desktopLyrics.position").map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Unable to read desktop lyrics position"))?;
     check()?;
-    let builder=tauri::WebviewWindowBuilder::new(app,"desktop-lyrics",tauri::WebviewUrl::App("index.html?desktopLyrics".into()))
+    let builder=crate::paths::webview(tauri::WebviewWindowBuilder::new(app,"desktop-lyrics",tauri::WebviewUrl::App("index.html?desktopLyrics".into())))
         .title("Desktop Lyrics").inner_size(880.0,120.0).min_inner_size(480.0,88.0)
         .decorations(false).transparent(true).background_color(tauri::webview::Color(0,0,0,0)).resizable(true).always_on_top(true).skip_taskbar(true).shadow(false).focused(false);
     let mut saved_position = None;

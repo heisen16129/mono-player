@@ -58,12 +58,6 @@ pub(crate) fn normalize(input: Value) -> Value {
         }
     }
     result["musicDirs"] = json!(dirs);
-    let cache = result["audioCacheDir"].as_str().unwrap_or_default();
-    if cache.to_ascii_lowercase().starts_with("file:///") {
-        if let Ok(url) = tauri::Url::parse(cache) {
-            if let Ok(path) = url.to_file_path() { result["audioCacheDir"] = json!(path.to_string_lossy()); }
-        }
-    }
     let background_defaults = &defaults["lyricsBackground"];
     let mut background = background_defaults.clone();
     if let Some(values) = result["lyricsBackground"].as_object() {

@@ -12,7 +12,8 @@ async function load(name) {
   const module = { exports: {} };
   new Function('require', 'module', 'exports', compiled)(name => {
     if (name === 'vue') return vue;
-    if (name === '../../utils/error') return { getErrorMessage: String };
+    if (name === '../../utils/error' || name === '../../../utils/error') return { getErrorMessage: String };
+    if (name === '../../ui-settings/panelSnapshot') return { createPanelSnapshot };
     throw new Error('Unexpected import: ' + name);
   }, module, module.exports);
   return module.exports;
@@ -20,6 +21,22 @@ async function load(name) {
 
 const { createSettingsTabs } = await load('./model.ts');
 const { createPanelSnapshot } = await load('./panelSnapshot.ts');
+
+test('opening system settings directly loads the cache breakdown', async () => {
+  const { createCachePanelState } = await load('../storage-cache-settings/composables/useAudioCacheSettings.ts');
+  const panel = createSettingsTabs();
+  const child = { 'mono.ui-settings': panel, effect: effect => effect() };
+  const ctx = { inject: (_keys, callback) => callback(child), effect: () => {} };
+  const stats = { files: 1, bytes: 1024, directories: [{ files: 1, bytes: 1024 }] };
+  const { status } = createCachePanelState(ctx, {
+    $subscribe: async () => ({ done: Promise.resolve(), close: async () => {} }),
+    cacheStatus: async () => stats,
+  });
+  const close = panel.openPanel('system');
+  await panel.readSettingsPanel({ tab: 'system' });
+  assert.deepEqual(status.value.value, stats);
+  close();
+});
 
 test('a closed settings tab reuses its snapshot until the source changes', async () => {
   const panel = createSettingsTabs();

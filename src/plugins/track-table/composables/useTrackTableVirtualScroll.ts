@@ -5,7 +5,7 @@ import { useFixedDurationScroll } from '../../../composables/useFixedDurationScr
 const BUFFER_ROWS = 8;
 
 export function useTrackTableVirtualScroll(options: {
-  tracks: MaybeRefOrGetter<Track[]>;
+  tracks: MaybeRefOrGetter<readonly Track[]>;
   rowHeight: MaybeRefOrGetter<number>;
 }) {
   const { scrollTo, cancel } = useFixedDurationScroll();

@@ -24,7 +24,6 @@
     "downloadDir"
   ],
   "mono.playback": [
-    "audioCacheDir",
     "audioCacheMaxMb",
     "qualityFallback",
     "onlinePlaybackFailureAction",

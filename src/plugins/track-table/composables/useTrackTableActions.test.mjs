@@ -25,10 +25,11 @@ function fixture(t) {
   let queue = null;
   const player = {
     error: null, settings: { seamlessPlayback: false, crossfadePlayback: false },
-    requirePlayback: () => ({ mode: { read: async () => mode.value },
+    requirePlayback: () => ({
+      readQueue: async () => ({ tracks: [], playbackMode: mode.value }),
       current: { getSnapshot: () => ({ queue }) },
       startQueue: async request => { played.push(request); },
-      replaceQueue: async request => { replacements.push(request); assert.ok(queuePlays.length >= replacements.length); queue = { tracks: request.tracks }; },
+      replaceQueue: async request => { replacements.push(request); assert.ok(queuePlays.length >= replacements.length); queue = { tracks: request.tracks, playbackMode: request.playbackMode }; },
       play: async request => { queuePlays.push(request); },
       reportError: error => { throw Error(String(error)); },
     }),

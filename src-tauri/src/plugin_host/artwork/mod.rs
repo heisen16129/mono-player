@@ -2,6 +2,7 @@
 pub(crate) mod models;
 pub(crate) mod covers;
 mod resolve;
+mod source;
 mod read;
 mod palette;
 pub(crate) mod protocol;
@@ -30,44 +31,11 @@ pub(crate) fn implementations(app:&tauri::AppHandle)->Methods{
                 let resources=host.file_resources.lock().map_err(|_|unavailable())?;
                 return Ok(Value::Bool(resources.as_ref().is_some_and(|resources|resources.close(params["id"].as_str().unwrap_or(""),&context.access.consumer_binding))));
             }
-            let player=app.state::<crate::plugin_host::playback_remote::player::PlayerState>();let cache=player.cache_dir().map_err(|_|unavailable())?;let root=crate::plugin_host::playback_remote::player::mono_cache_dir(&cache);
-            let data_root = app.path().app_data_dir().map_err(|_| unavailable())?;
-            let mut path=resolve::reference(&root,&data_root,params["artwork"].as_str().unwrap_or("" )).ok_or_else(||HostError::new(ErrorCode::PermissionDenied,"Cover reference is outside the managed cache"))?;
-            let prefer_original = params["original"] == true;
-            let mut original_bytes = None;
-            if prefer_original || !storage_files::local::is_file(&path) {
-                if let Some(id) = params["trackId"].as_i64() {
-                    let source = crate::plugin_host::library_remote::repository::library_domain::track_artwork_source(
-                        &app.state::<super::storage::domain::Domains>(), id,
-                        &super::storage::sqlite::Control::from_remote(context),
-                    )?;
-                    if let Some((audio, artwork)) = source {
-                        let audio = std::path::Path::new(&audio);
-                        let stored_path = artwork.as_deref().and_then(|value| resolve::reference(&root, &data_root, value));
-                        if path.starts_with(&root) && (
-                            stored_path.as_ref() == Some(&path)
-                                || path.file_stem().and_then(|stem| stem.to_str()) == Some(covers::cover_cache_key(audio).as_str())
-                        ) {
-                            context.check()?;
-                            if prefer_original {
-                                original_bytes = covers::read_cover_uncached(audio).ok().flatten()
-                                    .filter(|cover| cover.data.len() <= 32 * 1024 * 1024)
-                                    .map(|cover| cover.data);
-                            }
-                            if original_bytes.is_none() && !storage_files::local::is_file(&path) {
-                                if let Some(cover) = covers::cached_cover_files_in(&cache, audio).map_err(|_| unavailable())? {
-                                    path = resolve::reference(&root, &data_root, &cover.thumbnail_url).ok_or_else(unavailable)?;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if original_bytes.is_none() && (prefer_original || !storage_files::local::is_file(&path)) {
-                if let Some(original) = resolve::original(&root, &path) { path = original; }
-            }
+            let player=app.state::<crate::plugin_host::playback_remote::player::PlayerState>();let cache=player.cache_dir();let root=crate::plugin_host::playback_remote::player::mono_cache_dir(&cache);
+            let data_root = crate::paths::data(app.path()).map_err(|_| unavailable())?;
+            let path=resolve::reference(&root,&data_root,params["artwork"].as_str().unwrap_or("" )).ok_or_else(||HostError::new(ErrorCode::PermissionDenied,"Cover reference is outside the managed cache"))?;
+            let (path, original_bytes) = source::open(&app, &params, context, &cache, &root, &data_root, path)?;
             context.check()?;
-            if !player.cache_dir_is_current(&cache) { return Err(unavailable()); }
             let lease = if original_bytes.is_none() && path.starts_with(&root) {
                 Some(super::cache_host_service::files::read_lease(&path).map_err(|_| unavailable())?)
             } else {

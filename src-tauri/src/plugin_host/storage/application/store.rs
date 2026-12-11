@@ -4,11 +4,11 @@ use tauri::{AppHandle, Manager};
 static STORE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn read_store(app: &AppHandle) -> Result<Map<String, Value>, String> {
-    let root=app.path().app_data_dir().map_err(|e|e.to_string())?;
+    let root=crate::paths::data(app.path()).map_err(|e|e.to_string())?;
     crate::plugin_host::storage::application::read_values(&root)
 }
 fn write_store(app: &AppHandle, values: &Map<String, Value>) -> Result<(), String> {
-    let root=app.path().app_data_dir().map_err(|e|e.to_string())?;
+    let root=crate::paths::data(app.path()).map_err(|e|e.to_string())?;
     crate::plugin_host::storage::application::write_values(&root,values)
 }
 

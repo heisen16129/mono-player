@@ -42,7 +42,7 @@ impl Service {
             Vec::new()
         };
         let packages=state.packages_root.as_ref().ok_or_else(super::unavailable)?;
-        let cache=app.path().app_cache_dir().map_err(|_|super::unavailable())?.join("plugin-node-programs");
+        let cache=crate::paths::cache(app.path()).map_err(|_|super::unavailable())?.join("plugin-node-programs");
         changes.reconcile(state,&entries,packages,&cache,||Assets::for_app(app),deadline)
     }
 }

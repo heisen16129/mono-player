@@ -4,7 +4,7 @@ use tauri::{Manager, State, WebviewWindow};
 
 fn main(window: &WebviewWindow) -> Result<ProfileCatalog> {
     if window.label() != "main" { return Err(HostError::new(ErrorCode::PermissionDenied, "Only the main window can manage profiles")); }
-    let root = window.app_handle().path().app_data_dir().map_err(|_| HostError::new(ErrorCode::Internal, "Application data directory unavailable"))?;
+    let root = crate::paths::data(window.app_handle().path()).map_err(|_| HostError::new(ErrorCode::Internal, "Application data directory unavailable"))?;
     Ok(ProfileCatalog::new(root))
 }
 fn unavailable()->HostError {HostError::new(ErrorCode::ServiceUnavailable,"Profile state is unavailable")}

@@ -8,8 +8,8 @@
 - 通过现有 `mono.storage-domain → mono.storage → memory` 链路使用，不新增业务 API 或架构层。
 - 使用认证连接的插件身份隔离记录；沿用 `storage.read`、`storage.write` 授权。
 - 支持领域读写、删除、分页、revision CAS 和现有变更订阅协议。
-- 每条值最多 16 KiB，每插件最多 256 条记录、1 MiB 值数据；变更日志保留最近 256 次。
-- 上述限额针对公开插件记录接口。固定 Rust 业务领域另有宿主内部的整份查询快照，复用同一个内存后端；不会以 16 KiB 限额截断歌曲或歌单，不向插件记录请求开放。见[五类业务缓存开发记录](../../../docs/plugin-rebuild/business-memory-cache-development-plan.md)。
+- 宿主不限制记录数、单条大小和总容量，变更日志保留最近 256 次。
+- Rust 业务查询快照与插件记录隔离，见[五类业务缓存开发记录](../../../docs/plugin-rebuild/business-memory-cache-development-plan.md)。
 - 宿主关闭清空，进程重启不恢复。关闭领域或卸载消费者只释放句柄，不删除同一宿主内的记录。
 
 ## 选择内存后端

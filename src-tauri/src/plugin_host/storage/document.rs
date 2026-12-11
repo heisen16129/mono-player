@@ -1,4 +1,4 @@
-//! Shared bounded record semantics for JSON and host memory.
+//! Shared record semantics for JSON and host memory.
 use super::collections::{validate,name,expected,conflict};
 use crate::models::plugin_host::{HostError,Request,Result};
 use serde::{Deserialize,Serialize};
@@ -24,7 +24,7 @@ pub(super) fn dispatch(document:&mut Document,request:&Request)->Result<Value>{
             let cursor=match input.get("cursor"){None=>String::new(),Some(_)=>name(input,"cursor",128)?};
             let limit=match input.get("limit"){None=>32,Some(v)=>v.as_u64().filter(|n|(1..=64).contains(n)).ok_or_else(||HostError::invalid("Invalid page size"))?} as usize;
             let mut records=vec![];let mut bytes=0;let mut more=false;
-            if let Some(table)=old {for(_,record)in table.range((std::ops::Bound::Excluded(cursor),std::ops::Bound::Unbounded)) {let size=serde_json::to_vec(record).map_err(error)?.len();if records.len()>=limit || bytes+size>48*1024{more=true;break;}bytes+=size;records.push(json!(record));}}
+            if let Some(table)=old {for(_,record)in table.range((std::ops::Bound::Excluded(cursor),std::ops::Bound::Unbounded)) {let size=serde_json::to_vec(record).map_err(error)?.len();if records.len()>=limit || (!records.is_empty() && bytes+size>48*1024){more=true;break;}bytes+=size;records.push(json!(record));}}
             let next=if more{records.last().and_then(|r|r.get("key")).cloned().unwrap_or(Value::Null)}else{Value::Null};
             Ok(json!({"records":records,"nextCursor":next}))
         },
@@ -41,11 +41,6 @@ pub(super) fn dispatch(document:&mut Document,request:&Request)->Result<Value>{
             let revision=document.revision.checked_add(1).filter(|n|*n<=9_007_199_254_740_991).ok_or_else(conflict)?;
             let result=if operation=="set"{
                 let value=input.get("value").ok_or_else(||HostError::invalid("Missing storage value"))?;
-                let raw=serde_json::to_vec(value).map_err(error)?;if raw.len()>16*1024{return Err(HostError::invalid("Value exceeds size limit"));}
-                let count:usize=document.records.values().map(BTreeMap::len).sum();
-                let total:usize=document.records.values().flat_map(|table|table.values()).map(|record|serde_json::to_vec(&record.value).map(|v|v.len()).unwrap_or(usize::MAX)).sum();
-                let prior=previous.map(|r|serde_json::to_vec(&r.value).unwrap().len()).unwrap_or(0);
-                if(previous.is_none() && count>=256) || total-prior+raw.len()>1024*1024{return Err(conflict());}
                 let updated_at=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(error)?.as_millis() as i64;
                 let record=Record{key:key.clone(),value:value.clone(),revision,updated_at};let result=json!(record);
                 document.records.entry(collection.clone()).or_default().insert(key.clone(),record);result

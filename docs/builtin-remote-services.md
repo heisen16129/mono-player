@@ -562,12 +562,13 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | `delete` | 删除存储文件 | `area`、`id` | 删除区域内指定文件 |
 | `cacheStatus` | 读取缓存用量 | `{}` | 查询应用缓存的占用情况 |
 | `clearCache` | 清理缓存 | `{}` | 清理可删除的应用缓存 |
-| `getCacheDirectory` | 查询缓存目录 | `{}` | 返回当前、默认及临时目录 |
-| `setCacheDirectory` | 切换缓存目录 | `path` | 校验并保存目录，空路径恢复默认 |
+| `getCacheDirectory` | 查询缓存目录 | `{}` | 只读查询，当前目录固定为宿主默认目录，临时目录仅供参考 |
+
+第三方插件通过上述文件接口使用 `area: "cache"` 存储区。宿主按插件 ID 隔离文件，读、写、删除分别需要 storage.files.read、storage.files.write、storage.files.delete 权限。插件无需拼接磁盘路径。查询全局缓存目录不授予文件读写权限，清理播放器缓存也不会删除插件私有文件。
 
 ### 事件
 
-`cacheChanged` 在目录、缓存内容或清理结果变化后通知设置卡片。音频 Worker 通过本地缓存能力分块写入，并在完整后发布。封面生成模块通过缓存能力写入对应的文件。
+`cacheChanged` 在缓存内容或清理结果变化后通知设置卡片。音频 Worker 通过本地缓存能力分块写入，并在完整后发布。封面生成模块通过缓存能力写入对应的文件。
 
 ## 22. 本地子进程 · `mono.subprocess`
 

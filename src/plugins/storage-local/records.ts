@@ -12,16 +12,14 @@ function load(raw: string | null): Document {
   if (raw === null) return { version: 1, revision: 0, records: [], changes: [] };
   let doc: Document;
   try { doc = JSON.parse(raw); } catch { return fail('invalid-record', 'Invalid Local Storage document'); }
-  if (!doc || doc.version !== 1 || !revision(doc.revision) || !Array.isArray(doc.records) || doc.records.length > 256 || !Array.isArray(doc.changes) || doc.changes.length !== Math.min(256, doc.revision)) return fail('invalid-record', 'Invalid Local Storage document');
+  if (!doc || doc.version !== 1 || !revision(doc.revision) || !Array.isArray(doc.records) || !Array.isArray(doc.changes) || doc.changes.length !== Math.min(256, doc.revision)) return fail('invalid-record', 'Invalid Local Storage document');
   const names = new Set<string>();
-  let total = 0;
   for (const record of doc.records) {
     if (!record || !validName(record.collection, 64) || !validName(record.key, 128) || !revision(record.revision) || record.revision < 1 || record.revision > doc.revision || !revision(record.updatedAt) || !Object.hasOwn(record, 'value')) return fail('invalid-record', 'Invalid Local Storage record');
     const name = `${record.collection}:${record.key}`;
     if (names.has(name)) return fail('invalid-record', 'Duplicate Local Storage record');
     names.add(name);
-    const bytes = size(jsonSnapshot(record.value)); total += bytes;
-    if (bytes > 16 * 1024 || total > 1024 * 1024) return fail('invalid-record', 'Local Storage record quota exceeded');
+    jsonSnapshot(record.value);
   }
   for (const [index, change] of doc.changes.entries()) {
     if (!change || !validName(change.collection, 64) || !validName(change.key, 128) || change.revision !== doc.revision - doc.changes.length + index + 1 || !['set', 'delete'].includes(change.kind)) return fail('invalid-record', 'Invalid Local Storage change journal');
@@ -49,7 +47,7 @@ export function operate(raw: string | null, method: string, params: unknown): { 
     const records: StoredRecord[] = []; let bytes = 0;
     for (const record of sorted) {
       const value = snapshot(record), count = size(value);
-      if (records.length >= (limit as number) || bytes + count > 48 * 1024) break;
+      if (records.length >= (limit as number) || (records.length > 0 && bytes + count > 48 * 1024)) break;
       records.push(value); bytes += count;
     }
     return { value: { records, nextCursor: sorted.length > records.length ? records.at(-1)?.key ?? null : null } };
@@ -75,10 +73,8 @@ export function operate(raw: string | null, method: string, params: unknown): { 
   const next = doc.revision + 1;
   let value: StoredRecord | { removed: boolean };
   if (operation === 'set') {
-    const data: StoredJson = jsonSnapshot(input.value), bytes = size(data);
-    if (bytes > 16 * 1024) return fail('INVALID_INPUT', 'Local Storage value exceeds 16 KiB');
+    const data: StoredJson = jsonSnapshot(input.value);
     const others = doc.records.filter(record => record !== previous);
-    if (others.length >= 256 || others.reduce((total, record) => total + size(record.value), bytes) > 1024 * 1024) return fail('CONFLICT', 'Local Storage record quota exceeded');
     const record: RecordEntry = { collection, key, value: data, revision: next, updatedAt: Date.now() };
     doc.records = [...others, record]; value = snapshot(record);
   } else {

@@ -33,9 +33,6 @@ fn validate(params: &Value) -> Result<()> {
 
 pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->Result<Value>{
     let binding=&context.access.consumer_binding;
-    if matches!(request.method.as_str(), "cache.directory" | "cache.directory.set") {
-        return super::directory::dispatch(app, request, context);
-    }
     validate(&request.params)?;
     let clear = request.method == "cache.clear";
     let permissions: &[&str] = if clear {
@@ -47,8 +44,13 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
     let state = app.state::<PlayerState>();
     let check = || authorized_all(&host.lifecycle, binding, permissions, || context.check());
     check()?;
-    let root = state.cache_dir().map_err(|_| unavailable())?;
+    let root = state.cache_dir();
     let value = match request.method.as_str() {
+        "cache.directory" => json!({
+            "path": root,
+            "defaultPath": root,
+            "systemTempPath": cache::system_temp_cache_dir(),
+        }),
         "cache.status" => {
             serde_json::to_value(cache::cache_status(&root, &[])).map_err(|_| unavailable())?
         }
@@ -80,12 +82,6 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
                 .map(|path| crate::plugin_host::storage_files::local::canonicalize(&path).unwrap_or(path))
                 .collect();
             let result = cache::clear_cache_files_checked(&root, &active, || {
-                if !state.cache_dir_is_current(&root) {
-                    return Err(HostError::new(
-                        ErrorCode::Conflict,
-                        "Cache directory changed",
-                    ));
-                }
                 // This grants one deletion. Filesystem work is outside the
                 // lifecycle lock; revocation prevents granting further files.
                 check()

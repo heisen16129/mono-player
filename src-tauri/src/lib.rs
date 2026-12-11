@@ -9,6 +9,8 @@ mod plugin_host;
 mod workers;
 
 mod application;
+mod app_update;
+mod paths;
 mod desktop_application;
 mod surface;
 #[cfg(windows)]
@@ -29,6 +31,9 @@ fn run_surface(surface:surface::Surface) {
     let web_only = surface == surface::Surface::Web;
     let mut context = tauri::generate_context!();
     surface.configure(context.config_mut());
+    #[cfg(windows)]
+    if !paths::prepare_host(&context.config().identifier, !web_only) { return; }
+    let windows = paths::defer_windows(context.config_mut());
     tauri::Builder::default()
         .on_window_event(plugin_host::windows::handle_event)
         .register_uri_scheme_protocol("mono-image", |context, request| {
@@ -41,7 +46,12 @@ fn run_surface(surface:surface::Surface) {
             crate::plugin_host::wallpaper_remote::wallpaper_engine::frame_response(context.app_handle(), request)
         })
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(app_update::UpdateState::default())
         .setup(move |app| {
+            for config in &windows {
+                paths::webview(tauri::WebviewWindowBuilder::from_config(app, config)?).build()?;
+            }
             application::initialize(app)?;
             #[cfg(windows)]
             if let Err(error) = cli::attach(app.handle(), if web_only { "web" } else { "desktop" }) {

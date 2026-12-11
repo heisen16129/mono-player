@@ -9,6 +9,7 @@
   "permissions": [
     "services.call",
     "files.read",
+    "files.select",
     "settings.read",
     "settings.write",
     "downloads.read",
@@ -36,6 +37,15 @@
         {
           "serviceId": "mono.remote-client",
           "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.storage-files",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.file-operations-host-service",
+          "version": "^1.0.0",
+          "optional": true
         },
         {
           "serviceId": "mono.artwork-host-service",

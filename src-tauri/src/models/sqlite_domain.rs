@@ -61,6 +61,7 @@ pub(crate) enum TrackChange {
     Duration{identity:TrackIdentity,duration:u64},
     Cover{path:String,artwork:Option<String>},
     CoverForTrack{identity:TrackIdentity,artwork:Option<String>},
+    RepairThumbnail{identity:TrackIdentity,previous:String,artwork:String},
     LastPlayed{path:String,timestamp:i64},
 }
 #[derive(serde::Serialize, serde::Deserialize)]

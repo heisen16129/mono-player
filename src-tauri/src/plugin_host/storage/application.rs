@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 pub(crate) mod records;
 pub(crate) mod store;
 
+const APPLICATION_MAX_BYTES: usize = 2 * 1024 * 1024;
 const FILE: &str = "application-domains.json";
 type Tables = BTreeMap<String, BTreeMap<String, Value>>;
 #[derive(Default, Serialize, Deserialize)]
@@ -61,9 +62,9 @@ fn decode(document:Document)->Result<Map<String,Value>,String> {
 pub(crate) fn read_values(root:&Path)->Result<Map<String,Value>,String> {
     crate::plugin_host::storage_files::TaskFiles::new(root.to_path_buf()).map_err(|e|e.to_string())?;
     let path=root.join(FILE);
-    if let Some(document)=super::json::read_file::<Document>(root,&path).map_err(|e|e.message)? {return decode(document);}
+    if let Some(document)=super::json::read_file::<Document>(root,&path,Some(APPLICATION_MAX_BYTES)).map_err(|e|e.message)? {return decode(document);}
     Ok(Map::new())
 }
 pub(crate) fn write_values(root:&Path,values:&Map<String,Value>)->Result<(),String> {
-    super::json::write_file(root,&root.join(FILE),&encode(values)).map_err(|e|e.message)
+    super::json::write_file(root,&root.join(FILE),&encode(values),Some(APPLICATION_MAX_BYTES)).map_err(|e|e.message)
 }

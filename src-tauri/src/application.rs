@@ -12,8 +12,8 @@ pub(crate) fn initialize_with_library_lock(
     exclusive: bool,
     before_workers: impl FnOnce(&tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-            let app_data_dir = app.path().app_data_dir()?;
-            let audio_cache_dir = app.path().app_cache_dir()?;
+            let app_data_dir = crate::paths::data(app.path())?;
+            let audio_cache_dir = crate::paths::cache(app.path())?;
             plugin_host::storage_files::local::create_dir_all(&app_data_dir)?;
             let library_lock = std::fs::OpenOptions::new().read(true).write(true).create(true)
                 .truncate(false).open(app_data_dir.join("library-host.lock"))?;

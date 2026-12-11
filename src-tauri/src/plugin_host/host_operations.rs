@@ -101,7 +101,7 @@ pub(crate) fn restore(app:&tauri::AppHandle)->Result<()> {
             "Plugin storage requires recovery",
         )
     })?;
-    let root = app.path().app_data_dir().map_err(|_|HostError::new(ErrorCode::Internal,"Application data directory unavailable"))?;
+    let root = crate::paths::data(app.path()).map_err(|_|HostError::new(ErrorCode::Internal,"Application data directory unavailable"))?;
     active_profile.recover(&super::profile::ProfileCatalog::new(root))?;
     super::repository::restore_builtin_configuration(storage)
 }

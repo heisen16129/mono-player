@@ -29,12 +29,12 @@ struct Read;
 struct Write;
 impl DomainOperation for Read{
  type Input=RecordOperation;type Output=Value;
- const DECLARATION:&'static OperationDeclaration=&OperationDeclaration{name:"pluginRecords.read",domains:&[DomainId::PluginCatalog,DomainId::PluginRecords],reads:&[TableId::Packages,TableId::Records,TableId::StorageClock,TableId::StorageChanges,TableId::StorageAllowance],writes:&[],mode:OperationMode::ReadOnly};
+ const DECLARATION:&'static OperationDeclaration=&OperationDeclaration{name:"pluginRecords.read",domains:&[DomainId::PluginCatalog,DomainId::PluginRecords],reads:&[TableId::Packages,TableId::Records,TableId::StorageClock,TableId::StorageChanges],writes:&[],mode:OperationMode::ReadOnly};
  fn validate(_: &Self::Input)->Result<()>{Ok(())}
 }
 impl DomainOperation for Write{
  type Input=RecordOperation;type Output=Value;
- const DECLARATION:&'static OperationDeclaration=&OperationDeclaration{name:"pluginRecords.write",domains:&[DomainId::PluginCatalog,DomainId::PluginRecords],reads:&[TableId::Packages,TableId::Records,TableId::StorageClock,TableId::StorageChanges,TableId::StorageAllowance],writes:&[TableId::Records,TableId::StorageClock,TableId::StorageChanges],mode:OperationMode::WriteTransaction};
+ const DECLARATION:&'static OperationDeclaration=&OperationDeclaration{name:"pluginRecords.write",domains:&[DomainId::PluginCatalog,DomainId::PluginRecords],reads:&[TableId::Packages,TableId::Records,TableId::StorageClock,TableId::StorageChanges],writes:&[TableId::Records,TableId::StorageClock,TableId::StorageChanges],mode:OperationMode::WriteTransaction};
  fn validate(_: &Self::Input)->Result<()>{Ok(())}
 }
 impl Adapter for Read{fn execute(session:&Session<'_>,input:Self::Input)->Result<Value>{execute(session,input)}}

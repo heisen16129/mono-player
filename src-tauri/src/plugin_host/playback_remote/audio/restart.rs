@@ -18,7 +18,7 @@ impl AudioWorkerState {
                 if current.is_running()?{return Ok(());}
                 if !current.stop_confirmed(){return Err("Old audio process tree cleanup is unconfirmed".into());}
                 files.upgrade().ok_or("Audio file sessions were released")?.lock().map_err(|error|error.to_string())?.clear();
-                let cache=cache.upgrade().ok_or("Audio cache was released")?.lock().map_err(|error|error.to_string())?.clone();
+                let cache=cache.upgrade().ok_or("Audio cache was released")?;
                 let service=service.upgrade().ok_or("Process service was released")?;
                 if stopped(){return Err("Audio shutdown cancelled restart".into());}
                 let owner=closing.clone();let mut next=start_audio_worker_owned(&service,&cache,Arc::new(move||owner.upgrade().is_some_and(|closing|!closing.load(Ordering::Acquire))))?;

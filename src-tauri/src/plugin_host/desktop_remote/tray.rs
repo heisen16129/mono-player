@@ -92,11 +92,11 @@ fn create_tray_menu_window(app: &AppHandle, x: f64, y: f64, requested: bool) -> 
         return Ok(());
     }
 
-    let window = WebviewWindowBuilder::new(
+    let window = crate::paths::webview(WebviewWindowBuilder::new(
         app,
         "tray-menu",
         WebviewUrl::App("index.html?tray=1".into()),
-    )
+    ))
     .title("Mono Player")
     .inner_size(WIDTH, height)
     .position(position.x as f64, position.y as f64)

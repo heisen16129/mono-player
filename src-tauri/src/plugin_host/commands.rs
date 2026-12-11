@@ -154,7 +154,7 @@ pub(crate) fn bootstrap_entries(app: &tauri::AppHandle, state: &HostState, scope
         )
     })?;
     let profile = if matches!(scope, builtins::BuiltinScope::Application) {
-        let root = app.path().app_data_dir().map_err(|_|HostError::new(ErrorCode::Internal,"Application data directory unavailable"))?;
+        let root = crate::paths::data(app.path()).map_err(|_|HostError::new(ErrorCode::Internal,"Application data directory unavailable"))?;
         let catalog=super::profile::ProfileCatalog::new(root);
         let files = if owner.is_some() {
             let name = web_profile.filter(|name| super::profile::web_names().contains(name)).unwrap_or("all");

@@ -143,7 +143,19 @@ impl ManagedDirectory {
         if self.exists(to)? { return Err(io::Error::new(io::ErrorKind::AlreadyExists, "Destination exists")); }
         #[cfg(windows)]{
             use std::os::windows::ffi::OsStrExt;
-            let source:Vec<u16>=from.as_os_str().encode_wide().chain(Some(0)).collect();let target:Vec<u16>=to.as_os_str().encode_wide().chain(Some(0)).collect();
+            // Plugin buckets add a SHA-256 directory and UUID filenames. MoveFileExW
+            // needs an extended path when this exceeds the Windows MAX_PATH limit.
+            fn wide(path: &Path) -> io::Result<Vec<u16>> {
+                let mut value: Vec<u16> = path.as_os_str().encode_wide().collect();
+                if value.len() >= 260 {
+                    let parent = fs::canonicalize(path.parent().ok_or_else(denied)?)?;
+                    value = parent.join(path.file_name().ok_or_else(denied)?).as_os_str().encode_wide().collect();
+                }
+                value.push(0);
+                Ok(value)
+            }
+            let source = wide(from)?;
+            let target = wide(to)?;
             return if unsafe{windows_sys::Win32::Storage::FileSystem::MoveFileExW(source.as_ptr(),target.as_ptr(),0)}==0{Err(io::Error::last_os_error())}else{Ok(())};
         }
         #[cfg(not(windows))]

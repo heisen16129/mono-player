@@ -20,7 +20,7 @@ import { registerDownloadService } from './service/remote';
 import type { Plugin } from '@deepseek-ai/cordis';
 
 export const name = 'mono.downloads-manager';
-export const inject = ['mono.pages', 'mono.base-context-menu', 'mono.empty-state', 'mono.default-cover', 'mono.track-table', 'mono.slots', 'mono.remote-client'];
+export const inject = ['mono.pages', 'mono.base-context-menu', 'mono.empty-state', 'mono.default-cover', 'mono.track-table', 'mono.slots', 'mono.remote-client', 'mono.storage-files'];
 export function createDownloadsManagerPlugin(pageEnabled: boolean): Plugin<void> {
   return { name, inject, async apply(ctx: Context) {
     await registerDownloadService(ctx);

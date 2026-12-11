@@ -41,35 +41,29 @@ pub(crate) struct PlayerState {
     inner: Arc<Mutex<PlayerBackend>>,
     watcher_sequence: std::sync::atomic::AtomicU64,
     playback_status: std::sync::atomic::AtomicU8,
-    pub(crate) cache_dir: Arc<Mutex<PathBuf>>,
+    cache_dir: PathBuf,
     pub(crate) cache_cleanup_revision: Arc<Mutex<u64>>,
-    default_cache_dir: PathBuf,
     pub(crate) selected_lyrics: Mutex<Option<Value>>,
 }
 
 impl PlayerState {
     pub(crate) fn new(cache_dir: PathBuf) -> Self {
         let _ = crate::plugin_host::storage_files::local::create_dir_all(&cache_dir);
-        let default_cache_dir = cache_dir.clone();
 
         let state = Self {
             inner: Arc::new(Mutex::new(PlayerBackend::default())),
             watcher_sequence: std::sync::atomic::AtomicU64::new(0),
             playback_status: std::sync::atomic::AtomicU8::new(0),
-            cache_dir: Arc::new(Mutex::new(cache_dir)),
+            cache_dir,
             cache_cleanup_revision: Arc::default(),
-            default_cache_dir,
             selected_lyrics: Mutex::default(),
         };
-        start_daily_cache_cleanup(Arc::clone(&state.cache_dir));
+        start_daily_cache_cleanup(state.cache_dir());
         state
     }
 
-    pub(crate) fn cache_dir(&self) -> Result<PathBuf, String> {
-        self.cache_dir
-            .lock()
-            .map(|path| path.clone())
-            .map_err(|err| err.to_string())
+    pub(crate) fn cache_dir(&self) -> PathBuf {
+        self.cache_dir.clone()
     }
 
     pub(crate) fn update_playback_status(&self, is_playing: bool, has_source: bool) -> Option<&'static str> {
@@ -80,16 +74,6 @@ impl PlayerState {
         };
         let previous = self.playback_status.swap(code, std::sync::atomic::Ordering::AcqRel);
         (previous != code).then_some(status)
-    }
-
-    pub(crate) fn default_cache_dir(&self) -> &Path {
-        &self.default_cache_dir
-    }
-
-    pub(crate) fn cache_dir_is_current(&self, expected: &Path) -> bool {
-        // Settings may hold this lock while waiting for the audio pipe. Cache
-        // clearing already owns the pipe and must abort instead of waiting.
-        self.cache_dir.try_lock().is_ok_and(|path| path.as_path()==expected)
     }
 
     pub(crate) fn publish_track_cover_change(
@@ -187,21 +171,6 @@ pub(crate) struct AudioFrameSnapshot {
     pub(crate) sample_rate: u32,
     pub(crate) channels: u16,
     pub(crate) samples: Vec<f32>,
-}
-
-pub(crate) fn normalize_cache_dir_path(path: &str) -> String {
-    let trimmed = path.trim();
-    if let Some(rest) = trimmed.strip_prefix("file:///") {
-        #[cfg(target_os = "windows")]
-        {
-            return rest.replace('/', "\\");
-        }
-        #[cfg(not(target_os = "windows"))]
-        {
-            return format!("/{rest}");
-        }
-    }
-    trimmed.to_string()
 }
 
 fn next_playback_generation(backend: &mut PlayerBackend) -> u64 {
@@ -891,12 +860,8 @@ fn playback_advanced_track(
         return Ok(track);
     }
 
-    current_track.artwork = match app
-        .state::<PlayerState>()
-        .cache_dir()
-        .and_then(|cache_root| {
-            crate::plugin_host::artwork::covers::cached_cover_files_in(&cache_root, Path::new(&current_track.path))
-        }) {
+    let cache_root = app.state::<PlayerState>().cache_dir();
+    current_track.artwork = match crate::plugin_host::artwork::covers::cached_cover_files_in(&cache_root, Path::new(&current_track.path)) {
         Ok(cover_files) => cover_files.map(|files| files.thumbnail_url),
         Err(error) => {
             eprintln!(

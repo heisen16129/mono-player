@@ -90,4 +90,10 @@ pub(super) async fn write<T: serde::Serialize>(stream: &mut (impl AsyncWrite + U
     stream.flush().await
 }
 
-pub(super) fn address(sid: &str) -> String { format!(r"\\.\pipe\mono-cli-v1-{sid}") }
+pub(super) fn address(sid: &str) -> String {
+    let base = format!(r"\\.\pipe\mono-cli-v1-{sid}");
+    let Some(root) = crate::paths::portable() else { return base; };
+    use sha2::{Digest, Sha256};
+    let hash = Sha256::digest(root.to_string_lossy().to_lowercase().as_bytes());
+    format!("{base}-{:x}", hash)
+}

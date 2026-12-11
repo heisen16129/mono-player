@@ -83,7 +83,7 @@ fn run(app:&tauri::AppHandle,caller:&Caller,operation:&str,params:&Value)->Resul
         },
         "profile/list"=>Ok(json!(host::profile::web_names())),
         "profile/read"=>{
-            let root=app.path().app_data_dir().map_err(|_|HostError::invalid("Profile storage unavailable"))?;
+            let root=crate::paths::data(app.path()).map_err(|_|HostError::invalid("Profile storage unavailable"))?;
             let catalog=host::profile::ProfileCatalog::new(root);
             let files=catalog.web_files(params["name"].as_str().unwrap_or("all"))?;
             let db=state.domains.as_ref().ok_or_else(||HostError::invalid("Profile storage unavailable"))?;

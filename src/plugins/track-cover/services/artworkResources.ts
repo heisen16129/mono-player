@@ -99,7 +99,7 @@ export function createArtworkResources(ctx: Context | RemoteContext): ArtworkRes
         if (!thumbnail) throw error;
         return load(!original);
       }
-      if (!original && thumbnail) resource.retry = () => load(true);
+      if (!original && thumbnail) resource.retry = () => acquire(artwork, version, trackId, false, signal, true);
       return resource;
     },
   };

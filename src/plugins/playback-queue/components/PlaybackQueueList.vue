@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue';
+import { useTrackTableVirtualScroll } from '../../track-table/composables/useTrackTableVirtualScroll';
 import { t } from '../../ui-language/i18n';
 import type { Locale } from '../../ui-language/types/locale';
 import type { Track } from '../../../types/music';
 import PlaybackQueueTrackRow from './PlaybackQueueTrackRow.vue';
 
-defineProps<{
+const props = defineProps<{
   activeTrack: Track | null;
   isPlaying: boolean;
   isPreparingActiveTrack: boolean;
@@ -16,37 +18,50 @@ defineProps<{
 
 const emit = defineEmits<{
   playTrack: [track: Track];
-  setTrackRef: [trackId: number, element: unknown];
+  setLocator: [locator?: (id: number) => Promise<void>];
 }>();
+
+const rowHeight = 48;
+const { setRowsElement, visibleTracks, startIndex, paddingTop, paddingBottom, scrollToTrack } =
+  useTrackTableVirtualScroll({ tracks: () => props.queueTracks, rowHeight });
+onMounted(() => emit('setLocator', scrollToTrack));
+onBeforeUnmount(() => emit('setLocator', undefined));
 </script>
 
 <template>
-  <div v-if="queueTracks.length > 0" class="queue-list">
-    <PlaybackQueueTrackRow
-      v-for="(track, index) in queueTracks"
-      :key="`${track.id}-${index}`"
-      :active="activeTrack?.id === track.id"
-      :index="index"
-      :is-loading="isPreparingActiveTrack && activeTrack?.id === track.id"
-      :is-playing="isPlaying"
-      :locale="locale"
-      :show-track-covers="showTrackCovers"
-      :show-track-numbers="showTrackNumbers"
-      :track="track"
-      @play-track="emit('playTrack', $event)"
-      @set-track-ref="(trackId, element) => emit('setTrackRef', trackId, element)"
-    />
+  <div v-show="queueTracks.length > 0" class="queue-list">
+    <div :ref="setRowsElement" class="queue-rows"
+      :style="{ '--queue-row-height': rowHeight + 'px', paddingTop: paddingTop + 'px', paddingBottom: paddingBottom + 'px' }">
+      <PlaybackQueueTrackRow
+        v-for="(track, index) in visibleTracks"
+        :key="`${track.id}-${startIndex + index}`"
+        :active="activeTrack?.id === track.id"
+        :index="startIndex + index"
+        :is-loading="isPreparingActiveTrack && activeTrack?.id === track.id"
+        :is-playing="isPlaying"
+        :locale="locale"
+        :show-track-covers="showTrackCovers"
+        :show-track-numbers="showTrackNumbers"
+        :track="track"
+        @play-track="emit('playTrack', $event)"
+      />
+    </div>
   </div>
 
-  <p v-else class="queue-empty">{{ t(locale, 'emptyQueue') }}</p>
+  <p v-if="!queueTracks.length" class="queue-empty">{{ t(locale, 'emptyQueue') }}</p>
 </template>
 
 <style scoped>
 .queue-list {
-  display: grid;
+  overflow-anchor: none;
   max-height: 390px;
   overflow: auto;
   padding: 8px;
+}
+
+.queue-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .queue-empty {

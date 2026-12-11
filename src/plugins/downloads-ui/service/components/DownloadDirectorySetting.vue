@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { settingsText } from '../../ui-language/settingsText';
-import { useFileSelection } from '../../storage-files/vue';
-import { useNotifications } from '../../notifications/composables/useNotifications';
-import { getErrorMessage } from '../../../utils/error';
+import { onMounted } from 'vue';
+import { loadSettingsGroups, readSetting, saveSetting } from '../../../../plugin-host/ui/featureSettings';
+import { settingsText } from '../../../ui-language/settingsText';
+import { useFileSelection } from '../../../storage-files/vue';
+import { useNotifications } from '../../../notifications/composables/useNotifications';
+import { getErrorMessage } from '../../../../utils/error';
+import { displayPath } from '../../../../utils/path';
 const { selectFolders } = useFileSelection();
 const { notify } = useNotifications();
 
-const props = defineProps<{
-  downloadDir: string;
-  locale: import('../../ui-language/types/locale').Locale;
-  setDownloadDir: (downloadDir: string) => void;
-}>();
+onMounted(() => {
+  void loadSettingsGroups(['mono.download-service']).catch(error => notify(getErrorMessage(error), 'error'));
+});
+
+function setDownloadDir(value: string) {
+  saveSetting('downloadDir', value);
+}
 
 async function chooseDownloadDir() {
   try {
@@ -20,7 +25,7 @@ async function chooseDownloadDir() {
     }))?.[0];
 
     if (typeof selected === 'string') {
-      props.setDownloadDir(selected);
+      setDownloadDir(selected);
     }
   } catch (error) {
     notify(getErrorMessage(error), 'error');
@@ -34,7 +39,7 @@ async function chooseDownloadDir() {
     <span class="path-field">
       <input
         type="text"
-        :value="downloadDir"
+        :value="displayPath(readSetting('downloadDir'))"
         :placeholder="settingsText('choose.music.download.directory')"
         @change="setDownloadDir(($event.target as HTMLInputElement).value)"
       />

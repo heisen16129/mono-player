@@ -1,0 +1,17 @@
+import { readFile } from 'node:fs/promises';
+import { createHash, createPublicKey, verify } from 'node:crypto';
+const installer = process.argv[2];
+if (!installer) throw new Error('Usage: node scripts/verify-update-signature.mjs <installer>');
+const config = JSON.parse(await readFile('src-tauri/tauri.conf.json', 'utf8'));
+const decode = text => Buffer.from(text.trim(), 'base64').toString('utf8').trim().split('\n');
+const key = Buffer.from(decode(config.plugins.updater.pubkey)[1], 'base64');
+const lines = decode(await readFile(installer + '.sig', 'utf8'));
+const signature = Buffer.from(lines[1], 'base64');
+if (signature.subarray(0, 2).toString() !== 'ED' || !key.subarray(2, 10).equals(signature.subarray(2, 10))) throw new Error('Unexpected signature algorithm or key');
+const publicKey = createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), key.subarray(10)]), format: 'der', type: 'spki' });
+const bytes = await readFile(installer);
+const digest = createHash('blake2b512').update(bytes).digest();
+if (!verify(null, digest, publicKey, signature.subarray(10))) throw new Error('Invalid update signature');
+const changed = Buffer.from(digest); changed[0] ^= 1;
+if (verify(null, changed, publicKey, signature.subarray(10))) throw new Error('Tampered content accepted');
+console.log('Installer signature verified; tampered content rejected.');

@@ -20,7 +20,7 @@ pub(crate) fn start(app:&tauri::AppHandle,state:&HostState,id:&str,revision:&str
  }
  stop(state,id,revision,deadline)?;
  let packages=state.packages_root.as_ref().ok_or_else(unavailable)?;
- let cache=app.path().app_cache_dir().map_err(|_|unavailable())?.join("plugin-node-programs");
+ let cache=crate::paths::cache(app.path()).map_err(|_|unavailable())?.join("plugin-node-programs");
  let assets=super::assets::Assets::for_app(app)?;
  background::start_node(state,packages,&cache,&assets,id,revision,deadline).map(Some)
 }

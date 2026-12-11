@@ -455,44 +455,6 @@
         ],
         "additionalProperties": false
       }
-    },
-    "setCacheDirectory": {
-      "input": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "maxLength": 32768
-          }
-        },
-        "required": [
-          "path"
-        ],
-        "additionalProperties": false
-      },
-      "output": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "maxLength": 32768
-          },
-          "defaultPath": {
-            "type": "string",
-            "maxLength": 32768
-          },
-          "systemTempPath": {
-            "type": "string",
-            "maxLength": 32768
-          }
-        },
-        "required": [
-          "path",
-          "defaultPath",
-          "systemTempPath"
-        ],
-        "additionalProperties": false
-      }
     }
   },
   "events": {

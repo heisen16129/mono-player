@@ -3,7 +3,7 @@
   "apiVersion": 2,
   "id": "org.mono.miot",
   "name": "小爱音箱",
-  "version": "2.1.31",
+  "version": "2.1.32",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
   "permissions": [

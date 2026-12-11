@@ -74,7 +74,7 @@ fn activate_command_plugin(app: &tauri::AppHandle, profile: &str) -> Result<()> 
                     .map_err(|error| error.message)?;
             }
             Some("mono.file-storage-host-service") => {
-                let files = file_operations::managed_directory(app.path().app_data_dir()?.join("storage-files"), &life, &registry)
+                let files = file_operations::managed_directory(crate::paths::data(app.path())?.join("storage-files"), &life, &registry)
                     .map_err(|error| error.message)?;
                 storage_files::mount(app, storage, &mut life, &mut registry, files)
                     .map_err(|error| error.message)?;

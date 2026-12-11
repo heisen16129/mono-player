@@ -31,54 +31,54 @@ struct Request { version: u32, id: String, command: Command }
 struct Response { id: String, result: std::result::Result<Value, String> }
 
 const HELP: &str = "\
-mono start [--profile NAME] [--foreground]
-mono status | stop | restart | logs [--follow]
-mono profile list | current | select NAME
-mono plugins list | install PATH
-mono plugins enable ID [--grant PERMISSION ... | --grant-all]
-mono plugins disable ID | uninstall ID [--yes]
-mono songs list [--limit N] [--offset N]
-mono songs search QUERY [--limit N] [--offset N]
-mono songs show ID
-mono sources list
-mono search QUERY [--source ID] [--limit N]
-mono albums list
-mono playlists list | show ID
-mono playlists create NAME | rename ID NAME | delete ID [--yes]
-mono playlists add ID --song SONG | remove ID --position POSITION
-mono play --song ID
-mono play --result ID
-mono play --file PATH
-mono play --album ID_OR_NAME [--from POSITION]
-mono play --playlist ID [--from POSITION]
-mono now | pause | resume | next | prev
-mono playback stop
-mono queue list
-mono queue add --song ID | add --playlist ID [--next]
-mono queue play POSITION | move FROM TO | remove POSITION | clear
-mono favorites list | add ID | remove ID
-mono library folders | add-folder PATH | scan | scan-status JOB_ID
-mono library history [--limit N]
-mono repeat off|one|all
-mono shuffle on|off
-mono seek SECONDS | volume PERCENT
-mono downloads add --result ID [--quality QUALITY] [--dir PATH]
-mono downloads list | watch [ID]
-mono downloads pause ID | resume ID | retry ID | cancel ID
-mono lyrics [--follow]
+mono-cli start [--profile NAME] [--foreground]
+mono-cli status | stop | restart | logs [--follow]
+mono-cli profile list | current | select NAME
+mono-cli plugins list | install PATH
+mono-cli plugins enable ID [--grant PERMISSION ... | --grant-all]
+mono-cli plugins disable ID | uninstall ID [--yes]
+mono-cli songs list [--limit N] [--offset N]
+mono-cli songs search QUERY [--limit N] [--offset N]
+mono-cli songs show ID
+mono-cli sources list
+mono-cli search QUERY [--source ID] [--limit N]
+mono-cli albums list
+mono-cli playlists list | show ID
+mono-cli playlists create NAME | rename ID NAME | delete ID [--yes]
+mono-cli playlists add ID --song SONG | remove ID --position POSITION
+mono-cli play --song ID
+mono-cli play --result ID
+mono-cli play --file PATH
+mono-cli play --album ID_OR_NAME [--from POSITION]
+mono-cli play --playlist ID [--from POSITION]
+mono-cli now | pause | resume | next | prev
+mono-cli playback stop
+mono-cli queue list
+mono-cli queue add --song ID | add --playlist ID [--next]
+mono-cli queue play POSITION | move FROM TO | remove POSITION | clear
+mono-cli favorites list | add ID | remove ID
+mono-cli library folders | add-folder PATH | scan | scan-status JOB_ID
+mono-cli library history [--limit N]
+mono-cli repeat off|one|all
+mono-cli shuffle on|off
+mono-cli seek SECONDS | volume PERCENT
+mono-cli downloads add --result ID [--quality QUALITY] [--dir PATH]
+mono-cli downloads list | watch [ID]
+mono-cli downloads pause ID | resume ID | retry ID | cancel ID
+mono-cli lyrics [--follow]
 Use --json to emit JSON.";
 
 pub fn run_cli() -> i32 {
     match run() {
         Ok(()) => 0,
-        Err(error) => { eprintln!("mono: {error}"); 1 }
+        Err(error) => { eprintln!("mono-cli: {error}"); 1 }
     }
 }
 
 fn data_dir() -> Result<PathBuf> {
     let config: Value = serde_json::from_str(include_str!("../../tauri.conf.json"))?;
     let id = config["identifier"].as_str().ok_or("Tauri identifier missing")?;
-    Ok(dirs::data_dir().ok_or("App data directory is unavailable")?.join(id))
+    Ok(crate::paths::prepare(id, false)?)
 }
 
 fn profiles() -> Vec<&'static str> {
@@ -99,7 +99,7 @@ fn run() -> Result<()> {
     let json_output = args.iter().position(|arg| arg == "--json").map(|index| args.remove(index)).is_some();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     if args.is_empty() || matches!(args.as_slice(), ["--help" | "--version" | "help"]) {
-        if args == ["--version"] { println!("mono {}", env!("CARGO_PKG_VERSION")); } else { println!("{HELP}"); }
+        if args == ["--version"] { println!("mono-cli {}", env!("CARGO_PKG_VERSION")); } else { println!("{HELP}"); }
         return Ok(());
     }
     let root = data_dir()?;
@@ -154,7 +154,7 @@ fn run() -> Result<()> {
         ["library", "scan"] => return scan(&address, json_output),
         ["library", "scan-status", id] => exchange(&address, Command::ScanState { id: id.to_string() })?,
         _ => match exchange(&address, parse(&args)?) {
-            Err(error) if unavailable(error.as_ref()) => return Err("CLI host is not running. Run mono start.".into()),
+            Err(error) if unavailable(error.as_ref()) => return Err("CLI host is not running. Run mono-cli start.".into()),
             result => result?,
         },
     };
@@ -294,7 +294,7 @@ fn start_options(root: &Path, mut options: &[&str]) -> Result<(String, bool)> {
                 options = rest;
             }
             ["--foreground", rest @ ..] if !foreground => { foreground = true; options = rest; }
-            _ => return Err("Usage: mono start [--profile NAME] [--foreground]".into()),
+            _ => return Err("Usage: mono-cli start [--profile NAME] [--foreground]".into()),
         }
     }
     Ok((match name { Some(name) => name, None => selected(root)? }, foreground))
@@ -362,7 +362,7 @@ fn parse(args: &[&str]) -> Result<Command> {
         ["shuffle", mode @ ("on" | "off")] => Command::Shuffle { enabled: *mode == "on" },
         ["play", "--playlist", id] => Command::PlayPlaylist { id: id.to_string(), from: 1 },
         ["play", "--playlist", id, "--from", from] => Command::PlayPlaylist { id: id.to_string(), from: from.parse()? },
-        _ => return Err("Unknown command or invalid arguments. Run mono --help.".into()),
+        _ => return Err("Unknown command or invalid arguments. Run mono-cli --help.".into()),
     })
 }
 
@@ -386,12 +386,12 @@ fn parse_plugins(args: &[&str]) -> Result<plugins::Action> {
                         grants.push(permission.to_string());
                         options = rest;
                     }
-                    _ => return Err("Usage: mono plugins enable ID [--grant PERMISSION ... | --grant-all]".into()),
+                    _ => return Err("Usage: mono-cli plugins enable ID [--grant PERMISSION ... | --grant-all]".into()),
                 }
             }
             Action::Enable { id: id.to_string(), grants, grant_all: false }
         }
-        _ => return Err("Unknown plugin command. Run mono --help.".into()),
+        _ => return Err("Unknown plugin command. Run mono-cli --help.".into()),
     })
 }
 
@@ -406,7 +406,7 @@ fn parse_download(id: &str, mut options: &[&str]) -> Result<Command> {
             ["--dir", value, rest @ ..] if directory.is_none() => {
                 directory = Some(absolute_path(value)?); options = rest;
             }
-            _ => return Err("Usage: mono downloads add --result ID [--quality QUALITY] [--dir PATH]".into()),
+            _ => return Err("Usage: mono-cli downloads add --result ID [--quality QUALITY] [--dir PATH]".into()),
         }
     }
     Ok(Command::DownloadAdd { id: id.into(), quality, directory })
@@ -504,7 +504,7 @@ fn parse_online_search(query: &str, mut options: &[&str]) -> Result<Command> {
                 limit = Some(value.parse()?);
                 options = rest;
             }
-            _ => return Err("Usage: mono search QUERY [--source ID] [--limit N]".into()),
+            _ => return Err("Usage: mono-cli search QUERY [--source ID] [--limit N]".into()),
         }
     }
     Ok(Command::SearchOnline { query: query.into(), source, limit: limit.unwrap_or(20) })
@@ -684,8 +684,8 @@ fn start(root: &Path, address: &str, profile: &str) -> Result<Value> {
     loop {
         let running = status(address)?;
         if running["running"] == true { return Ok(running); }
-        if process.try_wait()?.is_some() { return Err("CLI host exited during startup. See mono logs.".into()); }
-        if Instant::now() >= deadline { return Err("Timed out waiting for CLI host. See mono logs.".into()); }
+        if process.try_wait()?.is_some() { return Err("CLI host exited during startup. See mono-cli logs.".into()); }
+        if Instant::now() >= deadline { return Err("Timed out waiting for CLI host. See mono-cli logs.".into()); }
         std::thread::sleep(Duration::from_millis(150));
     }
 }
@@ -694,7 +694,7 @@ fn stop_and_wait(address: &str) -> Result<Value> {
     let current = status(address)?;
     if current["running"] != true { return Ok(current); }
     if current["host"].as_str().is_some_and(|host| host != "cli") {
-        return Err("Use mono playback stop to stop the song. mono stop only closes the independent CLI host.".into());
+        return Err("Use mono-cli playback stop to stop the song. mono-cli stop only closes the independent CLI host.".into());
     }
     match exchange(address, Command::Stop) {
         Err(error) if unavailable(error.as_ref()) => return Ok(json!({"running":false})),

@@ -1,3 +1,4 @@
+import * as appUpdate from './app-update';
 import * as playlistService from './playlist';
 import * as baseContextMenu from './base-context-menu';
 import * as baseDialog from './base-dialog';
@@ -137,6 +138,7 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.settings-interface-ui': settingsInterface,
   'mono.settings-playback-ui': settingsPlayback,
   'mono.storage-cache-settings': storageCacheSettings,
+  'mono.app-update': appUpdate,
   'mono.settings-lyrics-ui': settingsLyrics,
   'mono.desktop-lyrics': { name: 'mono.desktop-lyrics', inject: ['mono.slots', 'mono.application.context'], apply: registerDesktopLyricsSettings },
   'mono.settings-plugins-ui': settingsPlugins,

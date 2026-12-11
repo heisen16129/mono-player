@@ -1,7 +1,6 @@
 {
   "namespace": "mono.playback",
   "defaults": {
-    "audioCacheDir": "",
     "audioCacheMaxMb": 1024,
     "qualityFallback": "lower",
     "onlinePlaybackFailureAction": "pause",
@@ -13,9 +12,6 @@
     "type": "object",
     "additionalProperties": false,
     "properties": {
-      "audioCacheDir": {
-        "type": "string"
-      },
       "audioCacheMaxMb": {
         "type": "integer",
         "minimum": 64,

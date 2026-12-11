@@ -153,7 +153,7 @@ pub(crate) fn commit(
                 .is_some()
         };
         if embedded || sidecar {
-            let cache = player.cache_dir()?;
+            let cache = player.cache_dir();
             let artwork = if embedded {
                 crate::plugin_host::artwork::covers::refresh_cached_cover_files_in(&cache, Path::new(track_path))?
             } else {

@@ -1,4 +1,6 @@
 mod remote;
+mod repair;
+pub(super) use repair::recover;
 pub(crate) mod display;
 pub(crate) use remote::read_remote_cover_until;
 use crate::api_response::ApiResponse;
@@ -21,6 +23,7 @@ use tauri::Manager;
 
 static FAILED_EMBEDDED_COVER_KEYS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 const COVER_CACHE_VERSION: u8 = 2;
+const DIGEST_HEADER: &[u8] = &[0xff, 0xd8, 0xff, 0xfe, 0, 34];
 const MAX_EDITED_COVER_SIZE: u32 = 1600;
 
 #[derive(Deserialize)]
@@ -65,7 +68,7 @@ pub(crate) fn crop_cover_image(
     request: CropCoverImageRequest,
 ) -> ApiResponse<CropCoverImageResult> {
     ApiResponse::from_result(
-        app.path().app_data_dir().map_err(|err| err.to_string())
+        crate::paths::data(app.path()).map_err(|err| err.to_string())
             .and_then(|root| crop_cover_image_in(&root, request)),
     )
 }
@@ -162,13 +165,17 @@ pub(crate) fn scan_cover_in(
     };
 
     let Some(cover) = cover else { return Ok(None); };
+    cache_versioned(cache_root, audio_path, &cover).map(Some)
+}
+
+fn cache_versioned(cache_root: &Path, audio_path: &Path, cover: &CoverImage) -> Result<(String, [u8; 32]), String> {
     use sha2::{Digest, Sha256};
     let digest: [u8; 32] = Sha256::digest(&cover.data).into();
 
-    let files = write_cached_cover_files(cache_root, audio_path, &cover)?
+    let files = write_cached_cover_files(cache_root, audio_path, cover)?
         .ok_or("Cover cache is unavailable")?;
     let version = u64::from_be_bytes(digest[..8].try_into().expect("SHA-256 digest prefix"));
-    Ok(Some((display::versioned(&files.thumbnail_url, version), digest)))
+    Ok((display::versioned(&files.thumbnail_url, version), digest))
 }
 
 pub(crate) fn refresh_cached_cover_files_from_data_in(
@@ -194,7 +201,7 @@ fn write_cached_cover_files(
     let path = cover_thumbnail_cache_path(cache_root, audio_path)?;
     let digest = Sha256::digest(&cover.data);
     // Store the source digest in a JPEG comment so each thumbnail validates itself.
-    let mut prefix = vec![0xff, 0xd8, 0xff, 0xfe, 0, 34];
+    let mut prefix = DIGEST_HEADER.to_vec();
     prefix.extend_from_slice(&digest);
     if !cache::get_cover(&path).is_ok_and(|bytes| bytes.starts_with(&prefix)) {
         let thumbnail = create_cover_thumbnail(&cover.data)?;

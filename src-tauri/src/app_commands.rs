@@ -2,6 +2,9 @@
 macro_rules! mono_app_commands {
     ($handler:ident) => {
         $handler![
+            app_update::app_update_check,
+            app_update::app_update_download,
+            app_update::app_update_install,
             plugin_host::commands::plugin_host_bootstrap,
             plugin_host::profile::commands::plugin_host_profile_read,
             plugin_host::profile::commands::plugin_host_profile_save,

@@ -3,8 +3,7 @@ use rusqlite::params;
 use super::sqlite::Session;
 use serde_json::{json, Value};
 
-const MAX_VALUE: usize = 16 * 1024;
-pub(super) fn conflict() -> HostError { HostError::new(ErrorCode::Conflict, "Storage revision changed or quota exceeded") }
+pub(super) fn conflict() -> HostError { HostError::new(ErrorCode::Conflict, "Storage revision changed") }
 pub(super) fn name(value: &Value, field: &str, max: usize) -> Result<String> {
     let text = value.get(field).and_then(Value::as_str).ok_or_else(|| HostError::invalid("Missing storage name"))?;
     if text.is_empty() || text.len() > max || !text.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)) { return Err(HostError::invalid("Invalid storage name")); }
@@ -50,16 +49,14 @@ pub(super) fn dispatch(db: &Session<'_>, plugin: &str, request: &Request) -> Res
         },
         "set" | "delete" => {
             let key = name(input,"key",128)?;
-            let allowance:(i64,i64,i64)=db.optional("SELECT extra_keys,extra_bytes,extra_value FROM plugin_host_storage_allowance WHERE plugin_id=?1",[plugin],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?)))?.unwrap_or((0,0,0));
-            let raw = if operation == "set" { let value=input.get("value").ok_or_else(||HostError::invalid("Missing storage value"))?; let raw=serde_json::to_string(value).map_err(|_|HostError::invalid("Invalid JSON"))?; if raw.len()>MAX_VALUE+allowance.2 as usize { return Err(HostError::invalid("Value exceeds size limit")); } Some(raw) } else { None };
+            let raw = if operation == "set" {
+                let value = input.get("value").ok_or_else(|| HostError::invalid("Missing storage value"))?;
+                Some(serde_json::to_string(value).map_err(|_| HostError::invalid("Invalid JSON"))?)
+            } else { None };
             let tx = db;
-            let previous = tx.optional("SELECT revision,length(CAST(value AS BLOB)) FROM plugin_host_records WHERE plugin_id=?1 AND collection=?2 AND key=?3",params![plugin,collection,key],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?)))?;
-            expected(input,previous.map(|p|p.0))?;
+            let previous = tx.optional("SELECT revision FROM plugin_host_records WHERE plugin_id=?1 AND collection=?2 AND key=?3",params![plugin,collection,key],|r|r.get(0))?;
+            expected(input,previous)?;
             if operation == "delete" && previous.is_none() { return Ok(json!({"removed":false})); }
-            if let Some(raw) = &raw {
-                let (count,total):(i64,i64)=tx.one("SELECT COUNT(*),COALESCE(SUM(length(CAST(value AS BLOB))),0) FROM plugin_host_records WHERE plugin_id=?1",[plugin],|r|Ok((r.get(0)?,r.get(1)?)))?;
-                if (previous.is_none() && count>=256+allowance.0) || total-previous.map(|p|p.1).unwrap_or(0)+raw.len() as i64>1024*1024+allowance.1 {return Err(conflict());}
-            }
             let revision=current(&tx,plugin)?.checked_add(1).filter(|n|*n<=9_007_199_254_740_991).ok_or_else(conflict)?;
             let updated=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_|HostError::invalid("Clock unavailable"))?.as_millis() as i64;
             let result=if let Some(raw)=raw {
@@ -79,7 +76,7 @@ pub(super) fn dispatch(db: &Session<'_>, plugin: &str, request: &Request) -> Res
             let limit=match input.get("limit") {None=>32,Some(v)=>v.as_i64().filter(|n|(1..=64).contains(n)).ok_or_else(||HostError::invalid("Invalid page size"))?};
             let rows=db.query("SELECT key,value,revision,updated_at FROM plugin_host_records WHERE plugin_id=?1 AND collection=?2 AND key>?3 ORDER BY key LIMIT ?4",params![plugin,collection,cursor,limit+1],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,i64>(2)?,r.get::<_,i64>(3)?)))?;
             let mut records=vec![];let mut bytes=0;let mut more=false;
-            for row in rows {let(key,raw,rev,time)=row;let value=record(&key,raw,rev,time)?;let size=value.to_string().len();if records.len()>=limit as usize || bytes+size>48*1024 {more=true;break;} bytes+=size;records.push(value);}
+            for row in rows {let(key,raw,rev,time)=row;let value=record(&key,raw,rev,time)?;let size=value.to_string().len();if records.len()>=limit as usize || (!records.is_empty() && bytes+size>48*1024) {more=true;break;} bytes+=size;records.push(value);}
             let next=if more {records.last().and_then(|v|v.get("key")).cloned().unwrap_or(Value::Null)}else{Value::Null};
             Ok(json!({"records":records,"nextCursor":next}))
         },

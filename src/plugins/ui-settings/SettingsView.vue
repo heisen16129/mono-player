@@ -16,7 +16,8 @@ const activeTab = ref('');
 const settingsGroups: Record<string, readonly string[]> = {
   general: ['mono.ui-layout', 'mono.library', 'mono.search-history', 'mono.scan.dialog', 'mono.shortcuts'],
   interface: ['mono.track-cover', 'mono.track-metadata.dialog', 'mono.change-cover.dialog', 'mono.track-info'],
-  playback: ['mono.playback', 'mono.download-service', 'mono.sleep-timer'],
+  playback: ['mono.playback', 'mono.sleep-timer'],
+  system: ['mono.playback'],
   lyrics: ['mono.lyrics-page-ui', 'mono.background-media', 'mono.playback-bar', 'mono.local-lyrics-service', 'mono.online-search', 'mono.lyrics-search'],
 };
 watch(activeTab, tab => {

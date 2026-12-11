@@ -15,6 +15,33 @@ fn track(root: &Path, filename: &str, title: &str, fingerprint: &str) -> Scanned
 }
 
 #[test]
+fn thumbnail_repair_respects_track_identity_and_concurrent_edits() {
+    use super::super::{change_track, TrackChange, TrackIdentity};
+    let root = std::env::temp_dir().join(format!("mono-artwork-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&root).unwrap();
+    let db = Connection::open(root.join("mono.sqlite")).unwrap();
+    crate::database::init_database(&db).unwrap();
+    db.execute("INSERT INTO tracks(id,path,title,duration,artwork,updated_at) VALUES(7,'a','A',1,'old','original')", []).unwrap();
+    let engine = Domains::open(&root).unwrap();
+    let control = Control::new(Deadline::after(Duration::from_secs(20)));
+    let repair = |id, path: &str| change_track(&engine, TrackChange::RepairThumbnail {
+        identity: TrackIdentity { id, path: path.into() }, previous: "old".into(), artwork: "new".into(),
+    }, &control).unwrap();
+    assert_eq!(repair(8, "a"), 0);
+    assert_eq!(repair(7, "b"), 0);
+    assert_eq!(repair(7, "a"), 1);
+    db.execute("UPDATE tracks SET artwork='custom' WHERE artwork='new'", []).unwrap();
+    assert_eq!(repair(7, "a"), 0);
+    assert_eq!(db.query_row("SELECT artwork,updated_at FROM tracks", [],
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))).unwrap(),
+        ("custom".into(), "original".into()));
+    drop(db);
+    engine.close(&control).unwrap();
+    drop(engine);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn scan_batches_migrate_preserve_ids_and_roll_back() {
     let root = std::env::temp_dir().join(format!("mono-scan-batch-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&root).unwrap();

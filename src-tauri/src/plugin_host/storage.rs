@@ -14,7 +14,7 @@ use crate::models::plugin_host::{HostError,Request,Result};
 use serde_json::{json, Value};
 
 /// Identity comes exclusively from the native binding, never request params.
-/// This stores bounded JSON values, not files or application-wide settings.
+/// These records contain plugin-owned JSON values.
 
 
 pub(crate) fn sqlite_request(request:&Request)->bool{!matches!(request.params.get("backend").and_then(Value::as_str),Some("json"|"memory"))}

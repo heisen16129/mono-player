@@ -11,8 +11,7 @@
     "services.subscribe",
     "settings.write",
     "playback.cache.read",
-    "playback.cache.clear",
-    "files.select"
+    "playback.cache.clear"
   ],
   "modules": [
     {
@@ -30,17 +29,8 @@
           "version": "^1.0.0"
         },
         {
-          "serviceId": "mono.storage-files",
-          "version": "^1.0.0"
-        },
-        {
           "serviceId": "mono.file-storage-host-service",
           "version": "^1.0.0"
-        },
-        {
-          "serviceId": "mono.file-operations-host-service",
-          "version": "^1.0.0",
-          "optional": true
         }
       ]
     }

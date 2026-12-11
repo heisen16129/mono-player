@@ -4,6 +4,8 @@ mod control;
 mod session;
 mod schema;
 mod pool;
+#[cfg(test)]
+mod kv_tests;
 pub(crate) use control::Control;
 pub(crate) use session::Session;
 use super::domain::catalog;
@@ -22,7 +24,7 @@ struct Inner {pool:pool::Pool,closed:Arc<AtomicBool>}
 impl Backend {
     /// Host boot only: current schema initialization, never an upgrade or data import.
     pub(crate) fn open(root:&Path)->Result<Self> {
-        let db=Connection::open(root.join("mono.sqlite")).map_err(sql_error)?;
+        let db=Connection::open(crate::paths::database(root).join("mono.sqlite")).map_err(sql_error)?;
         db.busy_timeout(Duration::from_millis(25)).map_err(sql_error)?;
         db.execute_batch("PRAGMA foreign_keys=ON;").map_err(sql_error)?;
         let mode:String=db.query_row("PRAGMA journal_mode=WAL",[],|row|row.get(0)).map_err(sql_error)?;

@@ -21,5 +21,5 @@
 ```powershell
 npm ci --prefix plugins/miot
 node plugins/miot/build.mjs
-node scripts/pack-plugin.mjs plugins/miot/dist/source plugins/miot/org.mono.miot-2.1.29.mono-plugin
+node scripts/pack-plugin.mjs plugins/miot/dist/source plugins/miot/org.mono.miot-2.1.32.mono-plugin
 ```

@@ -170,3 +170,30 @@ test('unmount releases listeners, resize observers, and the pending frame', t =>
   assert.equal(f.window.listeners.size, 0);
   assert.equal(f.observers[0].elements.size, 0);
 });
+
+test('814-track queue keeps global indices and locates tracks outside its 390px viewport', async t => {
+  const f = fixture(t, { internal: true, count: 814, offset: 8 - 48 });
+  f.rowHeight.value = 48;
+  f.scroller.clientHeight = 390;
+  await vue.nextTick();
+  f.flush();
+  assert.equal(f.state.startIndex.value, 0);
+  assert.ok(f.state.visibleTracks.value.length <= 17);
+  await f.state.scrollToTrack(501);
+  f.flush(800);
+  f.flush();
+  f.check();
+  assert.equal(f.scroller.scrollTop, 8 + 500 * 48 - (390 - 48) / 2);
+  assert.equal(f.state.visibleTracks.value[500 - f.state.startIndex.value].id, 501);
+  f.scroller.scrollTo({ top: f.scroller.scrollHeight });
+  f.flush();
+  f.check();
+  assert.equal(f.state.visibleTracks.value.at(-1).id, 814);
+  assert.equal(f.tracks.value.length, 814);
+  f.dispose();
+  assert.equal(f.scroller.listeners.size, 0);
+  await t.test('reopening creates a fresh viewport', child => {
+    const reopened = fixture(child, { internal: true, count: 814 });
+    assert.equal(reopened.state.visibleTracks.value[0].id, 1);
+  });
+});

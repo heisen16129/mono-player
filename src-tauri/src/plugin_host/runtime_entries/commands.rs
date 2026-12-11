@@ -4,7 +4,7 @@ use tauri::Manager;
 
 
 pub(crate) fn read(app: &tauri::AppHandle, state: &HostState) -> Result<Vec<RuntimeEntry>> {
-    let root = app.path().app_data_dir().map_err(|_| HostError::new(ErrorCode::Internal, "Application data directory unavailable"))?;
+    let root = crate::paths::data(app.path()).map_err(|_| HostError::new(ErrorCode::Internal, "Application data directory unavailable"))?;
     let catalog=ProfileCatalog::new(root);
     let active=state.active_profile.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Profile state is unavailable"))?;
     let files=catalog.files(&active.current(&catalog)?)?;

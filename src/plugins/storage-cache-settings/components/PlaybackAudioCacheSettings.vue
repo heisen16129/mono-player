@@ -4,17 +4,16 @@ import { computed } from 'vue';
 import { readSetting, saveSetting } from '../../../plugin-host/ui/featureSettings';
 import { useNotifications } from '../../notifications/composables/useNotifications';
 import { useAudioCacheSettings, type CachePanelState, type CacheRemote } from '../composables/useAudioCacheSettings';
-import PlaybackAudioCacheDirectorySetting from './PlaybackAudioCacheDirectorySetting.vue';
 import PlaybackAudioCacheManagement from './PlaybackAudioCacheManagement.vue';
 import CacheDirectoryBreakdown from './CacheDirectoryBreakdown.vue';
-import GeneralDownloadDirectorySetting from './GeneralDownloadDirectorySetting.vue';
+import { SlotOutlet, useSlotAvailable } from '../../ui-slots/renderer';
 
 const props = defineProps<{ remote: CacheRemote; state: CachePanelState }>();
 const locale = computed(() => readSetting('locale'));
+const hasStorageExtensions = useSlotAvailable('settings.storage.extensions');
 const { notify } = useNotifications();
 const {
-  cacheUsedLabel, cacheStatus, directory, cachePending, cacheError, cacheSnapshot, setAudioCacheDir, chooseAudioCacheDir,
-  useDefaultCacheDir, useSystemTempCacheDir, clearAudioCache,
+  cacheUsedLabel, cacheStatus, cachePending, cacheError, cacheSnapshot, clearAudioCache,
 } = useAudioCacheSettings(props.remote, props.state, notify);
 </script>
 
@@ -22,32 +21,18 @@ const {
   <details class="cache-storage" open>
     <summary>
       <span>{{ settingsText('storage.cache') }}</span>
-      <small>{{ settingsText('download.location.and.cache.usage') }}</small>
+      <small>{{ settingsText(hasStorageExtensions ? 'download.location.and.cache.usage' : 'cache.usage') }}</small>
     </summary>
     <div class="cache-storage-body">
-  <GeneralDownloadDirectorySetting
-    :download-dir="readSetting('downloadDir')"
-    :locale="locale"
-    :set-download-dir="value => saveSetting('downloadDir', value)"
-  />
+      <SlotOutlet name="settings.storage.extensions" />
 
       <div class="cache-overview">
-        <strong>{{ settingsText('cache.directory') }}</strong>
+        <strong>{{ settingsText('cache.usage') }}</strong>
         <strong>{{ settingsText('used') }} {{ cacheUsedLabel }}</strong>
       </div>
       <small v-if="cacheSnapshot" class="cache-file-count">{{ cacheStatus.files }} {{ settingsText('cached.files') }}</small>
       <small v-else-if="cachePending" class="cache-file-count" role="status">{{ settingsText('loading') }}</small>
       <small v-else-if="cacheError" class="cache-file-count" role="alert">{{ cacheError }}</small>
-  <PlaybackAudioCacheDirectorySetting
-    :audio-cache-dir="directory?.path ?? ''"
-    :choose-audio-cache-dir="chooseAudioCacheDir"
-    :use-default-cache-dir="useDefaultCacheDir"
-    :use-system-temp-cache-dir="useSystemTempCacheDir"
-    :locale="locale"
-    :set-audio-cache-dir="setAudioCacheDir"
-  />
-
-
   <CacheDirectoryBreakdown :directories="cacheStatus.directories" :locale="locale" />
 
   <PlaybackAudioCacheManagement

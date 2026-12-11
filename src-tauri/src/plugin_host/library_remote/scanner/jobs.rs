@@ -97,7 +97,7 @@ fn run(app:&AppHandle,job:&ScanJob,paths:Vec<(String,PathBuf)>)->Result<()> {
         {let mut progress=state.progress.lock().map_err(|_|unavailable())?;progress.current_folder=path.clone();progress.scanned_tracks=0;}
         batch::publish(app,true);
         let mut tracks=Vec::new();let worker=app.state::<ScanWorkerState>();let owner=job.clone();
-        let cache_root=app.state::<crate::plugin_host::playback_remote::player::PlayerState>().cache_dir().map_err(failure)?;
+        let cache_root=app.state::<crate::plugin_host::playback_remote::player::PlayerState>().cache_dir();
         let db=app.state::<crate::plugin_host::storage::domain::Domains>();
         worker.run_scan_while(path.clone(),&cache_root,|track|{
             job.check().map_err(|error|error.message)?;

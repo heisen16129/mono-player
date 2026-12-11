@@ -17,7 +17,7 @@ fn unavailable(error: impl std::fmt::Display) -> HostError {
 pub(crate) fn start(app:&tauri::AppHandle,state:&HostState)->Result<()> {
     let mut subscription=state.profile_watch.lock().map_err(unavailable)?;
     if subscription.is_some(){return Ok(());}
-    let app_data=app.path().app_data_dir().map_err(unavailable)?;
+    let app_data=crate::paths::data(app.path()).map_err(unavailable)?;
     let catalog = super::ProfileCatalog::new(app_data.clone());
     let name = state.active_profile.lock().map_err(unavailable)?.current(&catalog)?;
     let root = app_data.join("profiles").join(name);

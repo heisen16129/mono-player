@@ -43,7 +43,7 @@ impl Adapter {
 fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Reporting service unavailable")}
 pub(crate) fn bootstrap(app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry){
     let factory=super::otel::ensure(db,life).ok();
-    let root=match app.path().app_data_dir(){Ok(root)=>root.join("logs"),Err(_)=>return};
+    let root=match crate::paths::data(app.path()){Ok(root)=>root.join("logs"),Err(_)=>return};
     for kind in [Kind::Event,Kind::Log]{
         let result=if kind==Kind::Event{super::event_reporting::mount(app,db,life,registry,root.clone(),factory.clone())}else{super::log_reporting::mount(app,db,life,registry,root.clone(),factory.clone())};
         if let Err(error)=result{if error.code!=ErrorCode::PluginDisabled{eprintln!("[{}] optional reporting bootstrap unavailable",kind.plugin());}}

@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "requiredHosts": ["mono.playback-host-service", "mono.playback-queue-host-service"],
   "entries": [
+    { "id": "mono.app-update", "name": "mono.app-update", "optional": true },
     {
       "id": "mono.theme-ui",
       "name": "mono.theme-ui",

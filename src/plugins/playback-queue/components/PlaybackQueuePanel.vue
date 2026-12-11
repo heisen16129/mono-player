@@ -21,7 +21,7 @@ const emit = defineEmits<{
   locate: [];
   playTrack: [track: Track];
   setControl: [element: unknown];
-  setTrackRef: [trackId: number, element: unknown];
+  setLocator: [locator?: (id: number) => Promise<void>];
 }>();
 </script>
 
@@ -38,7 +38,7 @@ const emit = defineEmits<{
       :show-track-covers="showTrackCovers"
       :show-track-numbers="showTrackNumbers"
       @play-track="emit('playTrack', $event)"
-      @set-track-ref="(trackId, element) => emit('setTrackRef', trackId, element)"
+      @set-locator="emit('setLocator', $event)"
     />
   </div>
 </template>

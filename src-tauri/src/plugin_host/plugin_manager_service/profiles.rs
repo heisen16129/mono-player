@@ -6,7 +6,7 @@ pub(crate) fn call(app:&tauri::AppHandle,method:&str,params:&Value)->Result<Valu
  let state=app.state::<HostState>();
  let unavailable=||HostError::new(ErrorCode::ServiceUnavailable,"Profile state unavailable");
  if method=="watchProfile"{profile::watch::start(app,&state)?;return Ok(Value::Null);}
- let catalog=ProfileCatalog::new(app.path().app_data_dir().map_err(|_|unavailable())?);
+ let catalog=ProfileCatalog::new(crate::paths::data(app.path()).map_err(|_|unavailable())?);
  let active=state.active_profile.lock().map_err(|_|unavailable())?;
  let db=state.domains.as_ref().ok_or_else(unavailable)?;
  let name=||params["name"].as_str().map(str::to_owned).ok_or_else(||HostError::invalid("Profile name required"));

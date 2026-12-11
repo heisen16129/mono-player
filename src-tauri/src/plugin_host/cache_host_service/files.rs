@@ -4,7 +4,6 @@ use serde::Serialize;
 use std::{
 
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -78,12 +77,9 @@ pub(crate) fn online_audio_cache_dir(cache_dir: &Path) -> PathBuf {
     mono_cache_dir(cache_dir).join(ONLINE_AUDIO_CACHE_DIR)
 }
 
-pub(crate) fn start_daily_cache_cleanup(cache_dir: Arc<Mutex<PathBuf>>) {
+pub(crate) fn start_daily_cache_cleanup(cache_dir: PathBuf) {
     thread::spawn(move || loop {
         thread::sleep(duration_until_next_midnight());
-        let Ok(cache_dir) = cache_dir.lock().map(|path| path.clone()) else {
-            continue;
-        };
         cleanup_online_audio_cache_files(&cache_dir, None);
     });
 }

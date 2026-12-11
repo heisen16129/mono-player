@@ -12,7 +12,6 @@ pub(super) const METHODS: &[(&str, &str, &[&str])] = &[
     ("cacheStatus", "cache.status", &["playback.cache.read"]),
     ("clearCache", "cache.clear", CLEAR_PERMISSIONS),
     ("getCacheDirectory", "cache.directory", &["playback.cache.read"]),
-    ("setCacheDirectory", "cache.directory.set", &["playback.cache.read", "settings.write"]),
 ];
 
 pub(super) fn implementation(app: &tauri::AppHandle, business: &'static str) -> Method {
@@ -66,4 +65,20 @@ fn storage_settings_grants_match_cache_service_methods() {
                 "storage settings lacks {permission} for {method}");
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn cache_root_is_read_only_and_legacy_settings_cannot_redirect_it() {
+    let contract: Value = serde_json::from_slice(include_bytes!(
+        "../../../../packages/plugin-contracts/src/storage-files-remote.json"
+    )).unwrap();
+    assert!(contract["methods"].get("getCacheDirectory").is_some());
+    assert!(contract["methods"].get("setCacheDirectory").is_none());
+    assert!(!METHODS.iter().any(|(_, operation, _)| *operation == "cache.directory.set"));
+    let settings = super::settings_remote::normalize::normalize(serde_json::json!({
+        "audioCacheDir": "D:/old-cache", "audioCacheMaxMb": 256
+    }));
+    assert!(settings.get("audioCacheDir").is_none());
+    assert_eq!(settings["audioCacheMaxMb"], 256);
 }
