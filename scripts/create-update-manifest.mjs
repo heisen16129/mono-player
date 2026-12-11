@@ -10,7 +10,8 @@ const manifest = {
   version: config.version,
   notes: '新增程序更新插件：检查版本、下载更新、确认安装并重启。包含当前工作区的播放器、存储、CLI 和界面改动。',
   pub_date: new Date().toISOString(),
-  platforms: { 'windows-x86_64': { signature, url: 'https://github.com/heisen16129/mono-player/releases/download/v' + config.version + '/' + encodeURIComponent(basename(name)) } },
+  platforms: { 'windows-x86_64': { signature, url: 'https://github.com/heisen16129/mono-player/releases/download/v' + config.version + '/' + encodeURIComponent(basename(name).replaceAll(' ', '.')) } },
 };
 await writeFile(resolve(directory, 'latest.json'), JSON.stringify(manifest, null, 2) + '\n');
 console.log(resolve(directory, 'latest.json'));
+
