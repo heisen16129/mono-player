@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { RefreshCw } from '@lucide/vue';
+import { settingsText } from '../../ui-language/settingsText';
 defineProps<{
   label: string;
+  loading: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -9,21 +12,8 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <button class="secondary-button compact" type="button" @click="emit('refresh')">
-    {{ label }}
+  <button class="secondary-button settings-action" type="button" :disabled="loading" @click="emit('refresh')">
+    <RefreshCw :size="14" :class="{ 'settings-action-spinning': loading }" aria-hidden="true" />
+    {{ loading ? settingsText('refreshing') : label }}
   </button>
 </template>
-
-<style scoped>
-.secondary-button.compact:hover {
-  border-color: color-mix(in srgb, var(--smw-button-primary) 34%, var(--smw-border));
-  color: var(--smw-button-primary);
-  background: color-mix(in srgb, var(--smw-button-primary) 8%, var(--smw-bg-input));
-}
-
-.secondary-button.compact:focus-visible {
-  border-color: var(--smw-button-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--smw-button-primary) 14%, transparent);
-  outline: none;
-}
-</style>

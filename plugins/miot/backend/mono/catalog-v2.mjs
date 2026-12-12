@@ -1,3 +1,4 @@
+import { reconnectingService } from './reconnecting-service.mjs';
 const libraryService = 'mono.library-host-service';
 const favoriteService = 'mono.favorite-host-service';
 const playlistService = 'mono.playlist-host-service';
@@ -38,30 +39,22 @@ function page(items, { cursor, limit = 200 }) {
 }
 
 export function createMiotCatalog(remote) {
-  let libraryMount;
-  let favoriteMount;
-  let playlistMount;
-  let sourcesMount;
+
   let snapshot;
   const searchResults = new Map();
   const imported = new Map();
   let expires = 0;
-  const library = () => libraryMount ??= remote.$mount({
-    namespace: libraryService,
-    methods: ['list'],
-  }).catch(error => { libraryMount = undefined; throw error; });
-  const favoriteApi = () => favoriteMount ??= remote.$mount({
-    namespace: favoriteService,
-    methods: ['favorites', 'addFavorite', 'removeFavorite'],
-  }).catch(error => { favoriteMount = undefined; throw error; });
-  const playlistApi = () => playlistMount ??= remote.$mount({
-    namespace: playlistService,
-    methods: ['playlists', 'editPlaylistTracks'],
-  }).catch(error => { playlistMount = undefined; throw error; });
-  const sources = () => sourcesMount ??= remote.$mount({
-    namespace: sourcesService,
-    methods: ['listSources', 'search', 'qualities', 'resolveMusic'],
-  }).catch(error => { sourcesMount = undefined; throw error; });
+  const libraryClient = reconnectingService(remote, libraryService, ['list'], ['list']);
+  const favoriteClient = reconnectingService(remote, favoriteService,
+    ['favorites', 'addFavorite', 'removeFavorite'], ['favorites']);
+  const playlistClient = reconnectingService(remote, playlistService,
+    ['playlists', 'editPlaylistTracks'], ['playlists']);
+  const sourcesClient = reconnectingService(remote, sourcesService,
+    ['listSources', 'search', 'qualities', 'resolveMusic'], ['listSources', 'search', 'qualities', 'resolveMusic']);
+  const library = () => libraryClient;
+  const favoriteApi = () => favoriteClient;
+  const playlistApi = () => playlistClient;
+  const sources = () => sourcesClient;
 
   async function readCatalog() {
     if (snapshot && Date.now() < expires) return snapshot;
@@ -145,7 +138,7 @@ export function createMiotCatalog(remote) {
       },
     },
     async dispose() {
-      await Promise.allSettled([libraryMount, sourcesMount].map(async mount => (await mount)?.$close()));
+      await Promise.allSettled([libraryClient, favoriteClient, playlistClient, sourcesClient].map(api => api.$close()));
     },
   };
 }

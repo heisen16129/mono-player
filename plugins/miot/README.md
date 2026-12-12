@@ -21,5 +21,7 @@
 ```powershell
 npm ci --prefix plugins/miot
 node plugins/miot/build.mjs
-node scripts/pack-plugin.mjs plugins/miot/dist/source plugins/miot/org.mono.miot-2.1.32.mono-plugin
+node scripts/pack-plugin.mjs plugins/miot/dist/source plugins/miot/org.mono.miot-2.1.33.mono-plugin
 ```
+
+2.1.33：曲库、收藏、歌单和音源读取遇到明确的失效服务句柄错误时重新连接并重试一次；写操作不自动重放。需要使用已区分句柄失效与权限错误的 Mono 宿主，不兼容旧版授权错误文案。

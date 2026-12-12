@@ -36,7 +36,7 @@ const outputName = computed(() => !selectedDeviceId.value
     <div class="output-panel">
       <div class="output-panel-header">
         <span>{{ settingsText('playback.device') }}</span>
-        <PlaybackAudioOutputRefreshButton :label="settingsText('refresh')" :disabled="loading" @refresh="refreshOutputDevices" />
+        <PlaybackAudioOutputRefreshButton :label="settingsText('refresh')" :loading="loading" @refresh="refreshOutputDevices" />
       </div>
       <p v-if="error" class="output-error" role="alert">{{ settingsText('audio.output.error') }} {{ error }}</p>
       <PlaybackAudioOutputDeviceSelect

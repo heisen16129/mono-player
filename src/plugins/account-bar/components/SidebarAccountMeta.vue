@@ -1,16 +1,17 @@
 <script setup lang="ts">
+import { useSlotOutlet } from '../../ui-slots/renderer';
 import { t } from '../../ui-language/i18n';
 import type { Locale } from '../../ui-language/types/locale';
-
-defineProps<{
-  locale: Locale;
-}>();
+defineProps<{ locale: Locale }>();
+const AccountInfo = useSlotOutlet();
 </script>
 
 <template>
   <span class="account-meta">
     <strong>Mono</strong>
-    <small>{{ t(locale, 'online') }}</small>
+    <AccountInfo name="navigation.account-info">
+      <small>{{ t(locale, 'online') }}</small>
+    </AccountInfo>
   </span>
 </template>
 
@@ -48,4 +49,5 @@ defineProps<{
   color: var(--smw-text-secondary);
   font: var(--smw-font-caption);
 }
+
 </style>

@@ -301,3 +301,18 @@ button:disabled {
   }
 
 }
+
+/* Consistent actions within settings panels. */
+.secondary-button.settings-action {
+  --button-min-height: 26px;
+  --button-padding-x: 8px;
+  --button-radius: 6px;
+  --button-gap: 4px;
+  flex-shrink: 0;
+  font: var(--smw-font-control);
+}
+.settings-action-spinning { animation: settings-action-spin 1s linear infinite; }
+@keyframes settings-action-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .settings-action-spinning { animation: none; }
+}

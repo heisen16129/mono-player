@@ -18,7 +18,7 @@ onMounted(() => props.monitor.load());
   <template v-if="monitor.enabled.value">
    <div v-for="root in monitor.roots.value" :key="root.path" class="watch-root">
     <strong>{{displayPath(root.path)}}</strong>
-    <button class="watch-recheck" type="button" title="重新检查文件夹" :aria-label="`重新检查文件夹：${displayPath(root.path)}`" :disabled="!!monitor.scanning.value" @click="monitor.recheck(root.path)"><RefreshCw :size="16" aria-hidden="true" /></button>
+    <button class="secondary-button settings-action" type="button" title="重新检查文件夹" :aria-label="`重新检查文件夹：${displayPath(root.path)}`" :disabled="!!monitor.scanning.value" @click="monitor.recheck(root.path)"><RefreshCw :size="14" :class="{ 'settings-action-spinning': monitor.scanning.value===root.path }" aria-hidden="true" />{{ monitor.scanning.value===root.path ? '刷新中…' : '刷新' }}</button>
     <span>{{monitor.scanning.value===root.path?'正在扫描':root.error || (root.watching?'正在监视此文件夹及子目录':'监视失败')}}</span>
     <small>{{monitor.lastScan.value[root.path] ? `最近扫描：${monitor.lastScan.value[root.path]}` : '尚未自动扫描'}}</small>
    </div>
@@ -38,5 +38,5 @@ summary::-webkit-details-marker{display:none}summary::after{content:'▸';positi
 .watch-options button:first-child{border-radius:8px 0 0 8px}.watch-options button:last-child{margin-left:-1px;border-radius:0 8px 8px 0}
 .watch-options button[aria-pressed="true"]{position:relative;border-color:var(--smw-button-primary);color:var(--smw-text-primary);font-weight: var(--smw-font-weight-semibold);background:var(--smw-bg-selected)}
 small{display:block;font: var(--smw-font-caption);color:var(--smw-text-muted)}
-.watch-root{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid var(--smw-border);padding-top:12px;font: var(--smw-font-caption);}.watch-root strong{overflow-wrap:anywhere}.watch-root span,.watch-root small{grid-column:1/-1}.watch-recheck{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--smw-border);border-radius:50%;background:transparent;color:var(--smw-text-secondary);padding:0;cursor:pointer}.watch-recheck:hover:not(:disabled){background:var(--smw-bg-hover)}.watch-recheck:disabled{opacity:.5;cursor:default}p{font: var(--smw-font-caption);color:var(--color-danger,#b42318)}
+.watch-root{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid var(--smw-border);padding-top:12px;font: var(--smw-font-caption);}.watch-root strong{overflow-wrap:anywhere}.watch-root span,.watch-root small{grid-column:1/-1}p{font: var(--smw-font-caption);color:var(--color-danger,#b42318)}
 </style>

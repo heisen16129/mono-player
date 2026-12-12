@@ -173,7 +173,8 @@ impl Registry{
  // Capture under the registry lock, then release it before invoking Node.
  // The access object pins the original provider and rechecks both leases.
  pub(crate) fn capture(&self,consumer:&Binding,module:&str,handle:&str,method:&str)->Result<Access>{
-  let handle=self.handles.get(handle).filter(|handle|same(&handle.consumer,consumer) && handle.module==module).ok_or_else(denied)?;
+  let handle=self.handles.get(handle).ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Remote service handle is no longer available"))?;
+  if !same(&handle.consumer,consumer) || handle.module!=module{return Err(denied());}
   let access=handle.methods.get(method).ok_or_else(denied)?;access.check()?;Ok(access.clone())
  }
  pub(crate) fn capture_authorized(&self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,module:&str,handle:&str,method:&str)->Result<Access>{

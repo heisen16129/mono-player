@@ -1,4 +1,5 @@
 {
+  "refreshing": { "zh-CN": "刷新中…", "en-US": "Refreshing…" },
   "permission.subprocess.spawn": {"zh-CN":"启动和领取此插件的本地子进程","en-US":"Start and claim this plugin's local processes"},
   "permission.subprocess.control": {"zh-CN":"写入、终止和释放此插件的子进程","en-US":"Write to, terminate and release this plugin's processes"},
   "permission.subprocess.read": {"zh-CN":"读取此插件的子进程状态和输出","en-US":"Read this plugin's process state and output"},
