@@ -1,5 +1,6 @@
 import type {} from '../../../packages/plugin-contracts/src/settings-remote';
 import type { RemoteContext } from '../remote-client/service';
+import { mountWallpaperLibrary } from './services/wallpaperLibrary';
 import { withPluginContext } from '../remote-client/vue';
 import { withBaseDialog } from '../base-dialog/vue';
 import { withArtwork } from '../../composables/useArtworkResource';
@@ -13,6 +14,6 @@ import { withBackgroundMedia } from '../../composables/useBackgroundResource';
 export const name = 'mono.settings-interface-ui';
 export const inject = ['mono.ui-settings', 'mono.slots', 'mono.storage-files', 'mono.remote-client', 'mono.base.dialog'];
 export async function apply(ctx: Context) {
-  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.wallpaper-engine-host-service', methods: ["listWallpaperEngineProjects"] });
+  await mountWallpaperLibrary((ctx as RemoteContext).remote);
 registerSettingsTab(ctx, { id: 'interface', label: '界面', englishLabel: 'Interface', order: 20 }, withBaseDialog(withPluginContext(withArtwork(withBackgroundMedia(Panel, createBackgroundMedia(ctx)), ctx), ctx), ctx), ctx['mono.storage-files']);
 }

@@ -11,6 +11,7 @@ import { useLyricsViewStyle } from './composables/useLyricsViewStyle';
 import { useLyricsRendererRuntime } from './composables/useLyricsRendererRuntime';
 import { useLyricsRendererSettings } from '../lyrics-renderers/useSettings';
 import { useWallpaperEngineBackground, retryWallpaperEngineBackground } from './composables/useWallpaperEngineBackground';
+import { useWallpaperEngineWeb } from './composables/useWallpaperEngineWeb';
 import type { LyricsViewEmits, LyricsViewProps } from './types/lyricsView';
 import type { LyricLine } from '../../types/music';
 import type { LyricsRendererContext } from '../lyrics-renderers/types/lyricsRenderer';
@@ -25,12 +26,10 @@ import { useLyricsSubtitleTracks } from './composables/useLyricsSubtitleTracks';
 import { useLyricsAppearance } from '../lyrics-renderers/composables/useLyricsAppearance';
 import { currentLyricsContext } from '../lyrics-renderers/appearanceSession';
 import FoliaBackground from '../lyrics-renderers/backgrounds/FoliaBackground.vue';
+import WebWallpaperPresentation from '../lyrics-renderers/backgrounds/WebWallpaperPresentation.vue';
 import { foliaMediaSource } from '../lyrics-renderers/backgrounds/settings';
 const appearance=useLyricsAppearance();
-onMounted(()=>{
-  void appearance.hydrate().catch(()=>{});
-  void loadSettingsGroups(['mono.lyrics-page-ui', 'mono.background-media']).catch(console.warn);
-});
+const backgroundSettingsReady = ref(false);
 const props = defineProps<LyricsViewProps>();
 
 const emit = defineEmits<LyricsViewEmits>();
@@ -54,11 +53,22 @@ const lyricsBackgroundSettings = computed(() => foliaSource.value
   ? { ...configuredBackground.value, source: foliaSource.value }
   : configuredBackground.value);
 const wallpaperEngine = useWallpaperEngineBackground(lyricsBackgroundSettings, computed(() => props.isOpen && !appearance.usesPluginBackground.value && !usesFoliaBackground.value));
+const webWallpaper = useWallpaperEngineWeb(() => {
+  const background = lyricsBackgroundSettings.value;
+  return props.isOpen && backgroundSettingsReady.value && !appearance.usesPluginBackground.value && !usesFoliaBackground.value
+    && background.source === 'wallpaper' && background.wallpaperProjectType === 'web' && background.wallpaperProjectId
+    ? { projectId: background.wallpaperProjectId, manualRoot: background.wallpaperRoot || null } : null;
+});
+const activeWebWallpaper = webWallpaper.current;
+const webReady = computed(() => webWallpaper.phase.value === 'ready');
+const holdBackground = computed(() => !backgroundSettingsReady.value || webWallpaper.phase.value === 'loading');
+
 const backgroundResourceSlot = computed(() => {
-  if (!props.isOpen) return null;
+  if (!props.isOpen || holdBackground.value) return null;
   const background = lyricsBackgroundSettings.value;
   if (background.source === 'media') return background.mediaPath ? 'media' as const : null;
   if (background.source !== 'wallpaper') return null;
+  if (background.wallpaperProjectType === 'web' && webReady.value) return null;
   if (background.wallpaperProjectType === 'scene') return !wallpaperEngine.sceneActive.value && background.wallpaperPreviewPath ? 'wallpaperPreview' as const : null;
   return background.wallpaperMediaPath || background.wallpaperPreviewPath ? 'wallpaperMedia' as const : null;
 });
@@ -96,8 +106,20 @@ const rendererBackground = computed(() => {
     scale: background.scale,
   };
 });
-void hydrateLyricsRendererSettings();
-const {closeFullscreenIfNeeded,isLyricSyncOpen,lyricTimeOffset}=useLyricsPageActions();
+onMounted(async () => {
+  const style = hydrateLyricsRendererSettings().catch(console.warn).then(() => appearance.hydrate());
+  await Promise.allSettled([style, loadSettingsGroups(['mono.lyrics-page-ui', 'mono.background-media'])]);
+  backgroundSettingsReady.value = true;
+});
+const { service: lyricsActions, closeFullscreenIfNeeded, isLyricSyncOpen, lyricTimeOffset,
+  wallpaperInteractive: webInteractive } = useLyricsPageActions();
+watch([() => props.isOpen, webInteractive], ([open, interactive]) => {
+  if (!open || interactive) isLyricSyncOpen.value = false;
+});
+watch([lyricsActions, () => props.isOpen && webReady.value], ([actions, ready], _, cleanup) => {
+  actions?.setWallpaperAvailable(ready);
+  cleanup(() => actions?.setWallpaperAvailable(false));
+}, { immediate: true, flush: 'sync' });
 const lyricFontSize = computed(() => appearance.settings.value.lyricFontSize ?? readSetting('lyricFontSize'));
 async function closeLyricsView(){await closeFullscreenIfNeeded();emit('close');}
 const activeTrackRef = computed(() => props.activeTrack);
@@ -208,18 +230,29 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
       'has-cover-background': backgroundCoverUrl,
       'shared-lyrics-background': !appearance.usesPluginBackground.value && usesFoliaBackground,
       'renderer-owns-surface': rendererOwnsSurface,
+      'web-wallpaper-ready': webReady,
+      'lyrics-background-loading': holdBackground,
+      'web-wallpaper-editing': webInteractive,
       'native-wallpaper-scene': rendererBackground.source === 'wallpaper' && rendererBackground.wallpaperProjectType === 'scene',
     }"
     :style="{...lyricsViewStyle,...appearance.style.value,'--lyrics-font-size':`${lyricFontSize*appearance.settings.value.fontScale}px`}"
   >
     <FoliaBackground
-      v-if="!appearance.usesPluginBackground.value && usesFoliaBackground"
+      v-if="!holdBackground && !appearance.usesPluginBackground.value && usesFoliaBackground"
       class="lyrics-background-host"
       :in-player="true"
       :settings="appearance.settings.value"
       :cover-url="displayCoverUrl"
       :paused="!props.isPlaying"
     />
+    <div v-if="activeWebWallpaper" class="lyrics-web-wallpaper" :class="{ ready: webReady }">
+      <WebWallpaperPresentation :background="rendererBackground" :cover-url="displayCoverUrl"
+        :interactive="webInteractive" :paused="!props.isPlaying">
+        <SlotOutlet name="lyrics.background.web" :key="activeWebWallpaper.sessionId"
+          :slot-props="{ session: activeWebWallpaper, interactive: webInteractive, onReady: webWallpaper.ready, onFailed: webWallpaper.fail }" />
+      </WebWallpaperPresentation>
+    </div>
+    <div v-if="webReady && !webInteractive && !rendererBackground.monetTuning && !rendererBackground.nomandTuning" class="lyrics-web-shade" aria-hidden="true"></div>
     <div class="lyrics-collapse-slot">
       <LyricsCollapseButton :label="closeLabel" @close="closeLyricsView" />
     </div>
@@ -227,12 +260,13 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
       <span>{{ wallpaperEngine.error.value }}</span>
       <button type="button" @click="retryWallpaperEngineBackground">重试</button>
     </div>
+    <div v-show="!webInteractive" class="lyrics-overlay">
     <SlotOutlet name="lyrics.renderer"
       v-if="activeLyricsRenderer"
       :slot-props="{ context: lyricsRendererContext, plugin: activeLyricsRenderer, onError: handleRendererError }"
     />
     <p v-else class="lyrics-renderer-unavailable" role="status">暂无可用的歌词渲染器</p>
-
+    </div>
   </section>
 </template>
 
@@ -330,6 +364,30 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
   background: transparent;
 }
 
+/* The loading color and the live view use the same base. Don't slide in
+   a stale poster, a cover blur, or an unconfigured background. */
+.lyrics-view:is(.lyrics-background-loading, .web-wallpaper-ready) {
+  background: var(--smw-lyrics-bg, var(--smw-bg-canvas));
+}
+.lyrics-view:is(.lyrics-background-loading, .web-wallpaper-ready)::before,
+.lyrics-view:is(.lyrics-background-loading, .web-wallpaper-ready)::after { display: none; }
+.lyrics-view:is(.lyrics-background-loading, .web-wallpaper-ready) :deep(.lyrics-renderer-surface) {
+  background: transparent !important;
+}
+.lyrics-view:is(.lyrics-background-loading, .web-wallpaper-ready) :deep(.lyrics-background-layer) { visibility: hidden; }
+
+.lyrics-overlay { display: contents; }
+.lyrics-view > .lyrics-web-wallpaper,
+.lyrics-view > .lyrics-web-shade {
+  position: absolute; inset: 0; z-index: 0;
+}
+.lyrics-web-wallpaper { opacity: 0; }
+.lyrics-web-wallpaper.ready { opacity: 1; transition: opacity 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .lyrics-web-wallpaper.ready { transition: none; }
+}
+.lyrics-web-shade { background: rgba(0, 0, 0, 0.24); pointer-events: none; }
+
 .lyrics-view.shared-lyrics-background :deep(.lyrics-background-layer) {
   visibility: hidden;
 }
@@ -343,7 +401,7 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
   display: none;
 }
 
-.lyrics-view > *:not(.lyrics-background-host):not(.lyrics-collapse-slot):not(.wallpaper-error) {
+.lyrics-view > *:not(.lyrics-background-host):not(.lyrics-collapse-slot):not(.wallpaper-error):not(.lyrics-web-wallpaper):not(.lyrics-web-shade):not(.lyrics-overlay) {
   position: relative;
   z-index: 1;
 }

@@ -19,9 +19,12 @@ const classicLyricsRenderer: LyricsRendererPlugin = {
   component: ClassicLyricsRenderer,
   previewComponent: ClassicLyricsPreview,
   ownsSurface: true,
-  defaultConfig: {animation:true},
+  defaultConfig: {animation:true, showCover:true, fadeInactiveLyrics:true, lyricFadeStrength:78},
   configSchema: {fields:[
     {key:'animation',label:'歌词过渡动画',type:'switch',defaultValue:true},
+    {key:'showCover',label:'显示封面',type:'switch',defaultValue:true},
+    {key:'fadeInactiveLyrics',label:'远处歌词渐淡',type:'switch',defaultValue:true},
+    {key:'lyricFadeStrength',label:'渐淡强度 (%)',type:'range',min:0,max:100,step:1,defaultValue:78,visibleWhen:{key:'fadeInactiveLyrics',equals:true}},
   ]},
 };
 

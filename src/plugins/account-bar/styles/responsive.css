@@ -7,3 +7,43 @@
   }
 
 }
+/* Cut the expanding account drawer out of the content, not out of the
+ * window backdrop. This keeps the original image/video visible beneath it. */
+@property --smw-account-expand {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@media (min-width: 821px) {
+  .mono-window.sidebar-collapsed:has(.account.is-collapsed) {
+    --smw-account-expand: 0;
+    --smw-collapsed-nav-left: 10px;
+    --smw-collapsed-nav-bottom: 18px;
+    --smw-account-box-height: 50px;
+    --smw-account-width-closed: 58px;
+    --smw-account-width-open: 226px;
+    --smw-account-visible-width: calc(var(--smw-account-width-closed) +
+      (var(--smw-account-width-open) - var(--smw-account-width-closed)) * var(--smw-account-expand));
+    --account-cutout-right: clamp(0px, calc(var(--smw-collapsed-nav-left) + var(--smw-account-visible-width) - var(--app-sidebar-width)), 100%);
+    transition:
+      --app-sidebar-width var(--sidebar-motion-duration) var(--sidebar-motion-easing),
+      --smw-account-expand var(--sidebar-motion-duration) var(--sidebar-motion-easing);
+  }
+
+  .mono-window.sidebar-collapsed:not(.lyrics-open):has(.account.is-collapsed:is(:hover, :focus-within)) {
+    --smw-account-expand: 1;
+  }
+
+  .mono-window.sidebar-collapsed:not(.lyrics-open) > .app-shell-content {
+    --account-cutout-top: calc(100% - var(--smw-collapsed-nav-bottom) - var(--smw-account-box-height));
+    --account-cutout-bottom: calc(100% - var(--smw-collapsed-nav-bottom));
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%,
+      0 var(--account-cutout-bottom), var(--account-cutout-right) var(--account-cutout-bottom),
+      var(--account-cutout-right) var(--account-cutout-top), 0 var(--account-cutout-top));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mono-window.sidebar-collapsed:has(.account.is-collapsed) { transition: none; }
+}

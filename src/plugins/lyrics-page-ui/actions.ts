@@ -2,9 +2,12 @@ export interface LyricsPageEnvironment {
   fullscreen:boolean; nativeControls:boolean; isFullscreen():Promise<boolean>; setFullscreen(value:boolean):Promise<void>;
   isMaximized():Promise<boolean>; maximize():Promise<void>; unmaximize():Promise<void>; settle():Promise<void>;
 }
+export const initialLyricsPageActions = {
+  isFullscreen: false, syncOpen: false, timeOffset: 0, wallpaperAvailable: false, wallpaperInteractive: false,
+};
 export function createLyricsPageActions(environment:LyricsPageEnvironment) {
   let active=true,restoreMaximized=false;
-  let snapshot={isFullscreen:false,syncOpen:false,timeOffset:0};
+  let snapshot={...initialLyricsPageActions};
   let pending:Promise<void>=Promise.resolve();
   const listeners=new Set<()=>void>();
   function publish(patch:Partial<typeof snapshot>){if(!active)return;snapshot={...snapshot,...patch};for(const listener of listeners)listener();}
@@ -19,6 +22,14 @@ export function createLyricsPageActions(environment:LyricsPageEnvironment) {
   return {getSnapshot:()=>snapshot,
     subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},
     setSyncOpen(syncOpen:boolean){publish({syncOpen});},
+    setWallpaperAvailable(wallpaperAvailable:boolean) {
+      if (snapshot.wallpaperAvailable !== wallpaperAvailable) {
+        publish({wallpaperAvailable, wallpaperInteractive: false});
+      }
+    },
+    toggleWallpaperInteraction() {
+      if (snapshot.wallpaperAvailable) publish({wallpaperInteractive: !snapshot.wallpaperInteractive});
+    },
     setTimeOffset(timeOffset:number){publish({timeOffset});},
     shiftTiming(delta:number){publish({timeOffset:Math.round((snapshot.timeOffset+delta)*10)/10});},
     refreshFullscreen:()=>run(async()=>{if(environment.fullscreen)publish({isFullscreen:await environment.isFullscreen()});}),

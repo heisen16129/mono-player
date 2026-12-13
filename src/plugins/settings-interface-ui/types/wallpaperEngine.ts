@@ -10,6 +10,7 @@ export type WallpaperEngineProject = {
   previewUrl: string;
   playable: boolean;
   enginePlayable: boolean;
+  webPlayable?: boolean;
   sourceLabel: string;
 };
 

@@ -440,6 +440,22 @@
     "en-US": "Image",
     "zh-CN": "图片"
   },
+  "wallpaper.interactive.preview.restart": {
+    "en-US": "Restart Mono to use interactive wallpaper preview.",
+    "zh-CN": "请重启 Mono 后再试交互预览。"
+  },
+  "wallpaper.web.interact": {
+    "en-US": "Control wallpaper",
+    "zh-CN": "操作壁纸"
+  },
+  "wallpaper.web.back.to.lyrics": {
+    "en-US": "Back to lyrics",
+    "zh-CN": "返回歌词"
+  },
+  "wallpaper.interactive.preview": {
+    "zh-CN": "交互预览",
+    "en-US": "Interactive preview"
+  },
   "web.preview": {
     "en-US": "Web preview",
     "zh-CN": "Web 预览"

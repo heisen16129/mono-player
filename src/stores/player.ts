@@ -70,8 +70,9 @@ export const usePlayerStore = defineStore('player', () => {
     tracks, latestAddedTracks, recentPlayedTracks, query,
   });
 
-  async function loadStartupTheme() {
-    receiveTheme(await listThemes());
+  async function loadStartupTheme(isCurrent: () => boolean) {
+    const snapshot = await listThemes();
+    if (isCurrent()) receiveTheme(snapshot);
   }
 
   const {

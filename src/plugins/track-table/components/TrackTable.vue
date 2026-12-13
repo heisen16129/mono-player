@@ -117,32 +117,33 @@ defineExpose({
       'track-table-has-extra': Boolean(extraColumns),
       'track-table-hide-actions': hideActionsColumn,
       'track-table-scrollable': scrollable,
-      'transient-scrollbar': scrollable,
-      'is-scrolling': scrollable && isScrolling,
       [`track-table-highlight-${highlightClass}`]: Boolean(highlightClass),
     }"
     :style="{ ...trackTableStyle, '--track-row-height': `${rowHeight}px` }"
     :aria-label="label"
-    @scroll="scrollable && showScrolling()"
   >
-    <TrackTableHeader
-      v-bind="trackTableHeaderProps"
-    >
-      <template #extraHead>
-        <slot name="extraHead"></slot>
-      </template>
-    </TrackTableHeader>
-
-    <div :ref="setRowsElement" class="track-rows" :style="{ paddingTop: `${paddingTop}px`, paddingBottom: `${paddingBottom}px` }">
-      <TrackTableRow
-        v-for="(track, index) in visibleTracks"
-        :key="track.id"
-        v-bind="{ ...getTrackTableRowProps(track, startIndex + index), ...trackTableRowListeners }"
-      >
-        <template #extraCells="{ track: slotTrack, index: slotIndex }">
-          <slot name="extraCells" :track="slotTrack" :index="slotIndex"></slot>
+    <div class="track-head-viewport" :class="{ 'transient-scrollbar': scrollable }">
+      <TrackTableHeader v-bind="trackTableHeaderProps">
+        <template #extraHead>
+          <slot name="extraHead"></slot>
         </template>
-      </TrackTableRow>
+      </TrackTableHeader>
+    </div>
+
+    <div class="track-rows-viewport"
+      :class="{ 'transient-scrollbar': scrollable, 'is-scrolling': scrollable && isScrolling }"
+      @scroll="scrollable && showScrolling()">
+      <div :ref="setRowsElement" class="track-rows" :style="{ paddingTop: `${paddingTop}px`, paddingBottom: `${paddingBottom}px` }">
+        <TrackTableRow
+          v-for="(track, index) in visibleTracks"
+          :key="track.id"
+          v-bind="{ ...getTrackTableRowProps(track, startIndex + index), ...trackTableRowListeners }"
+        >
+          <template #extraCells="{ track: slotTrack, index: slotIndex }">
+            <slot name="extraCells" :track="slotTrack" :index="slotIndex"></slot>
+          </template>
+        </TrackTableRow>
+      </div>
     </div>
   </section>
 </template>
@@ -158,9 +159,37 @@ defineExpose({
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+  overflow: hidden;
+}
+
+.track-head-viewport, .track-rows-viewport {
+  display: contents;
+}
+
+/* The rows are clipped by their own scroll viewport. The header can stay
+ * transparent without relying on an opaque background to cover the rows. */
+.track-table-scrollable > :is(.track-head-viewport, .track-rows-viewport) {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  scrollbar-gutter: stable;
+}
+
+.track-table-scrollable > .track-head-viewport {
+  overflow: hidden;
+}
+
+.track-table-scrollable .track-head {
+  position: static;
+  box-shadow: none;
+}
+
+.track-table-scrollable > .track-rows-viewport {
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-gutter: stable;
 }
 
 .track-rows {
@@ -174,7 +203,8 @@ defineExpose({
   height: var(--track-row-height);
 }
 
-.track-table-wide {
+.track-table-wide:not(.track-table-scrollable),
+.track-table-wide.track-table-scrollable > .track-rows-viewport {
   padding: 0 0 24px;
 }
 

@@ -4,7 +4,6 @@ import type { LyricLine } from '../../../types/music';
 import LyricsLine from './LyricsLine.vue';
 import LyricsPanelScrollbar from './LyricsPanelScrollbar.vue';
 import LyricsPanelState from './LyricsPanelState.vue';
-import LyricsSyncControls from './LyricsSyncControls.vue';
 
 defineProps<{
   activeLyricIndex: number;
@@ -12,7 +11,6 @@ defineProps<{
   isEmpty: boolean;
   isPlayerDockHidden: boolean;
   isLyricsPending: boolean;
-  isLyricSyncOpen: boolean;
   isScrolling: boolean;
   label: string;
   lines: LyricLine[];
@@ -28,7 +26,6 @@ const emit = defineEmits<{
   restoreRealtime: [];
   scroll: [];
   seek: [line: LyricLine];
-  shiftTiming: [deltaSeconds: number];
   wheel: [];
 }>();
 
@@ -69,7 +66,6 @@ defineExpose({ panel });
       />
     </div>
     <LyricsPanelScrollbar v-if="lines.length" :top="scrollThumbTop" :visible="isScrolling" />
-    <LyricsSyncControls v-if="isLyricSyncOpen" @shift-timing="emit('shiftTiming', $event)" />
   </div>
 </template>
 

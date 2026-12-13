@@ -3,8 +3,9 @@ import type { LyricLine } from '../../../types/music';
 
 export function useLyricsHighlight(options: {
   enabled: ComputedRef<boolean>;
-  currentTime: ComputedRef<number>;
-  isPlaying: ComputedRef<boolean>;
+  currentTime: Readonly<Ref<number>>;
+  isPlaying: Readonly<Ref<boolean>>;
+  speed?: Readonly<Ref<number>>;
   lines: Ref<LyricLine[]>;
   lyricTimeOffset: Ref<number>;
 }) {
@@ -72,7 +73,7 @@ export function useLyricsHighlight(options: {
 
     if (options.isPlaying.value) {
       const elapsed = Math.min(0.25, Math.max(0, (now - lastLyricFrameAt) / 1000));
-      smoothCurrentTime.value += elapsed;
+      smoothCurrentTime.value += elapsed * (options.speed?.value ?? 1);
     } else {
       smoothCurrentTime.value = options.currentTime.value;
     }

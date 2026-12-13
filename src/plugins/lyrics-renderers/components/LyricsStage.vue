@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { LyricLine } from '../../../types/music';
 import LyricsCoverPanel from './LyricsCoverPanel.vue';
 import LyricsPanel from './LyricsPanel.vue';
 
-defineProps<{
+const props = withDefaults(defineProps<{
   activeLyricIndex: number;
   coverUrl: string;
+  showCover?: boolean;
+  fadeInactiveLyrics?: boolean;
+  lyricFadeStrength?: unknown;
   emptyMessage: string;
   isEmpty: boolean;
   isPlayerDockHidden: boolean;
-  isLyricSyncOpen: boolean;
   isLyricsPending: boolean;
   isScrolling: boolean;
   label: string;
@@ -19,7 +21,7 @@ defineProps<{
   lyricWordProgress: (line: LyricLine, lineIndex: number, wordIndex: number) => string;
   scrollThumbTop: number;
   setLyricsPanelRef: (instance: unknown) => void;
-}>();
+}>(), { showCover: true, fadeInactiveLyrics: true });
 
 defineEmits<{
   beginBrowse: [];
@@ -29,11 +31,17 @@ defineEmits<{
   restoreRealtime: [];
   scroll: [];
   seek: [line: LyricLine];
-  shiftTiming: [deltaSeconds: number];
   wheel: [];
 }>();
 
 const stage = ref<HTMLElement | null>(null);
+const lyricFadeScale = computed(() => {
+  if (!props.fadeInactiveLyrics) return 0;
+  const strength = props.lyricFadeStrength;
+  return typeof strength === 'number' && Number.isFinite(strength)
+    ? Math.max(0, Math.min(100, strength)) / 78
+    : 1;
+});
 
 function lyricsAnchorOffset() {
   const cover = stage.value?.querySelector<HTMLElement>('.lyrics-stage-cover') ?? null;
@@ -49,8 +57,8 @@ defineExpose({ lyricsAnchorOffset });
 </script>
 
 <template>
-  <div ref="stage" class="lyrics-stage">
-    <LyricsCoverPanel class="lyrics-stage-cover" :cover-url="coverUrl" @error="$emit('coverError')" />
+  <div ref="stage" class="lyrics-stage" :class="{ 'without-cover': !showCover }" :style="{ '--lyrics-fade-scale': lyricFadeScale }">
+    <LyricsCoverPanel v-if="showCover" class="lyrics-stage-cover" :cover-url="coverUrl" @error="$emit('coverError')" />
 
     <LyricsPanel
       :ref="setLyricsPanelRef"
@@ -59,7 +67,6 @@ defineExpose({ lyricsAnchorOffset });
       :empty-message="emptyMessage"
       :is-empty="isEmpty"
       :is-player-dock-hidden="isPlayerDockHidden"
-      :is-lyric-sync-open="isLyricSyncOpen"
       :is-lyrics-pending="isLyricsPending"
       :is-scrolling="isScrolling"
       :label="label"
@@ -73,7 +80,6 @@ defineExpose({ lyricsAnchorOffset });
       @restore-realtime="$emit('restoreRealtime')"
       @scroll="$emit('scroll')"
       @seek="$emit('seek', $event)"
-      @shift-timing="$emit('shiftTiming', $event)"
       @wheel="$emit('wheel')"
     />
   </div>
@@ -95,6 +101,15 @@ defineExpose({ lyricsAnchorOffset });
   height: 100%;
   margin: 0 auto;
   padding-top: 36px;
+}
+
+.lyrics-stage.without-cover {
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 0;
+}
+
+.lyrics-stage.without-cover .lyrics-stage-panel {
+  grid-column: 1;
 }
 
 .lyrics-stage-cover {

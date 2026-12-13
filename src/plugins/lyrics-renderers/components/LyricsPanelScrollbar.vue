@@ -19,7 +19,7 @@ defineProps<{
   width: 4px;
   height: 220px;
   border-radius: 999px;
-  background: var(--smw-border);
+  background: transparent;
   opacity: 0;
   pointer-events: none;
   transform: translateY(-50%);
@@ -35,7 +35,7 @@ defineProps<{
   width: 4px;
   height: 66px;
   border-radius: inherit;
-  background: var(--smw-text-secondary);
+  background: color-mix(in srgb, var(--lyrics-current-color, var(--smw-lyrics-current)) 54%, transparent);
   transition: transform 180ms ease;
 }
 </style>

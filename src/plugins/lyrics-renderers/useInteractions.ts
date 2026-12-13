@@ -6,7 +6,6 @@ import { usePlaybackTrack } from '../playback/useTrack';
 import { usePlaybackSeek } from '../playback/useSeek';
 import { usePlayerStore } from '../../stores/player';
 import { usePluginService } from '../remote-client/useService';
-import { useLyricsPageActions } from '../lyrics-page-ui/useActions';
 import type {} from '../lyrics-search';
 
 export function useRendererInteractions(
@@ -17,7 +16,6 @@ export function useRendererInteractions(
   const { activeTrack } = usePlaybackTrack();
   const seek = usePlaybackSeek(() => activeTrack.value);
   const search = usePluginService('mono.lyrics-search');
-  const actions = useLyricsPageActions();
   const lines = computed(() => getContext().lines);
   const offset = computed(() => getContext().lyricTimeOffset);
   const size = computed(() => getContext().fontSize);
@@ -53,6 +51,5 @@ export function useRendererInteractions(
     coverUrl,
     handleCoverError: () => { failedCover.value = getContext().coverUrl; },
     openSearch: () => search.value?.search.open(),
-    shiftTiming: actions.shiftLyricTiming,
   };
 }

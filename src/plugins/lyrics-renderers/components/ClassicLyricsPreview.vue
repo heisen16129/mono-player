@@ -5,12 +5,13 @@ import LyricsStage from './LyricsStage.vue';
 import type LyricsPanel from './LyricsPanel.vue';
 
 const props = defineProps<{ readPreview: (cover: boolean, isolated: boolean) => LyricsStyleSnapshot; config: Record<string, unknown> }>();
-const snapshot = computed(() => props.readPreview(true, false));
+const showCover = computed(() => props.config.showCover !== false);
+const snapshot = computed(() => props.readPreview(showCover.value, false));
 const panel = ref<InstanceType<typeof LyricsPanel> | null>(null);
 function setPanel(instance: unknown) {
   panel.value = instance as typeof panel.value;
 }
-watch([panel, () => snapshot.value.activeLyricIndex, () => snapshot.value.lines, () => props.config.animation], () => {
+watch([panel, () => snapshot.value.activeLyricIndex, () => snapshot.value.lines, () => props.config.animation, showCover], () => {
   const scroller = panel.value?.panel;
   const row = scroller?.querySelector<HTMLElement>('p.current');
   if (scroller && row) {
@@ -35,10 +36,12 @@ function wordProgress(_line: unknown, lineIndex: number, wordIndex: number) {
     class="classic-preview-stage"
     :active-lyric-index="snapshot.activeLyricIndex"
     :cover-url="snapshot.cover ?? ''"
+    :show-cover="showCover"
+    :fade-inactive-lyrics="props.config.fadeInactiveLyrics !== false"
+    :lyric-fade-strength="props.config.lyricFadeStrength"
     empty-message="暂无歌词"
     :is-empty="!snapshot.lines.length"
     is-player-dock-hidden
-    :is-lyric-sync-open="false"
     :is-lyrics-pending="false"
     :is-scrolling="false"
     label="歌词预览"

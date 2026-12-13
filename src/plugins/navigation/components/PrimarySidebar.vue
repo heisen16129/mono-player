@@ -59,7 +59,7 @@ const sidebarNavProps = computed<SidebarNavProps>(() => ({
 
 .primary-sidebar.collapsed {
   overflow: visible;
-  padding: 16px 8px 18px 10px;
+  padding: 16px 8px var(--smw-collapsed-nav-bottom, 18px) var(--smw-collapsed-nav-left, 10px);
 }
 
 </style>

@@ -97,11 +97,3 @@
   color: var(--smw-lyrics-current);
 }
 
-:root[data-theme='pink'] .lyrics-scrollbar {
-  background: #f0d6e1;
-}
-
-:root[data-theme='pink'] .lyrics-scrollbar i {
-  background: var(--smw-accent-blue);
-}
-

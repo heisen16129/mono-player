@@ -33,13 +33,11 @@ const visibleTabs = computed(() => tabs.value.filter(item =>
 const tabFields = computed(() => visibleTabs.value.flatMap(item => item.configFields ?? []));
 const tab = computed(() => visibleTabs.value.find(item => item.id === selectedId.value) ?? visibleTabs.value[0]);
 const error = ref('');
-const emitClose = () => emit('close');
 const panelProps = computed(() => {
  switch (tab.value?.id) {
   case 'animation': return { configure, tabFields: tabFields.value };
   case 'background': return { coverUrl: cover.value, save: saveAppearance };
   case 'font': return { save: saveAppearance };
-  case 'global': return { onClose: emitClose };
   default: return { rendererId: activeRendererId.value };
  }
 });

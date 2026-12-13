@@ -57,6 +57,12 @@ fn run_surface(surface:surface::Surface) {
         .register_uri_scheme_protocol("wallpaper-frame", |context, request| {
             crate::plugin_host::wallpaper_remote::wallpaper_engine::frame_response(context.app_handle(), request)
         })
+        .register_uri_scheme_protocol("wallpaper-web", |context, request| {
+            #[cfg(windows)]
+            { plugin_host::wallpaper_remote::wallpaper_engine::web_preview::response(context.app_handle(), context.webview_label(), request) }
+            #[cfg(not(windows))]
+            { let _ = (context, request); tauri::http::Response::builder().status(404).body(Vec::<u8>::new()).unwrap() }
+        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(app_update::UpdateState::default())

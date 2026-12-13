@@ -14,7 +14,6 @@ import type { Context } from '@deepseek-ai/cordis';
 import type {} from '../ui-slots';
 import View from './AppPlayerSurface.vue';
 import PlaybackControls from './PlaybackControls.vue';
-import SettingsActions from './SettingsActions.vue';
 import { createPlaybackBarPresentation } from './presentation';
 import type { PlaybackBarPresentation } from '../../../packages/plugin-contracts/src/playback-bar';
 
@@ -26,9 +25,6 @@ export function apply(ctx: Context) {
 
   const presentation = createPlaybackBarPresentation();
   const artworkResources = createArtworkResources(ctx);
-  for (const slotName of ['settings.lyrics.actions', 'lyrics.menu.actions']) ctx.effect(() => ctx['mono.slots'].whenDeclared(slotName, slot => slot.register({
-    kind: 'list', id: name + '.display', order: 20, component: withPluginContext(SettingsActions, ctx),
-  })));
   ctx.provide('mono.playback-bar.presentation', presentation);
   registerPlaybackBarState(ctx, presentation);
   ctx.effect(() => () => presentation.dispose());

@@ -134,14 +134,6 @@
   color: var(--smw-lyrics-current);
 }
 
-:root[data-theme='blueWhite'] .lyrics-scrollbar {
-  background: #dbe8f6;
-}
-
-:root[data-theme='blueWhite'] .lyrics-scrollbar i {
-  background: var(--smw-accent-blue);
-}
-
 * {
   box-sizing: border-box;
 }

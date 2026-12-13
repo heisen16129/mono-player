@@ -113,30 +113,43 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
         .receive_response(&worker_request.id, |_| Ok(()))
         .map_err(|_| {eprintln!("[playback] audio-control method={} phase=receive failed",request.method);unavailable()});
     if stop && matches!(&response,Ok(WorkerMessage::Response{ok:true,..})){audio.confirm_provider_media(None).map_err(|_|unavailable())?;}
-    // The response is already consumed. Release the pipe before publishing
-    // state or returning a revoked result.
-    drop(worker);
+    // Keep worker commands ordered through the session update, so a later
+    // seek cannot save its position before this one.
     let result = authorized(&host.lifecycle, binding, permission, || {
         context.check()?;
-        match response? {
+        let deferred = match response? {
             WorkerMessage::Response {
                 ok: true, payload, ..
             } if read => {
                 if is_playing{return payload.and_then(|value|value["isPlaying"].as_bool()).map(Value::Bool).ok_or_else(unavailable);}
-                return payload.ok_or_else(unavailable);
+                let mut payload = payload.ok_or_else(unavailable)?;
+                if payload["currentPath"].is_null() {
+                    if let Some(position) = crate::plugin_host::playback_remote::player::control::unloaded_position(app).map_err(|_| unavailable())? {
+                        payload["position"] = json!(position);
+                    }
+                }
+                return Ok(payload);
             }
-            WorkerMessage::Response { ok: true, .. } => (),
+            WorkerMessage::Response { ok: true, payload, .. } => {
+                position.is_some() && payload.is_some_and(|value| value["deferred"] == true)
+            }
             _ => return Err(unavailable()),
-        }
+        };
         if let Some(generation) = generation {
-            crate::plugin_host::playback_remote::player::control::commit(app, generation, position, stop)
+            crate::plugin_host::playback_remote::player::control::commit(app, generation, position, stop, deferred)
                 .map_err(|_| unavailable())?;
         }
         Ok(Value::Null)
     });
+    drop(worker);
     if publish_state && result.is_ok() {
         if let Ok(mut snapshot) = audio.state() {
             snapshot.audio_frame = None;
+            if snapshot.current_path.is_none() {
+                if let Ok(Some(position)) = crate::plugin_host::playback_remote::player::control::unloaded_position(app) {
+                    snapshot.position = position;
+                }
+            }
             let _ = crate::plugin_host::service_events::emit(app, "state", &snapshot);
         }
     }

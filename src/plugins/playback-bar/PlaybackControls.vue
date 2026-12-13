@@ -272,7 +272,9 @@ function formatTime(value: number | null | undefined) {
   transition: opacity 160ms ease, visibility 160ms ease;
 }
 .lyrics-renderer-player-bar.tools-always-visible :deep(.playback-meta.lyrics-tools),
-.lyrics-renderer-player-bar:hover :deep(.playback-meta.lyrics-tools) {
+.lyrics-renderer-player-bar:hover :deep(.playback-meta.lyrics-tools),
+.lyrics-renderer-player-bar:focus-within :deep(.playback-meta.lyrics-tools),
+.lyrics-renderer-player-bar:has([data-lyrics-sync-open]) :deep(.playback-meta.lyrics-tools) {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -288,12 +290,12 @@ function formatTime(value: number | null | undefined) {
 .lyrics-renderer-player-bar {
   transition: opacity .34s cubic-bezier(.16, 1, .3, 1), transform .46s cubic-bezier(.16, 1, .3, 1);
 }
-.lyrics-renderer-player-bar.auto-hidden:not(:has(:focus-visible)) {
+.lyrics-renderer-player-bar.auto-hidden:not(:has(:focus-visible, [data-lyrics-sync-open])) {
   opacity: 0;
   transform: translateY(88px) scale(.972);
   pointer-events: none;
 }
-.lyrics-renderer-player-bar.auto-hidden:not(:has(:focus-visible)) :deep(*) { pointer-events: none; }
+.lyrics-renderer-player-bar.auto-hidden:not(:has(:focus-visible, [data-lyrics-sync-open])) :deep(*) { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .lyrics-renderer-player-bar { transition: none; }
 }

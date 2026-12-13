@@ -26,8 +26,8 @@ watch(builtinUI.favoriteService,service=>player.setFavoriteService(service),{imm
 const isAppReady = ref(false);
 const { isLyricsDesktopTransparent, isLyricsOpen, isLyricsTransitioning } = useLyricsViewVisibility(builtinUI.lyricsPresentation);
 const hasThemeBackground = computed(() => player.customThemes.some(theme=>theme.id===player.theme && Boolean(theme.background)));
-useAppBootstrap({ applicationContext:builtinUI.applicationContextService, libraryService:builtinUI.libraryService,playbackService:builtinUI.playbackService,
-  isAppReady,builtinUIReady:builtinUI.ready,applicationGeneration:builtinUI.sessionGeneration,connectionStatus:builtinUI.connectionStatus,
+useAppBootstrap({ applicationContext: builtinUI.applicationContext, library: builtinUI.library, playback: builtinUI.playback,
+  isAppReady, builtinUIReady: builtinUI.ready,
   loadLibraryPanelWidth:builtinUI.loadLibraryPanelWidth,player,
 });
 

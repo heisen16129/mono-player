@@ -24,6 +24,12 @@ mod runtime;
 mod sampling;
 #[cfg(windows)]
 mod surface;
+#[cfg(windows)]
+pub(crate) mod web_preview;
+#[cfg(windows)]
+pub(super) mod embedded_web;
+#[cfg(windows)]
+mod web_preferences;
 
 #[cfg(windows)]
 use windows_sys::Win32::{
@@ -38,11 +44,16 @@ const MAX_PROJECT_JSON_BYTES: u64 = 1024 * 1024;
 struct WallpaperEngineRecord {
     project_file: PathBuf,
     scene_package: Option<PathBuf>,
+    web_entry: Option<PathBuf>,
 }
 
 #[derive(Default)]
 pub(crate) struct WallpaperEngineState {
     projects: Mutex<HashMap<String, WallpaperEngineRecord>>,
+    #[cfg(windows)]
+    web_previews: Mutex<HashMap<String, web_preview::Preview>>,
+    #[cfg(windows)]
+    embedded_web: embedded_web::EmbeddedSlot,
     runtime: Arc<RuntimeState>,
 }
 
@@ -61,6 +72,8 @@ impl Drop for WallpaperEngineState {
 
 impl WallpaperEngineState {
     fn shutdown(&self) {
+        #[cfg(windows)]
+        if let Ok(mut web) = self.embedded_web.0.lock() { *web = None; }
         self.runtime.generation.fetch_add(1, Ordering::AcqRel);
         let Ok(_operation) = self.runtime.operation.lock() else {
             return;
@@ -104,6 +117,7 @@ pub(crate) struct WallpaperEngineProject {
     preview_url: String,
     playable: bool,
     engine_playable: bool,
+    web_playable: bool,
     source_label: String,
 }
 
@@ -246,7 +260,8 @@ fn index_project(
     } else {
         None
     };
-    if media.is_none() && preview.is_none() && scene_package.is_none() {
+    let web_entry = (project_type == "web").then(|| safe_project_file(&root, direct_file, &["html", "htm"])).flatten();
+    if media.is_none() && preview.is_none() && scene_package.is_none() && web_entry.is_none() {
         return None;
     }
     let media_type = media
@@ -287,6 +302,7 @@ fn index_project(
             .unwrap_or_default(),
         playable: media.is_some(),
         engine_playable: scene_package.is_some(),
+        web_playable: cfg!(windows) && web_entry.is_some(),
         source_label: source_label.to_string(),
     };
     Some((
@@ -294,6 +310,7 @@ fn index_project(
         WallpaperEngineRecord {
             project_file,
             scene_package,
+            web_entry,
         },
     ))
 }

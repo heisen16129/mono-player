@@ -6,7 +6,9 @@ import pluginStyle3 from './styles/document.css?inline';
 import { createLyricsPageActions } from './actions';
 import { lyricsPageEnvironment } from './actionsPlatform';
 import SettingsActions from './SettingsActions.vue';
+import LyricsSyncAction from './LyricsSyncAction.vue';
 import FullscreenAction from './FullscreenAction.vue';
+import WallpaperAction from './WallpaperAction.vue';
 import type {} from '../track-cover';
 import type {} from '../../../packages/plugin-contracts/src/settings-remote';
 import type { RemoteContext } from '../remote-client/service';
@@ -15,6 +17,7 @@ import { withArtwork } from '../../composables/useArtworkResource';
 import type { Context } from '@deepseek-ai/cordis';
 import View from './Surface.vue';
 import LyricsRendererHost from './components/LyricsRendererHost.vue';
+import WallpaperEngineWebBackground from './components/WallpaperEngineWebBackground.vue';
 import type {} from '../ui-slots';
 import type {} from '../navigation';
 import { createLyricsPresentation } from './presentation';
@@ -27,14 +30,20 @@ export const inject = ['mono.slots', 'mono.remote-client'];
 export async function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 4 }, { css: pluginStyle1, order: 21 }, { css: pluginStyle2, order: 38 }, { css: pluginStyle3, order: 125 }]);
   await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings-host-service', methods:['read','update'],events:['changed']});
-  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.wallpaper-engine-host-service', methods: ["listWallpaperEngineProjects", "startWallpaperEngineScene", "getWallpaperEngineSceneStatus", "stopWallpaperEngineScene"] });
+  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.wallpaper-engine-host-service', methods: ["listWallpaperEngineProjects", "startWallpaperEngineScene", "getWallpaperEngineSceneStatus", "stopWallpaperEngineScene", "startWallpaperEngineWebBackground", "stopWallpaperEngineWebBackground"] });
   const actions=createLyricsPageActions(lyricsPageEnvironment());
   ctx.provide('mono.lyrics-page-ui.actions',actions);
   ctx.effect(() => ctx['mono.slots'].whenDeclared('window.controls.actions', slot => slot.register({
     kind: 'list', id: name + '.fullscreen', order: 10, component: withPluginContext(FullscreenAction, ctx),
   })));
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('window.controls.actions', slot => slot.register({
+    kind: 'list', id: name + '.wallpaper', order: 5, component: withPluginContext(WallpaperAction, ctx),
+  })));
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('player.actions', slot => slot.register({
+    kind: 'list', id: name + '.sync', order: 45, component: withPluginContext(LyricsSyncAction, ctx),
+  })));
   ctx.effect(()=>()=>actions.dispose());
-  for(const slotName of ['settings.lyrics.actions','lyrics.menu.actions'])ctx.effect(()=>ctx['mono.slots'].whenDeclared(slotName,slot=>slot.register({kind:'list',id:name,order:10,component:withPluginContext(SettingsActions,ctx)})));
+  ctx.effect(()=>ctx['mono.slots'].whenDeclared('lyrics.menu.actions',slot=>slot.register({kind:'list',id:name,order:10,component:withPluginContext(SettingsActions,ctx)})));
   const presentation = createLyricsPresentation();
   const surface = withPluginContext(withBackgroundMedia(View, createBackgroundMedia(ctx)), ctx);
   ctx.provide('mono.lyrics-page-ui.presentation', presentation);
@@ -44,7 +53,10 @@ export async function apply(ctx: Context) {
     })));
   ctx.effect(() => () => presentation.dispose());
   ctx.effect(() => ctx['mono.slots'].whenDeclared('lyrics.page', target => target.register({
-    kind: 'single', component: withArtwork(surface, ctx), bindings: { presentation }, children: { 'lyrics.renderer': { kind: 'chain' }, 'lyrics.menu.actions': { kind: 'list' } },
+    kind: 'single', component: withArtwork(surface, ctx), bindings: { presentation }, children: { 'lyrics.renderer': { kind: 'chain' }, 'lyrics.background.web': { kind: 'single' }, 'lyrics.menu.actions': { kind: 'list' } },
+  })));
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('lyrics.background.web', target => target.register({
+    kind: 'single', component: WallpaperEngineWebBackground,
   })));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('lyrics.renderer', target => target.register({
     kind: 'chain', priority: -100, component: LyricsRendererHost,

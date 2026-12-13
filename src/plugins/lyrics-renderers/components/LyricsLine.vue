@@ -52,7 +52,8 @@ p {
   color: var(--lyrics-line-color, inherit);
   font-size: var(--lyrics-font-size, 22px);
   line-height: 1.25;
-  opacity: 0.22;
+  --lyrics-line-base-opacity: 0.22;
+  opacity: max(0.05, calc(1 - (1 - var(--lyrics-line-base-opacity)) * var(--lyrics-fade-scale, 1)));
   transform: scale(0.9);
   transition:
     opacity 240ms ease,
@@ -96,27 +97,27 @@ p.can-seek:focus-visible {
 }
 
 .previous {
-  opacity: 0.68;
+  --lyrics-line-base-opacity: 0.68;
   transform: scale(0.92);
 }
 
 .previous-far {
-  opacity: 0.48;
+  --lyrics-line-base-opacity: 0.48;
   transform: scale(0.9);
 }
 
 .next {
-  opacity: 0.58;
+  --lyrics-line-base-opacity: 0.58;
   transform: scale(0.96);
 }
 
 .next-far {
-  opacity: 0.44;
+  --lyrics-line-base-opacity: 0.44;
   transform: scale(0.94);
 }
 
 .next-farther {
-  opacity: 0.32;
+  --lyrics-line-base-opacity: 0.32;
   transform: scale(0.92);
 }
 </style>

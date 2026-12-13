@@ -21,11 +21,19 @@ const emit = defineEmits<{
   selectTheme: [theme: AppTheme];
 }>();
 const element = ref<HTMLElement>();
-const visible = ref(false);
-const preview = useThemeResource(() => props.theme.id, 'preview', () => props.theme.preview || '', () => visible.value);
+// Load on first sight, then keep the thumbnail while this card is mounted.
+// The lyrics page temporarily hides the appearance view without unmounting it.
+const seen = ref(false);
+const failedPreview = ref('');
+const preview = useThemeResource(() => props.theme.id, 'preview', () => props.theme.preview || '', () => seen.value);
 let observer: IntersectionObserver | undefined;
 onMounted(() => {
-  observer = new IntersectionObserver(entries => { visible.value = entries.some(entry => entry.isIntersecting); });
+  if (typeof IntersectionObserver === 'undefined') { seen.value = true; return; }
+  observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    seen.value = true;
+    observer?.disconnect();
+  });
   if (element.value) observer.observe(element.value);
 });
 onBeforeUnmount(() => observer?.disconnect());
@@ -43,11 +51,13 @@ onBeforeUnmount(() => observer?.disconnect());
     @keydown.space.stop.prevent="emit('selectTheme', theme.id)"
   >
     <span class="theme-card-preview custom-theme-preview" :style="customPreviewStyle(theme.id.startsWith('custom:plugin:') ? { ...theme.variables, '--smw-text-secondary': theme.variables['--smw-progress-fill'] ?? theme.variables['--smw-button-primary'] } : theme.variables)">
+      <ThemeCardCover />
       <ThemeCardPreviewImage
-        v-if="preview"
+        v-if="preview && preview !== failedPreview"
+        :key="preview"
         :src="preview"
+        @error="failedPreview = preview"
       />
-      <ThemeCardCover v-else />
       <ThemeCustomDeleteButton v-if="!theme.id.startsWith('custom:plugin:')" :label="deleteThemeText" @remove="emit('removeCustomTheme', theme.id)" />
       <ThemeCardCheck v-if="selectedTheme === props.theme.id" />
     </span>

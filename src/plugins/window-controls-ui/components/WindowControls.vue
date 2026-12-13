@@ -125,6 +125,15 @@ onUnmounted(() => {
   pointer-events: auto;
 }
 
+/* Keep the return action reachable while the embedded wallpaper owns focus. */
+.floating-window-controls:has(.window-wallpaper-control[aria-pressed="true"]) {
+  height: var(--floating-titlebar-height);
+}
+.floating-window-controls :deep(.window-wallpaper-control[aria-pressed="true"]) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .window-titlebar.floating-window-controls.startup-window-controls {
   z-index: 10001;
 }

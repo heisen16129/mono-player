@@ -1,5 +1,6 @@
 import type {} from '../../../packages/plugin-contracts/src/settings-remote';
 import type { RemoteContext } from '../remote-client/service';
+import { mountWallpaperLibrary } from '../settings-interface-ui/services/wallpaperLibrary';
 import { withPluginContext } from '../remote-client/vue';
 import { withArtwork } from '../../composables/useArtworkResource';
 import { withBaseDialog } from '../base-dialog/vue';
@@ -18,13 +19,12 @@ import Panel from './LyricsSettingsPanel.vue';
 import Animation from './components/LyricsAnimationSettings.vue';
 import Background from './components/LyricsBackgroundSettings.vue';
 import Font from './components/LyricsFontSettings.vue';
-import Global from './components/LyricsGlobalSettings.vue';
 
 export const name = 'mono.settings-lyrics-ui';
 export const inject = ['mono.remote-client', 'mono.ui-settings', 'mono.slots', 'mono.base.dialog', 'mono.default-cover', 'mono.storage-files'];
 export async function apply(ctx: Context) {
   await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings-host-service', methods:['read','update']});
-  await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.wallpaper-engine-host-service', methods: ['listWallpaperEngineProjects'] });
+  await mountWallpaperLibrary((ctx as RemoteContext).remote);
   const tabs = createSettingsTabs();
   ctx.provide('mono.lyrics-style-tabs', tabs);
   ctx.effect(() => () => tabs.dispose());
@@ -39,5 +39,4 @@ export async function apply(ctx: Context) {
   });
   registerLyricsStyleTab(ctx, { id: 'font', label: '字体', englishLabel: 'Font', order: 30 }, withPluginContext(Font, ctx),
     Object.fromEntries(Object.values(lyricsFontSlots).map(slot => [slot, { kind: 'list' as const }])));
-  registerLyricsStyleTab(ctx, { id: 'global', label: '全局', englishLabel: 'Global', order: 50 }, Global, { 'settings.lyrics.actions': { kind: 'list' } });
 }

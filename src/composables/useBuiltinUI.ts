@@ -221,27 +221,6 @@ export function useBuiltinUI() {
     if(disposed || active!==session || !active.downloads)throw new Error('Core downloads service is unavailable');
     return active.downloads;
   }
-  async function applicationContextService() {
-    const active=session;
-    if(!active || disposed)throw new Error('Application services are unavailable');
-    await active.ready;
-    if(disposed || active!==session || !active.applicationContext)throw new Error('Application plugin context is unavailable');
-    return active.applicationContext;
-  }
-  async function libraryService() {
-    const active = session;
-    if (!active || disposed) throw new Error('Application services are unavailable');
-    await active.ready;
-    if (disposed || active!==session || !active.library) throw new Error('Core library service is unavailable');
-    return active.library;
-  }
-  async function playbackService() {
-    const active = session;
-    if (!active || disposed) throw new Error('Application services are unavailable');
-    await active.ready;
-    if (disposed || active!==session || !active.playback) throw new Error('Core playback service is unavailable');
-    return active.playback;
-  }
   async function libraryPanelService() {
     const active = session;
     if (!active || disposed) throw new Error('Application services are unavailable');
@@ -250,5 +229,5 @@ export function useBuiltinUI() {
     return active.libraryPanel;
   }
   const loadLibraryPanelWidth = async () => (await libraryPanelService()).loadLibraryPanelWidth();
-  return { favoriteService,playlistService,applicationContext,applicationContextService,trackInfo,playbackQueue,rootSurface,shellIdentity,shell,contentSurface,discoverSearch,lyricsPresentation,scanDialog,trackDialogs,contextMenus,playbackBar,notifications,loadLibraryPanelWidth,libraryPanel,libraryPanelService,navigation,layout,sources,library,downloads, downloadsService, ready, failed, connectionStatus, sessionGeneration, localLyricsSource, libraryService, playbackService, playback };
+  return { favoriteService,playlistService,applicationContext,trackInfo,playbackQueue,rootSurface,shellIdentity,shell,contentSurface,discoverSearch,lyricsPresentation,scanDialog,trackDialogs,contextMenus,playbackBar,notifications,loadLibraryPanelWidth,libraryPanel,libraryPanelService,navigation,layout,sources,library,downloads, downloadsService, ready, failed, connectionStatus, sessionGeneration, localLyricsSource, playback };
 }

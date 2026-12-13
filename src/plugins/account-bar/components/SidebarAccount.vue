@@ -30,7 +30,7 @@ defineProps<{
 .account {
   position: relative;
   display: block;
-  height: 50px;
+  height: var(--smw-account-box-height, 50px);
   margin-top: auto;
   padding: 15px 0 0;
 }
@@ -49,17 +49,12 @@ defineProps<{
 .account.is-collapsed {
   z-index: 40;
   align-self: flex-start;
-  width: 58px;
+  width: var(--smw-account-width-closed, 58px);
 }
 
 .account.is-collapsed::before {
   left: 0;
-  width: 58px;
-  transition: width var(--sidebar-motion-duration, 340ms) var(--sidebar-motion-easing, cubic-bezier(0.22, 0.76, 0.22, 1));
-}
-
-.account.is-collapsed:hover::before {
-  width: 226px;
+  width: var(--smw-account-visible-width, var(--smw-account-width-closed, 58px));
 }
 
 .account-hover-surface {
@@ -72,18 +67,13 @@ defineProps<{
   top: 0;
   left: 0;
   display: block;
-  width: 58px;
-  height: 50px;
-  opacity: 0;
+  width: var(--smw-account-visible-width, 58px);
+  height: var(--smw-account-box-height, 50px);
   background: transparent;
-  transition:
-    width var(--sidebar-motion-duration, 340ms) var(--sidebar-motion-easing, cubic-bezier(0.22, 0.76, 0.22, 1)),
-    opacity 120ms ease;
 }
 
-.account.is-collapsed:hover .account-hover-surface {
-  width: 226px;
-  opacity: 1;
+@media (max-width: 820px) {
+  .account.is-collapsed:is(:hover, :focus-within) { --smw-account-visible-width: 226px; }
 }
 
 .account > .account-avatar {
@@ -115,7 +105,7 @@ defineProps<{
   transform: translateX(-8px) scale(0.96);
 }
 
-.account.is-collapsed:hover .account-actions {
+.account.is-collapsed:is(:hover, :focus-within) .account-actions {
   opacity: 1;
   pointer-events: auto;
   transition-delay: 45ms;
@@ -135,7 +125,7 @@ defineProps<{
   transform: translateX(-8px);
 }
 
-.account.is-collapsed:hover .account-meta-position {
+.account.is-collapsed:is(:hover, :focus-within) .account-meta-position {
   opacity: 1;
   transition-delay: 35ms;
   transform: translateX(0);

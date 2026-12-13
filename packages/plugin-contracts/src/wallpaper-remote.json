@@ -22,6 +22,33 @@
         "type": "object"
       }
     },
+    "openWallpaperEngineWebPreview": {
+      "input": {
+        "type": "object",
+        "properties": { "projectId": { "type": "string" } },
+        "required": ["projectId"],
+        "additionalProperties": false
+      },
+      "output": { "type": "object" }
+    },
+    "startWallpaperEngineWebBackground": {
+      "input": {
+        "type": "object",
+        "properties": { "projectId": { "type": "string" }, "manualRoot": { "type": ["string", "null"] } },
+        "required": ["projectId", "manualRoot"],
+        "additionalProperties": false
+      },
+      "output": { "type": "object" }
+    },
+    "stopWallpaperEngineWebBackground": {
+      "input": {
+        "type": "object",
+        "properties": { "sessionId": { "type": "string" } },
+        "required": ["sessionId"],
+        "additionalProperties": false
+      },
+      "output": { "type": "object" }
+    },
     "startWallpaperEngineScene": {
       "input": {
         "type": "object",

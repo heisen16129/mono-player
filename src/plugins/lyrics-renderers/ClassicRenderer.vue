@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useRendererInteractions } from './useInteractions';
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { LyricsRendererContext } from './types/lyricsRenderer';
 import LyricsStage from './components/LyricsStage.vue';
 import LyricsHeaderBar from './components/LyricsHeaderBar.vue';
@@ -13,6 +13,10 @@ const props = defineProps<{
 const stageRef = ref<{ lyricsAnchorOffset?: () => number | null } | null>(null);
 
 const interaction=useRendererInteractions(()=>props.context,stageRef);
+const showCover = computed(() => props.context.config.showCover !== false);
+watch(showCover, () => {
+  if (props.context.isOpen) void interaction.syncLyricsToCurrentTime();
+}, { flush: 'post' });
 </script>
 
 <template>
@@ -30,10 +34,12 @@ const interaction=useRendererInteractions(()=>props.context,stageRef);
       ref="stageRef"
       :active-lyric-index="interaction.activeLyricIndex.value"
       :cover-url="interaction.coverUrl.value"
+      :show-cover="showCover"
+      :fade-inactive-lyrics="props.context.config.fadeInactiveLyrics !== false"
+      :lyric-fade-strength="props.context.config.lyricFadeStrength"
       :empty-message="props.context.emptyMessage"
       :is-empty="!props.context.lines.length"
       :is-player-dock-hidden="props.context.isPlayerDockHidden"
-      :is-lyric-sync-open="props.context.isLyricSyncOpen"
       :is-lyrics-pending="props.context.isLoading && !props.context.lines.length"
       :is-scrolling="interaction.isLyricsListScrolling.value"
       :label="props.context.label"
@@ -49,7 +55,6 @@ const interaction=useRendererInteractions(()=>props.context,stageRef);
       @restore-realtime="interaction.restoreRealtimeLyrics"
       @scroll="interaction.syncScrollThumb"
       @seek="interaction.seekToLyric"
-      @shift-timing="interaction.shiftTiming"
       @wheel="interaction.handleLyricsWheel"
     />
   </LyricsRendererSurface>

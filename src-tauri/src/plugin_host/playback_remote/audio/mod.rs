@@ -276,10 +276,10 @@ pub(crate) fn handle_request(runtime: &mut AudioWorkerRuntime, request: WorkerRe
             runtime.backend.stop(payload.fade);
             Ok(())
         }),
-        methods::PLAYER_SEEK => response_from_result(request.id, || {
+        methods::PLAYER_SEEK => response_with_payload(request.id, || {
             let payload = serde_json::from_value::<SeekPayload>(request.payload)
                 .map_err(|err| err.to_string())?;
-            runtime.backend.seek(payload.seconds)
+            runtime.backend.seek(payload.seconds).map(|deferred| Some(json!({ "deferred": deferred })))
         }),
         methods::PLAYER_SET_VOLUME => response_from_result(request.id, || {
             let payload = serde_json::from_value::<VolumePayload>(request.payload)
@@ -574,13 +574,16 @@ impl AudioBackend {
         }
     }
 
-    fn seek(&mut self, seconds: f64) -> Result<(), String> {
+    fn seek(&mut self, seconds: f64) -> Result<bool, String> {
+        if self.sink.is_none() {
+            // The host can save a resume position without loading or playing audio.
+            return Ok(true);
+        }
         self.cancel_transition(None);
         self.stop_fading_out();
-        let Some(sink) = &self.sink else {
-            return Err("No active audio sink.".to_string());
-        };
+        let sink = self.sink.as_ref().ok_or("No active audio sink.")?;
         sink.try_seek(Duration::from_secs_f64(seconds.max(0.0)))
+            .map(|()| false)
             .map_err(|err| err.to_string())
     }
 
@@ -1605,11 +1608,18 @@ fn response_from_result<F>(id: String, action: F) -> WorkerMessage
 where
     F: FnOnce() -> Result<(), String>,
 {
+    response_with_payload(id, || action().map(|()| None))
+}
+
+fn response_with_payload(
+    id: String,
+    action: impl FnOnce() -> Result<Option<Value>, String>,
+) -> WorkerMessage {
     match action() {
-        Ok(()) => WorkerMessage::Response {
+        Ok(payload) => WorkerMessage::Response {
             id,
             ok: true,
-            payload: None,
+            payload,
             error: None,
         },
         Err(error) => WorkerMessage::Response {

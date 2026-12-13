@@ -33,13 +33,14 @@ let unlistenWindowMoved: WindowUnlisten | null = null;
 let disposed = false;
 
 const { track: activeTrack, lyricContent, lyricFormat } = ctx['mono.desktop-lyrics.content'];
-const { lyricColor, lyricGlowColor } = useDesktopLyricsColors(ctx, activeTrack);
-const currentTime = ref(0), isPlaying = ref(false);
+const { lyricColor, lyricGlowColor, lyricBaseColor } = useDesktopLyricsColors(ctx, activeTrack);
+const currentTime = ref(0), isPlaying = ref(false), speed = ref(1);
 const playbackClock = ctx['mono.desktop-lyrics.clock'];
 function syncPlaybackClock() {
   const state = playbackClock.getSnapshot();
   currentTime.value = state.position;
   isPlaying.value = state.isPlaying;
+  speed.value = state.speed;
 }
 const stopPlaybackClock = playbackClock.subscribe(syncPlaybackClock);
 syncPlaybackClock();
@@ -52,11 +53,14 @@ const { isLoading, lyricLines, stopLyricsLoading } = useDesktopLyricsLoader({
   lyricFormat,
 });
 
-const { currentLyric, currentTitle } = useDesktopLyricsCurrentLine({
+const { currentLyric, currentTitle, currentWords, wordProgress } = useDesktopLyricsCurrentLine({
   activeTrack,
   currentTime,
   isLoading,
   lyricLines,
+  isPlaying,
+  speed,
+  floating: computed(() => selectedStyle.value.value === 'floating'),
 });
 
 const { clearScheduledPositionSave, saveCurrentWindowPosition, scheduleSaveWindowPosition } = useDesktopLyricsWindowPosition();
@@ -144,7 +148,7 @@ onBeforeUnmount(() => {
   <main
     class="desktop-lyrics-shell"
     :class="{ 'is-playing': isPlaying, 'is-locked': isLocked, 'is-dragging': isDragging, 'is-hovered': isShellHovered, 'is-card': selectedStyle.value !== 'floating' }"
-    :style="{ ...appearanceStyle, '--desktop-lyric-color': lyricColor, '--desktop-lyric-glow-color': lyricGlowColor }"
+    :style="{ ...appearanceStyle, '--desktop-lyric-color': lyricColor, '--desktop-lyric-glow-color': lyricGlowColor, '--desktop-lyric-base-color': lyricBaseColor }"
     @pointerenter="enterShell"
     @pointerleave="leaveShell"
     @dblclick="closeWindow"
@@ -162,7 +166,8 @@ onBeforeUnmount(() => {
       @toggle-locked="toggleLocked"
       @toggle-play="runAction('toggle-play')"
     />
-    <DesktopLyricsText v-if="selectedStyle.value === 'floating'" :lyric="currentLyric" />
+    <DesktopLyricsText v-if="selectedStyle.value === 'floating'"
+      :lyric="currentLyric" :words="currentWords" :word-progress="wordProgress" />
     <component :is="selectedStyle.component" v-else :key="selectedStyle.value + String(selectedStyle.bindings?.expectedRevision ?? '')" v-bind="selectedStyle.bindings" :locked="isLocked" @failed="selectStyle('floating')" :style-id="selectedStyle.value" :track="activeTrack" :lines="lyricLines" :current-time="currentTime" :is-playing="isPlaying" @action="runAction" @drag="startDrag" @style="selectStyle" />
   </main>
 </template>
