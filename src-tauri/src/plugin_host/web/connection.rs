@@ -100,9 +100,10 @@ fn caller(state:&State,headers:&HeaderMap,operation:&str)->Result<Caller> {
     })})
 }
 async fn invoke(Extract(state):Extract<State>,Path(operation):Path<String>,headers:HeaderMap,body:std::result::Result<Json<Value>,axum::extract::rejection::JsonRejection>)->Response {
-    let caller=match caller(&state,&headers,&operation){Ok(caller)=>caller,Err(error)=>return response(Err(error))};
-    let Caller::Browser{owner,..}=&caller else{unreachable!()};let owner=owner.clone();
     let mut params=match body {Ok(Json(value))=>value,Err(_)=>return response(Err(HostError::invalid("Invalid JSON request")))};
+    let access=if operation=="request" && params["pluginId"].as_str()==Some(crate::plugin_host::runtime_log::CONSUMER) {"runtime-log"} else {&operation};
+    let caller=match caller(&state,&headers,access){Ok(caller)=>caller,Err(error)=>return response(Err(error))};
+    let Caller::Browser{owner,..}=&caller else{unreachable!()};let owner=owner.clone();
     if let Err(error)=resources::restore(&state,&owner,&mut params){return response(Err(error));}
     let mut result=operations::execute(&state,caller,operation,params).await;
     if let Ok(value)=&mut result {if let Err(error)=resources::publish(&state,&owner,value){result=Err(error);}}

@@ -41,7 +41,11 @@ pub(crate) mod storage_files;
 pub(crate) mod otel;
 pub(crate) mod reporting;
 pub(crate) mod event_reporting;
-pub(crate) mod log_reporting;
+/// Removed builtins may still be named in older profiles or stored package rows.
+fn retired_reporting_builtin(id: &str) -> bool {
+    matches!(id, "mono.log-reporting" | "mono.log-reporting-host-service" | runtime_log::FORMER_SERVICE)
+}
+pub(crate) mod runtime_log;
 pub(crate) mod file_operations;
 pub(crate) mod configuration;
 pub(crate) mod requests;

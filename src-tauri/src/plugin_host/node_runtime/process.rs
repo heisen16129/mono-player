@@ -52,7 +52,7 @@ impl Process{
    let result=(||{let bytes=wire::encode(&frame)?;let mut stdin=event_stdin.lock().map_err(|_|unavailable())?;stdin.write_all(&bytes).and_then(|_|stdin.flush()).map_err(|_|unavailable())})();
    if result.is_err(){let _=event_job.kill();break;}
   }});pump(pipes.stdout,sender);
-  {let stderr=pipes.stderr;let plugin_id=process.identity.binding.plugin_id.clone();thread::spawn(move||{for line in BufReader::new(stderr).lines(){match line{Ok(line)=>eprintln!("[plugin-node:{plugin_id}] {line}"),Err(_)=>break,}}});}
+  {let stderr=pipes.stderr;let plugin_id=process.identity.binding.plugin_id.clone();thread::spawn(move||{for line in BufReader::new(stderr).lines(){match line{Ok(line)=>crate::plugin_host::runtime_log::write("warn", "plugin-node", format_args!("[plugin-node:{plugin_id}] {line}")),Err(_)=>break,}}});}
   let mut init=process.identity.frame("init");init["hostUrl"]=json!(tauri::Url::from_file_path(&assets.host).map_err(|_|unavailable())?.as_str());init["entryUrl"]=json!(tauri::Url::from_file_path(&process._program.entry).map_err(|_|unavailable())?.as_str());init["exports"]=serde_json::to_value(&process.exports).map_err(|_|unavailable())?;
   process.write(wire::encode(&init)?,deadline,false).map_err(|mut error|{error.message=format!("Node preparation write: {}",error.message);error})?;process.receive(Expected::Prepared,deadline,false,None,None).map_err(|mut error|{error.message=format!("Node preparation handshake: {}",error.message);error})?;Ok(process)
  }

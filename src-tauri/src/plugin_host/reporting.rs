@@ -11,23 +11,23 @@ use serde_json::{Value,json};
 use std::{sync::{Arc,Weak,Mutex,atomic::AtomicBool},path::PathBuf,time::{Duration,Instant}};
 use tauri::Manager;
 #[derive(Clone,Copy,PartialEq,Eq)]
-pub(crate) enum Kind {Event,Log}
+pub(crate) enum Kind { Event }
 impl Kind {
-    pub(crate) fn label(self)->&'static str{if self==Self::Event{"event"}else{"log"}}
-    pub(crate) fn plugin(self)->&'static str{if self==Self::Event{"mono.event-reporting-host-service"}else{"mono.log-reporting-host-service"}}
+    pub(crate) fn label(self)->&'static str{"event"}
+    pub(crate) fn plugin(self)->&'static str{"mono.event-reporting-host-service"}
     pub(crate) fn service(self)->&'static str{self.plugin()}
-    pub(crate) fn permission(self)->&'static str{if self==Self::Event{"events.record"}else{"logs.record"}}
-    fn purpose(self)->&'static str{if self==Self::Event{"events"}else{"application"}}
-    fn headers_env(self)->&'static str{if self==Self::Event{"MONO_EVENT_REPORTING_HEADERS"}else{"MONO_LOG_REPORTING_HEADERS"}}
-    fn manifest(self)->&'static [u8]{if self==Self::Event{include_bytes!("event_reporting/manifest.json")}else{include_bytes!("log_reporting/manifest.json")}}
-    fn contract(self)->Value{serde_json::from_slice(if self==Self::Event{include_bytes!("../../../packages/plugin-contracts/src/event-reporting-remote.json")}else{include_bytes!("../../../packages/plugin-contracts/src/log-reporting-remote.json")}).expect("compiled reporting contract")}
+    pub(crate) fn permission(self)->&'static str{"events.record"}
+    fn purpose(self)->&'static str{"events"}
+    fn headers_env(self)->&'static str{"MONO_EVENT_REPORTING_HEADERS"}
+    fn manifest(self)->&'static [u8]{include_bytes!("event_reporting/manifest.json")}
+    fn contract(self)->Value{serde_json::from_slice(include_bytes!("../../../packages/plugin-contracts/src/event-reporting-remote.json")).expect("compiled reporting contract")}
 }
 pub(crate) struct Adapter {config:Config,policy:Policy,writer:Writer,lease:Weak<AtomicBool>,network_configuration_error:bool}
 impl Adapter {
     fn start(kind:Kind,config:Config,stream:Option<super::storage_files::RecordStream>,factory:Option<Factory>,lease:Weak<AtomicBool>,lifecycle:Arc<Mutex<Lifecycle>>)->Result<Arc<Self>>{
         config.validate()?;let policy=Policy::new(kind,&config)?;let mut network_configuration_error=false;
         let reporter=if config.recording_enabled && config.reporting_enabled{
-            match config.reporter(kind).and_then(|options|{let factory=factory.ok_or_else(unavailable)?;if kind==Kind::Event{factory.create_event_reporter(options)}else{factory.create_log_reporter(options)}}){Ok(channel)=>Some(channel),Err(_)=>{network_configuration_error=true;None}}
+            match config.reporter(kind).and_then(|options|{let factory=factory.ok_or_else(unavailable)?;factory.create_event_reporter(options)}){Ok(channel)=>Some(channel),Err(_)=>{network_configuration_error=true;None}}
         }else{None};
         let writer=Writer::start(kind,&config,stream,reporter,lease.clone(),lifecycle)?;
         Ok(Arc::new(Self{config,policy,writer,lease,network_configuration_error}))
@@ -44,9 +44,10 @@ fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Report
 pub(crate) fn bootstrap(app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry){
     let factory=super::otel::ensure(db,life).ok();
     let root=match crate::paths::data(app.path()){Ok(root)=>root.join("logs"),Err(_)=>return};
-    for kind in [Kind::Event,Kind::Log]{
-        let result=if kind==Kind::Event{super::event_reporting::mount(app,db,life,registry,root.clone(),factory.clone())}else{super::log_reporting::mount(app,db,life,registry,root.clone(),factory.clone())};
-        if let Err(error)=result{if error.code!=ErrorCode::PluginDisabled{eprintln!("[{}] optional reporting bootstrap unavailable",kind.plugin());}}
+    if let Err(error) = super::event_reporting::mount(app,db,life,registry,root,factory) {
+        if error.code != ErrorCode::PluginDisabled {
+            eprintln!("[{}] optional reporting bootstrap unavailable", Kind::Event.plugin());
+        }
     }
 }
 fn metadata(host:&HostState,binding:&Binding,module:&str)->Result<(Value,Runtime)>{

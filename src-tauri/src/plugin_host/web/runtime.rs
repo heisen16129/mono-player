@@ -59,7 +59,7 @@ fn validate_entry(bytes:Option<&[u8]>)->Result<(),String> {
     Ok(())
 }
 pub(super) fn publish(frontend:&str,entry:&str,open_browser:bool) {
-    eprintln!("[mono.web-runtime] Ready: {frontend} (browser carrier)");
+    super::super::runtime_log::write("info", "web-startup", format_args!("[mono.web-runtime] Ready: {frontend} (browser carrier)"));
     if open_browser {
         let result=try_open(entry,open);
         if !result{eprintln!("[mono.web-runtime] Cannot open browser; the Web service remains running");}

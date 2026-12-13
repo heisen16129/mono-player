@@ -83,16 +83,16 @@ impl WorkerProcess {
                         continue;
                     }
                     if let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) {
-                        eprintln!("{}", serde_json::json!({ "worker": worker, "log": value }));
+                        crate::plugin_host::runtime_log::write("info", worker, format_args!("{}", serde_json::json!({ "worker": worker, "log": value })));
                     } else {
-                        eprintln!(
+                        crate::plugin_host::runtime_log::write("warn", worker, format_args!(
                             "{}",
                             serde_json::json!({
                                 "target": "worker-stderr",
                                 "worker": worker,
                                 "message": trimmed,
                             })
-                        );
+                        ));
                     }
                 }
             });

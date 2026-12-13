@@ -137,7 +137,11 @@ fn validate_nodes(nodes: &[NodeEntry]) -> Result<()> {
 
 
 
-fn compose_base(document: Document, manifests: &[Manifest], profile_name: &str, source: &str, web: bool) -> Result<Profile> {
+fn compose_base(mut document: Document, manifests: &[Manifest], profile_name: &str, source: &str, web: bool) -> Result<Profile> {
+    // Older profiles keep the same explicit enabled/disabled choice.
+    for entry in &mut document.hosts {
+        if entry.id == super::runtime_log::FORMER_SERVICE { entry.id = super::runtime_log::SERVICE.into(); }
+    }
     if document.schema_version != 1 { return Err(invalid("Unsupported desktop profile version")); }
     if serde_json::to_vec(&document).map_err(|_| invalid("Invalid profile"))?.len() > MAX_BYTES {
         return Err(invalid("Profile exceeds 64 KiB"));
@@ -159,7 +163,7 @@ fn compose_base(document: Document, manifests: &[Manifest], profile_name: &str, 
         return Err(invalid("Profile and platform builtin module catalogs differ"));
     }
     let mut patched = HashSet::new();
-    for patch in &document.patches {
+    for patch in document.patches.iter().filter(|patch| !super::retired_reporting_builtin(&patch.id)) {
         if !patched.insert(&patch.id) { return Err(invalid(format!("Duplicate profile patch: {}", patch.id))); }
         let entry = entries.iter_mut().find(|entry| entry.id == patch.id)
             .ok_or_else(|| invalid(format!("Unknown profile entry: {}", patch.id)))?;
@@ -180,7 +184,7 @@ fn compose_base(document: Document, manifests: &[Manifest], profile_name: &str, 
         entry.disabled = false;
     }
     let mut patched = HashSet::new();
-    for patch in &document.hosts {
+    for patch in document.hosts.iter().filter(|patch| !super::retired_reporting_builtin(&patch.id)) {
         if !patched.insert(&patch.id) { return Err(invalid("Duplicate host profile entry")); }
         let entry = host_entries.iter_mut().find(|entry| entry.id == patch.id).ok_or_else(|| invalid("Unknown compiled host entry"))?;
         if patch.disabled && !entry.optional { return Err(invalid("Required host entry cannot be disabled")); }
@@ -218,3 +222,26 @@ fn validate_selection(profile: &Profile, storage: &impl packages::CatalogSource)
 
 
 
+
+#[cfg(test)]
+mod retired_reporting_tests {
+    use super::*;
+
+    #[test]
+    fn old_log_overrides_do_not_block_settings_or_reenable_the_service() {
+        let source = catalog::builtin_source(false, "all").unwrap();
+        let manifests = super::super::builtins::catalog(super::super::builtins::BuiltinScope::Application).unwrap();
+        let old = parse(r#"{"schemaVersion":1,"patches":[{"id":"mono.log-reporting","disabled":false}],"hosts":[{"id":"mono.log-reporting-host-service","disabled":false}]}"#).unwrap();
+        let profile = compose_base(old, &manifests, "all", source, false).unwrap();
+        assert!(profile.entries.iter().any(|entry| entry.id == "mono.runtime-log"));
+        assert!(profile.host_entries.iter().any(|entry| entry.id == "mono.log-host-service"));
+        assert!(!profile.entries.iter().chain(&profile.host_entries).any(|entry| super::super::retired_reporting_builtin(&entry.id)));
+
+        let legacy = parse(r#"{"schemaVersion":1,"patches":[],"hosts":[{"id":"mono.runtime-log-host-service","disabled":true}]}"#).unwrap();
+        let migrated = compose_base(legacy, &manifests, "all", source, false).unwrap();
+        assert!(migrated.host_entries.iter().any(|entry| entry.id == super::super::runtime_log::SERVICE && entry.disabled));
+
+        let unknown = parse(r#"{"schemaVersion":1,"patches":[{"id":"mono.unknown-plugin","disabled":false}]}"#).unwrap();
+        assert!(compose_base(unknown, &manifests, "all", source, false).is_err());
+    }
+}

@@ -2,7 +2,6 @@
 import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed } from 'vue';
 import { useNavigationState } from '../navigation/useState';
-import { useDownloadVisibility } from './useVisibility';
 import { Download } from '@lucide/vue';
 import { t } from '../ui-language/i18n';
 
@@ -10,11 +9,10 @@ defineProps<{ onOpenDownloads: () => void }>();
 
 const { activeView } = useNavigationState();
 const selected = computed(() => activeView.value === 'downloads');
-const visible = useDownloadVisibility();
 </script>
 
 <template>
-  <button v-if="visible" class="quick-row" :class="{ selected }" type="button" @click="onOpenDownloads">
+  <button class="quick-row" :class="{ selected }" type="button" @click="onOpenDownloads">
     <span class="quick-icon"><Download :size="19" /></span>
     <span class="quick-copy"><strong>{{ t(readSetting('locale'), 'downloadManager') }}</strong></span>
   </button>

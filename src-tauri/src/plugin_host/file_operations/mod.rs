@@ -1,6 +1,10 @@
 mod platform;
 mod managed;
 pub(crate) use managed::{ManagedDirectory, ManagedFile};
+#[cfg(test)]
+pub(crate) fn log_test_directory(root: std::path::PathBuf, life: &std::sync::Arc<std::sync::atomic::AtomicBool>) -> ManagedDirectory {
+    ManagedDirectory::issued(root, std::sync::Arc::downgrade(life))
+}
 mod selections;
 mod targets;
 

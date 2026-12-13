@@ -5,10 +5,12 @@ import PluginDesktopLyricsOutlet from './plugin-host/desktop/components/PluginDe
 import TrayMenu from './plugin-host/tray/components/TrayMenu.vue';
 import './styles.css';
 import { recordStartupStage } from './plugin-host/startup/state';
+import { installFrontendCapture } from './plugins/runtime-log/frontendCapture';
 
 recordStartupStage('frontend-loaded');
 
 const searchParams = new URLSearchParams(window.location.search);
+if (!searchParams.has('tray') && !searchParams.has('desktopLyrics')) installFrontendCapture();
 if (searchParams.has('tray')) {
   document.documentElement.classList.add('tray-menu-page');
 }

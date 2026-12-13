@@ -23,10 +23,12 @@ defineEmits<{
   flex: 0 0 auto;
 }
 
-:deep(.settings-tabs) {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  flex: 0 0 auto;
+.settings-navigation :deep(.settings-tabs) {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
   gap: 4px;
   padding: 5px;
   border: 1px solid var(--smw-border);
@@ -34,28 +36,29 @@ defineEmits<{
   background: transparent;
 }
 
-:deep(.settings-tabs button) {
+.settings-navigation :deep(.settings-tabs button) {
+  flex: 1 0 auto;
   height: 32px;
-  padding: 0 6px;
+  padding: 0 8px;
   border: 1px solid transparent;
   border-radius: 8px;
   color: var(--smw-text-secondary);
   font: var(--smw-font-control);
 }
 
-:deep(.settings-tabs button:hover) {
+.settings-navigation :deep(.settings-tabs button:hover) {
   color: var(--smw-text-primary);
   background: var(--smw-bg-hover);
 }
 
-:deep(.settings-tabs button.active) {
+.settings-navigation :deep(.settings-tabs button.active) {
   color: var(--smw-text-primary);
   border-color: var(--smw-border);
   background: var(--smw-bg-input);
   box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
 }
 
-:deep(.settings-tabs button.active::after) {
+.settings-navigation :deep(.settings-tabs button.active::after) {
   display: none;
 }
 </style>

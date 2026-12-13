@@ -13,7 +13,6 @@ pub(crate) const ID:&str="mono.otel-host-service";
 pub(crate) struct Factory {lease:Weak<AtomicBool>}
 impl Factory {
     pub(crate) fn create_event_reporter(&self,options:ReporterOptions)->Result<Arc<Reporter>>{Reporter::create(options,self.lease.clone(),true)}
-    pub(crate) fn create_log_reporter(&self,options:ReporterOptions)->Result<Arc<Reporter>>{Reporter::create(options,self.lease.clone(),false)}
 }
 pub(crate) fn ensure(db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle)->Result<Factory>{
     let source=include_bytes!("manifest.json");let declaration=manifest::parse(source,Trust::Builtin,env!("CARGO_PKG_VERSION"))?;let revision=format!("{:x}",Sha256::digest(source));

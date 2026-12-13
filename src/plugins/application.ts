@@ -44,11 +44,11 @@ import * as storage from './storage';
 import * as storageFiles from './storage-files';
 import * as fileOperations from './file-operations-service';
 import * as eventReporting from './event-reporting';
-import * as logReporting from './log-reporting';
 import * as albums from './albums-ui';
 import * as artistPanel from './artist-panel';
 import * as libraryPanel from './library-panel';
 import * as settingsSystem from './settings-system-ui';
+import * as runtimeLog from './runtime-log';
 import * as lyricsWallpaper from './lyrics-wallpaper';
 import * as settingsPlugins from './settings-plugins-ui';
 import * as settingsLyrics from './settings-lyrics-ui';
@@ -111,7 +111,6 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.storage-files': storageFiles,
   'mono.file-operations-ui': fileOperations,
   'mono.event-reporting': eventReporting,
-  'mono.log-reporting': logReporting,
   'mono.storage-domain': storageDomain,
   'mono.storage-json': storageJson,
   'mono.storage-memory': storageMemory,
@@ -143,6 +142,7 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.desktop-lyrics': { name: 'mono.desktop-lyrics', inject: ['mono.slots', 'mono.application.context'], apply: registerDesktopLyricsSettings },
   'mono.settings-plugins-ui': settingsPlugins,
   'mono.settings-system-ui': settingsSystem,
+  'mono.runtime-log': runtimeLog,
   'mono.lyrics-wallpaper': lyricsWallpaper,
   'mono.shortcuts': shortcuts,
   'mono.audio-effects': audioEffects,

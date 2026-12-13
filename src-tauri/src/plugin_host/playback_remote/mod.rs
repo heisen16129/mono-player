@@ -92,7 +92,7 @@ pub(crate) fn emit(app:&tauri::AppHandle,topic:&str,value:&Value) {
             audio_frame::encode(value).and_then(|frame|registry.emit_latest_rust(ID,SERVICE,topic,&frame))
         }else if matches!(topic,"state"|"playbackStatusChanged"|"behaviorChanged"){registry.emit_latest_rust(ID,SERVICE,topic,value)
         }else{registry.emit_rust(ID,SERVICE,topic,value)};
-        if let Err(error)=result {eprintln!("[playback] event failed topic={} code={:?} message={}",topic,error.code,error.message);}
+        if let Err(error)=result {super::runtime_log::write("warn", "playback", format_args!("[playback] event failed topic={} code={:?} message={}",topic,error.code,error.message));}
     };
 }
 

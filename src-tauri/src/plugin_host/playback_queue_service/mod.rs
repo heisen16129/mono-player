@@ -41,7 +41,7 @@ pub(crate) fn emit(app: &tauri::AppHandle) {
     let Some(host) = app.try_state::<HostState>() else { return; };
     if let Ok(mut registry) = host.remote_services.lock() {
         if let Err(error) = registry.emit_latest_rust(SERVICE, SERVICE, "queue", &Value::Null) {
-            eprintln!("[playback-queue] event failed code={:?} message={}", error.code, error.message);
+            super::runtime_log::write("warn", "playback-queue", format_args!("[playback-queue] event failed code={:?} message={}", error.code, error.message));
         }
     };
 }

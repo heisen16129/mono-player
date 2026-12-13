@@ -5,6 +5,7 @@ use sha2::{Digest,Sha256};
 
 const SOURCES:[&[u8];2]=[
  include_bytes!("../event_reporting/manifest.json"),
+ // Retained only to decode older installed metadata; never mounted.
  include_bytes!("../log_reporting/manifest.json"),
 ];
 

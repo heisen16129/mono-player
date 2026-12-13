@@ -54,7 +54,7 @@ await refreshStatistics()
 | `mono.playlist-host-service` | 歌单 | 6 | 1 |
 | `mono.favorite-host-service` | 收藏 | 3 | 1 |
 | `mono.local-lyrics-host-service` | 本地歌词 | 2 | 0 |
-| `mono.log-reporting-host-service` | 日志记录 | 3 | 0 |
+| `mono.log-host-service` | 本地运行日志 | 4 | 1 |
 | `mono.playback-host-service` | 播放控制 | 15 | 9 |
 | `mono.playback-queue-host-service` | 播放队列 | 11 | 1 |
 | `mono.plugin-manager-host-service` | 插件管理 | 1 | 1 |
@@ -389,21 +389,11 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 此服务未声明 Remote 事件。
 
-## 14. 日志记录 · `mono.log-reporting-host-service`
+## 14. 运行日志 · `mono.log-host-service`
 
-[log-reporting-remote.json](../packages/plugin-contracts/src/log-reporting-remote.json)
+[运行日志插件说明](../src/plugins/runtime-log/README.md)
 
-### 方法
-
-| 方法名 | 中文名称 | 入参 | 用途 |
-| --- | --- | --- | --- |
-| `record` | 记录日志 | `severity`、`message`、`attributes` | 提交级别、正文和结构化属性 |
-| `status` | 读取日志记录状态 | `{}` | 查看本地记录与上报通道状态 |
-| `flush` | 排空日志队列 | `{}` | 请求尽快处理待写入或待发送的日志 |
-
-### 事件
-
-此服务未声明 Remote 事件。
+旧的日志记录与上报服务已停用。运行日志只在本地留存，不走上报通道。
 
 ## 16. 播放控制 · `mono.playback-host-service`
 

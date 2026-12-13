@@ -17,6 +17,7 @@ const SOURCES: &[&[u8]] = &[
     include_bytes!("../audio_effects_host/manifest.json"),
     include_bytes!("../plugin_manager_service/manifest.json"),
     include_bytes!("../ui_language_service/manifest.json"),
+    include_bytes!("../runtime_log/manifest.json"),
 
     include_bytes!("../gateway_runtime/manifest.json"),
     include_bytes!("../js_runtime/manifest.json"),
@@ -48,7 +49,7 @@ pub(crate) fn entries(web_profile: bool) -> Result<Vec<Entry>> {
     Ok(catalog()?.into_iter().map(|(manifest, _)| {
         let web_component = host::web::is_component(&manifest.id);
         Entry {
-            optional: matches!(manifest.id.as_str(), "mono.node-runtime" | "mono.track-info-host-service")
+            optional: matches!(manifest.id.as_str(), "mono.node-runtime" | "mono.track-info-host-service" | host::runtime_log::SERVICE)
                 || (web_component && !web_profile),
             name: manifest.id.clone(),
             disabled: web_component && !web_profile && std::env::var("MONO_WEB_ENABLED").as_deref() != Ok("1"),
@@ -71,6 +72,9 @@ pub(crate) fn retire_disabled(life: &mut Lifecycle, profile: &Profile) -> Result
 }
 pub(crate) fn mount_for_carrier(app:&tauri::AppHandle,state:&HostState,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry,profile:&Profile,preserve:bool)->Result<()> {
     retire_disabled(life, profile)?;
+    if profile.host_entries.iter().any(|entry| entry.id == host::runtime_log::SERVICE && entry.disabled) {
+        host::runtime_log::discard_startup();
+    }
     for entry in &profile.host_entries {
         if entry.disabled { continue; }
         if preserve && life.snapshot().iter().any(|instance|instance.plugin_id==entry.id && instance.host_owned && instance.state==crate::models::plugin_host::RuntimeState::Running) {continue;}
@@ -83,6 +87,7 @@ pub(crate) fn mount_for_carrier(app:&tauri::AppHandle,state:&HostState,db:&impl 
             "mono.audio-output-host-service" => {host::audio_output_service::mount(app,db,life,registry)?;},
             "mono.plugin-manager-host-service" => {host::plugin_manager_service::mount(app,db,life,registry)?;},
             "mono.ui-language-host-service" => {host::ui_language_service::mount(app,db,life,registry)?;},
+            host::runtime_log::SERVICE => {optional(host::runtime_log::mount(app,state,db,life,registry))?;},
             "mono.ui-theme-host-service" => {host::ui_theme_service::mount(app,db,life,registry)?;},
             "mono.search-history-host-service" => {host::history_remote::mount(app,db,life,registry)?;},
             "mono.wallpaper-engine-host-service" => {host::wallpaper_remote::mount(app,db,life,registry)?;},

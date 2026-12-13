@@ -27,7 +27,7 @@ fn invalid()->HostError{HostError::invalid("Invalid record stream configuration 
 fn io(_:std::io::Error)->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Record stream IO failed")}
 impl RecordStream {
     pub(crate) fn open(files:ManagedDirectory,purpose:&str,storage:Weak<AtomicBool>,options:StreamOptions)->Result<Self>{
-        options.validate()?;if !matches!(purpose,"events"|"application"){return Err(invalid());}
+        options.validate()?;if !matches!(purpose,"events"|"application"|"runtime"){return Err(invalid());}
         files.ensure_directory(files.root()).map_err(io)?;let folder=files.root().join(purpose);files.ensure_directory(&folder).map_err(io)?;
         let path=folder.join(".mono-record-index.json");
         let index=if files.exists(&path).map_err(io)?{

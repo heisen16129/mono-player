@@ -262,9 +262,6 @@
   "mono.event-reporting": {
     "name": "Event Reporting"
   },
-  "mono.log-reporting": {
-    "name": "Log Reporting"
-  },
   "mono.playback": {
     "name": "Playback Service"
   },

@@ -21,9 +21,12 @@ pub(crate) fn initialize_with_library_lock(
             locked.map_err(|error| std::io::Error::other(format!("Mono library is in use or cannot be locked: {error}")))?;
             app.manage(library_lock);
             app.manage(plugin_host::storage::domain::Domains::open(&app_data_dir).map_err(std::io::Error::other)?);
+            if !exclusive {
+                plugin_host::runtime_log::begin_startup(app.state::<plugin_host::storage::domain::Domains>().inner());
+            }
             let mut plugin_host = plugin_host::commands::HostState::new_domains(app_data_dir.join("plugin-packages"),app.state::<plugin_host::storage::domain::Domains>().inner().clone())
                 .unwrap_or_else(|error| {
-                    eprintln!("[plugin-host] persistent storage unavailable: {:?}: {}; plugin activation requires recovery",error.code,error.message);
+                    plugin_host::runtime_log::write("error", "startup", format_args!("[plugin-host] persistent storage unavailable: {:?}: {}; plugin activation requires recovery",error.code,error.message));
                     plugin_host::commands::HostState::unavailable()
                 });
             plugin_host.library_remote_backend = Some(crate::plugin_host::library_remote::operations::dispatch);
@@ -45,11 +48,11 @@ pub(crate) fn initialize_with_library_lock(
                 player::online_audio_cache_dir(&audio_cache_dir),
             )?);
             if let Err(error) = player::volume::restore(app.handle()) {
-                eprintln!("[playback-volume] unable to restore volume: {error}");
+                plugin_host::runtime_log::write("warn", "startup", format_args!("[playback-volume] unable to restore volume: {error}"));
             }
             plugin_host::cache_host_service::directory::initialize(app.handle()).map_err(std::io::Error::other)?;
             if let Err(error) = player::session::restore(app.handle(), !exclusive) {
-                eprintln!("[playback-session] unable to restore playback: {error}");
+                plugin_host::runtime_log::write("warn", "startup", format_args!("[playback-session] unable to restore playback: {error}"));
             }
             app.manage(plugin_host::downloads_remote::worker::DownloadWorkerState::start(
                 app.handle().clone(),
@@ -59,6 +62,7 @@ pub(crate) fn initialize_with_library_lock(
             app.manage(sleep_timer::SleepTimerState::default());
             app.manage(wallpaper_engine::WallpaperEngineState::default());
             themes::start_system_theme_watcher(app.handle().clone());
+            plugin_host::runtime_log::write("info", "startup", format_args!("[mono.startup] Host initialization complete"));
     Ok(())
 }
 
@@ -70,6 +74,7 @@ pub(crate) fn shutdown(app:&tauri::AppHandle) {
                 plugin_host::playback_remote::audio::shutdown(app);
                 plugin_host::runtime_maintenance::shutdown(app);
                 wallpaper_engine::shutdown(app);
+                plugin_host::runtime_log::shutdown();
                 if let Some(sqlite)=app.try_state::<plugin_host::storage::domain::Domains>() {
                     let control=plugin_host::storage::sqlite::Control::new(plugin_host::requests::Deadline::after(std::time::Duration::from_secs(2)));
                     if let Err(error)=sqlite.close(&control){eprintln!("[storage-sqlite] close failed: {error}");}

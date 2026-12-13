@@ -9,6 +9,13 @@ const props = defineProps<{ open: boolean; tabs: SettingsTabsService }>();
 const emit = defineEmits<{ close: [] }>();
 const locale = computed(() => readSetting('locale'));
 const panel = ref<HTMLElement | null>(null);
+const tabCount = ref(0);
+watch(() => props.tabs, (tabs, _previous, cleanup) => {
+  const update = () => { tabCount.value = tabs.getSnapshot().length; };
+  update();
+  cleanup(tabs.subscribe(update));
+}, { immediate: true, flush: 'sync' });
+const drawerWidth = computed(() => `${Math.min(760, 420 + Math.max(0, tabCount.value - 6) * 84)}px`);
 const slideDuration = 260;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let previousFocus: HTMLElement | null = null;
@@ -90,7 +97,8 @@ watch(() => props.open, async (open, _previous, cleanup) => {
   --smw-bg-input: var(--settings-glass-input);
   --smw-bg-selected: var(--settings-glass-selected);
   --smw-bg-hover: var(--settings-glass-hover);
-  width: min(420px, 100%);
+  box-sizing: border-box;
+  width: min(v-bind(drawerWidth), 100%);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -149,7 +157,6 @@ watch(() => props.open, async (open, _previous, cleanup) => {
   }
 
   .settings-drawer-panel {
-    width: 100%;
     border-radius: 14px;
   }
 }

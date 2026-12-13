@@ -44,11 +44,6 @@
       "optional": true
     },
     {
-      "id": "mono.log-reporting",
-      "name": "mono.log-reporting",
-      "optional": true
-    },
-    {
       "id": "mono.storage-sqlite",
       "name": "mono.storage-sqlite",
       "optional": false
@@ -221,6 +216,11 @@
     {
       "id": "mono.settings-system-ui",
       "name": "mono.settings-system-ui",
+      "optional": true
+    },
+    {
+      "id": "mono.runtime-log",
+      "name": "mono.runtime-log",
       "optional": true
     },
     {

@@ -61,12 +61,14 @@ pub(crate) fn start(app:&AppHandle,context:&crate::plugin_host::remote::native::
             *current=Some(job.clone());Ok(job)
         })?
     };
+    let started = Instant::now();
+    super::super::super::runtime_log::write("info", "library-scan", format_args!("[library-scan] Started scan {} ({} folders)", job.id, paths.len()));
     batch::publish(app,true);
     let id=job.id.clone();let app=app.clone();
     tauri::async_runtime::spawn_blocking(move ||{
         let result=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||run(&app,&job,paths)))
             .unwrap_or_else(|_|Err(HostError::new(ErrorCode::Internal,"Scan worker failed")));
-        finish(&app,&job,result);
+        finish(&app,&job,result,started);
     });
     Ok(serde_json::json!({"jobId":id}))
 }
@@ -109,6 +111,7 @@ fn run(app:&AppHandle,job:&ScanJob,paths:Vec<(String,PathBuf)>)->Result<()> {
             tracks.push(track);
             batch::track_scanned(app);Ok(())
         },move ||owner.active()).map_err(failure)?;
+        let scanned = tracks.len();
         // A disconnected drive must not turn an empty enumeration into removals.
         std::fs::read_dir(&canonical).map_err(|_|failure("Scan directory became unavailable; library unchanged".into()))?;
         authorized_all(&host.lifecycle,&job.binding,&["library.scan.read","library.scan.write"],||job.check())?;
@@ -127,6 +130,7 @@ fn run(app:&AppHandle,job:&ScanJob,paths:Vec<(String,PathBuf)>)->Result<()> {
             }
             crate::plugin_host::library_remote::emit(app, "changed", &serde_json::json!({ "scanRevision": revision }));
         }
+        super::super::super::runtime_log::write("info", "library-scan", format_args!("[library-scan] Scanned {path}: {scanned} tracks"));
         state.progress.lock().map_err(|_|unavailable())?.completed_folders+=1;
         batch::publish(app,true);
         queue_update.map_err(|error|failure(format!("Scan committed; queue refresh failed: {error}")))?;
@@ -137,7 +141,7 @@ fn scan_control(job: &ScanJob) -> crate::plugin_host::storage::sqlite::Control {
     let guard=job.clone();
     crate::plugin_host::storage::sqlite::Control::checked(crate::plugin_host::requests::Deadline::after(job.expires.saturating_duration_since(Instant::now())),move||guard.check())
 }
-fn finish(app:&AppHandle,job:&ScanJob,result:Result<()>) {
+fn finish(app:&AppHandle,job:&ScanJob,result:Result<()>,started:Instant) {
     let state=app.state::<ScanBatchState>();
     let (progress, outcome) = {
         let (Ok(mut progress), Ok(mut current)) = (state.progress.lock(), state.job.lock()) else { return; };
@@ -147,6 +151,12 @@ fn finish(app:&AppHandle,job:&ScanJob,result:Result<()>) {
         progress.running=false;progress.canceling=false;
         (progress.clone(), ScanOutcome { job_id: current.id.clone(), status: current.status, error: current.error.clone(), scan_revision: current.scan_revision })
     };
+    let level = if outcome.status == "failed" { "error" } else if outcome.status == "canceled" { "warn" } else { "info" };
+    super::super::super::runtime_log::write(level, "library-scan", format_args!(
+        "[library-scan] Scan {} {} in {} ms{}",
+        job.id, outcome.status, started.elapsed().as_millis(),
+        outcome.error.as_ref().map(|error| format!(": {error}")).unwrap_or_default(),
+    ));
     crate::plugin_host::library_remote::emit_scan_progress(app, &progress, Some(&outcome));
 }
 

@@ -32,7 +32,7 @@ impl Service {
             }
         };
         if new {
-            eprintln!("[subprocess] {}",serde_json::json!({"event":"spawn","owner":slot.owner.plugin_id,"instance":slot.owner.instance_id,"requestId":request.request_id,"processId":id,"executable":request.spec.executable,"cwd":request.spec.cwd}));
+            crate::plugin_host::runtime_log::write("info", "subprocess", format_args!("[subprocess] {}",serde_json::json!({"event":"spawn","owner":slot.owner.plugin_id,"instance":slot.owner.instance_id,"requestId":request.request_id,"processId":id,"executable":request.spec.executable,"cwd":request.spec.cwd})));
             let service=self.clone();let creating=slot.clone();let created_id=id.clone();
             let started=thread::Builder::new().name("mono-subprocess-create".into()).spawn(move||{
                 let result=(||{
@@ -78,7 +78,7 @@ impl Service {
         }
     }
     fn settle(&self,id:&str,slot:&Slot,result:Result<Arc<Session>>) {
-        eprintln!("[subprocess] {}",serde_json::json!({"event":"spawn-result","owner":slot.owner.plugin_id,"instance":slot.owner.instance_id,"processId":id,"ok":result.is_ok(),"reason":result.as_ref().err().map(|error|error.reason)}));
+        crate::plugin_host::runtime_log::write(if result.is_ok() { "info" } else { "error" }, "subprocess", format_args!("[subprocess] {}",serde_json::json!({"event":"spawn-result","owner":slot.owner.plugin_id,"instance":slot.owner.instance_id,"processId":id,"ok":result.is_ok(),"reason":result.as_ref().err().map(|error|error.reason)})));
         let mut state=self.state.lock().unwrap();
         match &result {
             Ok(session)=>{let _=state.ledger.running(&slot.owner,id);if !(slot.alive)(){session.schedule_terminate(Duration::from_millis(100));}},

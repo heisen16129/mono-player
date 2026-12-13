@@ -1,3 +1,15 @@
+// Mono-owned terminal lines share the runtime-log sink. The worker protocols
+// use explicit io::stdout() writers and are intentionally not intercepted.
+#[cfg(not(test))]
+macro_rules! eprintln {
+    () => { $crate::plugin_host::runtime_log::terminal_line(true, module_path!(), format_args!("")) };
+    ($($arg:tt)*) => { $crate::plugin_host::runtime_log::terminal_line(true, module_path!(), format_args!($($arg)*)) };
+}
+#[cfg(not(test))]
+macro_rules! println {
+    () => { $crate::plugin_host::runtime_log::terminal_line(false, module_path!(), format_args!("")) };
+    ($($arg:tt)*) => { $crate::plugin_host::runtime_log::terminal_line(false, module_path!(), format_args!($($arg)*)) };
+}
 include!("app_commands.rs");
 use tauri::generate_handler;
 mod api_response;

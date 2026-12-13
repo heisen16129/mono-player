@@ -4,6 +4,7 @@ fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Plugin
 fn control()->Control{Control::new(Deadline::after(std::time::Duration::from_secs(5)))}
 pub(crate) fn list(state: &HostState) -> Result<Vec<Package>> {
  let mut packages = package_catalog::list(state.domains.as_ref().ok_or_else(unavailable)?, &control())?;
+ packages.retain(|package| !super::retired_reporting_builtin(&package.manifest.id));
  if let Some(root) = &state.packages_root {
   packages.sort_by_cached_key(|package| {
    let archive = root.join(&package.manifest.id).join(format!("{}.mono-plugin", package.revision));

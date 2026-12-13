@@ -125,7 +125,11 @@ impl Expansion<'_> {
                     row.config = Some(config.clone());
                 }
             }
-            for row in rows {
+            for mut row in rows {
+                if row.name == super::super::runtime_log::FORMER_SERVICE {
+                    row.name = super::super::runtime_log::SERVICE.into();
+                }
+                if super::super::retired_reporting_builtin(&row.name) { continue; }
                 let child_id = format!("{entry_id}:{}",row.id);
                 let disabled = disabled || reference.disabled || row.disabled;
                 if row.name == "cordis:include" {
