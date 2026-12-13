@@ -57,15 +57,18 @@ fn run(app:&tauri::AppHandle,caller:&Caller,operation:&str,params:&Value)->Resul
             }
             Ok(json!(activations))
         },
-        "page/start"=>{
-            let plugin=text(params,"pluginId")?;
+        "page/start"|"page/startup"=>{
             let mode=params["mode"].as_str().unwrap_or("page");
             if !matches!(mode,"page"|"preview"|"settings"){return Err(HostError::invalid("Invalid page mode"));}
             let root=state.packages_root.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Plugin storage unavailable"))?;
             let catalog=state.catalog.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Catalog unavailable"))?;
             let db=catalog.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Catalog unavailable"))?;
             let services={let life=state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Lifecycle unavailable"))?;state.remote_services.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Registry unavailable"))?.available(db,&life)?};
-            let prepared=host::pages::prepare_with_services(db,root,plugin,&services)?;
+            let prepared=if operation=="page/startup" {
+                host::pages::prepare_startup(db,root,&services,host::startup_styles::selected(app).as_deref())?
+            } else {
+                host::pages::prepare_with_services(db,root,text(params,"pluginId")?,&services)?
+            };
             let mut life=state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Lifecycle unavailable"))?;
             let result=state.pages.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Pages unavailable"))?.start_page(&mut life,prepared,&format!("web:{owner}"),mode=="preview",mode=="settings")?;
             Ok(json!(result))

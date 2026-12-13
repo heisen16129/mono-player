@@ -176,9 +176,9 @@ pub(super) async fn image(Extract(state):Extract<State>,Path((owner,token)):Path
     if source.as_ref().is_some_and(|source|source.starts_with("http://127.0.0.1:")) {
         return super::file_resource::read(&state,&owner,&token,source.unwrap(),method,headers).await;
     }
-    resources::read(&state,&owner,&token,None,method)
+    resources::read(&state,&owner,&token,None,method,headers.get(axum::http::header::RANGE))
 }
-pub(super) async fn plugin(Extract(state):Extract<State>,Path((owner,token,path)):Path<(String,String,String)>,method:Method)->Response {resources::read(&state,&owner,&token,Some(&path),method)}
+pub(super) async fn plugin(Extract(state):Extract<State>,Path((owner,token,path)):Path<(String,String,String)>,method:Method)->Response {resources::read(&state,&owner,&token,Some(&path),method,None)}
 
 
 

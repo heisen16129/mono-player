@@ -1,5 +1,65 @@
 
 
-.mono-window.lyrics-open .app-shell-dock:has(.player-dock.lyrics-auto-hidden) {
+.mono-window.lyrics-open:where(:not(.lyrics-closing)) .app-shell-dock:has(.player-dock.lyrics-auto-hidden) {
   pointer-events: none;
+}
+/* One static startup plate, painted once beneath the main-window regions. */
+.mono-window.startup-light-backdrop {
+  background:
+    radial-gradient(122% 104% at 50% 42%, transparent 52%, rgb(0 0 0 / 5.5%) 100%),
+    radial-gradient(60% 40% at 50% 45%, rgb(255 255 255 / 28%) 0%, transparent 100%),
+    radial-gradient(120% 90% at 78% 12%, rgb(255 255 255 / 85%) 0%, transparent 55%),
+    linear-gradient(168deg, var(--smw-bg-canvas) 0%, #e5e3df 42%, #e5e3df 100%);
+}
+
+/* The area color belongs on the shell slot, not on every component inside it. */
+.mono-window.shared-window-background > .app-shell-menu {
+  background-color: var(--smw-region-menu-bg, transparent);
+}
+
+.mono-window.shared-window-background > .app-shell-content {
+  background-color: var(--smw-region-content-bg, transparent);
+}
+
+.mono-window.shared-window-background :is(
+  .primary-sidebar,
+  .library-content-layout,
+  .library-panel,
+  .albums-panel,
+  .artists-view,
+  .artist-detail,
+  .download-manager-view,
+  .plugin-search-view,
+  .discover-music-view,
+  .plugin-manager-view,
+  .theme-view,
+  .settings-view,
+  .workspace,
+  .track-head
+),
+.mono-window.shared-window-background:is(:not(.lyrics-open), .lyrics-closing) .player-dock.has-cover-background::before {
+  background: transparent;
+}
+
+.mono-window.shared-window-background:is(:not(.lyrics-open), .lyrics-closing) .player-dock,
+.mono-window.shared-window-background:is(:not(.lyrics-open), .lyrics-closing) .player-dock.has-cover-background {
+  background: var(--smw-region-player-bg, transparent);
+  border-top-color: var(--smw-window-border);
+}
+
+/* Package artwork should remain visible without the light photo-theme tint. */
+.mono-window.package-theme-background::before {
+  opacity: 1;
+  background-position: right center;
+}
+
+.mono-window.package-theme-background::after {
+  background: linear-gradient(90deg, rgb(5 9 20 / 82%), rgb(5 9 20 / 62%) 56%, rgb(5 9 20 / 42%)),
+              linear-gradient(0deg, rgb(4 9 19 / 72%), transparent 28%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mono-window.package-theme-background::before {
+    background-image: var(--smw-package-theme-still, none);
+  }
 }

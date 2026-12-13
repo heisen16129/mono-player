@@ -4,14 +4,12 @@ import type { Activation, LifecycleBridge } from './types';
 import type { HostRequest } from '../../../packages/plugin-contracts/src/index';
 
 export function createBuiltinPluginHost(client: HostClient): LifecycleBridge & ReloadBridge & {
-  bootstrap(): Promise<Activation[]>;
   request(activation: Activation, request: HostRequest): Promise<unknown>;
 } {
   return {
     beginReload: instances => client.beginReload(instances),
     commitReload: token => client.commitReload(token),
     cancelReload: token => client.cancelReload(token),
-    bootstrap: () => client.bootstrap('startup'),
     ready: (pluginId, instanceId) => client.ready(pluginId, instanceId),
     waiting: (pluginId, instanceId) => client.waiting(pluginId, instanceId),
     stop: (pluginId, instanceId) => client.stop(pluginId, instanceId),

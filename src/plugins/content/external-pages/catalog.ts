@@ -37,7 +37,7 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
         return !item.manifest.languagePack && item.trust !== 'builtin' && item.desired === 'enabled'
           && item.dataVersion === item.manifest.dataVersion && pages.length === 1
           && !pages[0].desktopCard && !pages[0].lyricsRenderer && !pages[0].desktopWallpaper
-          && !pages[0].uiSlots?.some(spec => (spec.view === 'page-dialog' || (spec.slot === 'main.page' && spec.kind === 'keyed' && spec.view === 'page')));
+          && !pages[0].uiSlots?.some(spec => (spec.slot === 'startup.page' || spec.view === 'page-dialog' || (spec.slot === 'main.page' && spec.kind === 'keyed' && spec.view === 'page')));
       });
       const wanted = new Map(eligible.map(item => [item.manifest.id, item]));
       for (const [id, entry] of entries) {

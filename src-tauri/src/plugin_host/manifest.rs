@@ -105,6 +105,35 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
         }
         semver::Version::parse(value).map_err(|_| HostError::invalid("Invalid semantic version"))
     };
+    if manifest.themes.len() > 8 {
+        return Err(HostError::invalid("Too many package themes"));
+    }
+    let mut theme_ids = HashSet::new();
+    for theme in &manifest.themes {
+        if theme.artwork.as_ref().is_some_and(|art| {
+            [&art.background, &art.preview].into_iter().any(|path| {
+                !valid_path(path) || !matches!(path.rsplit('.').next(), Some("webp" | "png" | "jpg" | "jpeg"))
+            }) || art.video.as_ref().is_some_and(|path| {
+                !valid_path(path) || !matches!(path.rsplit('.').next(), Some("mp4" | "webm"))
+            })
+        }) {
+            return Err(HostError::invalid("Package theme artwork must use archive-local raster images or an MP4/WebM video"));
+        }
+        let p = &theme.palette;
+        let colors = [&p.background, &p.surface, &p.text, &p.muted, &p.accent, &p.border, &p.selected]
+            .into_iter()
+            .chain(p.primary.iter())
+            .chain(theme.region_backgrounds.iter().flat_map(|regions| regions.colors()).filter_map(|(_, color)| color));
+        if !valid_name(&theme.id) || theme.id.contains('.') || theme.id.len() > 48 || !theme_ids.insert(&theme.id)
+            || theme.name.trim().is_empty() || theme.name.len() > 128
+            || theme.author.trim().is_empty() || theme.author.len() > 128
+            || theme.name.chars().any(char::is_control) || theme.author.chars().any(char::is_control)
+            || colors.into_iter().any(|color|
+                color.len() != 7 || !color.starts_with('#') || !color.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit))
+        {
+            return Err(HostError::invalid("Invalid package theme; use a unique ID and six-digit hex colors"));
+        }
+    }
     version(&manifest.version)?;
     if version(host_version)? < version(&manifest.min_host_version)? {
         return Err(HostError::new(
@@ -296,6 +325,8 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
                     || !manifest.permissions.iter().any(|p| p == "config.read")))
                 || slot.icon.as_deref().is_some_and(|icon| !matches!(icon, "speaker" | "plug") || slot.view != PackageSlotView::PageDialog)
                 || (slot.requires_background == Some(true) && !manifest.modules.iter().any(|module| module.runtime == Runtime::Node))
+                || (slot.slot == "startup.page" && (slot.kind != PackageSlotKind::Single
+                    || slot.view != PackageSlotView::Page || slot.requires_background == Some(true)))
                 || (matches!(slot.view, PackageSlotView::Page | PackageSlotView::PageDialog) && (module.runtime != Runtime::IsolatedWeb
                     || manifest.modules.iter().filter(|module| module.runtime == Runtime::IsolatedWeb).count() != 1))
             {

@@ -4,10 +4,9 @@ import pluginStyle1 from './pink.css?inline';
 import pluginStyle2 from './styles/theme-layout.css?inline';
 import pluginStyle3 from './styles/responsive-layout.css?inline';
 import typography from './styles/typography.css?inline';
-import { openPluginPage } from '../navigation/open';
+import { registerAppearanceTab } from '../appearance-ui/contribution';
 import { captureThemeAppearance } from './appearance';
 import View from './components/ThemeView.vue';
-import NavigationEntry from './NavigationEntry.vue';
 import type {} from '../ui-slots';
 import type {} from '../storage-files';
 import { withFileStorage } from '../storage-files/vue';
@@ -21,16 +20,10 @@ import * as contract from '../../../packages/plugin-contracts/src/ui-theme-servi
 import { createUiTheme } from './model';
 
 export const name = 'mono.theme-ui';
-export const inject = ['mono.pages', 'mono.remote-client','mono.slots','mono.storage-files'];
+export const inject = ['mono.remote-client','mono.slots','mono.storage-files'];
 export async function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 0 }, { css: pluginStyle1, order: 1 }, { css: typography, order: 1 }, { css: pluginStyle2, order: 14 }, { css: pluginStyle3, order: 29 }]);
-  ctx.effect(() => ctx['mono.pages'].register({
-    key: 'page.ui-theme',
-    matches: ({ state }) => state.activeView === 'themes',
-    resolve: (_context, params) => ({ key: 'page.ui-theme', props: { ...params } }),
-  }));
-
-  const remote = await (ctx as RemoteContext).remote.$mount({namespace:contract.serviceId,methods:Object.keys(contract.methods),events:['changed']});
+  const remote = await (ctx as RemoteContext).remote.$mount({namespace:contract.serviceId,methods:Object.keys(contract.methods).filter(method => method !== 'listStartupStyles' && method !== 'selectStartupStyle'),events:['changed']});
   const renderer = createUiTheme(document.documentElement);
   const listeners = new Set<(snapshot:ThemeSnapshot)=>void>();
   let active=true;
@@ -57,11 +50,8 @@ export async function apply(ctx: Context) {
   void subscription.done.catch(error=>{if(active)console.warn('Theme subscription failed',error);});
   ctx.effect(()=>()=>{void subscription.close().catch(console.warn);});
   ctx.provide('mono.theme-ui',service);
-  ctx.effect(() => ctx['mono.slots'].whenDeclared('navigation.account-actions', target =>
-    target.register({ kind: 'list', id: name, order: 10, component: NavigationEntry, bindings: { onOpenTheme: () => openPluginPage(ctx, { activeView: 'themes' }) } })));
-  ctx.effect(() => ctx['mono.slots'].whenDeclared('main.page', target => target.register({
-    kind: 'keyed', key: 'page.ui-theme', component: withFileStorage(withBackgroundMedia(View, createBackgroundMedia(ctx)), ctx['mono.storage-files']),
-  })));
+  registerAppearanceTab(ctx, { id: 'theme', label: '主题样式', englishLabel: 'Theme styles', order: 0 },
+    withFileStorage(withBackgroundMedia(View, createBackgroundMedia(ctx)), ctx['mono.storage-files']));
 
 }
 

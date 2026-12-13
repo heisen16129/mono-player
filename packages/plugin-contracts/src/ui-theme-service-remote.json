@@ -2,6 +2,105 @@
   "serviceId": "mono.ui-theme-host-service",
   "version": "1.0.0",
   "methods": {
+    "listStartupStyles": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "selectedId",
+          "styles"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "selectedId": {
+            "type": "string"
+          },
+          "styles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "builtin"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "builtin": {
+                  "type": "boolean"
+                },
+                "previewUrl": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "selectStartupStyle": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "selectedId",
+          "styles"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "selectedId": {
+            "type": "string"
+          },
+          "styles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "builtin"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "builtin": {
+                  "type": "boolean"
+                },
+                "previewUrl": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "listThemes": {
       "input": {
         "type": "object",

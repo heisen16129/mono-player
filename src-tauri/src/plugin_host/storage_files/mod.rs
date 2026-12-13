@@ -17,7 +17,7 @@ pub(crate) fn managed_scope(root:std::path::PathBuf,life:&Lifecycle,registry:&Re
 mod reader;
 mod http_resource;
 pub(crate) mod image_protocol;
-pub(crate) use http_resource::Resources;
+pub(crate) use http_resource::{Resources, range as resource_range};
 mod sessions;
 mod read_transport;
 pub(crate) use read_transport::ReadTransport;

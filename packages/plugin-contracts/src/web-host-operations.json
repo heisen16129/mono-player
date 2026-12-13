@@ -8,6 +8,7 @@
     }
   },
   "profile/list": {},
+  "page/startup": {},
   "page/start": {
     "required": {
       "pluginId": "string"

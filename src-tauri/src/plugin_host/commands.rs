@@ -87,14 +87,21 @@ library_remote_backend:None,playback_remote_backend:None,downloads_remote_backen
 }
 pub(crate) fn main_window(window:&WebviewWindow)->Result<()>{if window.label()!="main"{return Err(HostError::new(ErrorCode::PermissionDenied,"Main window required"));}Ok(())}
 #[tauri::command]
-pub(crate) async fn plugin_host_start_page(window:WebviewWindow,plugin_id:String,preview:Option<bool>,settings:Option<bool>)->Result<super::pages::PageActivation>{
+pub(crate) async fn plugin_host_start_page(window:WebviewWindow,plugin_id:Option<String>,preview:Option<bool>,settings:Option<bool>,startup:Option<bool>)->Result<super::pages::PageActivation>{
     if !matches!(window.label(),"main"|"desktop-lyrics"){return Err(HostError::new(ErrorCode::PermissionDenied,"Page window is not permitted"));}
+    let startup = startup.unwrap_or(false);
+    if startup { main_window(&window)?; }
     let owner_window=window.label().to_owned();let app=window.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move||{
         let state=app.state::<HostState>();let root=state.packages_root.clone().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Package storage unavailable"))?;
         let catalog=state.catalog.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Storage unavailable"))?;let storage=catalog.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Storage unavailable"))?;
         let services={let lifecycle=state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Lifecycle unavailable"))?;state.remote_services.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Registry unavailable"))?.available(storage,&lifecycle)?};
-        let prepared=super::pages::prepare_with_services(storage,&root,&plugin_id,&services)?;
+        let prepared=if startup {
+            super::pages::prepare_startup(storage,&root,&services,super::startup_styles::selected(&app).as_deref())?
+        } else {
+            let plugin_id=plugin_id.as_deref().ok_or_else(||HostError::invalid("Missing plugin ID"))?;
+            super::pages::prepare_with_services(storage,&root,plugin_id,&services)?
+        };
         let mut life=state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Lifecycle unavailable"))?;
         let result=state.pages.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Pages unavailable"))?.start_page(&mut life,prepared,&owner_window,preview.unwrap_or(false),settings.unwrap_or(false));result
     }).await.map_err(|_|HostError::new(ErrorCode::Internal,"Page activation failed"))?
@@ -185,7 +192,7 @@ pub(crate) fn bootstrap_entries(app: &tauri::AppHandle, state: &HostState, scope
     if matches!(scope,builtins::BuiltinScope::Application) {
         let mut registry=state.remote_services.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Service registry is unavailable"))?;
         super::profile::native::mount_for_carrier(app, state, storage, &mut lifecycle, &mut registry, profile.as_ref().expect("application profile was validated"), owner.is_some())?;
-        if owner.is_none() { state.pages.lock().map_err(|_| HostError::new(ErrorCode::Internal,"Page resources are unavailable"))?.reset_window(&mut lifecycle,"main")?;
+        if owner.is_none() { state.pages.lock().map_err(|_| HostError::new(ErrorCode::Internal,"Page resources are unavailable"))?.reset_application_pages(&mut lifecycle,"main")?;
         state.trusted_ui.lock().map_err(|_| HostError::new(ErrorCode::Internal,"UI resources are unavailable"))?.reset(&mut lifecycle)?; }
     }
     let activations = match owner {Some(owner)=>builtins::activate_owner(&mut lifecycle,storage,scope,profile.as_ref(),owner)?,None=>builtins::activate_profile(&mut lifecycle,storage,scope,profile.as_ref())?};

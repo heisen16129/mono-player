@@ -1,19 +1,31 @@
 <script setup lang="ts">
 import { useLayoutPanel } from '../../plugin-host/ui/context';
 import { useSlotOutlet } from '../ui-slots/renderer';
+import RecoveryWindowControls from '../window-controls-ui/recovery';
 const WindowControls = useSlotOutlet();
 import { computed } from 'vue';
 import { usePlayerStore } from '../../stores/player';
 import { useThemeResource } from '../../composables/useBackgroundResource';
+import PackageThemeVideo from './components/PackageThemeVideo.vue';
 
 const player = usePlayerStore();
 const theme = computed(() => player.customThemes.find(theme => theme.id === player.theme));
+const packageArtwork = computed(() => theme.value?.variables['--smw-shell-package-artwork'] === '1');
+const startupLightBackdrop = computed(() => theme.value?.variables['--smw-shell-backdrop'] === 'startupLight');
+const sharedWindowBackground = computed(() => startupLightBackdrop.value || theme.value?.variables['--smw-shell-shared-background'] === '1');
 const themeBackground = useThemeResource(() => theme.value?.id || '', 'background', () => theme.value?.background || '');
-const themeStyle = computed(() => ({ '--smw-theme-bg-image': themeBackground.value ? `url(${JSON.stringify(themeBackground.value)})` : 'none' }));
+const themeStill = useThemeResource(() => theme.value?.id || '', 'preview', () => theme.value?.preview || '', () => packageArtwork.value);
+const themeVideo = computed(() => packageArtwork.value ? theme.value?.variables['--smw-shell-package-video'] || '' : '');
+const cssImage = (url: string) => url ? `url(${JSON.stringify(url)})` : 'none';
+const themeStyle = computed(() => ({
+  '--smw-theme-bg-image': cssImage(themeVideo.value ? themeStill.value : themeBackground.value),
+  '--smw-package-theme-still': cssImage(themeStill.value),
+}));
 
 const layoutState = useLayoutPanel();
 defineProps<{
   ready: boolean;
+  startupActive?: boolean;
   hasThemeBackground: boolean;
   lyricsDesktopTransparent: boolean;
   lyricsOpen: boolean;
@@ -31,10 +43,26 @@ defineProps<{
       'lyrics-open': lyricsOpen || lyricsTransitioning,
       'lyrics-closing': !lyricsOpen && lyricsTransitioning,
       'lyrics-desktop-transparent': lyricsDesktopTransparent,
-      'has-theme-background': hasThemeBackground,
+      'has-theme-background': hasThemeBackground && !packageArtwork,
+      'package-theme-background': packageArtwork,
+      'startup-light-backdrop': startupLightBackdrop,
+      'shared-window-background': sharedWindowBackground,
     }"
   >
-    <WindowControls v-if="ready" name="shell.window-controls" :slot-props="{ class: 'floating-window-controls' }" />
+    <PackageThemeVideo
+      v-if="ready && !startupActive && !lyricsDesktopTransparent && themeVideo"
+      :key="themeVideo"
+      :source="themeVideo"
+    />
+    <Teleport to="body" :disabled="!startupActive">
+      <WindowControls
+        v-if="ready || startupActive"
+        name="shell.window-controls"
+        :slot-props="{ class: startupActive ? 'floating-window-controls startup-window-controls' : 'floating-window-controls' }"
+      >
+        <RecoveryWindowControls v-if="startupActive" class="floating-window-controls startup-window-controls" />
+      </WindowControls>
+    </Teleport>
     <slot name="overlays"></slot>
 
     <aside class="app-shell-menu">

@@ -252,6 +252,68 @@ pub(crate) struct DesktopCard { pub name: String, pub width: u32, pub height: u3
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct PackageTheme {
+    pub id: String,
+    pub name: String,
+    pub author: String,
+    pub palette: ThemePalette,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backdrop: Option<PackageThemeBackdrop>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region_backgrounds: Option<PackageThemeRegions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artwork: Option<PackageThemeArtwork>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct PackageThemeArtwork {
+    pub background: String,
+    pub preview: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct PackageThemeRegions {
+    pub menu: Option<String>,
+    pub content: Option<String>,
+    pub player: Option<String>,
+}
+
+impl PackageThemeRegions {
+    pub(crate) fn colors(&self) -> [(&'static str, Option<&String>); 3] {
+        [
+            ("menu", self.menu.as_ref()),
+            ("content", self.content.as_ref()),
+            ("player", self.player.as_ref()),
+        ]
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum PackageThemeBackdrop {
+    StartupLight,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct ThemePalette {
+    pub background: String,
+    pub surface: String,
+    pub text: String,
+    pub muted: String,
+    pub accent: String,
+    pub border: String,
+    pub selected: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub primary: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct LanguagePack {
     pub locale: String,
     pub name: String,
@@ -261,6 +323,8 @@ pub(crate) struct LanguagePack {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Manifest {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub themes: Vec<PackageTheme>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language_pack: Option<LanguagePack>,
     pub schema_version: u32,

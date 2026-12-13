@@ -125,6 +125,10 @@ onUnmounted(() => {
   pointer-events: auto;
 }
 
+.window-titlebar.floating-window-controls.startup-window-controls {
+  z-index: 10001;
+}
+
 :deep(.window-control) {
   display: grid;
   width: 32px;

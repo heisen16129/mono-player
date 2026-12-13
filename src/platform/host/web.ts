@@ -244,6 +244,7 @@ export function createWebHostClient(options: WebOptions = {}): HostClient {
       return activations;
     },
     startPage: (pluginId, mode = 'page') => call('page/start', { pluginId, mode }),
+    startStartupPage: () => call('page/startup', {}),
     ready: (pluginId, instanceId) => call('ready', { pluginId, instanceId }),
     waiting: (pluginId, instanceId) => call('waiting', { pluginId, instanceId }),
     stop: (pluginId, instanceId) => call('stop', { pluginId, instanceId }),

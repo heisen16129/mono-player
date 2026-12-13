@@ -50,6 +50,9 @@ pub(crate) fn activate_subset(lifecycle:&mut Lifecycle,storage:&impl crate::plug
     activate_selected(lifecycle,storage,BuiltinScope::Application,Some(profile),Some(ids),None)
 }
 fn activate_selected(lifecycle:&mut Lifecycle,storage:&impl crate::plugin_host::repository::Catalog,scope:BuiltinScope,profile:Option<&super::profile::Profile>,ids:Option<&std::collections::HashSet<String>>,owner:Option<&str>)->Result<Vec<Activation>> {
+    // Startup contributions are activated by the isolated page registry, not Cordis.
+    // Keep accepting the legacy bootstrap scope without starting a second instance.
+    if matches!(scope, BuiltinScope::Startup) { return Ok(Vec::new()); }
     if let Some(profile) = profile { validate_profile(storage, profile)?; }
     super::gateway_runtime::ensure(storage,lifecycle)?;
     let previous: std::collections::HashSet<_> = lifecycle
@@ -74,9 +77,7 @@ fn activate_selected(lifecycle:&mut Lifecycle,storage:&impl crate::plugin_host::
 
 fn sources(scope: BuiltinScope) -> &'static [&'static [u8]] {
     match scope {
-        BuiltinScope::Startup => &[include_bytes!(
-            "../../../src/plugins/startup-ui/manifest.json"
-        )],
+        BuiltinScope::Startup => &[super::builtin_startup::MANIFEST],
         BuiltinScope::Tray => &[include_bytes!("../../../src/plugins/tray-menu/manifest.json")],
         BuiltinScope::Desktop => &[include_bytes!(
             "../../../src/plugins/desktop-lyrics/manifest.json"
@@ -100,7 +101,14 @@ pub(crate) fn catalog(scope: BuiltinScope) -> Result<Vec<Manifest>> {
 }
 
 pub(crate) fn entry_catalog(scope: BuiltinScope) -> Result<Vec<(Manifest, String)>> {
-    sources(scope).iter().map(|source| Ok((scoped_manifest(source,scope)?, format!("{:x}", Sha256::digest(source))))).collect()
+    sources(scope).iter().map(|source| {
+        let revision = if matches!(scope, BuiltinScope::Startup) {
+            super::builtin_startup::revision()
+        } else {
+            format!("{:x}", Sha256::digest(source))
+        };
+        Ok((scoped_manifest(source, scope)?, revision))
+    }).collect()
 }
 
 include!("builtin_core_services.in");

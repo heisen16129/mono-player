@@ -4,10 +4,10 @@ use serde::Serialize;
 use std::{collections::HashMap, path::Path};
 use tauri::{http::{Method, Request, Response}, Manager};
 
-struct CachedPage { package: VerifiedPackage, module_index: usize, bytes: usize, window: String, card_snapshot: Option<(super::gateway::Binding,serde_json::Value)> }
+struct CachedPage { package: VerifiedPackage, module_index: usize, bytes: usize, window: String, startup: bool, card_snapshot: Option<(super::gateway::Binding,serde_json::Value)> }
 #[derive(Default)]
 pub(crate) struct PageRegistry { pages: HashMap<String,CachedPage>, bytes: usize }
-pub(crate) struct PreparedPage { package: VerifiedPackage, module_index: usize, grants: Vec<String> }
+pub(crate) struct PreparedPage { package: VerifiedPackage, module_index: usize, grants: Vec<String>, startup: bool }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,7 +25,95 @@ fn origin() -> &'static str {
     if cfg!(windows) { "http://mono-plugin.localhost/" } else { "mono-plugin://localhost/" }
 }
 
+pub(super) fn startup_module(manifest: &crate::models::plugin_host::Manifest) -> Option<(usize, i32)> {
+    use crate::models::plugin_host::{PackageSlotKind, PackageSlotView};
+    manifest.modules.iter().enumerate().find_map(|(index, module)| {
+        if module.runtime != Runtime::IsolatedWeb { return None; }
+        module.ui_slots.iter().filter(|slot| slot.slot == "startup.page"
+            && slot.kind == PackageSlotKind::Single && slot.view == PackageSlotView::Page)
+            .map(|slot| slot.order.unwrap_or_default()).min().map(|order| (index, order))
+    })
+}
 
+pub(super) fn startup_packages(db: &super::storage::domain::Domains) -> Result<Vec<repository::Package>> {
+    use super::{requests::Deadline, storage::{domain::package_catalog, sqlite::Control}};
+    let control = Control::new(Deadline::after(std::time::Duration::from_secs(5)));
+    let mut packages = package_catalog::list(db, &control)?;
+    packages.retain(|item| item.trust != manifest::Trust::Builtin
+        && item.desired == DesiredState::Enabled && item.data_version == item.manifest.data_version
+        && startup_module(&item.manifest).is_some());
+    packages.sort_by(|a, b| {
+        let order = |item: &repository::Package| startup_module(&item.manifest).map(|(_, order)| order);
+        order(a).cmp(&order(b)).then_with(|| a.manifest.id.cmp(&b.manifest.id))
+    });
+    Ok(packages)
+}
+
+pub(crate) fn prepare_startup(
+    db: &super::storage::domain::Domains,
+    root: &Path,
+    services: &[crate::models::plugin_host::ServiceExport],
+    selected: Option<&str>,
+) -> Result<PreparedPage> {
+    let mut failure = HostError::new(ErrorCode::NotFound, "No startup page is available");
+    if let Some(id) = selected.filter(|id| *id != super::startup_styles::BUILTIN) {
+        let stored = repository::get(db, id)?;
+        if let Some(item) = stored.filter(|item| item.trust != manifest::Trust::Builtin
+            && item.desired == DesiredState::Enabled && item.data_version == item.manifest.data_version
+            && startup_module(&item.manifest).is_some())
+        {
+            match prepare_with_services(db, root, id, services) {
+                Ok(mut page) if page.package.revision == item.revision => {
+                    page.startup = true;
+                    return Ok(page);
+                }
+                Ok(_) => failure = HostError::new(ErrorCode::Conflict, "Startup package revision changed"),
+                Err(error) => failure = error,
+            }
+        }
+    }
+    // The bundled default follows the same page
+    // registry and sandbox, but never need to be read from a user archive.
+    match prepare_builtin_startup(db)? {
+        Some(page) => Ok(page),
+        None => Err(failure),
+    }
+}
+
+fn prepare_builtin_startup(db: &impl repository::Catalog) -> Result<Option<PreparedPage>> {
+    use super::manifest::Trust;
+    let package = super::builtin_startup::package()?;
+    let (module_index, _) = startup_module(&package.manifest)
+        .ok_or_else(|| HostError::invalid("Bundled startup.page is missing"))?;
+    if !package.files.contains_key(&package.manifest.modules[module_index].entry) {
+        return Err(HostError::invalid("Bundled startup entry is missing"));
+    }
+    let id = &package.manifest.id;
+    let current = repository::get(db, id)?;
+    if current.as_ref().is_some_and(|item| item.trust != Trust::Builtin
+        || item.desired == DesiredState::Disabled)
+    {
+        return Ok(None);
+    }
+    let unchanged = current.as_ref().is_some_and(|item| item.revision == package.revision
+        && item.manifest == package.manifest && item.grants.is_empty());
+    let configured = unchanged || db.batch(|storage| {
+        let previous = repository::get(storage, id)?;
+        if previous.as_ref().is_some_and(|item| item.trust != Trust::Builtin
+            || item.desired == DesiredState::Disabled)
+        {
+            return Ok(false);
+        }
+        if previous.as_ref().is_none_or(|item| item.revision != package.revision
+            || item.manifest != package.manifest || !item.grants.is_empty())
+        {
+            repository::install(storage, &package.manifest, &package.revision, Trust::Builtin)?;
+            repository::authorize(storage, id, &package.revision, &[])?;
+        }
+        Ok(true)
+    })?;
+    Ok(configured.then_some(PreparedPage { package, module_index, grants: Vec::new(), startup: true }))
+}
 
 pub(crate) fn prepare_with_services(db: &impl crate::plugin_host::repository::Catalog, root: &Path, plugin_id: &str, services: &[crate::models::plugin_host::ServiceExport]) -> Result<PreparedPage> {
     let stored = repository::get(db,plugin_id)?.ok_or_else(|| HostError::new(ErrorCode::NotFound,"Plugin is not installed"))?;
@@ -48,7 +136,7 @@ pub(crate) fn prepare_with_services(db: &impl crate::plugin_host::repository::Ca
     if package.manifest != stored.manifest {
         return Err(HostError::invalid("Installed manifest does not match its archive"));
     }
-    Ok(PreparedPage {package,module_index,grants:stored.grants})
+    Ok(PreparedPage {package,module_index,grants:stored.grants,startup:false})
 }
 
 impl PageRegistry {
@@ -78,6 +166,9 @@ impl PageRegistry {
     }
     
     pub(super) fn start_page(&mut self, lifecycle: &mut Lifecycle, prepared: PreparedPage, window: &str, preview: bool, settings: bool) -> Result<PageActivation> {
+        if prepared.startup {
+            self.reset_pages(lifecycle, window, |page| page.startup)?;
+        }
         if (preview || settings) && ((window != "main" && !window.starts_with("web:")) || prepared.package.manifest.modules[prepared.module_index].lyrics_renderer != Some(true)) {
             return Err(HostError::new(ErrorCode::PermissionDenied,"Preview requires a lyrics renderer"));
         }
@@ -114,7 +205,7 @@ impl PageRegistry {
         let activation = PageActivation {plugin_id:package.manifest.id.clone(), instance_id:instance.instance_id.clone(),
             package_revision:package.revision.clone(),module_id:module.id.clone(),title:package.manifest.name.clone(),url:url.to_string(),
             frame_url:format!("{}{}/",origin(),instance.instance_id)};
-        self.pages.insert(instance.instance_id,CachedPage {package,module_index:prepared.module_index,bytes,window:window.into(),card_snapshot:None});
+        self.pages.insert(instance.instance_id,CachedPage {package,module_index:prepared.module_index,bytes,window:window.into(),startup:prepared.startup,card_snapshot:None});
         self.bytes += bytes;
         Ok(activation)
     }
@@ -124,7 +215,15 @@ impl PageRegistry {
     }
 
     pub(crate) fn reset_window(&mut self, lifecycle: &mut Lifecycle, window: &str) -> Result<()> {
-        for id in self.pages.iter().filter(|(_, page)|page.window == window).map(|(id, _)|id.clone()).collect::<Vec<_>>() {
+        self.reset_pages(lifecycle, window, |_| true)
+    }
+
+    pub(crate) fn reset_application_pages(&mut self, lifecycle: &mut Lifecycle, window: &str) -> Result<()> {
+        self.reset_pages(lifecycle, window, |page| !page.startup)
+    }
+
+    fn reset_pages(&mut self, lifecycle: &mut Lifecycle, window: &str, include: impl Fn(&CachedPage) -> bool) -> Result<()> {
+        for id in self.pages.iter().filter(|(_, page)|page.window == window && include(page)).map(|(id, _)|id.clone()).collect::<Vec<_>>() {
             if let Some(instance) = lifecycle.snapshot().iter().find(|instance|instance.instance_id == id) {
                 lifecycle.request_stop(&instance.plugin_id, &id)?;
                 lifecycle.stopped(&instance.plugin_id, &id)?;
@@ -287,6 +386,81 @@ fn browser_serve(life:&Lifecycle,pages:&PageRegistry,owner:&str,base:&str,reques
 
 // All plugin pages can display source URLs and host-provided image resources.
 const PAGE_IMAGE_SOURCES:&str=" http: https: mono-image: blob:";
+#[cfg(test)]
+mod startup_tests {
+    use super::*;
+    use crate::plugin_host::storage::domain::Domains;
+
+    #[test]
+    fn enabled_startup_package_survives_application_page_reset() {
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("plugins/mono-startup-screen/scan-source");
+        let built = super::super::packager::build(&source).unwrap();
+        let bytes = &built.bytes;
+        let package = super::super::package::inspect(bytes, manifest::Trust::Untrusted, env!("CARGO_PKG_VERSION")).unwrap();
+        let root = std::env::temp_dir().join(format!("mono-startup-test-{}", uuid::Uuid::new_v4()));
+        let archives = root.join("plugin-packages");
+        let plugin_root = archives.join(&package.manifest.id);
+        std::fs::create_dir_all(&plugin_root).unwrap();
+        let db = Domains::open(&root).unwrap();
+        let id = &package.manifest.id;
+        let revision = &package.revision;
+        archive::persist(&plugin_root, revision, bytes).unwrap();
+        repository::install(&db, &package.manifest, revision, manifest::Trust::Untrusted).unwrap();
+        let default = prepare_startup(&db, &archives, &[], Some(id)).unwrap();
+        assert_eq!(default.package.manifest.id, "mono.startup-ui");
+        assert_eq!(default.package.manifest.modules[default.module_index].runtime, Runtime::IsolatedWeb);
+        assert!(default.startup);
+        assert!(default.grants.is_empty());
+        repository::authorize(&db, id, revision, &[]).unwrap();
+        let default = prepare_startup(&db, &archives, &[], None).unwrap();
+        assert_eq!(default.package.manifest.id, "mono.startup-ui");
+        let prepared = prepare_startup(&db, &archives, &[], Some(id)).unwrap();
+        assert_eq!(&prepared.package.manifest.id, id);
+        for selection in ["mono.startup-ui", "org.mono.unavailable-startup"] {
+            let default = prepare_startup(&db, &archives, &[], Some(selection)).unwrap();
+            assert_eq!(default.package.manifest.id, "mono.startup-ui");
+        }
+        let mut lifecycle = Lifecycle::default();
+        let mut pages = PageRegistry::default();
+        let page = pages.start_page(&mut lifecycle, prepared, "main", false, false).unwrap();
+        pages.reset_application_pages(&mut lifecycle, "main").unwrap();
+        lifecycle.ready(id, &page.instance_id).unwrap();
+        let request = Request::builder().uri(format!("/{}/startup.js", page.instance_id)).body(Vec::new()).unwrap();
+        let response = serve(&lifecycle, &pages, "main", origin(), request);
+        assert_eq!(response.status().as_u16(), 200);
+        assert!(String::from_utf8_lossy(response.body()).contains("startup.snapshot"));
+        pages.reset_window(&mut lifecycle, "main").unwrap();
+        assert!(lifecycle.authorize(id, &page.instance_id, None).is_err());
+        assert!(!pages.owns_window("main", id, &page.instance_id));
+
+        // Broken third-party archives fall back to the bundled contribution.
+        std::fs::remove_file(plugin_root.join(format!("{revision}.mono-plugin"))).unwrap();
+        let fallback = prepare_startup(&db, &archives, &[], Some(id)).unwrap();
+        let browser_page = pages.start_page(&mut lifecycle, fallback, "web:test-owner", false, false).unwrap();
+        assert_eq!(browser_page.plugin_id, "mono.startup-ui");
+        let request = || Request::builder().uri(format!("/{}/index.html", browser_page.instance_id)).body(Vec::new()).unwrap();
+        let base = "http://127.0.0.1:1420/pages/";
+        assert_eq!(browser_serve(&lifecycle, &pages, "other-owner", base, request()).status().as_u16(), 403);
+        let response = browser_serve(&lifecycle, &pages, "test-owner", base, request());
+        assert_eq!(response.status().as_u16(), 200);
+        assert!(response.headers()["content-security-policy"].to_str().unwrap().contains("sandbox allow-scripts"));
+        assert!(String::from_utf8_lossy(response.body()).contains("startup.js"));
+        assert!(prepare_with_services(&db, &archives, "mono.startup-ui", &[]).is_err());
+
+        let control = super::super::storage::sqlite::Control::new(
+            super::super::requests::Deadline::after(std::time::Duration::from_secs(5))
+        );
+        super::super::storage::domain::package_catalog::disable(
+            &db,
+            crate::models::sqlite_domain::PackageKey {id: browser_page.plugin_id.clone(), revision: browser_page.package_revision.clone()},
+            &control,
+        ).unwrap();
+        assert!(prepare_startup(&db, &archives, &[], None).is_err());
+        pages.reset_window(&mut lifecycle, "web:test-owner").unwrap();
+        drop(db);
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
 #[cfg(test)]
 mod image_tests {
     #[test]

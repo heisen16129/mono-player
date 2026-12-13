@@ -44,6 +44,8 @@
             include_bytes!("../../../src/plugins/ui-slots/manifest.json"),
             include_bytes!("../../../src/plugins/ui-layout/manifest.json"),
             include_bytes!("../../../src/plugins/theme-ui/manifest.json"),
+            include_bytes!("../../../src/plugins/appearance-ui/manifest.json"),
+            include_bytes!("../../../src/plugins/startup-style-ui/manifest.json"),
             include_bytes!("../../../src/plugins/navigation/manifest.json"),
             include_bytes!("../../../src/plugins/navigation-brand/manifest.json"),
             include_bytes!("../../../src/plugins/navigation-menu/manifest.json"),

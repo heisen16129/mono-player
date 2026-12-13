@@ -14,6 +14,7 @@ export function createDesktopHostClient(native = { invoke, listen }): HostClient
     startPage: (pluginId, mode = 'page') => native.invoke('plugin_host_start_page', {
       pluginId, ...(mode === 'settings' ? { settings: true } : mode === 'preview' ? { preview: true } : {}),
     }),
+    startStartupPage: () => native.invoke('plugin_host_start_page', { startup: true }),
     ready: (pluginId, instanceId) => native.invoke('plugin_host_ready', { pluginId, instanceId }),
     waiting: (pluginId, instanceId) => native.invoke('plugin_host_waiting', { pluginId, instanceId }),
     stop: (pluginId, instanceId) => native.invoke('plugin_host_stop', { pluginId, instanceId }),

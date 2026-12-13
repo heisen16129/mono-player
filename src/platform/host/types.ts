@@ -25,6 +25,7 @@ export interface HostClient extends ReloadBridge {
   readonly capabilities: HostCapabilities;
   bootstrap(scope: HostScope): Promise<Activation[]>;
   startPage(pluginId: string, mode?: PageMode): Promise<PageActivation>;
+  startStartupPage(): Promise<PageActivation>;
   ready(pluginId: string, instanceId: string): Promise<void>;
   waiting(pluginId: string, instanceId: string): Promise<void>;
   stop(pluginId: string, instanceId: string): Promise<void>;

@@ -8,6 +8,8 @@
       "name": "mono.theme-ui",
       "optional": false
     },
+    { "id": "mono.appearance-ui", "name": "mono.appearance-ui", "optional": true },
+    { "id": "mono.startup-style-ui", "name": "mono.startup-style-ui", "optional": true },
     {
       "id": "mono.connection",
       "name": "mono.connection",

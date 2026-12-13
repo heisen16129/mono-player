@@ -33,6 +33,9 @@ useAppBootstrap({ applicationContext:builtinUI.applicationContextService, librar
 
 const isBuiltinUIReady = builtinUI.ready;
 const hasBuiltinUIFailed = builtinUI.failed;
+const startupPresentationFinished = ref(false);
+const shellReady = computed(() => isAppReady.value && isBuiltinUIReady.value);
+const showStartup = computed(() => !shellReady.value || !startupPresentationFinished.value);
 const AppShellLayout = builtinUI.shell;
 const AppShellIdentity = builtinUI.shellIdentity;
 const AppMainContent = builtinUI.contentSurface;
@@ -55,22 +58,28 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
     </div>
   </div>
   <WindowControls
-    v-if="!isAppReady || !isBuiltinUIReady || hasBuiltinUIFailed"
-    class="startup-window-controls"
+    v-if="(showStartup && !isBuiltinUIReady) || hasBuiltinUIFailed"
+    class="floating-window-controls startup-window-controls"
     :startup-failed="hasBuiltinUIFailed"
   />
   <PluginUIRecovery v-if="hasBuiltinUIFailed" />
-  <PluginStartupOutlet v-else-if="!isAppReady || !isBuiltinUIReady" />
+  <PluginStartupOutlet
+    v-else-if="showStartup"
+    :shell-ready="shellReady"
+    :play-package="!startupPresentationFinished"
+    @presentation-finished="startupPresentationFinished = true"
+  />
   <PluginSurfaceBoundary :reset-key="AppShellIdentity">
     <template #fallback>
       <PluginUIRecovery />
-      <WindowControls class="startup-window-controls" :startup-failed="hasBuiltinUIFailed" />
+      <WindowControls class="floating-window-controls startup-window-controls" :startup-failed="hasBuiltinUIFailed" />
     </template>
   <component
     :is="AppShellLayout"
     :key="AppShellIdentity[1]"
     v-if="isBuiltinUIReady"
     :ready="isAppReady"
+    :startup-active="showStartup && !hasBuiltinUIFailed"
     :has-theme-background="hasThemeBackground"
     :lyrics-desktop-transparent="isLyricsDesktopTransparent"
     :lyrics-open="isLyricsOpen"
@@ -103,12 +112,6 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
 </template>
 
 <style scoped>
-.startup-window-controls {
-  position: fixed;
-  top: 0;
-  right: 0;
-  z-index: 10001;
-}
 .mono-connection-banner {
   position: fixed;
   top: 10px;

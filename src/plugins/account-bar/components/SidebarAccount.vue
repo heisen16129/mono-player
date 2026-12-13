@@ -75,7 +75,7 @@ defineProps<{
   width: 58px;
   height: 50px;
   opacity: 0;
-  background: var(--smw-bg-sidebar);
+  background: transparent;
   transition:
     width var(--sidebar-motion-duration, 340ms) var(--sidebar-motion-easing, cubic-bezier(0.22, 0.76, 0.22, 1)),
     opacity 120ms ease;

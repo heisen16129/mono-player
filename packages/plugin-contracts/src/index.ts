@@ -49,7 +49,21 @@ export interface ModuleManifest {
   lyricsBackground?: boolean;
   desktopWallpaper?: boolean;
 }
+export interface PackageTheme {
+  id: string;
+  name: string;
+  author: string;
+  /** Optional host-rendered backdrop, not plug-in CSS. */
+  backdrop?: 'startupLight';
+  /** Share the window backdrop; omitted areas inherit it, specified areas use #RRGGBB. */
+  regionBackgrounds?: { menu?: string; content?: string; player?: string };
+  /** Archive-local raster images. The preview also serves as the reduced-motion fallback. */
+  artwork?: { background: string; preview: string; video?: string };
+  /** All colors must use #RRGGBB. No CSS, URLs, or scripts. */
+  palette: Record<'background' | 'surface' | 'text' | 'muted' | 'accent' | 'border' | 'selected', string> & { primary?: string };
+}
 export interface PluginManifest {
+  themes?: PackageTheme[];
   languagePack?: { locale: string; name: string; messages: Record<string, Record<string, string>> };
   schemaVersion: 1;
   apiVersion: typeof HOST_API_VERSION;

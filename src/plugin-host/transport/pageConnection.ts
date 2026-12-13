@@ -12,6 +12,7 @@ const publicMessages: Record<HostError['code'],string> = {
 
 interface PageSession extends ConfigEventSession {
   lyricsSnapshots?: boolean;
+  watchStartupConfirm?(confirm: () => void): () => void;
   watchRemoteEvents?(listener:(frame:RemoteEventPush)=>void):Promise<()=>void>;
   isCurrent(): boolean;
   dispatch(request: HostRequest): Promise<unknown>;
@@ -53,6 +54,7 @@ export function connectPage(frame: HTMLIFrameElement, expectedUrl: string, sessi
     if (closed) return;
     closed = true;
     events.stop();
+    unwatchStartupConfirm?.();
     removeRemote?.();
     frame.removeEventListener('load', dispose);
     try { channel.port1.postMessage({type:'mono.host.closed',apiVersion:HOST_API_VERSION}); } catch { /* Peer is gone. */ }
@@ -64,6 +66,8 @@ export function connectPage(frame: HTMLIFrameElement, expectedUrl: string, sessi
     else dispose();
   };
   const events = createConfigEvents(session,send,dispose);
+  const unwatchStartupConfirm = session.watchStartupConfirm?.(() =>
+    send({ type: 'mono.startup.confirm', apiVersion: HOST_API_VERSION }));
   channel.port1.onmessage = async event => {
     if (closed) return;
     if (!session.isCurrent()) { dispose(); return; }

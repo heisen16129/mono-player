@@ -133,6 +133,18 @@ export function createUIRenderer(registry: SlotRegistry): UIRenderer {
   };
 }
 
+/** Read bindings from a list owned by the current contribution. */
+export function useOwnedListSlot(name: string) {
+  const context = inject(contextKey);
+  if (!context) throw new Error('Slot selection requires an owning contribution');
+  const revision = ref(0);
+  onUnmounted(context.registry.subscribe(() => { revision.value++; }));
+  return computed(() => {
+    void revision.value;
+    return context.registry.kindOf(name) === 'list' ? context.registry.resolve(context.owner, name) : [];
+  });
+}
+
 /** Availability follows contribution registration and withdrawal. */
 export function useSlotAvailable(name: string) {
   const context = inject(contextKey);

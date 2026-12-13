@@ -288,7 +288,16 @@ article, form { padding: 16px; border: 1px solid var(--border-color, #8884); bor
 .permission-form footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--smw-border); }
 .uninstall-form footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 p { font: var(--smw-font-caption); opacity: .75; margin: 6px 0; }
-button { padding: 6px 12px; border: 1px solid var(--border-color, #8884); border-radius: 6px; font: var(--smw-font-control); }
+button:not(.plugin-switch) {
+  padding: 6px 12px;
+  border: 1px solid var(--smw-border);
+  border-radius: 6px;
+  font: var(--smw-font-control);
+  color: var(--smw-text-primary);
+  background: var(--smw-bg-panel);
+}
+button:not(.plugin-switch):enabled:hover { background: var(--smw-bg-selected); }
+button:focus-visible { outline: 2px solid var(--smw-text-primary); outline-offset: 2px; }
 select { font: var(--smw-font-control); }
 button:disabled { opacity: .45; }
 .plugin-switch {
@@ -314,7 +323,7 @@ button:disabled { opacity: .45; }
 }
 .plugin-switch[aria-checked='true']::before {
   transform: translateX(16px);
-  background: var(--smw-bg-panel);
+  background: var(--smw-button-primary-text, #fff);
 }
 .plugin-switch:disabled { cursor: default; }
 .permission-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0; }

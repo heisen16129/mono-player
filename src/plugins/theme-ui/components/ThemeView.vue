@@ -8,7 +8,6 @@ import { usePlayerStore } from '../../../stores/player';
 import type { AppTheme } from '../../../types/music';
 import { getErrorMessage } from '../../../utils/error';
 import LocalThemeGrid from './LocalThemeGrid.vue';
-import ThemeHeader from './ThemeHeader.vue';
 import type { BuiltInThemeCard, LocalThemeGridListeners, LocalThemeGridProps } from './types';
 
 const player = usePlayerStore();
@@ -70,23 +69,5 @@ function customPreviewStyle(variables: Record<string, string>) {
 </script>
 
 <template>
-  <section class="theme-view content-page">
-    <ThemeHeader :title="t(readSetting('locale'), 'themeStyle')" />
-
-    <LocalThemeGrid
-      v-bind="{ ...localThemeGridProps, ...localThemeGridListeners }"
-    />
-  </section>
+  <LocalThemeGrid v-bind="{ ...localThemeGridProps, ...localThemeGridListeners }" />
 </template>
-
-<style scoped>
-.theme-view {
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  box-sizing: border-box;
-  overflow: auto;
-  padding-block: 12px 40px;
-  background: var(--smw-bg-workspace);
-}
-</style>

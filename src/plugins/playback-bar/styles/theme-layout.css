@@ -6,7 +6,7 @@
 }.mono-window.has-theme-background.lyrics-open .player-dock {
   border-top-color: rgba(255, 255, 255, 0.34);
   background: rgba(18, 32, 58, 0.08);
-}.mono-window.lyrics-open .player-dock {
+}.mono-window.lyrics-open:where(:not(.lyrics-closing)) .player-dock {
   z-index: 28;
 }.mono-window.lyrics-closing .player-dock {
   transform: none;
@@ -19,6 +19,6 @@
   transition: none;
   transform: none;
   opacity: 1;
-}.mono-window.lyrics-open .player-dock:not(.lyrics-auto-hidden) {
+}.mono-window.lyrics-open:where(:not(.lyrics-closing)) .player-dock:not(.lyrics-auto-hidden) {
   backdrop-filter: blur(10px);
 }

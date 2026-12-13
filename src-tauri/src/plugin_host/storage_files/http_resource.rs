@@ -92,7 +92,7 @@ fn mime(header:&[u8])->Option<&'static str>{
     else if header.get(4..8)==Some(b"ftyp"){Some("video/mp4")}
     else if header.starts_with(b"\x1a\x45\xdf\xa3"){Some("video/webm")}else{None}
 }
-fn range(value:Option<&str>,size:u64)->Option<(u64,u64)>{
+pub(crate) fn range(value:Option<&str>,size:u64)->Option<(u64,u64)>{
     if size==0{return None;}let Some(value)=value else{return Some((0,size-1));};
     let (start,end)=value.strip_prefix("bytes=")?.split_once('-')?;
     if start.is_empty(){let suffix=end.parse::<u64>().ok()?;if suffix==0{return None;}return Some((size.saturating_sub(suffix),size-1));}

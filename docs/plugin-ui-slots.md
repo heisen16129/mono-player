@@ -29,6 +29,43 @@ Single and chain contributions have lower default priority than built-in entries
 Contributions are removed when the package is disabled, uninstalled or replaced.
 Host slot props are not passed to the isolated page by this adapter.
 
+`startup.page` accepts a `single` contribution with `view: "page"` from
+one isolated page module. Built-in `mono.startup-ui` and installed startup
+plugins use the same page registry, sandbox and host connection. The selected
+installed contribution is used if enabled and loadable. Otherwise Mono uses
+its bundled contribution. The host draws a minimal
+loading mark until the chosen page requests `startup.snapshot`. The response
+contains `stage` and `ready`. After the
+shell is ready, Mono allows 1.2 seconds for package lookup and 3 seconds
+for a selected page to connect. A displayed animation stays visible for
+at least 0.9 seconds.
+An interactive page can pass `{ "interactive": true }` with its first
+`startup.snapshot` request. If the response also has `interactive: true`,
+the page can receive input. Send `startup.complete` when it is done.
+While the main window has focus, Mono forwards Enter as a
+`mono.startup.confirm` message with `apiVersion` over the page port.
+Esc skips the animation.
+
+An interactive page can opt into a translucent exit by making one additional
+`startup.snapshot` request with `{ "exit": true }` before calling
+`startup.complete`. When the main UI is ready, the response includes
+`reveal: true` and Mono removes only the host backing, keeping the iframe above
+the live UI. The package runs its own exit and calls `startup.complete` when
+finished. Without `reveal: true` (older hosts, reduced motion or a shell that
+isn't ready), keep the final frame and complete normally. Mono times out a
+granted exit after 1.5 seconds.
+
+The Appearance page owns a list slot `appearance.tabs` and a keyed panel
+slot `appearance.tab`. The theme and startup-style plugins contribute a tab
+and its panel independently. The active panel is mounted only while selected.
+Startup style preference is stored separately from the theme. An explicit
+enabled style is used on next launch. With no selection (including an older
+automatic preference), or if the selected style is unavailable, Mono falls back
+to the bundled page.
+Startup packages may include a static `startup-preview.webp` at the archive root
+(up to 800x600 pixels, 256 KiB). The style picker loads it only while the tab
+is open. Packages without a valid preview show a placeholder.
+
 Registration coverage and UI integration are separate. Slot consumers that
 select hard-coded keys or expect specialized component interfaces need a
 documented adapter before a package contribution can appear or interact there.

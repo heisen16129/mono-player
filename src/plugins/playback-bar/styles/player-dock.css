@@ -1,6 +1,6 @@
 
 
-.mono-window.lyrics-open .player-dock.lyrics-auto-hidden {
+.mono-window.lyrics-open:where(:not(.lyrics-closing)) .player-dock.lyrics-auto-hidden {
   pointer-events: none;
   opacity: 0;
   transform: translateY(calc(100% + 2px));
@@ -38,10 +38,15 @@
     );
 }
 
-.mono-window.lyrics-open .player-dock.has-cover-background::before {
+.mono-window.lyrics-open:where(:not(.lyrics-closing)) .player-dock.has-cover-background::before {
   opacity: 0;
 }
 
-.mono-window.lyrics-open .player-dock.has-cover-background::after {
+.mono-window.lyrics-open:where(:not(.lyrics-closing)) .player-dock.has-cover-background::after {
   opacity: 1;
+}
+/* Restore cover layers with the dock, rather than crossfading during page exit. */
+.mono-window.lyrics-closing .player-dock.has-cover-background::before,
+.mono-window.lyrics-closing .player-dock.has-cover-background::after {
+  transition: none;
 }

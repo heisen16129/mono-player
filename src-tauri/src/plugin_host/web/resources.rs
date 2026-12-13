@@ -66,7 +66,7 @@ fn walk(page:&Page,value:&mut Value)->Result<()> {
         Ok(())
 }
 
-pub(super) fn read(state:&State,owner:&str,token:&str,plugin_path:Option<&str>,method:Method)->Response {
+pub(super) fn read(state:&State,owner:&str,token:&str,plugin_path:Option<&str>,method:Method,range:Option<&axum::http::HeaderValue>)->Response {
     let source={
         let Ok(sessions)=state.sessions.lock() else{return failure(503);};
         match authorized_source(&sessions,owner,token){Ok(source)=>source,Err(status)=>return failure(status)}
@@ -79,7 +79,9 @@ pub(super) fn read(state:&State,owner:&str,token:&str,plugin_path:Option<&str>,m
         let base=format!("{}/api/mono/plugin/{owner}/{token}/",state.origins.last().unwrap());
         crate::plugin_host::pages::browser_response(&state.app,owner,&base,request)
     }else{
-        let request=match Request::builder().method(method).uri(source).body(Vec::new()){Ok(request)=>request,Err(_)=>return failure(404)};
+        let mut builder=Request::builder().method(method).uri(source);
+        if let Some(value)=range { builder=builder.header(axum::http::header::RANGE,value); }
+        let request=match builder.body(Vec::new()){Ok(request)=>request,Err(_)=>return failure(404)};
         crate::plugin_host::storage_files::image_protocol::response_for_carrier(&state.app,true,request)
     };
     let(parts,bytes)=result.into_parts();Response::from_parts(parts,Body::from(bytes))

@@ -42,13 +42,13 @@ onBeforeUnmount(() => observer?.disconnect());
     @keydown.enter.stop.prevent="emit('selectTheme', theme.id)"
     @keydown.space.stop.prevent="emit('selectTheme', theme.id)"
   >
-    <span class="theme-card-preview custom-theme-preview" :style="customPreviewStyle(theme.variables)">
+    <span class="theme-card-preview custom-theme-preview" :style="customPreviewStyle(theme.id.startsWith('custom:plugin:') ? { ...theme.variables, '--smw-text-secondary': theme.variables['--smw-progress-fill'] ?? theme.variables['--smw-button-primary'] } : theme.variables)">
       <ThemeCardPreviewImage
         v-if="preview"
         :src="preview"
       />
       <ThemeCardCover v-else />
-      <ThemeCustomDeleteButton :label="deleteThemeText" @remove="emit('removeCustomTheme', theme.id)" />
+      <ThemeCustomDeleteButton v-if="!theme.id.startsWith('custom:plugin:')" :label="deleteThemeText" @remove="emit('removeCustomTheme', theme.id)" />
       <ThemeCardCheck v-if="selectedTheme === props.theme.id" />
     </span>
     <ThemeCardText :author="theme.author" :author-label="authorLabel" :title="theme.name" />

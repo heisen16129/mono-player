@@ -64,6 +64,7 @@ pub(crate) fn ensure(app:&tauri::AppHandle,db:&impl super::repository::Catalog,l
 
 
 pub(crate) fn emit(app:&tauri::AppHandle,topic:&str,data:Value){
+ if topic=="catalogChanged" { super::ui_theme_service::custom_themes::catalog_changed(app); }
  let Some(state)=app.try_state::<super::commands::HostState>()else{return;};
  if let Ok(mut registry)=state.remote_services.lock(){if topic=="configChanged"{let _=registry.emit_rust(ID,ID,topic,&data);}else{let _=registry.emit_latest_rust(ID,ID,topic,&data);}};
 }

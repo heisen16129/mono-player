@@ -61,7 +61,7 @@ const { create } = usePlaylistMenuActions();
   border: 0;
   border-radius: 8px;
   color: var(--smw-icon-muted);
-  background: var(--smw-bg-sidebar);
+  background: transparent;
   cursor: pointer;
   transform: translateY(-50%);
   transition:
@@ -71,9 +71,15 @@ const { create } = usePlaylistMenuActions();
     background-color 160ms ease;
 }
 
-.nav-add-button:hover {
+.nav-add-button:hover,
+.nav-add-button:active {
   color: var(--smw-text-primary);
   background: var(--smw-bg-hover);
+}
+
+.nav-add-button:focus-visible {
+  outline: 2px solid var(--smw-text-primary);
+  outline-offset: -2px;
 }
 
 .nav-section-break.is-collapsed {

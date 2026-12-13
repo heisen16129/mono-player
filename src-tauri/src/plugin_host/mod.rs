@@ -1,4 +1,9 @@
 pub(crate) mod builtins;
+mod builtin_startup;
+mod startup_styles;
+#[cfg(test)]
+#[allow(dead_code)]
+mod packager;
 pub(crate) mod profile;
 pub(crate) mod archive;
 pub(crate) mod commands;

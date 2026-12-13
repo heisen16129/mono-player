@@ -62,6 +62,8 @@ import * as sleepTimer from './sleep-timer';
 import * as timer from './timer';
 import * as uiLayout from './ui-layout';
 import * as uiTheme from './theme-ui';
+import * as appearanceUI from './appearance-ui';
+import * as startupStyleUI from './startup-style-ui';
 import * as uiLanguage from './ui-language';
 import * as uiSlots from './ui-slots';
 import * as lyricsRenderers from './lyrics-renderers';
@@ -122,6 +124,8 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.lyrics-renderers': lyricsRenderers,
   'mono.ui-layout': uiLayout,
   'mono.theme-ui': uiTheme,
+  'mono.appearance-ui': appearanceUI,
+  'mono.startup-style-ui': startupStyleUI,
   'mono.ui-language': uiLanguage,
   'mono.navigation-brand': navigationBrand,
   'mono.navigation-menu': navigationMenu,

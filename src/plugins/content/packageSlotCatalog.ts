@@ -39,6 +39,7 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
       }
       for (const [id, { item, spec }] of wanted) {
         if (active.has(id)) continue;
+        if (spec.slot === 'startup.page') continue;
         if (spec.view === 'page-dialog' && !navigation?.pageDialog) continue;
         const menuEntry = spec.slot === 'mono.navigation-menu' && spec.view === 'page';
         if (menuEntry && !navigation?.menuEntry) continue;

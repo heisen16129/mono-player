@@ -18,6 +18,29 @@ pub(crate) struct VerifiedPackage {
     pub files: BTreeMap<String, Vec<u8>>,
 }
 
+pub(crate) fn theme_video_mime(path: &str, bytes: &[u8]) -> Result<&'static str> {
+    if bytes.len() > 8 * 1024 * 1024 {
+        return Err(HostError::invalid("Theme video exceeds 8 MiB"));
+    }
+    match path.rsplit('.').next() {
+        Some("mp4") if bytes.get(4..8)==Some(b"ftyp") => Ok("video/mp4"),
+        Some("webm") if bytes.starts_with(b"\x1a\x45\xdf\xa3") => Ok("video/webm"),
+        _ => Err(HostError::invalid("Unsupported theme video format")),
+    }
+}
+
+pub(crate) fn theme_artwork_mime(bytes: &[u8]) -> Result<&'static str> {
+    if bytes.len() > 4 * 1024 * 1024 {
+        return Err(HostError::invalid("Theme image exceeds 4 MiB"));
+    }
+    match image::guess_format(bytes) {
+        Ok(image::ImageFormat::WebP) => Ok("image/webp"),
+        Ok(image::ImageFormat::Png) => Ok("image/png"),
+        Ok(image::ImageFormat::Jpeg) => Ok("image/jpeg"),
+        _ => Err(HostError::invalid("Unsupported theme image format")),
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Integrity {
@@ -85,6 +108,16 @@ pub(crate) fn inspect(bytes: &[u8], trust: Trust, host_version: &str) -> Result<
     for module in &manifest.modules {
         if !files.contains_key(&module.entry) {
             return Err(HostError::invalid("Declared module entry is missing"));
+        }
+    }
+    for art in manifest.themes.iter().filter_map(|theme| theme.artwork.as_ref()) {
+        for path in [&art.background, &art.preview] {
+            let bytes = files.get(path).ok_or_else(|| HostError::invalid("Declared theme image is missing"))?;
+            theme_artwork_mime(bytes)?;
+        }
+        if let Some(path) = &art.video {
+            let bytes = files.get(path).ok_or_else(|| HostError::invalid("Declared theme video is missing"))?;
+            theme_video_mime(path, bytes)?;
         }
     }
     let integrity: Integrity = serde_json::from_slice(
