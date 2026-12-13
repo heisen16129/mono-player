@@ -81,6 +81,18 @@
   "events": {
     "changed": {
       "type": "null"
+    },
+    "outputDeviceFallback": {
+      "type": "object",
+      "properties": {
+        "previousDeviceId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "previousDeviceId"
+      ],
+      "additionalProperties": false
     }
   },
   "mcp": {

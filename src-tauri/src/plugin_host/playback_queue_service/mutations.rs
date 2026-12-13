@@ -33,7 +33,7 @@ enum Mutation {
     },
 }
 
-pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->Result<Value>{
+pub(super) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->Result<Value>{
     let binding=&context.access.consumer_binding;
     if request.method == "playback.queue.restore" {
         let options = serde_json::from_value(request.params.clone())

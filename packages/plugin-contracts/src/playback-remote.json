@@ -429,18 +429,6 @@
     "error": {
       "type": "string"
     },
-    "outputDeviceFallback": {
-      "type": "object",
-      "properties": {
-        "previousDeviceId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "previousDeviceId"
-      ],
-      "additionalProperties": false
-    },
     "advanced": {
       "type": "object",
       "properties": {

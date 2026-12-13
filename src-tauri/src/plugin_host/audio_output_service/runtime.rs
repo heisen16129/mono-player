@@ -28,7 +28,12 @@ pub(super) fn monitor(app:&tauri::AppHandle,binding:&crate::plugin_host::gateway
     if !selected.is_empty() && !devices.iter().any(|device|serde_json::to_value(device).is_ok_and(|value|value["id"]==selected)){
      let audio=app.state::<crate::plugin_host::playback_remote::audio::AudioWorkerState>();
      let request=crate::workers::protocol::WorkerRequest{id:uuid::Uuid::new_v4().to_string(),method:crate::workers::protocol::methods::PLAYER_SET_OUTPUT_DEVICE.into(),payload:json!({"deviceId":null})};
-     if matches!(audio.request(&request)?,crate::workers::protocol::WorkerMessage::Response{ok:true,..}){audio.remember_output(None)?;crate::plugin_host::settings_remote::persistence::settings_patch(&app,&json!({"audioOutputDeviceId":""}))?;super::events::changed(&app);}
+     if matches!(audio.request(&request)?,crate::workers::protocol::WorkerMessage::Response{ok:true,..}){
+      audio.remember_output(None)?;
+      crate::plugin_host::settings_remote::persistence::settings_patch(&app,&json!({"audioOutputDeviceId":""}))?;
+      super::events::changed(&app);
+      super::events::output_device_fallback(&app, selected);
+     }
     }
     serde_json::to_string(&devices).map_err(|e|e.to_string())
    }).await;

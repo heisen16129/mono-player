@@ -14,11 +14,11 @@ export async function apply(ctx: Context) {
   const remote = await (ctx as RemoteContext).remote.$mount({
     namespace: 'mono.playback-host-service',
     methods: ['readState'],
-    events: ['state', 'outputDeviceFallback'],
+    events: ['state'],
   });
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 24 }]);
   const output = await registerOutputSettings(ctx);
-  registerOutputFallback(ctx, remote);
+  registerOutputFallback(ctx, output);
   ctx.effect(() => ctx['mono.slots'].whenDeclared('player.secondary-actions', slot => slot.register({
     kind: 'list', id: name, order: 60, component: Action, bindings: { remote, output },
   })));

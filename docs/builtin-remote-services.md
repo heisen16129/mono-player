@@ -42,7 +42,7 @@ await refreshStatistics()
 | `mono.artwork-host-service` | 封面资源 | 4 | 0 |
 | `mono.audio-effects-host-service` | 音效处理宿主 | 8 | 1 |
 | `mono.audio-effects-control-host-service` | 均衡器和音效 | 4 | 0 |
-| `mono.audio-output-host-service` | 音频输出 | 5 | 1 |
+| `mono.audio-output-host-service` | 音频输出 | 5 | 2 |
 | `mono.background-media-host-service` | 背景媒体资源 | 4 | 0 |
 | `mono.desktop-card` | 桌面歌词卡片 | 3 | 0 |
 | `mono.desktop-lyrics-host-service` | 桌面歌词服务 | 16 | 3 |
@@ -55,7 +55,7 @@ await refreshStatistics()
 | `mono.favorite-host-service` | 收藏 | 3 | 1 |
 | `mono.local-lyrics-host-service` | 本地歌词 | 2 | 0 |
 | `mono.log-host-service` | 本地运行日志 | 4 | 1 |
-| `mono.playback-host-service` | 播放控制 | 15 | 9 |
+| `mono.playback-host-service` | 播放控制 | 15 | 8 |
 | `mono.playback-queue-host-service` | 播放队列 | 11 | 1 |
 | `mono.plugin-manager-host-service` | 插件管理 | 1 | 1 |
 | `mono.settings-host-service` | 插件设置 | 5 | 1 |
@@ -144,6 +144,7 @@ await refreshStatistics()
 | 事件名 | 中文名称 | 载荷 | 触发与用法 |
 | --- | --- | --- | --- |
 | `changed` | 输出设备状态变化 | `null` | 收到通知后读取 getState，需要刷新选项时调用 listDevices |
+| `outputDeviceFallback` | 输出设备断开后回退到系统默认设备 | `previousDeviceId` | 提示用户输出设备已回退 |
 
 ## 5. 背景媒体资源 · `mono.background-media-host-service`
 
@@ -423,7 +424,6 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | --- | --- | --- | --- |
 | `ended` | 曲目播放结束 | `null` | 收到通知后更新结束状态，必要时读取队列和播放状态 |
 | `error` | 播放错误 | `string` | 读取字符串载荷，用于错误提示或诊断 |
-| `outputDeviceFallback` | 输出设备回退 | `previousDeviceId` | 根据 previousDeviceId 提示设备回退并刷新输出状态 |
 | `playbackStatusChanged` | 播放状态变化 | `{ status }` | 状态切换为 `playing`、`paused` 或 `stopped` 时推送，免回执 |
 | `advanced` | 播放已切歌 | `source`、`track`、`position` | 使用 source、track 和 position 同步当前曲目 |
 | `coverChanged` | 歌曲封面变化 | `id`、`path`、`artwork`、`associatedArtwork`、`coverVersion` | 根据歌曲 ID 和封面版本刷新对应封面 |

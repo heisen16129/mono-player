@@ -6,6 +6,29 @@ use sha2::{Digest,Sha256};
 
 pub(crate) type Backend = fn(&tauri::AppHandle, &crate::models::plugin_host::Request, &super::native::CallContext<'_>) -> Result<Value>;
 
+pub(in crate::plugin_host) fn service_implementations(
+    app: &tauri::AppHandle,
+    backend: Backend,
+    service: &str,
+    methods: &[(&str, &'static str)],
+) -> Methods {
+    [(service.into(), methods.iter().map(|(name, business)| {
+        let app = app.clone();
+        let business = *business;
+        let method: super::native::Method = std::sync::Arc::new(move |params, context| {
+            context.check()?;
+            let request = crate::models::plugin_host::Request {
+                api_version: 2,
+                request_id: uuid::Uuid::new_v4().to_string(),
+                method: business.into(),
+                params,
+            };
+            backend(&app, &request, context)
+        });
+        ((*name).into(), method)
+    }).collect())].into()
+}
+
 pub(crate) fn mount(db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry,source:&[u8],contracts:&Value,policies:&Policies,event_policies:&Policies,implementations:Methods)->Result<Binding>{
     let manifest=manifest::parse(source,Trust::Builtin,env!("CARGO_PKG_VERSION"))?;
     let id=&manifest.id;

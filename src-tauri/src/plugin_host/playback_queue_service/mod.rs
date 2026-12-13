@@ -1,5 +1,9 @@
+mod mutations;
+mod operations;
+mod read;
+
 use super::{
-    commands::HostState, gateway::Binding, lifecycle::Lifecycle, playback_remote,
+    commands::HostState, gateway::Binding, lifecycle::Lifecycle,
     remote::{builtin, registry::{Policies, Registry}}, repository::Catalog,
 };
 use crate::models::plugin_host::Result;
@@ -33,7 +37,7 @@ pub(crate) fn mount(app: &tauri::AppHandle, db: &impl Catalog, life: &mut Lifecy
         ((*name).into(), permissions)
     }).collect())].into();
     let events: Policies = [(SERVICE.into(), [("queue".into(), vec!["services.subscribe".into(), "playback.read".into()])].into())].into();
-    let implementations = playback_remote::service_implementations(app, playback_remote::operations::dispatch, SERVICE, METHODS);
+    let implementations = builtin::service_implementations(app, operations::dispatch, SERVICE, METHODS);
     builtin::mount(db, life, registry, MANIFEST, &json!([contract()]), &methods, &events, implementations)
 }
 
@@ -55,9 +59,9 @@ fn playback_queue_remote_contract_can_be_registered() {
         version: "1.0.0".into(),
     }];
     let methods = crate::plugin_host::remote::contract::methods(&services, &exports).expect("valid playback contract");
-    for method in ["next", "previous"] {
-        assert!(methods[SERVICE].contains_key(method));
-        assert!(!playback_remote::METHODS.iter().any(|(name, _)| *name == method));
+    for (method, _) in METHODS {
+        assert!(methods[SERVICE].contains_key(*method));
+        assert!(!super::playback_remote::METHODS.iter().any(|(name, _)| name == method));
     }
     let output = &methods[SERVICE]["readQueue"].output;
     let queue = serde_json::json!({

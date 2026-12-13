@@ -12,7 +12,9 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl crate::plugin_host::repositor
  let names=&[("listDevices","playback.read"),("getState","playback.read"),("selectDevice","playback.control"),("setVolume","playback.control"),("setMuted","playback.control")];
  let policies:Policies=[(SERVICE.into(),names.iter().map(|(name,permission)|((*name).into(),vec!["services.call".into(),(*permission).into()])).collect())].into();
  let implementations:Methods=[(SERVICE.into(),names.iter().map(|(name,_)|{let app=app.clone();let name=*name;let method:super::remote::native::Method=std::sync::Arc::new(move|params,context|{operations::dispatch(&app,name,params,context)});(name.into(),method)}).collect())].into();
- let events:Policies=[(SERVICE.into(),[("changed".into(),vec!["services.subscribe".into(),"playback.read".into()])].into())].into();
+ let events:Policies=[(SERVICE.into(),["changed", "outputDeviceFallback"].into_iter().map(|topic|{
+  (topic.into(),vec!["services.subscribe".into(),"playback.read".into()])
+ }).collect())].into();
  let binding=super::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&json!([spec]),&policies,&events,implementations)?;
  runtime::monitor(app,&binding);
  Ok(binding)

@@ -13,7 +13,7 @@ import { decodeAudioFrame } from './audioFrameCodec';
 const methods = ["readCurrent", "readPlaybackBar", "isPlaying", "readState", "readBehavior", "updateBehavior", "pause", "stop", "seek", "setSpeed", "resume", "play", "playTrackById", "changeQuality", "readSession"] as const satisfies readonly (keyof typeof contract.methods)[];
 const events = [
   'state', 'audioFrame', 'advanced', 'ended', 'error', 'coverChanged',
-  'outputDeviceFallback', 'behaviorChanged',
+  'behaviorChanged',
 ] as const satisfies readonly (keyof typeof contract.events)[];
 
 export function createRemotePlaybackPlugin(): Plugin<void> {

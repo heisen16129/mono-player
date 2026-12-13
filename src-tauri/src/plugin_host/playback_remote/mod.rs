@@ -51,7 +51,6 @@ fn policies() -> Policies {
 }
 pub(crate) const EVENTS: &[(&str,&str)] = &[
     ("ended","playback.read"), ("error","playback.read"),
-    ("outputDeviceFallback","playback.read"),
     ("advanced","playback.read"), ("coverChanged","playback.read"),
     ("state","playback.read"),
     ("playbackStatusChanged","playback.read"),
@@ -68,19 +67,7 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl crate::plugin_host::repositor
     super::remote::builtin::mount(db,life,registry,MANIFEST,&serde_json::json!([contract()]),&policies(),&event_policies(),implementations)
 }
 pub(crate) fn implementations(app:&tauri::AppHandle,backend:Backend)->Methods{
-    service_implementations(app,backend,SERVICE,METHODS)
-}
-pub(super) fn service_implementations(app:&tauri::AppHandle,backend:Backend,service:&str,methods:&[(&str,&'static str)])->Methods{
-    [(service.into(),methods.iter().map(|(name,business)|{
-        let app=app.clone();let business=*business;
-        let method:super::remote::native::Method=std::sync::Arc::new(move |params,context|{
-
-            context.check()?;
-            let request=crate::models::plugin_host::Request{api_version:2,request_id:uuid::Uuid::new_v4().to_string(),method:business.into(),params};
-            backend(&app,&request,context)
-        });
-        ((*name).into(),method)
-    }).collect())].into()
+    super::remote::builtin::service_implementations(app,backend,SERVICE,METHODS)
 }
 
 pub(crate) fn has_event(topic:&str)->bool { EVENTS.iter().any(|(name,_)|*name==topic) }
