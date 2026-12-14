@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { settingsText } from '../ui-language/settingsText';
 import type { AutoScan } from './autoScan';
 import { displayPath } from '../../utils/path';
 import { RefreshCw } from '@lucide/vue';
@@ -8,21 +9,21 @@ onMounted(() => props.monitor.load());
 </script>
 <template>
  <details class="folder-watch-card" open>
-  <summary>本地文件夹监视</summary>
+  <summary>{{ settingsText('folder.watch') }}</summary>
   <div class="watch-body">
-  <small>文件增删改时自动扫描并更新曲库</small>
-  <div class="watch-options" role="group" aria-label="自动扫描已导入文件夹">
-   <button type="button" :aria-pressed="monitor.enabled.value" @click="monitor.setEnabled(true)">开启</button>
-   <button type="button" :aria-pressed="!monitor.enabled.value" @click="monitor.setEnabled(false)">关闭</button>
+  <small>{{ settingsText('folder.watch.description') }}</small>
+  <div class="watch-options" role="group" :aria-label="settingsText('folder.watch.auto')">
+   <button type="button" :aria-pressed="monitor.enabled.value" @click="monitor.setEnabled(true)">{{ settingsText('toggle.on') }}</button>
+   <button type="button" :aria-pressed="!monitor.enabled.value" @click="monitor.setEnabled(false)">{{ settingsText('toggle.off') }}</button>
   </div>
   <template v-if="monitor.enabled.value">
    <div v-for="root in monitor.roots.value" :key="root.path" class="watch-root">
     <strong>{{displayPath(root.path)}}</strong>
-    <button class="secondary-button settings-action" type="button" title="重新检查文件夹" :aria-label="`重新检查文件夹：${displayPath(root.path)}`" :disabled="!!monitor.scanning.value" @click="monitor.recheck(root.path)"><RefreshCw :size="14" :class="{ 'settings-action-spinning': monitor.scanning.value===root.path }" aria-hidden="true" />{{ monitor.scanning.value===root.path ? '刷新中…' : '刷新' }}</button>
-    <span>{{monitor.scanning.value===root.path?'正在扫描':root.error || (root.watching?'正在监视此文件夹及子目录':'监视失败')}}</span>
-    <small>{{monitor.lastScan.value[root.path] ? `最近扫描：${monitor.lastScan.value[root.path]}` : '尚未自动扫描'}}</small>
+    <button class="secondary-button settings-action" type="button" :title="settingsText('folder.watch.recheck')" :aria-label="`${settingsText('folder.watch.recheck')}: ${displayPath(root.path)}`" :disabled="!!monitor.scanning.value" @click="monitor.recheck(root.path)"><RefreshCw :size="14" :class="{ 'settings-action-spinning': monitor.scanning.value===root.path }" aria-hidden="true" />{{ monitor.scanning.value===root.path ? settingsText('refreshing') : settingsText('refresh') }}</button>
+    <span>{{monitor.scanning.value===root.path?settingsText('folder.watch.scanning'):root.error || (root.watching?settingsText('folder.watch.active'):settingsText('folder.watch.failed'))}}</span>
+    <small>{{monitor.lastScan.value[root.path] ? `${settingsText('folder.watch.last')}: ${monitor.lastScan.value[root.path]}` : settingsText('folder.watch.pending')}}</small>
    </div>
-   <small v-if="!monitor.roots.value.length">尚无已导入文件夹</small>
+   <small v-if="!monitor.roots.value.length">{{ settingsText('folder.watch.empty') }}</small>
   </template>
   <p v-if="monitor.error.value" role="alert">{{monitor.error.value}}</p>
  </div>

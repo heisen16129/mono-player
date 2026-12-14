@@ -1,18 +1,22 @@
 <script setup lang="ts">
+import { settingsText } from '../../ui-language/settingsText';
 import { computed, ref } from 'vue';
 import { ChevronRight } from '@lucide/vue';
 import AudioEqualizerDialog from './AudioEqualizerDialog.vue';
 import { useEqualizer } from '../services/equalizer';
 const { snapshot } = useEqualizer();
-import { selectedEqualizerName } from './equalizerModel';
+import { displayEqualizerPreset, selectedEqualizerName } from './equalizerModel';
 const open = ref(false);
-const selectedName = computed(() => snapshot.value ? selectedEqualizerName(snapshot.value) : '音频均衡器');
+const selectedName = computed(() => {
+  const name = snapshot.value ? selectedEqualizerName(snapshot.value) : '';
+  return name ? displayEqualizerPreset(name) : settingsText('effects.equalizer');
+});
 </script>
 
 <template>
     <div class="effects-options">
       <button class="equalizer-option" @click="open = true">
-        <span><strong>{{ selectedName }}</strong><small>频段均衡、音效预设与效果链</small></span>
+        <span><strong>{{ selectedName }}</strong><small>{{ settingsText('effects.controls') }}</small></span>
         <ChevronRight :size="16" aria-hidden="true" />
       </button>
     </div>

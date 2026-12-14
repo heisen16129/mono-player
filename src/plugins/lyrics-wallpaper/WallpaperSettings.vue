@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { settingsText } from '../ui-language/settingsText';
 import type { GatewayService } from '../../../packages/plugin-contracts/src/gateway';
 import { computed, ref } from 'vue';
 import type { PanelSnapshot } from '../ui-settings/panelSnapshot';
@@ -32,13 +33,13 @@ async function select(enabled: boolean) {
 
 <template>
   <details class="wallpaper-settings" open>
-    <summary>壁纸模式</summary>
+    <summary>{{ settingsText('wallpaper.mode') }}</summary>
     <div class="wallpaper-body">
-    <div v-if="status?.supported" class="wallpaper-options" role="group" aria-label="壁纸模式">
-      <button type="button" :aria-pressed="status.active" :disabled="busy" @click="select(true)">开启</button>
-      <button type="button" :aria-pressed="!status.active" :disabled="busy" @click="select(false)">关闭</button>
+    <div v-if="status?.supported" class="wallpaper-options" role="group" :aria-label="settingsText('wallpaper.mode')">
+      <button type="button" :aria-pressed="status.active" :disabled="busy" @click="select(true)">{{ settingsText('toggle.on') }}</button>
+      <button type="button" :aria-pressed="!status.active" :disabled="busy" @click="select(false)">{{ settingsText('toggle.off') }}</button>
     </div>
-    <p v-else-if="status">歌词壁纸目前仅支持 Windows。</p>
+    <p v-else-if="status">{{ settingsText('wallpaper.windows') }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     </div>
   </details>

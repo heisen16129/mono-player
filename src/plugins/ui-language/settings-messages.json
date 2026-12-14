@@ -1,4 +1,368 @@
 {
+  "effects.dialog.subtitle": {
+    "zh-CN": "频段均衡与音频效果",
+    "en-US": "Equalizer and audio effects"
+  },
+  "effects.dialog.enabled": {
+    "zh-CN": "音频处理已开启",
+    "en-US": "Audio processing is on"
+  },
+  "effects.dialog.disabled": {
+    "zh-CN": "音频处理已关闭",
+    "en-US": "Audio processing is off"
+  },
+  "effects.band.gain": {
+    "zh-CN": "频段增益",
+    "en-US": "Band gain"
+  },
+  "effects.gain": {
+    "zh-CN": "增益",
+    "en-US": "gain"
+  },
+  "effects.chain": {
+    "zh-CN": "效果链",
+    "en-US": "Effects chain"
+  },
+  "effects.chain.after": {
+    "zh-CN": "在频段之后处理",
+    "en-US": "Applied after EQ"
+  },
+  "effects.noise": {
+    "zh-CN": "噪声",
+    "en-US": "Noise"
+  },
+  "effects.noise.warning": {
+    "zh-CN": "此效果会产生噪声",
+    "en-US": "This effect adds noise"
+  },
+  "effects.preset.name": {
+    "zh-CN": "预设名称",
+    "en-US": "Preset name"
+  },
+  "effects.preset.rename": {
+    "zh-CN": "重命名",
+    "en-US": "Rename"
+  },
+  "effects.preset.rename.hint": {
+    "zh-CN": "双击重命名",
+    "en-US": "Double-click to rename"
+  },
+  "effects.preset.remove": {
+    "zh-CN": "删除",
+    "en-US": "Delete"
+  },
+  "effects.preset.remove.hint": {
+    "zh-CN": "删除预设",
+    "en-US": "Delete preset"
+  },
+  "effects.preset.add": {
+    "zh-CN": "新增自定义预设",
+    "en-US": "Add custom preset"
+  },
+  "effects.preset.add.hint": {
+    "zh-CN": "用当前参数新增预设",
+    "en-US": "Create a preset from current settings"
+  },
+  "effects.preset.reset": {
+    "zh-CN": "重置当前自定义预设",
+    "en-US": "Reset current custom preset"
+  },
+  "effects.preset.save.failed": {
+    "zh-CN": "自定义预设保存失败",
+    "en-US": "Could not save the custom preset"
+  },
+  "effects.preset.name.required": {
+    "zh-CN": "请输入预设名称",
+    "en-US": "Enter a preset name"
+  },
+  "effects.preset.name.duplicate": {
+    "zh-CN": "预设名称已存在",
+    "en-US": "This preset name already exists"
+  },
+  "effects.preset.invalid": {
+    "zh-CN": "插件预设参数无效",
+    "en-US": "Invalid plugin preset settings"
+  },
+  "effects.preset.custom": {
+    "zh-CN": "自定义",
+    "en-US": "Custom"
+  },
+  "effects.radio": {
+    "zh-CN": "收音机",
+    "en-US": "Radio"
+  },
+  "effects.hall": {
+    "zh-CN": "大厅",
+    "en-US": "Hall"
+  },
+  "effects.vocals": {
+    "zh-CN": "人声",
+    "en-US": "Vocals"
+  },
+  "effects.bass": {
+    "zh-CN": "低音增强",
+    "en-US": "Bass boost"
+  },
+  "effects.control.highpass": {
+    "zh-CN": "低频截止",
+    "en-US": "Low cut"
+  },
+  "effects.control.lowpass": {
+    "zh-CN": "高频截止",
+    "en-US": "High cut"
+  },
+  "effects.control.drive": {
+    "zh-CN": "饱和失真",
+    "en-US": "Saturation"
+  },
+  "effects.control.crush": {
+    "zh-CN": "比特降质",
+    "en-US": "Bitcrushing"
+  },
+  "effects.control.wow": {
+    "zh-CN": "抖晃",
+    "en-US": "Wow"
+  },
+  "effects.control.noise": {
+    "zh-CN": "黑胶噪声",
+    "en-US": "Vinyl noise"
+  },
+  "effects.control.width": {
+    "zh-CN": "立体声宽度",
+    "en-US": "Stereo width"
+  },
+  "effects.control.space": {
+    "zh-CN": "空间混响",
+    "en-US": "Reverb"
+  },
+  "effects.control.punch": {
+    "zh-CN": "动态压缩",
+    "en-US": "Compression"
+  },
+  "lyrics.editor.title": {
+    "zh-CN": "歌词样式",
+    "en-US": "Lyrics style"
+  },
+  "lyrics.editor.close": {
+    "zh-CN": "关闭歌词样式",
+    "en-US": "Close lyrics style"
+  },
+  "lyrics.editor.tabs": {
+    "zh-CN": "样式设置分类",
+    "en-US": "Style settings tabs"
+  },
+  "lyrics.editor.reset.hint": {
+    "zh-CN": "恢复当前分类的默认设置",
+    "en-US": "Restore defaults for this tab"
+  },
+  "lyrics.editor.styles": {
+    "zh-CN": "样式",
+    "en-US": "Styles"
+  },
+  "lyrics.editor.reset": {
+    "zh-CN": "默认",
+    "en-US": "Reset"
+  },
+  "lyrics.editor.save.failed": {
+    "zh-CN": "歌词设置保存失败，请重试。",
+    "en-US": "Could not save lyrics settings. Try again."
+  },
+  "lyrics.editor.reset.plugin": {
+    "zh-CN": "插件设置重置失败",
+    "en-US": "Could not reset plugin settings"
+  },
+  "lyrics.editor.reset.animation": {
+    "zh-CN": "动画设置重置失败",
+    "en-US": "Could not reset animation settings"
+  },
+  "lyrics.editor.reset.background": {
+    "zh-CN": "背景设置重置失败",
+    "en-US": "Could not reset background settings"
+  },
+  "lyrics.editor.sample.title": {
+    "zh-CN": "示例歌曲",
+    "en-US": "Sample track"
+  },
+  "lyrics.editor.sample.artist": {
+    "zh-CN": "示例歌手",
+    "en-US": "Sample artist"
+  },
+  "lyrics.editor.sample.album": {
+    "zh-CN": "示例专辑",
+    "en-US": "Sample album"
+  },
+  "lyrics.editor.preview.resume": {
+    "zh-CN": "继续预览",
+    "en-US": "Resume preview"
+  },
+  "lyrics.editor.preview.pause": {
+    "zh-CN": "暂停预览",
+    "en-US": "Pause preview"
+  },
+  "lyrics.editor.preview.sample": {
+    "zh-CN": "内置",
+    "en-US": "Sample"
+  },
+  "lyrics.editor.preview.live": {
+    "zh-CN": "实时",
+    "en-US": "Live"
+  },
+  "lyrics.editor.preview.unavailable": {
+    "zh-CN": "当前歌词样式暂无预览。",
+    "en-US": "No preview is available for this lyrics style."
+  },
+  "lyrics.editor.sample.line.1": {
+    "zh-CN": "让音乐慢慢流淌",
+    "en-US": "Let the music drift along"
+  },
+  "lyrics.editor.sample.line.2": {
+    "zh-CN": "每一句歌词，都有自己的光",
+    "en-US": "Every line has a light of its own"
+  },
+  "lyrics.editor.sample.line.3": {
+    "zh-CN": "此刻，听见心中的旋律",
+    "en-US": "Hear the melody inside you"
+  },
+  "lyrics.editor.sample.line.4": {
+    "zh-CN": "让熟悉的声音陪伴你",
+    "en-US": "Let a familiar voice keep you company"
+  },
+  "lyrics.editor.sample.line.5": {
+    "zh-CN": "下一段故事，即将开始",
+    "en-US": "The next story is about to begin"
+  },
+  "effects.title": {
+    "zh-CN": "音频效果器",
+    "en-US": "Audio effects"
+  },
+  "effects.description": {
+    "zh-CN": "调节频段均衡与音频效果。",
+    "en-US": "Adjust the equalizer and audio effects."
+  },
+  "effects.controls": {
+    "zh-CN": "频段均衡、音效预设与效果链",
+    "en-US": "Equalizer, sound presets, and effects chain"
+  },
+  "effects.equalizer": {
+    "zh-CN": "音频均衡器",
+    "en-US": "Equalizer"
+  },
+  "effects.flat": {
+    "zh-CN": "水平",
+    "en-US": "Flat"
+  },
+  "wallpaper.mode": {
+    "zh-CN": "壁纸模式",
+    "en-US": "Wallpaper mode"
+  },
+  "toggle.on": {
+    "zh-CN": "开启",
+    "en-US": "On"
+  },
+  "toggle.off": {
+    "zh-CN": "关闭",
+    "en-US": "Off"
+  },
+  "wallpaper.windows": {
+    "zh-CN": "歌词壁纸目前仅支持 Windows。",
+    "en-US": "Lyrics wallpaper is available on Windows."
+  },
+  "folder.watch": {
+    "zh-CN": "本地文件夹监视",
+    "en-US": "Local folder monitoring"
+  },
+  "folder.watch.description": {
+    "zh-CN": "文件增删改时自动扫描并更新曲库",
+    "en-US": "Automatically scan and update the library when files change"
+  },
+  "folder.watch.auto": {
+    "zh-CN": "自动扫描已导入文件夹",
+    "en-US": "Auto-scan imported folders"
+  },
+  "folder.watch.recheck": {
+    "zh-CN": "重新检查文件夹",
+    "en-US": "Rescan folder"
+  },
+  "folder.watch.scanning": {
+    "zh-CN": "正在扫描",
+    "en-US": "Scanning"
+  },
+  "folder.watch.active": {
+    "zh-CN": "正在监视此文件夹及子目录",
+    "en-US": "Monitoring this folder and its subfolders"
+  },
+  "folder.watch.failed": {
+    "zh-CN": "监视失败",
+    "en-US": "Monitoring failed"
+  },
+  "folder.watch.pending": {
+    "zh-CN": "尚未自动扫描",
+    "en-US": "No automatic scan yet"
+  },
+  "folder.watch.empty": {
+    "zh-CN": "尚无已导入文件夹",
+    "en-US": "No imported folders"
+  },
+  "folder.watch.last": {
+    "zh-CN": "最近扫描",
+    "en-US": "Last scan"
+  },
+  "lyrics.animation.style": {
+    "zh-CN": "歌词动画样式",
+    "en-US": "Lyrics animation style"
+  },
+  "lyrics.animation.style.description": {
+    "zh-CN": "选择播放页使用的歌词动画模式。",
+    "en-US": "Choose how lyrics animate on the playback page."
+  },
+  "lyrics.animation.options": {
+    "zh-CN": "歌词动画、背景、字体与字幕",
+    "en-US": "Lyrics animation, background, fonts, and subtitles"
+  },
+  "app.update": {
+    "zh-CN": "程序更新",
+    "en-US": "App update"
+  },
+  "app.update.current": {
+    "zh-CN": "当前版本",
+    "en-US": "Current version"
+  },
+  "app.update.latest": {
+    "zh-CN": "已经是最新版本",
+    "en-US": "You’re up to date"
+  },
+  "app.update.new": {
+    "zh-CN": "新版本",
+    "en-US": "New version"
+  },
+  "app.update.available.check": {
+    "zh-CN": "检查可用更新",
+    "en-US": "Check for available updates"
+  },
+  "app.update.checking": {
+    "zh-CN": "检查中…",
+    "en-US": "Checking…"
+  },
+  "app.update.check": {
+    "zh-CN": "检查更新",
+    "en-US": "Check for updates"
+  },
+  "app.update.downloaded": {
+    "zh-CN": "下载完成。安装将退出 Mono，并重新启动程序。",
+    "en-US": "Download complete. Installing the update will restart Mono."
+  },
+  "app.update.download": {
+    "zh-CN": "下载更新",
+    "en-US": "Download update"
+  },
+  "app.update.install": {
+    "zh-CN": "安装并重启",
+    "en-US": "Install and restart"
+  },
+  "app.update.installing": {
+    "zh-CN": "正在安装…",
+    "en-US": "Installing…"
+  },
   "refreshing": { "zh-CN": "刷新中…", "en-US": "Refreshing…" },
   "permission.subprocess.spawn": {"zh-CN":"启动和领取此插件的本地子进程","en-US":"Start and claim this plugin's local processes"},
   "permission.subprocess.control": {"zh-CN":"写入、终止和释放此插件的子进程","en-US":"Write to, terminate and release this plugin's processes"},

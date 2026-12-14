@@ -1,3 +1,4 @@
+import { settingsText } from '../../ui-language/settingsText';
 import type { AudioEffects, EqualizerSettings } from '../services/equalizer';
 export const neutralEffects = (): AudioEffects => ({ highpass:20,lowpass:20000,drive:0,crush:0,wow:0,noise:0,width:1,space:0,punch:0 });
 const sound = (name:string,gains:number[],effects:Partial<AudioEffects>={}) => ({name,gains,effects:{...neutralEffects(),...effects}});
@@ -32,4 +33,12 @@ export function validatePluginPreset(value: unknown): {name:string;gains:number[
  const effects={...neutralEffects(),...supplied} as AudioEffects;
  if(!controls.every(c=>typeof effects[c.key]==='number'&&Number.isFinite(effects[c.key])&&effects[c.key]>=c.min&&effects[c.key]<=c.max))return null;
  return {name:preset.name.trim(),gains:[...preset.gains],effects};
+}
+
+const presetLabels: Record<string, string> = { "水平": 'flat', "收音机": 'radio', "大厅": 'hall', "人声": 'vocals', "低音增强": 'bass' };
+export function displayEqualizerPreset(name: string) {
+  const builtin = presetLabels[name];
+  if (builtin) return settingsText('effects.' + builtin);
+  const custom = /^自定义 ([1-9][0-9]*)$/.exec(name);
+  return custom ? settingsText('effects.preset.custom') + ' ' + custom[1] : name;
 }

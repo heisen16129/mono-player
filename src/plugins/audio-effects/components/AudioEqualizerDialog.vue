@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { settingsText } from '../../ui-language/settingsText';
 import { ref } from 'vue';
 import AudioEqualizer from './AudioEqualizer.vue';
 import { useBaseDialog } from '../../base-dialog/vue';
@@ -9,13 +10,13 @@ defineEmits<{ close: []; modeChange: [name: string] }>();
 
 <template>
   <Teleport to="body">
-  <BaseDialog class="settings-typography" label="音频效果器" close-label="关闭" panel-class="audio-effects-dialog" width="min(882px, calc(100vw - 32px))" max-height="calc(100vh - 48px)" grid-template-rows="auto minmax(0, 1fr)" overflow="hidden" :z-index="160" close-on-overlay @close="$emit('close')">
+  <BaseDialog class="settings-typography" :label="settingsText('effects.title')" :close-label="settingsText('toggle.off')" panel-class="audio-effects-dialog" width="min(882px, calc(100vw - 32px))" max-height="calc(100vh - 48px)" grid-template-rows="auto minmax(0, 1fr)" overflow="hidden" :z-index="160" close-on-overlay @close="$emit('close')">
     <template #header>
-      <div class="effects-dialog-title"><h2>音频效果器</h2><p>频段均衡与音频效果</p></div>
+      <div class="effects-dialog-title"><h2>{{ settingsText('effects.title') }}</h2><p>{{ settingsText('effects.dialog.subtitle') }}</p></div>
     </template>
     <template #header-actions>
       <label class="enable" :class="{ loading: !equalizer?.ready }">
-        音频处理已{{ equalizer?.enabled ? '开启' : '关闭' }}
+        {{ settingsText(equalizer?.enabled ? 'effects.dialog.enabled' : 'effects.dialog.disabled') }}
         <input type="checkbox" :checked="equalizer?.enabled" :disabled="!equalizer?.ready" @change="equalizer?.setEnabled(($event.target as HTMLInputElement).checked)">
         <span class="switch"></span>
       </label>

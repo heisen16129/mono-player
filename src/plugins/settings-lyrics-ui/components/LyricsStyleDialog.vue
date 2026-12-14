@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { settingsText } from "../../ui-language/settingsText";
+import { translations, translationLocale } from "../../ui-language/translations";
 import { sampleCover } from '../sampleCover';
 import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue';
 import { Check } from '@lucide/vue';
@@ -16,7 +18,7 @@ import { useLyricsAppearance } from '../../lyrics-renderers/composables/useLyric
 const appearance=useLyricsAppearance();
 async function saveAppearance(patch:Parameters<typeof appearance.update>[0]){
  try{await appearance.update(patch);error.value='';return true;}
- catch(cause){console.error('歌词设置保存失败',cause);error.value='歌词设置保存失败，请重试。';return false;}
+ catch(cause){console.error('歌词设置保存失败',cause);error.value=settingsText('lyrics.editor.save.failed');return false;}
 }
 import type { PluginConfigValue } from '../../../types/plugin';
 const BaseDialog=useBaseDialog();
@@ -54,14 +56,14 @@ async function resetSection(){
   try {
    await saveLyricsRendererConfig(activeRendererId.value, { ...activeRendererConfig.value, ...values });
    error.value = '';
-  } catch { error.value = '插件设置重置失败'; }
+  } catch { error.value = settingsText('lyrics.editor.reset.plugin'); }
   return;
  }
  if(tab.value?.id==='animation'){try{
   const defaults = Object.fromEntries(Object.entries(activeRenderer.value?.defaultConfig ?? {}).filter(([key]) =>
     !tabFields.value.includes(key) && !activeRenderer.value?.configSchema?.fields.some(field => field.key === key && field.placement === 'background')));
   await saveLyricsRendererConfig(activeRendererId.value, { ...activeRendererConfig.value, ...defaults });error.value='';
- }catch{error.value='动画设置重置失败';}return;}
+ }catch{error.value=settingsText('lyrics.editor.reset.animation');}return;}
  let keys:(keyof LyricsAppearance)[]=[];
  if(tab.value?.id==='font'){
   const {font,customFont,fontScale,fontWeight,opacity}=defaultAppearance;
@@ -76,7 +78,7 @@ async function resetSection(){
   const key = activeRenderer.value?.defaultBackgroundConfigKey;
   if (key && activeRendererConfig.value[key] === true) {
    try { await saveLyricsRendererConfig(activeRendererId.value, { ...activeRendererConfig.value, [key]: false }); }
-   catch { error.value = '背景设置重置失败'; }
+   catch { error.value = settingsText('lyrics.editor.reset.background'); }
    return;
   }
   const mode=appearance.settings.value.backgroundMode;
@@ -86,7 +88,7 @@ async function resetSection(){
  await saveAppearance(Object.fromEntries(keys.map(key=>[key,defaultAppearance[key]])));
 }
 async function configure(key:string,value:PluginConfigValue){
- try{await saveLyricsRendererConfig(activeRendererId.value,{...activeRendererConfig.value,[key]:value});error.value='';}catch{error.value='歌词设置保存失败，请重试。';}
+ try{await saveLyricsRendererConfig(activeRendererId.value,{...activeRendererConfig.value,[key]:value});error.value='';}catch{error.value=settingsText('lyrics.editor.save.failed');}
 }
 
 function focusOption(event: MouseEvent) {
@@ -98,21 +100,21 @@ function focusOption(event: MouseEvent) {
 </script>
 <template>
  <Teleport to="body">
-  <BaseDialog class="use-app-theme" title="歌词样式" label="歌词样式" close-label="关闭歌词样式" panel-class="lyrics-style-dialog" width="min(1240px, calc(100vw - 32px))" max-height="calc(100vh - 40px)" grid-template-rows="auto minmax(0, 1fr)" overflow="hidden" :z-index="170" close-on-overlay @close="$emit('close')">
+  <BaseDialog class="use-app-theme" :title="settingsText('lyrics.editor.title')" :label="settingsText('lyrics.editor.title')" :close-label="settingsText('lyrics.editor.close')" panel-class="lyrics-style-dialog" width="min(1240px, calc(100vw - 32px))" max-height="calc(100vh - 40px)" grid-template-rows="auto minmax(0, 1fr)" overflow="hidden" :z-index="170" close-on-overlay @close="$emit('close')">
    <section class="style-editor settings-typography">
     <div class="editor-columns">
      <div class="showcase">
       <LyricsStylePreview class="style-preview" :cover-url="cover" :config="activeRendererConfig" :renderer="activeRenderer" />
-      <div class="mode-heading">样式 <small>{{rendererPlugins.length}}</small></div>
-      <div class="modes" aria-label="歌词样式">
+      <div class="mode-heading">{{ settingsText('lyrics.editor.styles') }} <small>{{rendererPlugins.length}}</small></div>
+      <div class="modes" :aria-label="settingsText('lyrics.editor.title')">
        <button v-for="plugin in rendererPlugins" :key="plugin.id" :aria-pressed="activeRenderer?.id===plugin.id" @click="selectLyricsRenderer(plugin.id)">
         <span class="thumbnail" :class="{ 'accent-thumbnail': plugin.thumbnailAccent }" :style="{ '--thumbnail-accent': plugin.thumbnailAccent }"><img v-if="plugin.thumbnailUrl" class="style-thumbnail-image" :src="plugin.thumbnailUrl" alt=""><template v-else><span v-if="plugin.id==='classic'||plugin.coverThumbnail" class="mini-cover"><img :src="sampleCover" alt=""></span><span class="mini-lines"><i></i><i></i><i></i></span></template><Check v-if="activeRenderer?.id===plugin.id" :size="14" /></span>
-        <span>{{plugin.id==='classic'?'Mono':plugin.name}}</span>
+        <span>{{plugin.id==='classic'?'Mono':translations.scope(plugin.id).t('name', plugin.name)}}</span>
        </button>
       </div>
      </div>
      <aside>
-      <nav role="tablist" aria-label="样式设置分类"><button v-for="item in visibleTabs" :id="`lyrics-style-${item.id}`" :key="item.id" role="tab" :aria-selected="tab?.id===item.id" aria-controls="lyrics-style-options" @click="selectedId=item.id">{{item.label}}</button><button v-if="canReset" class="reset-section" title="恢复当前分类的默认设置" @click="resetSection">默认</button></nav>
+      <nav role="tablist" :aria-label="settingsText('lyrics.editor.tabs')"><button v-for="item in visibleTabs" :id="`lyrics-style-${item.id}`" :key="item.id" role="tab" :aria-selected="tab?.id===item.id" aria-controls="lyrics-style-options" @click="selectedId=item.id">{{ translations.scope("mono.lyrics-style-tabs").t(item.id, translationLocale === "en-US" ? item.englishLabel || item.label : item.label) }}</button><button v-if="canReset" class="reset-section" :title="settingsText('lyrics.editor.reset.hint')" @click="resetSection">{{ settingsText('lyrics.editor.reset') }}</button></nav>
       <div id="lyrics-style-options" class="options settings-folds" role="tabpanel" :aria-labelledby="tab ? `lyrics-style-${tab.id}` : undefined" @mousedown="focusOption">
        <SlotOutlet v-if="tab" :key="activeRenderer?.id" :name="lyricsStyleTabSlot" :entry-key="tab.id" :slot-props="panelProps" />
        <p v-if="error" role="alert">{{error}}</p>

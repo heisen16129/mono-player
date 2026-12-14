@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { settingsText } from '../ui-language/settingsText';
 import { SlotOutlet } from '../ui-slots/renderer';
 import type { AudioHostState } from './types';
 import type { PanelSnapshot } from '../ui-settings/panelSnapshot';
@@ -7,7 +8,7 @@ const { value: state, error } = props.snapshot;
 </script>
 <template>
  <details class="audio-host-settings">
-  <summary><span>音频效果器</span><small>调节频段均衡与音频效果。</small></summary>
+  <summary><span>{{ settingsText('effects.title') }}</span><small>{{ settingsText('effects.description') }}</small></summary>
   <div v-if="state" class="host-options">
    <SlotOutlet v-if="state.selectedId" name="audio-effects.panels" :entry-key="state.selectedId" />
   </div>

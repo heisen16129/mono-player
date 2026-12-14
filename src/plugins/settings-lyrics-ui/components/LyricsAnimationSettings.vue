@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { translations } from "../../ui-language/translations";
 import SettingsColorSwatch from '../../../components/settings/SettingsColorSwatch.vue';
 import LyricsImageSettings from './LyricsImageSettings.vue';
 import { computed, reactive, watch } from 'vue';
@@ -10,7 +11,10 @@ const props = defineProps<{ backgroundOnly?: boolean; tabFields?: readonly strin
 const { activeRenderer, activeRendererConfig } = useLyricsRendererSettings();
 const imageSettings = computed(() => props.backgroundOnly ? undefined : activeRenderer.value?.imageSettings);
 const controls = computed(() => imageSettings.value?.controls ?? []);
-const schemaFields = computed(() => activeRenderer.value?.configSchema?.fields ?? []);
+const rendererText = computed(() => translations.scope(activeRenderer.value?.id ?? ''));
+const schemaFields = computed(() => (activeRenderer.value?.configSchema?.fields ?? []).map(field => ({
+  ...field, label: rendererText.value.t(`field.${field.key}`, field.label),
+})));
 const classic = computed(() => activeRenderer.value?.id === 'classic');
 const expandedSettings = computed(() => activeRenderer.value?.expandedSettings ?? false);
 const fields = computed(() => {
@@ -52,7 +56,7 @@ async function commitSlider(key: string, value: number) {
 <SlotOutlet v-if="!backgroundOnly" :name="lyricsAnimationSectionsSlot" :slot-props="{ rendererId: activeRenderer?.id, config: activeRendererConfig, configure }" />
 <component :is="expandedSettings ? 'section' : 'details'" v-for="[name, entries] in groups" :key="name"
   :class="expandedSettings ? 'expanded-animation-section' : 'lyrics-settings-card'" :open="expandedSettings ? undefined : !name || name === '歌词动画'">
-<component :is="expandedSettings ? 'h3' : 'summary'">{{ backgroundOnly ? '样式自带背景' : name || (classic ? 'Mono · 双栏歌词' : activeRenderer?.name) }}</component>
+<component :is="expandedSettings ? 'h3' : 'summary'">{{ backgroundOnly ? '样式自带背景' : name || (classic ? 'Mono · 双栏歌词' : rendererText.t('name', activeRenderer?.name ?? '')) }}</component>
 <div class="group">
 <template v-for="control in controls.filter(item => item.group === name && !item.enabledBy)" :key="control.label">
   <LyricsImageSettings v-if="imageSettings && activeRenderer" :key="activeRenderer.id"

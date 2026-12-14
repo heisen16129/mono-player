@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { settingsText } from '../../ui-language/settingsText';
+import { displayEqualizerPreset } from './equalizerModel';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { SlotOutlet } from '../../ui-slots/renderer';
 import EqualizerBands from './EqualizerBands.vue';
@@ -13,7 +15,7 @@ const custom=ref([1,2].map(index=>({...structuredClone(presets[0]),name:`自定�
 const customIndex=computed(()=>custom.value.findIndex(item=>item.name===mode.value));
 const editing=ref<number|null>(null),draftName=ref(''),nameInput=ref<HTMLInputElement>();
 function persistCustom(){
- try{localStorage.setItem('mono.equalizer.custom',JSON.stringify(custom.value));}catch{error.value='自定义预设保存失败';}
+ try{localStorage.setItem('mono.equalizer.custom',JSON.stringify(custom.value));}catch{error.value=settingsText('effects.preset.save.failed');}
 }
 async function rename(index:number){
  editing.value=index;draftName.value=custom.value[index].name;
@@ -22,8 +24,8 @@ async function rename(index:number){
 function finishRename(){
  const index=editing.value;if(index===null)return;
  const name=draftName.value.trim();
- if(!name){error.value='请输入预设名称';return;}
- if(presets.some(item=>item.name===name)||custom.value.some((item,i)=>i!==index&&item.name===name)){error.value='预设名称已存在';return;}
+ if(!name){error.value=settingsText('effects.preset.name.required');return;}
+ if(presets.some(item=>item.name===name)||custom.value.some((item,i)=>i!==index&&item.name===name)){error.value=settingsText('effects.preset.name.duplicate');return;}
  const selected=customIndex.value===index;
  custom.value[index].name=name;editing.value=null;error.value='';persistCustom();
  if(selected){mode.value=name;void save();}
@@ -68,7 +70,7 @@ function choose(index:number){
 }
 function applyPluginPreset(value:unknown){
  const preset=validatePluginPreset(value);
- if(!preset){error.value='插件预设参数无效';return;}
+ if(!preset){error.value=settingsText('effects.preset.invalid');return;}
  if(!ready.value)return;
  mode.value=`第三方 · ${preset.name}`;
  settings.value.gains=preset.gains;settings.value.effects=preset.effects;void save();
@@ -97,19 +99,19 @@ onMounted(async()=>{
  <section class="effects-panel">
   <fieldset :disabled="!ready">
    <div class="presets">
-    <button v-for="(item,index) in presets" :key="item.name" :class="{selected:mode===item.name}" @click="choose(index)">{{item.name}}</button>
+    <button v-for="(item,index) in presets" :key="item.name" :class="{selected:mode===item.name}" @click="choose(index)">{{displayEqualizerPreset(item.name)}}</button>
     <span class="plugin-presets"><SlotOutlet name="audio-effects.presets" :slot-props="{selectedName:mode,applyPreset:applyPluginPreset}" /></span>
     <span v-for="(item,index) in custom" :key="index" class="custom-preset" :class="{selected:mode===item.name}">
-     <input v-if="editing===index" :ref="el=>{if(el)nameInput=el as HTMLInputElement}" v-model="draftName" class="preset-name" aria-label="预设名称" maxlength="30" @keydown.enter.prevent="finishRename" @keydown.esc="editing=null" @blur="finishRename">
-     <template v-else><button :title="'双击重命名 '+item.name" @click="choose(presets.length+index)" @dblclick="rename(index)">{{item.name}}</button><button class="rename" :aria-label="'重命名 '+item.name" title="重命名" @click="rename(index)"><Pencil :size="11" /></button><button class="remove" :aria-label="'删除 '+item.name" title="删除预设" @click="removeCustom(index)"><X :size="12" /></button></template>
+     <input v-if="editing===index" :ref="el=>{if(el)nameInput=el as HTMLInputElement}" v-model="draftName" class="preset-name" :aria-label="settingsText('effects.preset.name')" maxlength="30" @keydown.enter.prevent="finishRename" @keydown.esc="editing=null" @blur="finishRename">
+     <template v-else><button :title="settingsText('effects.preset.rename.hint') + ' '+displayEqualizerPreset(item.name)" @click="choose(presets.length+index)" @dblclick="rename(index)">{{displayEqualizerPreset(item.name)}}</button><button class="rename" :aria-label="settingsText('effects.preset.rename') + ' '+displayEqualizerPreset(item.name)" :title="settingsText('effects.preset.rename')" @click="rename(index)"><Pencil :size="11" /></button><button class="remove" :aria-label="settingsText('effects.preset.remove') + ' '+displayEqualizerPreset(item.name)" :title="settingsText('effects.preset.remove.hint')" @click="removeCustom(index)"><X :size="12" /></button></template>
     </span>
-    <button class="add" aria-label="新增自定义预设" title="用当前参数新增预设" @click="addCustom"><Plus :size="15" /></button>
-    <button class="reset" :disabled="!ready || customIndex<0" aria-label="重置当前自定义预设" title="重置当前自定义预设" @click="reset"><RotateCcw :size="16" :stroke-width="1.5" /></button>
+    <button class="add" :aria-label="settingsText('effects.preset.add')" :title="settingsText('effects.preset.add.hint')" @click="addCustom"><Plus :size="15" /></button>
+    <button class="reset" :disabled="!ready || customIndex<0" :aria-label="settingsText('effects.preset.reset')" :title="settingsText('effects.preset.reset')" @click="reset"><RotateCcw :size="16" :stroke-width="1.5" /></button>
    </div>
-   <h3>频段增益</h3>
+   <h3>{{ settingsText('effects.band.gain') }}</h3>
    <EqualizerBands :gains="settings.gains" @change="(index, value) => { settings.gains[index] = value; remember(); }" />
-   <div class="section-heading"><h3>效果链</h3><span>在频段之后处理</span></div>
-   <div class="effect-grid"><label v-for="control in controls" :key="control.key"><span class="effect-label">{{control.name}}<small v-if="control.noise" title="此效果会产生噪声">噪声</small><output>{{effectLabel(control)}}</output></span><input type="range" min="0" :max="control.log?1000:control.max*100" step="1" :value="effectPosition(control)" :aria-label="control.name" @input="effectInput(control,$event)"></label></div>
+   <div class="section-heading"><h3>{{ settingsText('effects.chain') }}</h3><span>{{ settingsText('effects.chain.after') }}</span></div>
+   <div class="effect-grid"><label v-for="control in controls" :key="control.key"><span class="effect-label">{{settingsText('effects.control.'+control.key)}}<small v-if="control.noise" :title="settingsText('effects.noise.warning')">{{ settingsText('effects.noise') }}</small><output>{{effectLabel(control)}}</output></span><input type="range" min="0" :max="control.log?1000:control.max*100" step="1" :value="effectPosition(control)" :aria-label="settingsText('effects.control.'+control.key)" @input="effectInput(control,$event)"></label></div>
   </fieldset>
   <p v-if="error" role="alert">{{error}}</p>
  </section>

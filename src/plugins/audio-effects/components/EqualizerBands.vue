@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { settingsText } from '../../ui-language/settingsText';
 import { computed } from 'vue';
 const props = defineProps<{ gains: number[] }>();
 const emit = defineEmits<{ change: [index: number, value: number] }>();
@@ -23,7 +24,7 @@ const curve = computed(() => {
         <svg class="curve" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><line x1="50" x2="950" y1="50" y2="50" class="zero" /><path :d="curve" vector-effect="non-scaling-stroke" /></svg>
         <label v-for="(gain,index) in gains" :key="index" class="fader">
           <span class="gain-fill" :style="{ top: `${Math.min(50,(12-gain)/24*100)}%`, height: `${Math.abs(gain)/24*100}%` }"></span>
-          <input type="range" min="-12" max="12" step="1" :value="gain" :aria-label="`${frequencies[index]} Hz 增益`" @input="emit('change',index,Number(($event.target as HTMLInputElement).value))">
+          <input type="range" min="-12" max="12" step="1" :value="gain" :aria-label="`${frequencies[index]} Hz ${settingsText('effects.gain')}`" @input="emit('change',index,Number(($event.target as HTMLInputElement).value))">
         </label>
       </div>
       <div class="frequencies"><span v-for="frequency in frequencies" :key="frequency">{{ frequency }}</span></div>

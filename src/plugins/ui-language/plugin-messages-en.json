@@ -1,4 +1,33 @@
 {
+  "org.mono.apple-music-lyrics": {
+    "name": "Apple Music Lyrics",
+    "field.fontSize": "Font size",
+    "field.lineHeight": "Line height",
+    "field.lineGap": "Line spacing",
+    "field.alignPosition": "Focus position",
+    "field.lyricFade": "Lyrics fade",
+    "field.showCover": "Show cover",
+    "field.enableBlur": "Blur distant lyrics",
+    "field.enableScale": "Scale lyrics by position",
+    "field.showWordProgress": "Word-by-word progress",
+    "field.glowStrength": "Glow strength",
+    "field.smoothScroll": "Smooth scrolling"
+  },
+  "mono.all-songs-ui": {
+    "name": "All Songs Page"
+  },
+  "mono.app-update": {
+    "name": "App Update"
+  },
+  "mono.appearance-ui": {
+    "name": "Appearance Page"
+  },
+  "mono.audio-effects": {
+    "name": "Audio Effects"
+  },
+  "mono.audio-effects-host": {
+    "name": "Audio Processing Host"
+  },
   "mono.subprocess": {
     "name": "Local subprocesses",
     "description": "Starts, manages and cleans up plugin-owned local processes."

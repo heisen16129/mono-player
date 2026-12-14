@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { settingsText } from "../../ui-language/settingsText";
 import ThemeBackground from '../../ui-layout/components/ThemeBackground.vue';
 import { LyricsHostBackgroundOutlet } from '../../lyrics-background/outlet';
 import { readSetting } from '../../../plugin-host/ui/featureSettings';
@@ -49,9 +50,9 @@ const configured = computed(() => appearance.mediaFor(appearance.settings.value.
 const colors=useLyricsColors(true);
 const realtime=ref(false),paused=ref(false),index=ref(1);
 const displayedCover = computed(() => realtime.value ? props.coverUrl || null : sampleCover);
-const sample = ['让音乐慢慢流淌', '每一句歌词，都有自己的光', '此刻，听见心中的旋律', '让熟悉的声音陪伴你', '下一段故事，即将开始'].map(text => ({ text, time: null }));
+const sample = computed(() => [settingsText('lyrics.editor.sample.line.1'), settingsText('lyrics.editor.sample.line.2'), settingsText('lyrics.editor.sample.line.3'), settingsText('lyrics.editor.sample.line.4'), settingsText('lyrics.editor.sample.line.5')].map(text => ({ text, time: null })));
 const frozen=ref<LyricLine[]>([]),frozenIndex=ref(0);
-const lines=computed(()=>paused.value?frozen.value:realtime.value&&currentLyricsContext.value?.lines.length?currentLyricsContext.value.lines:sample);
+const lines=computed(()=>paused.value?frozen.value:realtime.value&&currentLyricsContext.value?.lines.length?currentLyricsContext.value.lines:sample.value);
 const active=computed(()=>paused.value?frozenIndex.value:realtime.value?currentLyricsContext.value?.activeLyricIndex??0:index.value);
 const foliaSource=computed(()=>foliaMediaSource(appearance.settings.value.backgroundMode,appearance.settings.value.backgrounds,configured.value.wallpaperProjectId));
 const background=computed(()=>foliaSource.value?{...configured.value,source:foliaSource.value}:configured.value);
@@ -64,7 +65,7 @@ const frozenTime = ref(0);
 function togglePause(){if(!paused.value){frozenTime.value=currentLyricsContext.value?.currentTime??0;frozen.value=[...lines.value];frozenIndex.value=active.value;}paused.value=!paused.value;}
 let timer:ReturnType<typeof setInterval>;
 const sampleStartedAt = ref(performance.now());
-onMounted(()=>{timer=setInterval(()=>{if(!paused.value&&!realtime.value){index.value=(index.value+1)%sample.length;sampleStartedAt.value=performance.now();}},2600);});
+onMounted(()=>{timer=setInterval(()=>{if(!paused.value&&!realtime.value){index.value=(index.value+1)%sample.value.length;sampleStartedAt.value=performance.now();}},2600);});
 onUnmounted(()=>clearInterval(timer));
 
 function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapshot {
@@ -73,9 +74,9 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
   const activeIndex = Math.max(0, active.value);
   return {
    background: lyricsBackgroundState(settings, configured.value.wallpaperProjectId),
-   title: live ? player.currentTrack?.title ?? '' : '示例歌曲',
-   artist: live ? player.currentTrack?.artist?.join(' / ') ?? '' : '示例歌手',
-   album: live ? player.currentTrack?.album ?? '' : '示例专辑',
+   title: live ? player.currentTrack?.title ?? '' : settingsText('lyrics.editor.sample.title'),
+   artist: live ? player.currentTrack?.artist?.join(' / ') ?? '' : settingsText('lyrics.editor.sample.artist'),
+   album: live ? player.currentTrack?.album ?? '' : settingsText('lyrics.editor.sample.album'),
    cover: canReadCover ? displayedCover.value : null,
    // Vue can proxy live lyrics. Send plain records across the plugin message port.
    lines: lines.value.map((line: LyricLine, i) => ({
@@ -86,7 +87,7 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
    })),
    currentTime: live ? (paused.value ? frozenTime.value : live.currentTime)
     : activeIndex * 2.6 + (paused.value ? 0 : Math.min(2.5, (performance.now() - sampleStartedAt.value) / 1000)),
-   duration: live?.duration ?? sample.length * 2.6,
+   duration: live?.duration ?? sample.value.length * 2.6,
    isPlaying: !paused.value && (live?.isPlaying ?? true),
    activeLyricIndex: activeIndex,
    lyricTimeOffset: live?.lyricTimeOffset ?? 0,
@@ -101,7 +102,7 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
 </script>
 <template>
  <div ref="previewBox" class="preview" :class="{'no-animation':config.animation===false,'custom-weight':appearance.settings.value.fontWeight!==null}" :style="{'--preview-ratio': playbackViewport.width / Math.max(1, playbackViewport.height), aspectRatio: playbackViewport.width + ' / ' + playbackViewport.height, ...appearance.style.value,'--lyrics-base-color':colors.base.value,'--lyrics-highlight-color':colors.highlight.value,'--lyrics-glow-color':colors.glow.value,'--lyrics-font-size':`${(appearance.settings.value.lyricFontSize ?? readSetting('lyricFontSize'))*appearance.settings.value.fontScale}px`,fontFamily:'var(--lyrics-font-family)'}">
-  <div class="toolbar"><div><button :aria-pressed="!realtime" @click="realtime=false">内置</button><button :aria-pressed="realtime" :disabled="!currentLyricsContext?.lines.length" @click="realtime=true">实时</button></div><button :aria-label="paused?'继续预览':'暂停预览'" @click="togglePause"><Play v-if="paused" :size="14"/><Pause v-else :size="14"/></button></div>
+  <div class="toolbar"><div><button :aria-pressed="!realtime" @click="realtime=false">{{ settingsText('lyrics.editor.preview.sample') }}</button><button :aria-pressed="realtime" :disabled="!currentLyricsContext?.lines.length" @click="realtime=true">{{ settingsText('lyrics.editor.preview.live') }}</button></div><button :aria-label="paused?settingsText('lyrics.editor.preview.resume'):settingsText('lyrics.editor.preview.pause')" @click="togglePause"><Play v-if="paused" :size="14"/><Pause v-else :size="14"/></button></div>
   <div class="preview-viewport" :style="viewportStyle">
   <ThemeBackground v-if="appearance.settings.value.backgroundMode==='home'" />
   <LyricsHostBackgroundOutlet v-else
@@ -115,7 +116,7 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
   />
   <component v-if="renderer?.previewComponent" :is="renderer.previewComponent"
    :key="renderer.id" class="plugin-preview" :read-preview="readPreview" :config="config" />
-  <p v-else class="preview-status" role="status">当前歌词样式暂无预览。</p>
+  <p v-else class="preview-status" role="status">{{ settingsText('lyrics.editor.preview.unavailable') }}</p>
   </div>
  </div>
 </template>

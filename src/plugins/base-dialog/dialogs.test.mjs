@@ -62,11 +62,14 @@ test('header actions appear between the title and the common close button', asyn
   assert.match(header, /base-dialog-header-actions/);
 });
 
-const equalizerModel = await load('../audio-effects/components/equalizerModel.ts', {});
+const audioMessages = JSON.parse(await readFile(new URL('../ui-language/settings-messages.json', import.meta.url), 'utf8'));
+const audioText = { settingsText: key => audioMessages[key]['zh-CN'] };
+const equalizerModel = await load('../audio-effects/components/equalizerModel.ts', { '../../ui-language/settingsText': audioText });
 const EqualizerBody = vue.defineComponent({ render: () => vue.h('div', '频段增益') });
 const AudioEqualizerDialog = (await load('../audio-effects/components/AudioEqualizerDialog.vue', {
   './AudioEqualizer.vue': { default: EqualizerBody },
   '../../base-dialog/vue': dialogService,
+  '../../ui-language/settingsText': { settingsText: key => audioMessages[key]['zh-CN'] },
 })).default;
 
 test('audio effects use the common header actions and a single common close button', async () => {
@@ -91,6 +94,7 @@ test('the header toggle waits for loaded settings and saves only the enabled cha
     '../../ui-slots/renderer': { SlotOutlet: EqualizerBody },
     './EqualizerBands.vue': { default: EqualizerBody },
     './equalizerModel': equalizerModel,
+    '../../ui-language/settingsText': audioText,
     '../services/equalizer': { useEqualizer: () => ({
       readEqualizer: async () => structuredClone(initial),
       saveEqualizer: async value => { saved.push(value); },
@@ -157,6 +161,7 @@ test('interface settings provide the common dialog service to background croppin
   const Panel = vue.defineComponent({ setup: () => () => vue.h(MediaCropDialog, { title: '裁切背景媒体', zIndex: 180 }) });
   const identity = component => component;
   const entry = await load('../settings-interface-ui/index.ts', {
+    './services/wallpaperLibrary': { mountWallpaperLibrary: async () => {} },
     '../remote-client/vue': { withPluginContext: identity },
     '../base-dialog/vue': dialogService,
     '../../composables/useArtworkResource': { withArtwork: identity },
@@ -175,9 +180,13 @@ test('interface settings provide the common dialog service to background croppin
 
 test('lyrics style uses one common title bar and retains the preview, styles and settings', async () => {
   const renderer = { id: 'classic', name: 'Mono' };
-  const tabs = [{ id: 'animation', label: '歌词动画' }, { id: 'font', label: '字体' }];
+  const tabs = [{ id: 'animation', label: '歌词动画', englishLabel: 'Animation' }, { id: 'font', label: '字体', englishLabel: 'Font' }];
+  const locale = vue.ref('zh-CN');
+  const messages = JSON.parse(await readFile(new URL('../ui-language/settings-messages.json', import.meta.url), 'utf8'));
   const LyricsStyleDialog = (await load('../settings-lyrics-ui/components/LyricsStyleDialog.vue', {
     '@lucide/vue': icons,
+    '../../ui-language/settingsText': { settingsText: key => messages[key][locale.value] },
+    '../../ui-language/translations': { translationLocale: locale, translations: { scope: () => ({ t: (_, fallback) => fallback }) } },
     '../sampleCover': { sampleCover: 'sample-cover.jpg' },
     '../../base-dialog/vue': dialogService,
     '../../lyrics-renderers/useSettings': { useLyricsRendererSettings: () => ({
@@ -207,4 +216,9 @@ test('lyrics style uses one common title bar and retains the preview, styles and
   for (const content of ['歌词预览', 'aria-label="歌词样式"', 'Mono', '样式设置分类', '动画设置内容']) assert.ok(html.includes(content));
   assert.match(html, /--base-dialog-z-index:170/);
   checkMask(html);
+  locale.value = 'en-US';
+  const english = await markup(component);
+  assert.match(english, /<h2[^>]*>Lyrics style<\/h2>/);
+  assert.match(english, />Animation<\/button>/);
+  assert.match(english, />Font<\/button>/);
 });

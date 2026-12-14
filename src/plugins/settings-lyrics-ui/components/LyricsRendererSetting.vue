@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { settingsText } from '../../ui-language/settingsText';
 import { onMounted } from 'vue';
 import { ChevronRight } from '@lucide/vue';
 const emit = defineEmits<{ open: [] }>();
@@ -17,12 +18,12 @@ onMounted(() => {
 <template>
   <details class="lyrics-style-settings">
     <summary>
-      <span>歌词动画样式</span>
-      <small>选择播放页使用的歌词动画模式。</small>
+      <span>{{ settingsText('lyrics.animation.style') }}</span>
+      <small>{{ settingsText('lyrics.animation.style.description') }}</small>
     </summary>
     <div>
       <button type="button" class="style-option" aria-haspopup="dialog" @click="emit('open')">
-        <span><strong>{{ activeRenderer?.id === 'classic' ? 'Mono' : activeRenderer?.name ?? 'Mono' }}</strong><small>歌词动画、背景、字体与字幕</small></span>
+        <span><strong>{{ activeRenderer?.id === 'classic' ? 'Mono' : activeRenderer?.name ?? 'Mono' }}</strong><small>{{ settingsText('lyrics.animation.options') }}</small></span>
         <ChevronRight :size="16" aria-hidden="true" />
       </button>
     </div>

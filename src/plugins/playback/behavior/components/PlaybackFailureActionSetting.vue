@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { settingsText } from '../../../ui-language/settingsText';
 import type { OnlinePlaybackFailureAction } from '../../types/settings';
 
 defineProps<{
@@ -13,7 +14,7 @@ const emit = defineEmits<{
 
 <template>
   <div class="setting-group">
-    <p>播放失败后</p>
+    <p>{{ settingsText('ui.when.playback.fails') }}</p>
     <div class="inline-options">
       <label v-for="option in options" :key="option.value" class="option-row">
         <input
