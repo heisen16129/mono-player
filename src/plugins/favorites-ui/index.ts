@@ -8,7 +8,6 @@ import { openPluginPage } from '../navigation/open';
 import FavoriteMenuAction from './components/FavoriteMenuAction.vue';
 import type {} from '../track-table';
 import FavoriteAction from './components/TrackFavoriteActionButton.vue';
-import FavoriteHeader from './components/FavoriteColumnHeader.vue';
 import type {} from '../workspace-view';
 import type { Context } from '@deepseek-ai/cordis';
 import type { Component } from 'vue';
@@ -40,9 +39,6 @@ export async function apply(ctx: Context) {
   const tableSlots = ctx['mono.track-table'].slots;
   ctx.effect(() => tableSlots.whenDeclared('track-table.row.actions', target => target.register({
     kind: 'list', id: name, order: 10, component: withPluginContext(FavoriteAction, ctx),
-  })));
-  ctx.effect(() => tableSlots.whenDeclared('track-table.header.actions', target => target.register({
-    kind: 'list', id: name, order: 10, component: FavoriteHeader,
   })));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('navigation.favorites', target => target.register({ kind: 'single', component: SidebarFavoritesNavLink, bindings: { onOpenFavorites: open } })));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('main.page', target => target.register({

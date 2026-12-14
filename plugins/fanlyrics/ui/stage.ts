@@ -7,7 +7,7 @@ import { createLyricsView } from './components/lyrics.mjs';
 import { applyMessage, createState, lyricTime } from './state.mjs';
 
 export const defaults = Object.fromEntries(Object.entries(manifest.configSchema.fields).map(([key, field]) => [key, field.default]));
-export type Options = { coverPercent: number; fanAngle: number; lineGap: number; blur: boolean; scale: boolean; showCover: boolean };
+export type Options = { coverPercent: number; fanAngle: number; lineGap: number; inactiveOpacity: number; blur: boolean; scale: boolean; showCover: boolean };
 
 export function mountFanStage(root: HTMLElement, seek?: (seconds: number) => void) {
   root.classList.add('fanlyrics-root');
@@ -31,6 +31,8 @@ export function mountFanStage(root: HTMLElement, seek?: (seconds: number) => voi
     stage.classList.toggle('no-cover', !options.showCover);
     const coverPercent = Math.max(20, Math.min(70, Number(options.coverPercent) || 42));
     stage.style.setProperty('--cover-percent', `${coverPercent}%`);
+    const inactiveOpacity = Number.isFinite(options.inactiveOpacity) ? options.inactiveOpacity : defaults.inactiveOpacity;
+    stage.style.setProperty('--fan-inactive-opacity', String(Math.max(0, Math.min(100, inactiveOpacity)) / 100));
     stage.style.fontFamily = typography?.fontFamily ?? '';
     stage.style.setProperty('--lyric-weight', String(typography?.fontWeight ?? 700));
     stage.style.setProperty('--lyric-opacity', String(typography?.opacity ?? 1));

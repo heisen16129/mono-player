@@ -13,7 +13,18 @@ export function searchPluginLyrics(service:CoreSources|undefined,keyword:string,
   return searchSource(service,'lyrics',keyword,providerId,sessionId,signal);
 }
 
+const activePlaybackLyrics = new WeakMap<CoreSources, Map<string, Promise<PluginLyricsMetadata | null>>>();
+
 export async function getPluginLyricsMetadata(service:CoreSources|undefined,track:PluginSearchTrack,playbackGuard?:PluginLyricsPlaybackGuard):Promise<PluginLyricsMetadata | null>{
-  if(!service)throw new Error('Core sources service is unavailable');
-  return service.resolveLyrics(track,playbackGuard);
+  if (!service) throw new Error('Core sources service is unavailable');
+  if (!playbackGuard) return service.resolveLyrics(track);
+  let requests = activePlaybackLyrics.get(service);
+  if (!requests) { requests = new Map(); activePlaybackLyrics.set(service, requests); }
+  const key = JSON.stringify([track.providerId, track.id, playbackGuard.providerId, playbackGuard.sourceId]);
+  const existing = requests.get(key);
+  if (existing) return existing;
+  const request = service.resolveLyrics(track, playbackGuard);
+  requests.set(key, request);
+  try { return await request; }
+  finally { if (requests.get(key) === request) requests.delete(key); }
 }

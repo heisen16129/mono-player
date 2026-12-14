@@ -3,7 +3,7 @@
   "apiVersion": 2,
   "id": "org.mono.fanlyrics",
   "name": "扇形歌词",
-  "version": "2.0.15",
+  "version": "2.0.16",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
   "permissions": [
@@ -57,6 +57,13 @@
         "minimum": 0,
         "maximum": 1.5,
         "default": 0.55
+      },
+      "inactiveOpacity": {
+        "type": "number",
+        "title": "非当前行不透明度（%）",
+        "minimum": 0,
+        "maximum": 100,
+        "default": 30
       },
       "blur": {
         "type": "boolean",

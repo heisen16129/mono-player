@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { sampleCover } from '../sampleCover';
-import { computed, onScopeDispose, ref, shallowRef } from 'vue';
+import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue';
 import { Check } from '@lucide/vue';
 import { useBaseDialog } from '../../base-dialog/vue';
 import { useLyricsRendererSettings } from '../../lyrics-renderers/useSettings';
@@ -22,7 +22,11 @@ import type { PluginConfigValue } from '../../../types/plugin';
 const BaseDialog=useBaseDialog();
 const emit = defineEmits<{close:[]}>();
 const player=usePlayerStore();
-const {activeRenderer,activeRendererId,activeRendererConfig,rendererPlugins,selectLyricsRenderer,saveLyricsRendererConfig}=useLyricsRendererSettings();
+const {activeRenderer,activeRendererId,activeRendererConfig,rendererPlugins,selectLyricsRenderer,saveLyricsRendererConfig,hydrateLyricsRendererSettings}=useLyricsRendererSettings();
+onMounted(() => {
+ void hydrateLyricsRendererSettings().catch(console.warn);
+ void appearance.hydrate().catch(console.warn);
+});
 const cover=useArtworkResource(()=>player.currentTrack?.associatedArtwork||player.currentTrack?.artwork,()=>player.currentTrack?.coverVersion,()=>player.currentTrack?.id).url;
 const registry = usePluginContext()['mono.lyrics-style-tabs'];
 const tabs = shallowRef(registry.getSnapshot());
@@ -65,6 +69,10 @@ async function resetSection(){
   return;
  }
  if(tab.value?.id==='background'){
+  if (appearance.settings.value.backgroundMode === 'home') {
+   await saveAppearance({ backgroundMode: defaultAppearance.backgroundMode });
+   return;
+  }
   const key = activeRenderer.value?.defaultBackgroundConfigKey;
   if (key && activeRendererConfig.value[key] === true) {
    try { await saveLyricsRendererConfig(activeRendererId.value, { ...activeRendererConfig.value, [key]: false }); }

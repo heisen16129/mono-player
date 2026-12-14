@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onMounted } from 'vue';
 import { ChevronRight } from '@lucide/vue';
-import LyricsStyleDialog from './LyricsStyleDialog.vue';
-const open=ref(false);
+const emit = defineEmits<{ open: [] }>();
 import { useLyricsRendererSettings } from '../../lyrics-renderers/useSettings';
 
 import { useLyricsAppearance } from '../../lyrics-renderers/composables/useLyricsAppearance';
@@ -22,13 +21,12 @@ onMounted(() => {
       <small>选择播放页使用的歌词动画模式。</small>
     </summary>
     <div>
-      <button type="button" class="style-option" aria-haspopup="dialog" @click="open = true">
+      <button type="button" class="style-option" aria-haspopup="dialog" @click="emit('open')">
         <span><strong>{{ activeRenderer?.id === 'classic' ? 'Mono' : activeRenderer?.name ?? 'Mono' }}</strong><small>歌词动画、背景、字体与字幕</small></span>
         <ChevronRight :size="16" aria-hidden="true" />
       </button>
     </div>
   </details>
-  <LyricsStyleDialog v-if="open" @close="open=false" />
 </template>
 
 <style scoped>

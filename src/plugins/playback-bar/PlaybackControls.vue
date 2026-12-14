@@ -8,7 +8,7 @@ import type {} from '../lyrics-page-ui';
 import { computed } from 'vue';
 import { useArtworkResource } from '../../composables/useArtworkResource';
 import { decodeArtwork } from '../track-cover/services/decodeArtwork';
-import { ChevronsDown, Eye, MousePointer2, EyeOff } from '@lucide/vue';
+import { ChevronsDown } from '@lucide/vue';
 import { SlotOutlet } from '../ui-slots/renderer';
 import PlaybackMetaControls from './components/PlaybackMetaControls.vue';
 import PlaybackProgressBar from './components/PlaybackProgressBar.vue';
@@ -88,9 +88,12 @@ function formatTime(value: number | null | undefined) {
       <button class="icon-button dock-display-toggle" type="button"
         :title="`播放栏：${displayModeLabel}（点击切换）`" :aria-label="`播放栏：${displayModeLabel}，点击切换模式`"
         @click="cycleDisplayMode">
-        <Eye v-if="readSetting('lyricsDockMode') === 'always'" :size="18" aria-hidden="true" />
-        <MousePointer2 v-else-if="readSetting('lyricsDockMode') === 'hover-tools'" :size="18" aria-hidden="true" />
-        <EyeOff v-else :size="18" aria-hidden="true" />
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <path v-if="readSetting('lyricsDockMode') === 'always'" d="M7 15.5h10" />
+          <path v-else-if="readSetting('lyricsDockMode') === 'hover-tools'" d="M7 15.5h10" stroke-dasharray="1.5 2.75" />
+        </svg>
       </button>
       <SlotOutlet name="player.secondary-actions" :slot-props="actionProps" />
     </div>

@@ -4,6 +4,8 @@ export const lyricsRendererSelectionNamespace = 'mono.lyrics-renderer';
 export const lyricsAppearanceNamespace = 'mono.lyrics-appearance';
 export const lyricsFallbackColorNamespace = 'mono.lyrics-page-ui';
 
+export const lyricsCoverColor = 'cover';
+
 export interface LyricsColorSettings {
   useThemeLyricColor?: boolean;
   lyricFontColor?: string;
@@ -36,9 +38,16 @@ export async function readCurrentLyricsAppearance(service: LyricsAppearanceReade
   return { rendererId, namespace, appearance: profile ?? {}, colors };
 }
 
+export function lyricsPaletteUsesCover(settings: LyricsColorSettings) {
+  return settings.useThemeLyricColor === true
+    || settings.lyricHighlightColor === lyricsCoverColor
+    || settings.lyricGlowColor === lyricsCoverColor;
+}
+
 export function resolveLyricsPalette(settings: LyricsColorSettings, artworkColor: string) {
-  const base = settings.useThemeLyricColor ? artworkColor || '#a9b8c8' : settings.lyricFontColor || '#e31a1a';
-  const highlight = settings.lyricHighlightColor?.trim() || base;
-  const glow = settings.lyricGlowColor?.trim() || highlight;
+  const fromCover = artworkColor || '#a9b8c8';
+  const base = settings.useThemeLyricColor ? fromCover : settings.lyricFontColor || '#e31a1a';
+  const highlight = settings.lyricHighlightColor === lyricsCoverColor ? fromCover : settings.lyricHighlightColor?.trim() || base;
+  const glow = settings.lyricGlowColor === lyricsCoverColor ? fromCover : settings.lyricGlowColor?.trim() || highlight;
   return { base, highlight, glow };
 }

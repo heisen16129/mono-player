@@ -4,10 +4,12 @@ import { useSlotOutlet } from '../ui-slots/renderer';
 import RecoveryWindowControls from '../window-controls-ui/recovery';
 import { lyricsHostBackgroundOutletKey } from '../lyrics-background/outlet';
 const WindowControls = useSlotOutlet();
-import { computed, provide } from 'vue';
+import { computed, provide, shallowRef } from 'vue';
 import { usePlayerStore } from '../../stores/player';
 import { useThemeResource } from '../../composables/useBackgroundResource';
-import PackageThemeVideo from './components/PackageThemeVideo.vue';
+import ThemeBackground from './components/ThemeBackground.vue';
+import { lyricsBackgroundTarget, themeBackgroundPresentation, windowBackgroundSource } from './windowBackground';
+import { followsHomeLyricsBackground, lyricsAppearanceResolved } from '../lyrics-renderers/composables/useLyricsAppearance';
 
 // Both background consumers render the slot owned by this shell.
 provide(lyricsHostBackgroundOutletKey, WindowControls);
@@ -20,14 +22,10 @@ const sharedWindowBackground = computed(() => startupLightBackdrop.value || them
 const themeBackground = useThemeResource(() => theme.value?.id || '', 'background', () => theme.value?.background || '');
 const themeStill = useThemeResource(() => theme.value?.id || '', 'preview', () => theme.value?.preview || '', () => packageArtwork.value);
 const themeVideo = computed(() => packageArtwork.value ? theme.value?.variables['--smw-shell-package-video'] || '' : '');
-const cssImage = (url: string) => url ? `url(${JSON.stringify(url)})` : 'none';
-const themeStyle = computed(() => ({
-  '--smw-theme-bg-image': cssImage(themeVideo.value ? themeStill.value : themeBackground.value),
-  '--smw-package-theme-still': cssImage(themeStill.value),
-}));
-
 const layoutState = useLayoutPanel();
-defineProps<{
+const backgroundTarget = shallowRef<HTMLElement | null>(null);
+provide(lyricsBackgroundTarget, backgroundTarget);
+const props = defineProps<{
   ready: boolean;
   startupActive?: boolean;
   hasThemeBackground: boolean;
@@ -36,15 +34,27 @@ defineProps<{
   lyricsTransitioning: boolean;
 }>();
 
+const source = computed(() => windowBackgroundSource(
+  props.lyricsOpen, lyricsAppearanceResolved.value, followsHomeLyricsBackground.value,
+));
+// Keep the home theme visible in the portion not yet covered by the entering backdrop.
+const showThemeBackground = computed(() => source.value === 'theme' || (props.lyricsOpen && props.lyricsTransitioning));
+provide(themeBackgroundPresentation, computed(() => ({
+  image: themeVideo.value ? themeStill.value : themeBackground.value,
+  artwork: packageArtwork.value,
+  photo: props.hasThemeBackground && !packageArtwork.value,
+  startupLight: startupLightBackdrop.value,
+  video: themeVideo.value,
+})));
 </script>
 
 <template>
   <main
     class="mono-window"
-    :style="themeStyle"
     :class="{
       'sidebar-collapsed': layoutState?.sidebarCollapsed,
       'lyrics-open': lyricsOpen || lyricsTransitioning,
+      'lyrics-use-home-background': (lyricsOpen || lyricsTransitioning) && followsHomeLyricsBackground,
       'lyrics-closing': !lyricsOpen && lyricsTransitioning,
       'lyrics-desktop-transparent': lyricsDesktopTransparent,
       'has-theme-background': hasThemeBackground && !packageArtwork,
@@ -53,11 +63,10 @@ defineProps<{
       'shared-window-background': sharedWindowBackground,
     }"
   >
-    <PackageThemeVideo
-      v-if="ready && !startupActive && !lyricsDesktopTransparent && themeVideo"
-      :key="themeVideo"
-      :source="themeVideo"
-    />
+    <div ref="backgroundTarget" class="window-background">
+      <ThemeBackground v-if="showThemeBackground && !lyricsDesktopTransparent"
+        :live="ready && !startupActive" />
+    </div>
     <Teleport to="body" :disabled="!startupActive">
       <WindowControls
         v-if="ready || startupActive"
@@ -109,12 +118,16 @@ defineProps<{
 }
 
 .mono-window.lyrics-desktop-transparent {
+  --lyrics-window-base: transparent;
   background: transparent !important;
 }
 
-.mono-window.lyrics-desktop-transparent::before,
-.mono-window.lyrics-desktop-transparent::after {
-  display: none;
+.window-background {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .mono-window.lyrics-desktop-transparent .app-shell-menu,
@@ -124,7 +137,9 @@ defineProps<{
   pointer-events: none;
 }
 
-.mono-window.lyrics-open:not(.lyrics-closing) > .app-shell-menu {
+.mono-window.lyrics-open:not(.lyrics-closing) > .app-shell-menu,
+.mono-window.lyrics-use-home-background:not(.lyrics-closing) > .app-shell-content,
+.mono-window.lyrics-open:has(.web-wallpaper-editing) > .app-shell-content {
   visibility: hidden;
   pointer-events: none;
 }

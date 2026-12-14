@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import { usePluginContext } from '../../plugins/remote-client/vue';
 const pluginPageHost = createPluginPageHost(usePluginContext());
-import { onMounted, onScopeDispose, ref, shallowRef } from 'vue';
+import { inject, onMounted, onScopeDispose, ref, shallowRef } from 'vue';
 import { createPageSession, type PageActivation } from '../../plugin-host/pages/session';
 import { connectPackagePage } from '../../plugin-host/transport/packageConnection';
 import { createPluginPageHost } from '../../plugin-host/pages/host';
 import { startLyricsPreview, startLyricsSettings } from '../../plugins/lyrics-renderers/services/pages';
 import { bindLyricsSnapshot } from '../../plugin-host/pages/lyricsSnapshot';
+import { LYRICS_PARSER } from '../../plugin-host/ui/context';
+import type { LyricsVariant } from '../../../packages/plugin-contracts/src/lyrics';
+const parser = inject(LYRICS_PARSER, undefined);
 import type { LyricsBackgroundSnapshot } from '../../plugin-host/pages/lyricsSnapshot';
 import type { LyricsStyleSnapshot } from '../../../packages/plugin-contracts/src/lyrics-style';
 import { bindPagePresentation } from '../../plugin-host/pages/presentation';
 import { createLyricsPageSession } from '../../plugin-host/pages/lyricsSession';
 
 // One frame owns one authorization; the wrapper remounts it only after cleanup.
-const props = defineProps<{pluginId:string;autoSize?:boolean;hideLoading?: boolean; preview?: boolean;settings?:boolean; expectedRevision?:string;attempt:number;readLyrics?:(canReadCover:boolean)=>LyricsStyleSnapshot;readBackground?:(canReadCover:boolean)=>LyricsBackgroundSnapshot}>();
+const props = defineProps<{pluginId:string;autoSize?:boolean;hideLoading?: boolean; preview?: boolean;settings?:boolean; expectedRevision?:string;attempt:number;readLyrics?:(canReadCover:boolean)=>LyricsStyleSnapshot;resolveLyrics?:(source:string)=>Promise<LyricsVariant|null>;readBackground?:(canReadCover:boolean)=>LyricsBackgroundSnapshot}>();
 const emit = defineEmits<{ resize: [height:number]; failed: [attempt: number, retryable: boolean, cause: unknown] }>();
 let retryAllowed = true;
 const activation = shallowRef<PageActivation>();
@@ -67,7 +70,10 @@ async function loaded() {
   try {
     const read = props.readLyrics ?? props.readBackground;
     const connection = read
-      ? { ...session, lyricsSnapshots: true, dispatch: bindLyricsSnapshot(session.dispatch, read, Boolean(props.readBackground)) }
+      ? { ...session, lyricsSnapshots: true, dispatch: bindLyricsSnapshot(session.dispatch, read, Boolean(props.readBackground), props.resolveLyrics ? {
+        parse: async input => await parser?.value?.parse(input) ?? null,
+        resolve: props.resolveLyrics,
+      } : undefined) }
       : session;
     disconnect = connectPackagePage(frame.value,activation.value.frameUrl,{...connection,dispatch:bindPagePresentation(connection.dispatch,props.autoSize?height=>emit('resize',height):undefined)}, () => {
       if (session.isCurrent()) void fail(new Error('Plugin page connection closed'));

@@ -12,13 +12,14 @@ import { useConfiguredBackground } from '../../../composables/useBackgroundResou
 import LyricsBackgroundCropDialog from '../../settings-interface-ui/components/LyricsBackgroundCropDialog.vue';
 import LyricsBackgroundColorSetting from '../../settings-interface-ui/components/LyricsBackgroundColorSetting.vue';
 import LyricsBackgroundCoverActions from './LyricsBackgroundCoverActions.vue';
+import UrlBackgroundSettings from './UrlBackgroundSettings.vue';
 import WallpaperEnginePicker from '../../settings-interface-ui/components/WallpaperEnginePicker.vue';
 import { wallpaperProjectSettings } from '../../settings-interface-ui/services/wallpaperProjectSettings';
 import { type WallpaperEngineProject } from '../../settings-interface-ui/types/wallpaperEngine';
 import type { LyricsBackgroundSettings } from '../../lyrics-renderers/types/background';
 import {fields,type TuningMode,type BackgroundSettings,type Field} from '../../lyrics-renderers/backgrounds/settings';
 import type { LyricsAppearancePatch } from '../../lyrics-renderers/appearance';
-const props=defineProps<{mode:TuningMode;coverUrl:string;save:(patch:LyricsAppearancePatch)=>void}>();
+const props=defineProps<{mode:TuningMode;coverUrl:string;save:(patch:LyricsAppearancePatch)=>Promise<boolean>}>();
 const {settings, mediaFor, mediaProfile, updateMedia, whenSaved}=useLyricsAppearance();
 const player = usePlayerStore();
 const background = computed(() => mediaFor(props.mode));
@@ -26,6 +27,7 @@ const profile = () => mediaProfile(props.mode);
 function saveMedia(patch: Partial<LyricsBackgroundSettings>) {
  void updateMedia(props.mode, patch).catch(() => { error.value = "背景设置保存失败，请重试。"; });
 }
+const embedded = computed(() => props.mode === 'sora' && settings.value.backgroundMode === 'url');
 const config=computed(()=>settings.value.backgrounds[props.mode] as unknown as Record<string,string|number|boolean>);
 const visible=computed(()=>fields[props.mode].map(field => field.key === 'backgroundSource' && props.mode === 'sora' ? { ...field, options: field.options?.filter(option => option.value !== 'default') } : field).filter(field=>{
  if(field.key==='blank' && config.value.backgroundSource==='default')return false;
@@ -49,7 +51,7 @@ const groups = computed(() => {
   const sections: { slot: typeof slots.source | typeof slots.empty; title: string; fields: Field[] }[] = [
    { slot: slots.source, title: '背景来源', fields: visible.value.filter(field => field.key === 'backgroundSource') },
   ];
-  if (config.value.backgroundSource === 'empty') {
+  if (!embedded.value && config.value.backgroundSource === 'empty') {
    sections.push({ slot: slots.empty, title: '空背景', fields: visible.value.filter(field => field.key === 'blank') });
   }
   return sections;
@@ -92,7 +94,14 @@ function formatValue(key: string, step?: number) {
  }
  return value.toFixed(step && step < 1 ? 2 : 0);
 }
-function change(key:string,value:string|number|boolean){props.save({backgrounds:{[props.mode]:{...config.value,[key]:value}} as Partial<BackgroundSettings>});}
+function change(key:string,value:string|number|boolean) {
+ if (props.mode === 'sora' && key === 'backgroundSource') {
+  if (value === 'url') return props.save({ backgroundMode: 'url' });
+  // Restore the Sora renderer and apply the source together; saved URLs stay intact.
+  return props.save({ backgroundMode: 'sora', backgrounds: { sora: { ...settings.value.backgrounds.sora, backgroundSource: value as typeof settings.value.backgrounds.sora.backgroundSource } } });
+ }
+ return props.save({backgrounds:{[props.mode]:{...config.value,[key]:value}} as Partial<BackgroundSettings>});
+}
 const sourceKey = computed(() => props.mode === 'nomand' ? 'imageSource' : 'backgroundSource');
 const colorBackground = computed(() => ({ ...background.value, source: 'color' as const }));
 function updateColor({ source: _, ...patch }: Partial<LyricsBackgroundSettings>) {
@@ -101,7 +110,7 @@ function updateColor({ source: _, ...patch }: Partial<LyricsBackgroundSettings>)
 const wallpaperPickerOpen = ref(false);
 const wallpaperPreviewPath = computed(() => {
  const wallpaper = background.value;
- if (config.value[sourceKey.value] !== 'wallpaper' || !wallpaper.wallpaperProjectId) return '';
+ if (embedded.value || config.value[sourceKey.value] !== 'wallpaper' || !wallpaper.wallpaperProjectId) return '';
  return wallpaper.wallpaperPreviewPath || (wallpaper.wallpaperProjectType === 'image' ? wallpaper.wallpaperMediaPath : '');
 });
 const wallpaperPreview = useConfiguredBackground(
@@ -116,7 +125,7 @@ const imagePath = computed(() => background.value.mediaKind === 'image' ? backgr
 const imageName = computed(() => imagePath.value.split(/[\\/]/).pop() || '');
 const error = ref('');
 const cropOpen = ref(false);
-const cropImage = useConfiguredBackground(() => imagePath.value ? 'media' : null, () => imagePath.value, whenSaved, () => true, profile);
+const cropImage = useConfiguredBackground(() => !embedded.value && imagePath.value ? 'media' : null, () => imagePath.value, whenSaved, () => true, profile);
 function applyCrop(crop: Pick<LyricsBackgroundSettings, 'positionX' | 'positionY' | 'scale'>) {
  saveMedia(crop);
  change(sourceKey.value, 'uploaded-global');
@@ -140,7 +149,7 @@ async function chooseImage() {
 </script>
 <template>
  <div class="shared-settings">
-  <component :is="group.title ? 'details' : 'section'" v-for="group in groups" :key="mode + group.title" class="tuning-section" :class="{'lyrics-settings-card': group.title}">
+  <component :is="group.title ? 'details' : 'section'" v-for="group in groups" :key="mode + group.title" :open="mode === 'sora' && group.slot === slots.source" class="tuning-section" :class="{'lyrics-settings-card': group.title}">
    <summary v-if="group.title">{{ group.title }}</summary>
    <div class="setting-group folia-group">
    <template v-for="field in group.fields" :key="field.key">
@@ -159,15 +168,16 @@ async function chooseImage() {
      </button>
     </div>
     <div v-else-if="field.options" class="segments" role="group" :aria-label="latentLabels[field.key] || field.label">
-     <button v-for="option in field.key === 'displayMode' ? [...field.options].reverse() : field.options" :key="option.value" type="button" :aria-pressed="config[field.key] === option.value" @click="change(field.key, option.value)">{{ latentOptions[option.value] || option.label }}</button>
-     <SlotOutlet v-if="field.key === sourceKey" :name="slots.sourceTabs" :slot-props="{ mode, coverUrl, source: config[sourceKey] }" />
+     <button v-for="option in field.key === 'displayMode' ? [...field.options].reverse() : field.options" :key="option.value" type="button" :aria-pressed="!embedded && config[field.key] === option.value" @click="change(field.key, option.value)">{{ latentOptions[option.value] || option.label }}</button>
+     <button v-if="mode === 'sora' && field.key === sourceKey" type="button" :aria-pressed="embedded" @click="change(sourceKey, 'url')">嵌入</button>
+     <SlotOutlet v-if="!embedded && field.key === sourceKey" :name="slots.sourceTabs" :slot-props="{ mode, coverUrl, source: config[sourceKey] }" />
     </div>
 
     <input v-else-if="typeof config[field.key]==='boolean'" type="checkbox" role="switch" :checked="config[field.key] as boolean" @change="change(field.key,($event.target as HTMLInputElement).checked)">
     <input v-else-if="typeof config[field.key]==='number'" type="range" :min="field.min" :max="field.max" :step="field.step" :value="config[field.key] as number" :style="{ '--slider-progress': `${(Number(config[field.key]) - field.min!) / (field.max! - field.min!) * 100}%` }" @input="change(field.key,Number(($event.target as HTMLInputElement).value))">
     <SettingsColorSwatch v-else :label="field.label" :value="config[field.key] as string" @input="change(field.key,$event)" />
    </component>
-   <template v-if="field.key===sourceKey">
+   <template v-if="field.key===sourceKey && !embedded">
     <div v-if="config[sourceKey] === 'wallpaper'" class="setting-row image-source-row">
      <span class="image-source-thumbnail" aria-hidden="true">
       <img v-if="wallpaperPreviewPath && wallpaperPreview.url.value" :src="wallpaperPreview.url.value" alt="" @error="wallpaperPreview.fail" />
@@ -208,6 +218,7 @@ async function chooseImage() {
    </div>
    <SlotOutlet v-if="group.slot" :name="group.slot" :slot-props="{ mode, coverUrl }" />
   </component>
+  <UrlBackgroundSettings v-if="embedded" :save="save" />
   <p v-if="error" class="notice" role="alert">{{error}}</p>
   <LyricsBackgroundCropDialog
    v-if="cropOpen"

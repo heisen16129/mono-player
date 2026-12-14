@@ -6,6 +6,7 @@ import PrioritySettings from './components/PrioritySettings.vue';
 import LyricsRendererSetting from './components/LyricsRendererSetting.vue';
 import { SlotOutlet } from '../ui-slots/renderer';
 
+defineProps<{ openLyricsStyle: () => void }>();
 const locale = computed(() => readSetting('locale'));
 
 </script>
@@ -13,7 +14,7 @@ const locale = computed(() => readSetting('locale'));
 <template>
   <section class="settings-section">
     <h2>{{ t(locale, 'lyrics') }}</h2>
-    <LyricsRendererSetting />
+    <LyricsRendererSetting @open="openLyricsStyle" />
     <PrioritySettings />
     <SlotOutlet name="settings.lyrics.extensions" />
   </section>

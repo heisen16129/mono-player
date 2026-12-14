@@ -5,7 +5,7 @@ import { useArtworkResource } from '../../../composables/useArtworkResource';
 import { useArtworkDominantColor } from '../../../composables/useArtworkDominantColor';
 import {
   lyricsAppearanceNamespace, lyricsFallbackColorNamespace, lyricsRendererSelectionNamespace,
-  readCurrentLyricsAppearance, resolveLyricsPalette, type LyricsColorSettings,
+  lyricsPaletteUsesCover, readCurrentLyricsAppearance, resolveLyricsPalette, type LyricsColorSettings,
 } from '../../lyrics-renderers/currentAppearance';
 
 export function useDesktopLyricsColors(ctx: RemoteContext, track: Readonly<Ref<Track | null>>) {
@@ -45,7 +45,7 @@ export function useDesktopLyricsColors(ctx: RemoteContext, track: Readonly<Ref<T
     return read();
   }).catch(report);
 
-  const useCover = () => settings.value.useThemeLyricColor === true;
+  const useCover = () => lyricsPaletteUsesCover(settings.value);
   const artwork = useArtworkResource(() => track.value?.associatedArtwork || track.value?.artwork,
     () => track.value?.coverVersion, () => track.value?.id, useCover);
   const cover = useArtworkDominantColor(artwork.url, useCover);

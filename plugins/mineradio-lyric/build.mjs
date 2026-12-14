@@ -30,6 +30,9 @@ const sources = await Promise.all([
   'vendor/three.r128.min.js', 'vendor/music-tempo.min.js', 'vendor/gsap.min.js',
   'js/preload-mode.js', ...paths,
 ].map(path => read(path)));
+const workshopBridgeMount = /iframe\.src = BRIDGE_SRC;[ \t]*\r?\n[ \t]*layer\.appendChild\(iframe\);/g;
+const bridgeMountCount = sources.reduce((count, source) => count + [...source.matchAll(workshopBridgeMount)].length, 0);
+if (bridgeMountCount !== 1) throw new Error('Sonic Workshop bridge replacement must match exactly once');
 
 const generated = new URL('ui/generated/', root);
 await mkdir(generated, { recursive: true });
@@ -53,7 +56,7 @@ await writeFile(new URL('runtime.js', generated), [
   'let hostLyricOpacity = 1;',
   ...sources.map((source, index) => index < 3
     ? '(function(exports,module,define){' + source.replace('(t=t||self).window=t.window||{}', 't||self') + '\n}).call(window);'
-    : source.replace('iframe.src = BRIDGE_SRC;\n      layer.appendChild(iframe);', 'iframe = options.workshop(layer);')
+    : source.replace(workshopBridgeMount, 'iframe = options.workshop(layer);')
       .replaceAll('data.textMat.uniforms.uOpacity.value = opacity;', 'data.textMat.uniforms.uOpacity.value = opacity * hostLyricOpacity;')
       .replace('data.contextMat.opacity = opacity * (shelfDetailOpen', 'data.contextMat.opacity = hostLyricOpacity * opacity * (shelfDetailOpen')),
   bindings,

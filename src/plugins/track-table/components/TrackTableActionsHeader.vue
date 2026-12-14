@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { uiText } from '../../ui-language/uiText';
 import { SlotOutlet } from '../../ui-slots/renderer';
 
 defineProps<{
@@ -11,6 +12,7 @@ defineProps<{
 <template>
   <span class="track-actions-head">
     <template v-if="!hideActionHeader">
+      {{ uiText('操作') }}
       <SlotOutlet name="track-table.header.actions" :slot-props="{ showFavoriteAction, enableDownloadAction }" />
     </template>
   </span>

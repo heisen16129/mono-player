@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { readSetting } from '../../../plugin-host/ui/featureSettings';
+import { lyricsCoverColor } from '../../lyrics-renderers/currentAppearance';
 import { settingsText } from '../../ui-language/settingsText';
 import { computed } from 'vue';
 import { SlotOutlet } from '../../ui-slots/renderer';
@@ -8,13 +8,13 @@ import { useLyricsColors } from '../../lyrics-renderers/composables/useLyricsCol
 import SettingsColorSwatch from '../../../components/settings/SettingsColorSwatch.vue';
 
 import { useLyricsAppearance } from '../../lyrics-renderers/composables/useLyricsAppearance';
-const { settings, update } = useLyricsAppearance();
-const { base, highlight, glow, useCover } = useLyricsColors(true);
+const { update } = useLyricsAppearance();
+const { base, highlight, glow, useCover, highlightSource, glowSource } = useLyricsColors(true);
 const presets = ['#ffffff', '#e0dce4', '#57515e', '#a9b8c8', '#9db8cf', '#7ec8d8', '#65cfb1', '#7fa893', '#d8d5c5', '#c2af7e', '#daa65f', '#c18ba6', '#d46588', '#9d84ce', '#8b66ff', '#627bdb', '#3c9ed8', '#28bfc1', '#245c4c', '#6e2038', '#101418'];
 const rows = computed(() => [
-  { key: 'base', title: settingsText('lyrics.color'), color: base.value, linked: useCover.value, label: settingsText('cover') },
-  { key: 'lyricHighlightColor', title: settingsText('highlight'), color: highlight.value, linked: !(settings.value.lyricHighlightColor ?? readSetting('lyricHighlightColor')), label: settingsText('follow.lyrics') },
-  { key: 'lyricGlowColor', title: settingsText('glow'), color: glow.value, linked: !(settings.value.lyricGlowColor ?? readSetting('lyricGlowColor')), label: settingsText('follow.highlight') },
+  { key: 'base', title: settingsText('lyrics.color'), color: base.value, fromCover: useCover.value, source: useCover.value ? lyricsCoverColor : base.value },
+  { key: 'lyricHighlightColor', title: settingsText('highlight'), color: highlight.value, fromCover: highlightSource.value === lyricsCoverColor, source: highlightSource.value, fallbackLabel: settingsText('follow.lyrics') },
+  { key: 'lyricGlowColor', title: settingsText('glow'), color: glow.value, fromCover: glowSource.value === lyricsCoverColor, source: glowSource.value, fallbackLabel: settingsText('follow.highlight') },
 ] as const);
 function custom(key: string, color: string) {
   if (key === 'base') {
@@ -23,7 +23,10 @@ function custom(key: string, color: string) {
 }
 function link(key: string) {
   if (key === 'base') void update({ useThemeLyricColor: true }).catch(console.warn);
-  else void update({ [key]: '' }).catch(console.warn);
+  else {
+    const current = key === 'lyricHighlightColor' ? highlightSource.value : glowSource.value;
+    void update({ [key]: current === lyricsCoverColor ? '' : lyricsCoverColor }).catch(console.warn);
+  }
 }
 </script>
 
@@ -33,8 +36,8 @@ function link(key: string) {
     <div class="color-body">
       <div v-for="row in rows" :key="row.key" class="color-row">
         <SettingsColorSwatch :label="row.title" :value="row.color" @change="custom(row.key, $event)" />
-        <span><strong>{{ row.title }}</strong><small>{{ row.linked ? row.label : row.color.toUpperCase() }}</small></span>
-        <button type="button" class="source-action" :class="{ active: row.linked }" :aria-pressed="row.linked" @click="link(row.key)">{{ row.key === 'base' ? (settingsText('artwork')) : (settingsText('follow')) }}</button>
+        <span><strong>{{ row.title }}</strong><small>{{ row.fromCover ? settingsText('cover') : !row.source && 'fallbackLabel' in row ? row.fallbackLabel : row.color.toUpperCase() }}</small></span>
+        <button type="button" class="source-action" :class="{ active: row.fromCover }" :aria-pressed="row.fromCover" @click="link(row.key)">{{ settingsText('artwork') }}</button>
       </div>
       <SlotOutlet :name="slots.colorRows" />
       <div class="palette-section">

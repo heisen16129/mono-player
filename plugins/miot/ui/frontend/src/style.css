@@ -311,6 +311,7 @@ html.webf-engine .sl-select-wrap { width: auto; }
 .player-bar-info:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; border-radius: var(--md-radius-sm); }
 .player-bar-favorite { flex: 0 0 auto; }
 .player-cover { width: 56px; height: 56px; flex: 0 0 56px; border-radius: var(--md-radius-sm); object-fit: cover; background: var(--md-surface-container-high); }
+.player-cover.player-cover-empty { display: grid; place-items: center; }
 .player-copy { min-width: 0; flex: 1; }
 .player-title, .player-subtitle { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .player-title { font-size: 14px; font-weight: 500; }

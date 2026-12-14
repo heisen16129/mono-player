@@ -18,7 +18,7 @@ const { useDesktopLyricsColors } = await load('./useDesktopLyricsColors.ts', {
   vue,
   '../../lyrics-renderers/currentAppearance': appearance,
   '../../../composables/useArtworkResource': { useArtworkResource: () => ({ url: vue.ref('cover') }) },
-  '../../../composables/useArtworkDominantColor': { useArtworkDominantColor: () => cover },
+  '../../../composables/useArtworkDominantColor': { useArtworkDominantColor: (_url, enabled) => vue.computed(() => enabled() ? cover.value : '') },
 });
 const base = 'mono.lyrics-page-ui', selection = 'mono.lyrics-renderer';
 const profile = id => 'mono.lyrics-appearance.' + id;
@@ -95,4 +95,31 @@ test('missing selection uses classic and legacy colors fill only unset values', 
   assert.equal(result.appearance.font, 'system');
   assert.equal(result.appearance.backgroundMode, 'none');
   assert.equal(appearance.resolveLyricsPalette(result.colors, '').highlight, '#ffffff');
+});
+
+test('each cover color works independently of the manually selected lyric color', async () => {
+  const values = { useThemeLyricColor: false, lyricFontColor: '#ffffff', lyricHighlightColor: 'cover', lyricGlowColor: '#ff0000' };
+  const f = fixture(namespace => namespace === profile('classic') ? values : {});
+  try {
+    await settle();
+    assert.equal(f.view.lyricBaseColor.value, '#ffffff');
+    assert.equal(f.view.lyricColor.value, '#456789');
+    assert.equal(f.view.lyricGlowColor.value, '#ff0000');
+    values.lyricHighlightColor = '#ff9900';
+    values.lyricGlowColor = 'cover';
+    f.change(profile('classic'));
+    await settle();
+    assert.equal(f.view.lyricColor.value, '#ff9900');
+    assert.equal(f.view.lyricGlowColor.value, '#456789');
+  } finally { f.stop(); }
+});
+
+test('cover mode falls back to the cover placeholder, not the manual lyric or highlight color', () => {
+  const { resolveLyricsPalette } = appearance;
+  assert.deepEqual(resolveLyricsPalette({
+    useThemeLyricColor: false, lyricFontColor: '#ffffff', lyricHighlightColor: 'cover', lyricGlowColor: 'cover',
+  }, ''), { base: '#ffffff', highlight: '#a9b8c8', glow: '#a9b8c8' });
+  assert.deepEqual(resolveLyricsPalette({
+    lyricFontColor: '#ffffff', lyricHighlightColor: '#ff9900', lyricGlowColor: '',
+  }, '#345678'), { base: '#ffffff', highlight: '#ff9900', glow: '#ff9900' });
 });

@@ -56,7 +56,12 @@
 .lyrics-scroll[data-style=perspective] .lyric-line{transform-origin:center center}
 .lyrics-scroll[data-style].browsing .lyric-line,.lyrics-scroll[data-style].unsynced .lyric-line{transform:none}
 .lyrics-scroll{overflow-anchor:none;scroll-behavior:auto}
-.lyrics-scroll[data-style=fan] .lyric-line,.lyrics-scroll[data-style=fan].browsing .lyric-line{transform:var(--line-transform);transition:opacity .5s,filter .5s}
+/* The highlight belongs to the playback line immediately; rotation still follows the scrolling arc. */
+.lyrics-scroll[data-style=fan] .lyric-line,.lyrics-scroll[data-style=fan].browsing .lyric-line{transform:var(--line-transform);transition:filter .5s}
+.lyrics-scroll[data-style=fan]:not(.unsynced):not(.browsing) .lyric-line:not(.active){opacity:var(--fan-inactive-opacity,.3)}
+.lyrics-scroll[data-style=fan].browsing:not(.unsynced) .lyric-line:not(.active){opacity:.55}
+.lyrics-scroll[data-style=fan] .lyric-line.active{opacity:1;filter:none;transition:none}
+.lyrics-scroll[data-style=fan] .lyric-line.active .word{color:color-mix(in srgb,var(--lyric-color) 82%,transparent)}
 
 .lyric-line.line-timed.active{color:var(--highlight-color,var(--lyric-color,#fff))!important}
 .vertical-divider{display:none;pointer-events:none}.lyrics-scroll[data-style=vertical] .vertical-divider{display:block;position:absolute;top:10px;width:1px;background:color-mix(in srgb,var(--lyric-color,#fff) 10%,transparent)}

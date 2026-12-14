@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ThemeBackground from '../../ui-layout/components/ThemeBackground.vue';
 import { LyricsHostBackgroundOutlet } from '../../lyrics-background/outlet';
 import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { sampleCover } from '../sampleCover';
@@ -102,7 +103,8 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
  <div ref="previewBox" class="preview" :class="{'no-animation':config.animation===false,'custom-weight':appearance.settings.value.fontWeight!==null}" :style="{'--preview-ratio': playbackViewport.width / Math.max(1, playbackViewport.height), aspectRatio: playbackViewport.width + ' / ' + playbackViewport.height, ...appearance.style.value,'--lyrics-base-color':colors.base.value,'--lyrics-highlight-color':colors.highlight.value,'--lyrics-glow-color':colors.glow.value,'--lyrics-font-size':`${(appearance.settings.value.lyricFontSize ?? readSetting('lyricFontSize'))*appearance.settings.value.fontScale}px`,fontFamily:'var(--lyrics-font-family)'}">
   <div class="toolbar"><div><button :aria-pressed="!realtime" @click="realtime=false">内置</button><button :aria-pressed="realtime" :disabled="!currentLyricsContext?.lines.length" @click="realtime=true">实时</button></div><button :aria-label="paused?'继续预览':'暂停预览'" @click="togglePause"><Play v-if="paused" :size="14"/><Pause v-else :size="14"/></button></div>
   <div class="preview-viewport" :style="viewportStyle">
-  <LyricsHostBackgroundOutlet
+  <ThemeBackground v-if="appearance.settings.value.backgroundMode==='home'" />
+  <LyricsHostBackgroundOutlet v-else
     :plugin="appearance.usesPluginBackground.value"
     :background="previewBackground"
     :settings="appearance.settings.value"

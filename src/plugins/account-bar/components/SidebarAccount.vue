@@ -89,7 +89,7 @@ defineProps<{
   top: 15px;
   right: 6px;
   display: flex;
-  gap: 6px;
+  gap: 2px;
   transition:
     opacity 150ms ease,
     transform var(--sidebar-motion-duration, 340ms) var(--sidebar-motion-easing, cubic-bezier(0.22, 0.76, 0.22, 1));
@@ -97,9 +97,8 @@ defineProps<{
 
 .account.is-collapsed .account-actions {
   top: 15px;
-  right: auto;
-  left: 154px;
-  gap: 8px;
+  right: calc(var(--smw-account-width-closed, 58px) - var(--smw-account-width-open, 226px) + 2px);
+  gap: 2px;
   opacity: 0;
   pointer-events: none;
   transform: translateX(-8px) scale(0.96);
@@ -120,6 +119,7 @@ defineProps<{
 }
 
 .account.is-collapsed .account-meta-position {
+  max-width: 62px;
   opacity: 0;
   pointer-events: none;
   transform: translateX(-8px);

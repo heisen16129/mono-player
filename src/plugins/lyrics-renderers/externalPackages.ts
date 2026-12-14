@@ -17,6 +17,14 @@ import { useLyricsAppearance } from './composables/useLyricsAppearance';
 import { fontFamily } from './appearance';
 import { lyricsBackgroundState } from './lyricsBackgroundState';
 import { packageLyricsStyles } from './packageLyricsStyles';
+import { normalizeTrackLyrics, selectTrackLyricsVariant } from '../lyrics-parser/utils/trackLyrics';
+import { queueSourceKey } from '../playback/utils/queueSource';
+import { isRemoteTrack } from '../playback/utils/playback';
+import { findPluginTrackForQueueTrack } from '../playback/utils/onlineTrack';
+import { getPluginLyricsMetadata } from '../lyrics-search/services/search';
+import type {} from '../local-lyrics-service';
+import type { LocalLyricsSource } from '../../../packages/plugin-contracts/src/lyrics';
+import type { CoreSources } from '../../../packages/plugin-contracts/src/sources';
 
 function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof packageLyricsStyles>[number]): LyricsRendererPlugin {
   const PackagePage = withPluginContext(PluginPackagePage, ctx);
@@ -78,10 +86,30 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
         const player = usePlayerStore();
         const appearance = useLyricsAppearance();
         const colors = useLyricsColors(true);
+        const resolveLyrics = async (source: string) => {
+          const track = player.currentTrack;
+          if (!track || queueSourceKey(track) !== source) throw { code: 'CONFLICT' };
+          let lyrics = normalizeTrackLyrics(track);
+          if (!lyrics && isRemoteTrack(track)) {
+            const remote = findPluginTrackForQueueTrack(track, { searchResults: [] });
+            const sources = ctx.get('mono.sources') as CoreSources | undefined;
+            if (remote && sources) {
+              lyrics = await getPluginLyricsMetadata(sources, remote, {
+                providerId: remote.providerId, sourceId: remote.id,
+              });
+            }
+          } else if (!lyrics) {
+            const local = ctx.get('mono.local-lyrics-ui') as LocalLyricsSource | undefined;
+            lyrics = await local?.resolve(track) ?? null;
+          }
+          if (!player.currentTrack || queueSourceKey(player.currentTrack) !== source) return null;
+          const variant = selectTrackLyricsVariant(lyrics);
+          return variant ? { content: variant.content, format: variant.format } : null;
+        };
         const snapshotLines = computed(() => props.context.lines.map(({ text, time, words }) => ({ text, time, ...(style?.subtitleTracks ? matchSubtitleTracks(time, props.context.subtitleTracks) : {}), words: words?.map(({ text, time, duration }) => ({ text, time, duration })) })));
         const readLyrics = (canReadCover: boolean) => {
           const { title, artist, album, currentTime, duration, isPlaying, activeLyricIndex, lyricTimeOffset } = props.context;
-          return { background: lyricsBackgroundState(appearance.settings.value, appearance.mediaFor(appearance.settings.value.backgroundMode).wallpaperProjectId), variant: style?.variant, title, artist, album, currentTime, duration, isPlaying, activeLyricIndex, lyricTimeOffset,
+          return { background: lyricsBackgroundState(appearance.settings.value, appearance.mediaFor(appearance.settings.value.backgroundMode).wallpaperProjectId), variant: style?.variant, source: canReadCover && player.currentTrack ? queueSourceKey(player.currentTrack) : undefined, title, artist, album, currentTime, duration, isPlaying, activeLyricIndex, lyricTimeOffset,
             cover: canReadCover ? props.context.coverUrl : null,
             associatedArtwork: canReadCover ? player.currentTrack?.associatedArtwork ?? null : null,
             typography: {
@@ -103,7 +131,7 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
           height: edgeToEdge ? '100%' : 'calc(100% - var(--lyrics-player-bar-cover-height, 72px))',
         } }, [h(PackagePage, {
           pluginId: id, expectedRevision: item.revision,
-          readLyrics,
+          readLyrics, resolveLyrics,
           onFailed: (cause: unknown) => {
             const message = (cause as { message?: unknown } | null)?.message;
             throw new Error(typeof message === 'string' ? `第三方歌词样式加载失败：${message}` : '第三方歌词样式加载失败', { cause });

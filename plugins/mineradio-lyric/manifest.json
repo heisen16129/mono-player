@@ -3,7 +3,7 @@
   "apiVersion": 2,
   "id": "org.mono.mineradio-lyric",
   "name": "MineRadio 歌词",
-  "version": "1.1.18",
+  "version": "1.1.23",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
   "permissions": [

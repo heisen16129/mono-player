@@ -45,6 +45,9 @@
   };
   state.timePrevious.fill(128);
   state.timeCurrent.fill(128);
+  // Both the empty state and the pre-first-line stage use this fallback.
+  var hostFallbackTitle = '';
+  lyricFallbackTextForSong = function () { return hostFallbackTitle; };
   var hostClock = {
     currentTime: 0,
     duration: 0,
@@ -429,8 +432,12 @@
     configure: configure,
     showMessage: showToast,
     update: function (snapshot) {
+      var nextFallbackTitle = snapshot.fallbackTitle || '';
+      var fallbackChanged = nextFallbackTitle !== hostFallbackTitle;
+      if (fallbackChanged && hostFallbackTitle) clearStageLyrics();
+      hostFallbackTitle = nextFallbackTitle;
       var song = {
-        id: keyOf([snapshot.title, snapshot.artist, snapshot.album, snapshot.duration]),
+        id: snapshot.source || keyOf([snapshot.title, snapshot.artist, snapshot.album, snapshot.duration]),
         name: snapshot.title, title: snapshot.title, artist: snapshot.artist, album: snapshot.album,
         cover: snapshot.cover, duration: snapshot.duration, source: 'local', provider: 'local',
       };
@@ -457,7 +464,7 @@
         setStageLyricPalette(lyricPaletteFromHex(fx.lyricColor), { immediate: true });
         refreshCurrentLyricStyle();
       }
-      if (state.lyricPayload !== snapshot.lyrics) {
+      if (fallbackChanged || state.lyricPayload !== snapshot.lyrics) {
         state.lyricPayload = snapshot.lyrics;
         applyLyrics({ lines: snapshot.lyrics });
       }

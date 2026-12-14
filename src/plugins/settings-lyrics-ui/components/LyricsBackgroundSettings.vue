@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ThemeBackground from '../../ui-layout/components/ThemeBackground.vue';
 import { SlotOutlet } from '../../ui-slots/renderer';
 import { lyricsBackgroundSectionSlots as slots } from '../registerStyleTab';
 import LyricsAnimationSettings from './LyricsAnimationSettings.vue';
@@ -12,7 +13,6 @@ import { useConfiguredBackground } from '../../../composables/useBackgroundResou
 import FoliaBackgroundTuning from './FoliaBackgroundTuning.vue';
 import StyledLyricsBackground from '../../lyrics-renderers/backgrounds/StyledLyricsBackground.vue';
 import LyricsBackgroundLayer from '../../lyrics-renderers/components/LyricsBackgroundLayer.vue';
-import UrlBackgroundSettings from './UrlBackgroundSettings.vue';
 import { backgroundModes, foliaMediaSource, type TuningMode } from '../../lyrics-renderers/backgrounds/settings';
 import type { LyricsAppearancePatch } from '../../lyrics-renderers/appearance';
 import type { LyricsRendererBackgroundContext } from '../../lyrics-renderers/types/lyricsRenderer';
@@ -33,6 +33,7 @@ function tileBackground(mode:'monet'|'nomand'):LyricsRendererBackgroundContext|u
 }
 const { activeRenderer, activeRendererConfig, saveLyricsRendererConfig } = useLyricsRendererSettings();
 const nativeDefault = computed(() => {
+ if (settings.value.backgroundMode === "home") return false;
  const key = activeRenderer.value?.defaultBackgroundConfigKey;
  return key !== undefined && activeRendererConfig.value[key] === true;
 });
@@ -49,16 +50,23 @@ async function selectStockBackground(patch: LyricsAppearancePatch) {
   catch (cause) { backgroundSelectionError.value = '无法保存插件背景选择，请重试。'; console.warn(cause); }
  }
 }
+// Older saves retain the same renderer mode and URL list; only the settings tile is shared.
+const selectedBackgroundType = computed(() => settings.value.backgroundMode === 'url' ? 'sora' : settings.value.backgroundMode);
 const backgroundSelectionError = ref('');
 function selectBackgroundType(mode: typeof backgroundModes[number]['id']) {
  backgroundSelectionError.value = '';
+ if (mode === 'home') return props.save({ backgroundMode: mode });
+ if (mode === 'sora' && !nativeDefault.value && selectedBackgroundType.value === mode) return;
  return selectStockBackground({ backgroundMode: mode, ...(mode==='sora'?{backgrounds:{sora:{...settings.value.backgrounds.sora,backgroundSource:'empty'}}}:{}) });
 }
 async function selectDefaultBackground() {
  backgroundSelectionError.value = '';
  const key = activeRenderer.value?.defaultBackgroundConfigKey;
  if (key) {
-  try { await configureBackground(key, true); }
+  try {
+   if (settings.value.backgroundMode === 'home' && !await props.save({ backgroundMode: 'common' })) return;
+   await configureBackground(key, true);
+  }
   catch (cause) { backgroundSelectionError.value = '无法保存插件背景选择，请重试。'; console.warn(cause); }
   return;
  }
@@ -70,11 +78,12 @@ const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('
  <div class="shared-settings">
   <details class="lyrics-settings-card" open><summary>背景类型</summary>
   <div class="background-tiles">
-   <button v-for="mode in backgroundModes" :key="mode.id" :aria-pressed="settings.backgroundMode===mode.id && !nativeDefault" @click="selectBackgroundType(mode.id)">
+   <button v-for="mode in backgroundModes" :key="mode.id" :aria-pressed="selectedBackgroundType===mode.id && !nativeDefault" @click="selectBackgroundType(mode.id)">
     <span class="picture" :class="mode.id" aria-hidden="true">
-     <LyricsBackgroundLayer v-if="(mode.id==='monet'||mode.id==='nomand')&&tiles[mode.id]" :background="tiles[mode.id]!" :cover-url="coverUrl" />
+     <ThemeBackground v-if="mode.id==='home'" />
+     <LyricsBackgroundLayer v-else-if="(mode.id==='monet'||mode.id==='nomand')&&tiles[mode.id]" :background="tiles[mode.id]!" :cover-url="coverUrl" />
      <StyledLyricsBackground v-else-if="mode.id==='monet'||mode.id==='nomand'||mode.id==='sora'" :cover-url="coverUrl" :settings="{...settings,backgroundMode:mode.id}" paused thumbnail />
-     <template v-else>{{ ({common:'◯ △',latent:'◌',url:'↗'})[mode.id] }}</template>
+     <template v-else>{{ ({common:'◯ △',latent:'◌'})[mode.id] }}</template>
     </span>
     {{ mode.name }}
    </button>
@@ -83,7 +92,7 @@ const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('
      rendererId: activeRenderer?.id, defaultBackgroundSelected: nativeDefault,
      selectDefaultBackground }" />
   </div>
-  <SlotOutlet :name="slots.types" :slot-props="{ mode: settings.backgroundMode, coverUrl }" />
+  <SlotOutlet v-if="settings.backgroundMode!=='home'" :name="slots.types" :slot-props="{ mode: settings.backgroundMode, coverUrl }" />
   </details>
   <details v-if="!nativeDefault&&contribution?.numberOptions" :key="contribution.id" class="lyrics-settings-card"><summary>{{contribution.name}}</summary><div class="setting-group"><label v-for="(option,key) in contribution.numberOptions" :key="key" class="setting-row slider-row"><span>{{option.label}} <small>{{settings.backgroundOptions?.[contribution.id]?.[key]??option.default}}</small></span><input type="range" :min="option.min" :max="option.max" :step="option.step" :value="settings.backgroundOptions?.[contribution.id]?.[key]??option.default" @input="save({backgroundOptions:{[contribution.id]:{...settings.backgroundOptions?.[contribution.id],[key]:Number(($event.target as HTMLInputElement).value)}}})"></label></div></details>
   <details v-if="!nativeDefault && settings.backgroundMode==='common'" class="lyrics-settings-card">
@@ -101,11 +110,10 @@ const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('
    </div>
    <SlotOutlet :name="slots.common" :slot-props="{ mode: settings.backgroundMode, coverUrl }" />
   </details>
-  <UrlBackgroundSettings v-else-if="!nativeDefault && settings.backgroundMode==='url'" :save="save" />
-  <FoliaBackgroundTuning v-else-if="!nativeDefault&&['latent','monet','nomand','sora'].includes(settings.backgroundMode)" :mode="settings.backgroundMode as TuningMode" :cover-url="coverUrl" :save="save" />
+  <FoliaBackgroundTuning v-else-if="!nativeDefault&&['latent','monet','nomand','sora'].includes(selectedBackgroundType)" :mode="selectedBackgroundType as TuningMode" :cover-url="coverUrl" :save="save" />
   <LyricsAnimationSettings v-if="nativeDefault" background-only :configure="configureBackground" />
   <p v-if="backgroundSelectionError" role="status">{{ backgroundSelectionError }}</p>
-  <SlotOutlet :name="slots.sections" :slot-props="{ mode: settings.backgroundMode, coverUrl }" />
+  <SlotOutlet v-if="settings.backgroundMode!=='home'" :name="slots.sections" :slot-props="{ mode: settings.backgroundMode, coverUrl }" />
  </div>
 </template>
 <style scoped>
@@ -122,5 +130,5 @@ const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('
  transform: scale(.25);
  transform-origin: top left;
 }
-.background-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px;border:1px solid var(--smw-border);border-radius:13px;background:var(--smw-bg-panel)}.background-tiles button{display:grid;gap:8px;padding:0;border:0;background:none;font: var(--smw-font-control);color:var(--smw-text-secondary);cursor:pointer}.background-tiles button[aria-pressed=true]{color:var(--smw-text-primary);font-weight: var(--smw-font-weight-semibold);}.background-tiles button[aria-pressed=true] .picture{outline:2px solid var(--smw-button-primary);outline-offset:2px}.picture{display:grid;place-items:center;aspect-ratio:1.6;width:100%;border-radius:7px;background-size:cover;background-position:center;color:var(--smw-text-primary);font-size:22px}.latent{background:conic-gradient(from 40deg,#25324b,#b68b99,#456567,#25324b);color:#fff}.sora{background:#10131c;color:#d6c39e}.url{color:var(--smw-text-secondary)}.common{background:radial-gradient(ellipse at 20% 20%,var(--smw-bg-selected),var(--smw-bg-panel));color:var(--smw-button-primary)}
+.background-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px;border:1px solid var(--smw-border);border-radius:13px;background:var(--smw-bg-panel)}.background-tiles button{display:grid;gap:8px;padding:0;border:0;background:none;font: var(--smw-font-control);color:var(--smw-text-secondary);cursor:pointer}.background-tiles button[aria-pressed=true]{color:var(--smw-text-primary);font-weight: var(--smw-font-weight-semibold);}.background-tiles button[aria-pressed=true] .picture{outline:2px solid var(--smw-button-primary);outline-offset:2px}.picture{display:grid;place-items:center;aspect-ratio:1.6;width:100%;border-radius:7px;background-size:cover;background-position:center;color:var(--smw-text-primary);font-size:22px}.latent{background:conic-gradient(from 40deg,#25324b,#b68b99,#456567,#25324b);color:#fff}.sora{background:#10131c;color:#d6c39e}.common{background:radial-gradient(ellipse at 20% 20%,var(--smw-bg-selected),var(--smw-bg-panel));color:var(--smw-button-primary)}
 </style>

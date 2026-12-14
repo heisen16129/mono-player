@@ -7,7 +7,6 @@ import type {} from '../../track-table';
 import type {} from '../../ui-slots';
 import DockDownloadButton from './components/DockDownloadButton.vue';
 import DownloadAction from './components/TrackDownloadActionButton.vue';
-import DownloadHeader from './components/DownloadColumnHeader.vue';
 import DownloadMenuAction from './components/DownloadMenuAction.vue';
 import DownloadDirectorySetting from './components/DownloadDirectorySetting.vue';
 import { withFileStorage } from '../../storage-files/vue';
@@ -31,9 +30,6 @@ export function registerDownloadUI(ctx: Context) {
   const tableSlots = ctx['mono.track-table'].slots;
   ctx.effect(() => tableSlots.whenDeclared('track-table.row.actions', target => target.register({
     kind: 'list', id: 'mono.downloads-manager', order: 20, component: withPluginContext(DownloadAction, ctx),
-  })));
-  ctx.effect(() => tableSlots.whenDeclared('track-table.header.actions', target => target.register({
-    kind: 'list', id: 'mono.downloads-manager', order: 20, component: DownloadHeader,
   })));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('track.menu.actions', target => target.register({
     kind: 'list', id: 'mono.downloads-manager', order: 40, component: withPluginContext(DownloadMenuAction, ctx),

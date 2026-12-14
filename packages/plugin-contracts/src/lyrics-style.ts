@@ -11,6 +11,7 @@ export interface LyricsBackgroundState {
 
 /** Current lyrics stage, exposed to authorized isolated lyrics renderer pages. Times are in seconds. */
 export interface LyricsStyleSnapshot {
+  source?: string;
   variant?: number;
   background?: LyricsBackgroundState;
   title: string;

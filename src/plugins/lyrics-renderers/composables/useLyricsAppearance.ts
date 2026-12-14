@@ -13,7 +13,11 @@ const loads = new Map<string, Promise<void>>();
 const writes = new Map<string, Promise<void>>();
 const defaults = normalizeAppearance(defaultAppearance);
 const settings = computed(() => profiles.get(activeLyricsStyleId.value) ?? defaults);
+const resolvedProfiles = shallowReactive(new Set<string>());
+export const lyricsAppearanceResolved = computed(() => resolvedProfiles.has(activeLyricsStyleId.value));
+export const followsHomeLyricsBackground = computed(() => settings.value.backgroundMode === 'home');
 const usesPluginBackground = computed(() => {
+  if (followsHomeLyricsBackground.value) return false;
   lyricsRendererRegistryVersion.value;
   const key = getLyricsRenderer(activeLyricsStyleId.value)?.defaultBackgroundConfigKey;
   return key !== undefined && activeLyricsRendererConfig.value?.[key] === true;
@@ -30,7 +34,7 @@ export function useLyricsAppearance() {
     const request = (async () => {
       const saved = await remote.read<Record<string, unknown>>({ namespace: `${namespace}.${id}` });
       profiles.set(id, normalizeAppearance(saved));
-    })().finally(() => loads.delete(id));
+    })().finally(() => { resolvedProfiles.add(id); loads.delete(id); });
     loads.set(id, request);
     return request;
   }

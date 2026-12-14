@@ -10,5 +10,5 @@ export function lyricsBackgroundState(settings: LyricsAppearance, wallpaperProje
   const tuning = mode === 'monet' || mode === 'nomand' || mode === 'latent' || mode === 'sora'
     ? { ...backgrounds[mode as "monet" | "nomand" | "latent" | "sora"] } : undefined;
   return { mode, source, tuning, coverColors, coverOpacity, geometric, vignette,
-    renderedByHost: mode === 'url' || source === 'color' || foliaMediaSource(mode, backgrounds, wallpaperProjectId) === 'wallpaper' || source === 'uploaded-global' };
+    renderedByHost: mode === 'home' || mode === 'url' || source === 'color' || foliaMediaSource(mode, backgrounds, wallpaperProjectId) === 'wallpaper' || source === 'uploaded-global' };
 }

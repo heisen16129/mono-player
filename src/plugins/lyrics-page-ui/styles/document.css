@@ -5,11 +5,6 @@ html.wallpaper-engine-scene-active .mono-window.lyrics-open {
   background: transparent !important;
 }
 
-html.wallpaper-engine-scene-active .mono-window::before,
-html.wallpaper-engine-scene-active .mono-window::after {
-  display: none !important;
-}
-
 html.wallpaper-engine-scene-active .mono-window.lyrics-open .app-shell-menu,
 html.wallpaper-engine-scene-active .mono-window.lyrics-open .app-shell-content,
 html.wallpaper-engine-scene-active .mono-window.lyrics-open .app-shell-dock {

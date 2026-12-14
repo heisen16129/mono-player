@@ -47,7 +47,6 @@ const {
       :track-key="getTrackIdentityKey"
       enable-download-action
       :favorite-track-ids="favoriteTrackIds"
-      hide-action-header
       :is-playing="isPlaying"
       wide
       enable-context-menu
