@@ -72,6 +72,13 @@ async function selectDefaultBackground() {
  }
 }
 const contribution=computed(()=>lyricsBackgrounds.get(settings.value.backgroundMode));
+function contributionSliderValue(id: string, key: string, initial: number) {
+ return settings.value.backgroundOptions?.[id]?.[key] ?? initial;
+}
+function sliderProgress(value: number, min: number, max: number) {
+ if (max <= min) return '0%';
+ return Math.max(0, Math.min(100, (value - min) / (max - min) * 100)) + '%';
+}
 const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('nomand')}));
 </script>
 <template>
@@ -94,7 +101,23 @@ const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('
   </div>
   <SlotOutlet v-if="settings.backgroundMode!=='home'" :name="slots.types" :slot-props="{ mode: settings.backgroundMode, coverUrl }" />
   </details>
-  <details v-if="!nativeDefault&&contribution?.numberOptions" :key="contribution.id" class="lyrics-settings-card"><summary>{{contribution.name}}</summary><div class="setting-group"><label v-for="(option,key) in contribution.numberOptions" :key="key" class="setting-row slider-row"><span>{{option.label}} <small>{{settings.backgroundOptions?.[contribution.id]?.[key]??option.default}}</small></span><input type="range" :min="option.min" :max="option.max" :step="option.step" :value="settings.backgroundOptions?.[contribution.id]?.[key]??option.default" @input="save({backgroundOptions:{[contribution.id]:{...settings.backgroundOptions?.[contribution.id],[key]:Number(($event.target as HTMLInputElement).value)}}})"></label></div></details>
+  <details v-if="!nativeDefault && contribution?.numberOptions" :key="contribution.id" class="lyrics-settings-card">
+   <summary>{{ contribution.name }}</summary>
+   <div class="setting-group">
+    <label v-for="(option, key) in contribution.numberOptions" :key="key" class="setting-row slider-row">
+     <span>{{ option.label }} <small>{{ contributionSliderValue(contribution.id, key, option.default) }}</small></span>
+     <span class="contribution-range">
+      <span class="contribution-range-track" aria-hidden="true">
+       <span class="contribution-range-fill"
+        :style="{ width: sliderProgress(contributionSliderValue(contribution.id, key, option.default), option.min, option.max) }" />
+      </span>
+      <input type="range" :min="option.min" :max="option.max" :step="option.step"
+       :value="contributionSliderValue(contribution.id, key, option.default)"
+       @input="save({ backgroundOptions: { [contribution.id]: { ...settings.backgroundOptions?.[contribution.id], [key]: ($event.target as HTMLInputElement).valueAsNumber } } })">
+     </span>
+    </label>
+   </div>
+  </details>
   <details v-if="!nativeDefault && settings.backgroundMode==='common'" class="lyrics-settings-card">
    <summary>通用背景</summary><div class="setting-group">
     <label class="setting-row"><span>暗角</span><input type="checkbox" role="switch" :checked="settings.vignette" @change="save({vignette:($event.target as HTMLInputElement).checked})"></label>
@@ -120,6 +143,11 @@ const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('
 @import './lyricsSharedSettings.css';
 @import './lyricsSlider.css';
 .setting-row.slider-row { padding: 12px 15px; }
+.contribution-range { position: relative; display: block; height: 16px; }
+.contribution-range-track { position: absolute; inset: 6px 0 auto; height: 4px; border-radius: 4px; background: var(--smw-border); pointer-events: none; }
+.contribution-range-fill { display: block; height: 100%; border-radius: inherit; background: var(--smw-button-primary); }
+.slider-row .contribution-range input { position: relative; display: block; }
+.slider-row .contribution-range input::-webkit-slider-runnable-track { background: transparent; }
 .picture { position: relative; overflow: hidden; isolation: isolate; }
 /* Draw the effect on a larger surface, then shrink the result to keep fine details. */
 .picture.nomand :deep(.folia-background),

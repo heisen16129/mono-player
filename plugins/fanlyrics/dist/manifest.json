@@ -3,7 +3,8 @@
   "apiVersion": 2,
   "id": "org.mono.fanlyrics",
   "name": "扇形歌词",
-  "version": "2.0.16",
+  "version": "2.0.17",
+  "iconWebp": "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",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
   "permissions": [
@@ -39,6 +40,7 @@
     "fields": {
       "coverPercent": {
         "type": "number",
+        "showInPluginManager": false,
         "title": "封面占比（%）",
         "minimum": 20,
         "maximum": 70,
@@ -46,6 +48,7 @@
       },
       "fanAngle": {
         "type": "number",
+        "showInPluginManager": false,
         "title": "扇形角度",
         "minimum": -45,
         "maximum": 45,
@@ -53,6 +56,7 @@
       },
       "lineGap": {
         "type": "number",
+        "showInPluginManager": false,
         "title": "歌词行间距",
         "minimum": 0,
         "maximum": 1.5,
@@ -60,6 +64,7 @@
       },
       "inactiveOpacity": {
         "type": "number",
+        "showInPluginManager": false,
         "title": "非当前行不透明度（%）",
         "minimum": 0,
         "maximum": 100,
@@ -67,16 +72,19 @@
       },
       "blur": {
         "type": "boolean",
+        "showInPluginManager": false,
         "title": "远处歌词模糊",
         "default": true
       },
       "scale": {
         "type": "boolean",
+        "showInPluginManager": false,
         "title": "远处歌词缩放",
         "default": true
       },
       "showCover": {
         "type": "boolean",
+        "showInPluginManager": false,
         "title": "显示封面",
         "default": true
       }

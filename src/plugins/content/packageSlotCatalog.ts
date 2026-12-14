@@ -43,7 +43,7 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
         if (spec.view === 'page-dialog' && !navigation?.pageDialog) continue;
         const menuEntry = spec.slot === 'mono.navigation-menu' && spec.view === 'page';
         if (menuEntry && !navigation?.menuEntry) continue;
-        const base = menuEntry ? { component: navigation!.menuEntry, bindings: { pluginId: item.manifest.id, label: spec.label } } : spec.view === 'page-dialog' ? { component: navigation!.pageDialog, inheritSlotProps: false, bindings: {
+        const base = menuEntry ? { component: navigation!.menuEntry, bindings: { pluginId: item.manifest.id, label: spec.label, iconWebp: item.manifest.iconWebp } } : spec.view === 'page-dialog' ? { component: navigation!.pageDialog, inheritSlotProps: false, bindings: {
           pluginId: item.manifest.id, expectedRevision: item.revision, label: spec.label, icon: spec.icon,
         } } : { component, bindings: { item, spec } };
         let contribution: SlotContribution;

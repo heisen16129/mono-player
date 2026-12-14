@@ -26,13 +26,14 @@ export function createPageClient(port: MessagePort): PageClient {
   const remoteListeners=new Set<{listener:(frame:RemoteEventPush)=>void|Promise<void>;closed:(error?:unknown)=>void}>();
   let sequence = 0;
   let closed = false;
-  let subscription:{topic:string;listener:(value:unknown) => void|Promise<void>;sequence:number;delivering:boolean} | undefined;
+  type PageSubscription = {listener:(value:unknown) => void|Promise<void>;sequence:number;delivering:boolean};
+  const subscriptions = new Map<string,PageSubscription>();
   function close(notify: boolean) {
     if (closed) return;
     closed = true;
     for (const listener of [...closeListeners]) { try { listener(); } catch { console.warn('Plugin close listener failed'); } }
     closeListeners.clear();
-    subscription = undefined;
+    subscriptions.clear();
     for(const receiver of remoteListeners)receiver.closed(new Error('Plugin connection is closed'));
     remoteListeners.clear();
     if (notify) {
@@ -51,18 +52,18 @@ export function createPageClient(port: MessagePort): PageClient {
     }
     if (value?.type === 'mono.host.event') {
       if (Object.keys(value).sort().join(',') !== 'apiVersion,data,sequence,topic,type'
-        || value.apiVersion !== HOST_API_VERSION || (typeof value.topic !== 'string' || (subscription && value.topic !== subscription.topic))
+        || value.apiVersion !== HOST_API_VERSION || typeof value.topic !== 'string'
         || !Number.isSafeInteger(value.sequence) || value.sequence < 1) { close(true); return; }
       try {
         if (new TextEncoder().encode(JSON.stringify(value)).byteLength > 32 * 1024) { close(true); return; }
-        const current = subscription;
+        const current = subscriptions.get(value.topic);
         if (current && current.delivering) { close(true); return; }
         if (current && value.sequence > current.sequence) {
           current.sequence = value.sequence;
           current.delivering = true;
           try { await current.listener(value.data); } catch { console.warn('Plugin event listener failed'); }
           finally { current.delivering = false; }
-          if (closed || subscription !== current) return;
+          if (closed || subscriptions.get(value.topic) !== current) return;
         }
         port.postMessage({type:'mono.host.event.ack',apiVersion:HOST_API_VERSION,sequence:value.sequence} satisfies EventAcknowledgement);
       } catch { close(true); }
@@ -93,12 +94,13 @@ export function createPageClient(port: MessagePort): PageClient {
     async subscribe(topic,listener) {
       if (closed) throw new Error('Plugin connection is closed');
       if ((!topic || typeof topic !== 'string') || typeof listener !== 'function') throw new TypeError('Invalid event subscription');
-      if (subscription) throw new HostCallError('CONFLICT','Already subscribed');
-      const active = {topic,listener,sequence:0,delivering:false};
-      subscription = active;
+      if (subscriptions.has(topic)) throw new HostCallError('CONFLICT','Already subscribed');
+      if (subscriptions.size >= 3) throw new HostCallError('CONFLICT','Too many event topics');
+      const active = {listener,sequence:0,delivering:false};
+      subscriptions.set(topic, active);
       const stop = async () => {
-        if (subscription !== active) return;
-        subscription = undefined;
+        if (subscriptions.get(topic) !== active) return;
+        subscriptions.delete(topic);
         if (!closed) {
           try { await client.request('events.unsubscribe',{topic}); }
           catch (error) { close(true); throw error; }

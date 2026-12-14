@@ -14,9 +14,16 @@ const props = defineProps<{
   enableScale: boolean;
   smoothScroll: boolean;
   showWordProgress: boolean;
+  glowStrength: number;
 }>();
 const emit = defineEmits<{ seek: [seconds: number] }>();
 const container = ref<HTMLElement>();
+const glowStrength = computed(() => Number.isFinite(props.glowStrength)
+  ? Math.max(0, Math.min(100, props.glowStrength)) : 100);
+const glowStyle = computed(() => ({
+  '--glow-inner-strength': `${glowStrength.value * .78}%`,
+  '--glow-outer-strength': `${glowStrength.value * .58}%`,
+}));
 const milliseconds = (seconds: number) => Math.max(0, Math.round(seconds * 1000));
 const timeline = computed(() => JSON.stringify(props.lines.filter(line => line.time !== null)));
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -103,7 +110,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="container" class="amll-stage" :class="{ 'scale-playing': enableScale && playing }" aria-label="歌词"></div>
+  <div ref="container" class="amll-stage" :class="{ 'scale-playing': enableScale && playing, 'glow-enabled': glowStrength > 0 }" :style="glowStyle" aria-label="歌词"></div>
 </template>
 
 <style scoped>
@@ -126,9 +133,20 @@ onUnmounted(() => {
   padding: calc(var(--line-gap) / 2) 4px;
 }
 
+/* Keep the active lyric's glyph glow from clipping to the line box. */
+.amll-stage :deep(.FmKaba_lyricLine.FmKaba_active) {
+  contain: layout style;
+  --amll-lp-hover-bg-color: transparent;
+}
+
 .amll-stage :deep(.FmKaba_lyricMainLine.FmKaba_active) {
   color: var(--highlight, white);
-  text-shadow: 0 8px 24px color-mix(in srgb, var(--glow, transparent) 35%, transparent);
+}
+
+.glow-enabled :deep(.FmKaba_lyricMainLine.FmKaba_active) {
+  text-shadow:
+    0 0 .13em color-mix(in srgb, var(--glow, transparent) var(--glow-inner-strength), transparent),
+    0 0 .36em color-mix(in srgb, var(--glow, transparent) var(--glow-outer-strength), transparent);
 }
 
 .amll-stage :deep(.FmKaba_lyricMainLine) {
@@ -142,6 +160,8 @@ onUnmounted(() => {
 .amll-stage :deep(.FmKaba_lyricMainLine span) {
   mask-image: none !important;
   -webkit-mask-image: none !important;
+  /* Core word animations set their own white shadow; keep the configured glyph glow instead. */
+  text-shadow: inherit !important;
 }
 
 .amll-stage :deep(.FmKaba_lyricMainLine.FmKaba_active.mono-line-whole) {

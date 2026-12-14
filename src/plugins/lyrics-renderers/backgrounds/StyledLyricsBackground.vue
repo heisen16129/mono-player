@@ -134,7 +134,7 @@ onUnmounted(()=>{engine?.dispose();engine=undefined;stopMotion?.();stopResize?.(
 </script>
 <template>
  <div ref="host" class="folia-background" :style="{backgroundColor:mode==='sora'?soraColor:theme.backgroundColor}" aria-hidden="true">
-  <component :is="contributed.component" v-if="showContribution && contributed" :settings="settings" :cover-url="coverUrl" :in-player="inPlayer" :options="contributionOptions" />
+  <component :is="contributed.component" v-if="showContribution && contributed" :settings="settings" :cover-url="coverUrl" :in-player="inPlayer" :paused="paused || reduced" :options="contributionOptions" />
   <LyricsCommonBackground v-else-if="!['monet','nomand','latent','sora','url'].includes(mode)" :cover-url="coverUrl" :settings="settings" :theme="theme" :audio="()=>levels" :paused="paused||reduced||!ready" />
   <MonetBackground v-else-if="mode==='monet'" :source="source" :cover-url="coverUrl" :theme="theme" :tuning="config.monet" :crop="crop" :paused="paused" :reduced="reduced||thumbnail" @error="error=$event" />
   <iframe v-else-if="mode==='url'&&selectedUrl&&ready" :key="selectedUrl.url" :src="selectedUrl.url" :title="selectedUrl.note||'网页背景'" scrolling="no" sandbox="allow-scripts" referrerpolicy="no-referrer"/>

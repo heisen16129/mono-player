@@ -22,6 +22,38 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
   let own_page=consumer.manifest.modules.iter().any(|module|module.id==context.access.consumer_module && module.runtime==Runtime::IsolatedWeb);
   if !allows(consumer.trust,own_page,&context.access.consumer_binding,method,&params){return Err(HostError::new(ErrorCode::PermissionDenied,"Plugin administration is not authorized"));}
  }
+ if matches!(method,"readMarketCatalog"|"downloadMarketPackage"|"marketDownloadProgress"|"installMarketPackage") {
+  if context.access.consumer_binding.plugin_id!=super::marketplace::PLUGIN_ID {return Err(HostError::new(ErrorCode::PermissionDenied,"Marketplace operation is not authorized"));}
+  let desktop=state.lifecycle.lock().map_err(|_|unavailable())?.instance(&context.access.consumer_binding.instance_id)
+      .is_some_and(|instance| instance.owner.is_none() && !instance.host_owned && !instance.desktop_window);
+  if method=="readMarketCatalog" {
+   let mut catalog=super::marketplace::list(params["refresh"].as_bool().unwrap_or(false),context)?;
+   if desktop {
+    if let Ok(folder)=app.path().download_dir() {super::marketplace::download::add_download_status(&mut catalog,&folder,context)?;}
+   }
+   return Ok(catalog);
+  }
+  if !desktop {
+   return Err(HostError::new(ErrorCode::PermissionDenied,"Native marketplace package operations require the desktop app"));
+  }
+  if method=="marketDownloadProgress" {
+   return encode(super::marketplace::download::progress(&context.access.consumer_binding.instance_id,&text(&params,"pluginId")?));
+  }
+  let folder=app.path().download_dir().map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Downloads folder unavailable"))?;
+  let id=text(&params,"pluginId")?;let version=text(&params,"version")?;let channel=text(&params,"channel")?;
+  if method=="downloadMarketPackage" {
+   let file=super::marketplace::download::save(&folder,&id,&version,&channel,context)?;
+   return Ok(json!({"fileName":file}));
+  }
+  let bytes=super::marketplace::download::checked_bytes(&folder,&id,&version,&channel)?;
+  context.check()?;
+  let _node_change=state.node_runtime.changes.lock().map_err(|_|unavailable())?;
+  let root=state.packages_root.as_ref().ok_or_else(unavailable)?;
+  let installed={let _gate=state.catalog.lock().map_err(|_|unavailable())?;
+   context.check()?;
+   host::installer::install_bytes(state.domains.as_ref().ok_or_else(unavailable)?,root,bytes,&state,Some((&id,&version)))?};
+  return finish_install(app,&state,installed,context);
+ }
  let control=Control::new(context.deadline);
  // Serialize package changes with automatic startup; never launch a revision
  // between stopping its process and committing replacement metadata.
@@ -37,6 +69,18 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
   "readProfile"|"listProfiles"|"selectProfile"|"watchProfile"=>super::profiles::call(app,method,&params)?,
   "listPackages"=>encode(host::catalog_management::list(&state)?)?,
   "listInstances"=>encode(state.lifecycle.lock().map_err(|_|unavailable())?.snapshot())?,
+  "readReadme"=>{
+   let id=text(&params,"pluginId")?;
+   let revision=text(&params,"revision")?;
+   let domains=state.domains.as_ref().ok_or_else(unavailable)?;
+   let item=host::storage::domain::package_catalog::get_wait(domains,&id,&control)?;
+   let readme=match (state.packages_root.as_deref(),item) {
+    (Some(root),Some(item)) if item.revision==revision && item.trust!=host::manifest::Trust::Builtin =>
+      super::readme::read(root,&id,&revision),
+    _=>None,
+   };
+   encode(readme)?
+  },
   "getConfig"=>encode(config::read(state.domains.as_ref().ok_or_else(unavailable)?,crate::models::plugin_host::config::ConfigKey{id:text(&params,"pluginId")?,package_revision:text(&params,"packageRevision")?},&control)?)?,
   "saveConfig"=>{
    let id=text(&params,"pluginId")?;
@@ -48,11 +92,7 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
    let root=state.packages_root.as_ref().ok_or_else(unavailable)?;
    let installed={let _gate=state.catalog.lock().map_err(|_|unavailable())?;
     host::installer::install(state.domains.as_ref().ok_or_else(unavailable)?,root,std::path::Path::new(&text(&params,"path")?),&state)?};
-   super::emit(app,"catalogChanged",Value::Null);
-   let started=host::node_runtime::automatic::start(app,&state,&installed.plugin_id,&installed.revision,context.deadline);
-   host::third_party_startup::schedule(app,true);
-   started?;
-   encode(installed)?
+   finish_install(app,&state,installed,context)?
   },
   "authorize"=>{
    let permissions=serde_json::from_value(params["permissions"].clone()).map_err(|_|HostError::invalid("Invalid permissions"))?;
@@ -104,8 +144,16 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
   host::third_party_startup::schedule(app,true);
   host::sources_remote::notify_availability(app);
  }
- if !matches!(method,"ownRuntime"|"listPackages"|"listInstances"|"getConfig"|"readProfile"|"listProfiles"|"watchProfile"){host::runtime_entries::changed(app);}
+ if !matches!(method,"ownRuntime"|"listPackages"|"listInstances"|"readReadme"|"getConfig"|"readProfile"|"listProfiles"|"watchProfile"){host::runtime_entries::changed(app);}
  context.check()?;Ok(result)
+}
+
+fn finish_install(app:&tauri::AppHandle,state:&HostState,installed:host::installer::InstalledPackage,context:&CallContext<'_>)->Result<Value>{
+ super::emit(app,"catalogChanged",Value::Null);
+ let started=host::node_runtime::automatic::start(app,state,&installed.plugin_id,&installed.revision,context.deadline);
+ host::third_party_startup::schedule(app,true);
+ started?;
+ encode(installed)
 }
 
 fn allows(trust:host::manifest::Trust,own_page:bool,binding:&host::gateway::Binding,method:&str,params:&Value)->bool{

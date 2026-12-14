@@ -7,11 +7,15 @@ import { computed,onMounted,onScopeDispose,ref,shallowRef } from 'vue';
 import type { ConfigSnapshot,ConfigValues } from '../../../packages/plugin-contracts/src/config';
 import type { HostPackage } from '../../plugin-host/package-management/packages';
 import { getHostPluginConfig,saveHostPluginConfig } from '../../plugin-host/config/access';
+import { pluginManagerFields } from './configFields';
 
-const props = defineProps<{item:HostPackage}>();
+const props = defineProps<{item:HostPackage; pluginManager?:boolean}>();
 const emit = defineEmits<{close:[];saved:[]}>();
 const labels = computed(() => translations.scope(props.item.manifest.id));
-const fields = computed(() => props.item.manifest.configSchema?.fields ?? {});
+const fields = computed(() => {
+  const schema = props.item.manifest.configSchema;
+  return props.pluginManager ? pluginManagerFields(schema) : schema?.fields ?? {};
+});
 const snapshot = shallowRef<ConfigSnapshot>();
 const draft = ref<ConfigValues>({});
 const busy = ref(false);
@@ -19,7 +23,7 @@ const error = ref('');
 const errorText = computed(() => error.value ? settingsText(error.value) : '');
 let disposed = false;
 function restoreDefaults() {
-  draft.value = Object.fromEntries(Object.entries(fields.value).map(([key,field]) => [key,field.default]));
+  draft.value = { ...draft.value, ...Object.fromEntries(Object.entries(fields.value).map(([key,field]) => [key,field.default])) };
 }
 async function load() {
   busy.value = true; error.value = '';
@@ -76,10 +80,27 @@ onScopeDispose(() => { disposed = true; });
 .plugin-config-panel { padding:16px; }
 fieldset { border:0; padding:0; display:grid; gap:12px; }
 label { display:flex; align-items:center; justify-content:space-between; gap:16px; }
-input:not([type=checkbox]),select { min-width:160px; padding:6px 8px; border:1px solid var(--border-color,#8884); border-radius:4px; }
+input:not([type=checkbox]), select {
+  min-width:160px; padding:6px 8px; border:1px solid var(--smw-border); border-radius:4px;
+  background:var(--smw-bg-input); color:var(--smw-text-primary); font:var(--smw-font-control);
+}
+select option { background:var(--smw-bg-panel); color:var(--smw-text-primary); }
+input[type=checkbox] { accent-color:var(--smw-button-primary); }
 footer { display:flex; gap:8px; margin-top:16px; }
-button { padding:6px 12px; border:1px solid var(--border-color,#8884); border-radius:6px; font:var(--smw-font-control); }
+button {
+  padding:6px 12px; border:1px solid var(--smw-border); border-radius:6px; font:var(--smw-font-control);
+  background:var(--smw-bg-input); color:var(--smw-text-primary);
+}
+button:enabled:hover { background:var(--smw-bg-selected); }
+button[type=submit], button[type=submit]:enabled:hover {
+  border-color:var(--smw-button-primary);
+  background:var(--smw-button-primary); color:var(--smw-button-primary-text, #fff);
+}
+button[type=submit]:enabled:hover { filter:brightness(1.08); }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline:2px solid var(--smw-button-primary); outline-offset:2px;
+}
 .standalone-config button { font:var(--smw-font-dialog-action); }
-button:disabled { opacity:.45; }
+button:disabled { opacity:.65; cursor:default; }
 p { margin:8px 0; font:var(--smw-font-caption); }
 </style>

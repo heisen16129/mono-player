@@ -1,6 +1,6 @@
 import { usePlayerStore } from '../../stores/player';
 import { withPluginContext } from '../remote-client/vue';
-import { computed, defineComponent, h, markRaw, type PropType } from 'vue';
+import { computed, defineComponent, h, markRaw, ref, type PropType } from 'vue';
 import type { Context } from '@deepseek-ai/cordis';
 import type {} from '../plugin-manager-ui/events';
 import type { ConfigValues } from '../../../packages/plugin-contracts/src/config';
@@ -9,6 +9,8 @@ import type { PluginConfig, PluginConfigField } from '../../types/plugin';
 import { listHostPackages, type HostPackage } from '../../plugin-host/package-management/packages';
 import { getHostPluginConfig, saveHostPluginConfig } from '../../plugin-host/config/access';
 import { registerLyricsRenderer, getLyricsRenderer } from './registry';
+import { lyricsBackgrounds, registerLyricsBackground } from './backgrounds/registry';
+import { externalLyricsBackgrounds, numericBackgroundOptions } from './backgrounds/externalBackgroundMetadata';
 import PluginPackagePage from '../../components/plugins/PluginPackagePage.vue';
 import { matchSubtitleTracks } from './subtitleTracks';
 import LyricsRendererSurface from './components/LyricsRendererSurface.vue';
@@ -59,7 +61,7 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
         } }, [h(PackagePage, {
           pluginId: id, expectedRevision: item.revision, readLyrics: (canReadCover: boolean) => {
             const snapshot = props.readPreview(canReadCover);
-            return { ...snapshot, variant: style?.variant };
+            return { ...snapshot, variant: style?.variant, preview: true };
           }, preview: true,
         })]);
       },
@@ -142,14 +144,64 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
   };
 }
 
+function backgroundFor(ctx: Context, item: HostPackage) {
+  const PackagePage = withPluginContext(PluginPackagePage, ctx);
+  const { id, name, configSchema } = item.manifest;
+  return {
+    id, name, isolated: true,
+    numberOptions: numericBackgroundOptions(configSchema),
+    component: markRaw(defineComponent({
+      name: 'ExternalLyricsBackground',
+      // Lyrics appearance attrs are not page launch flags.
+      inheritAttrs: false,
+      props: {
+        coverUrl: { type: String, default: null },
+        inPlayer: { type: Boolean, default: true },
+        paused: Boolean,
+        options: { type: Object as PropType<Record<string, number>>, required: true },
+      },
+      setup(props) {
+        const failed = ref(false);
+        const readBackground = (canReadCover: boolean) => ({
+          cover: canReadCover ? props.coverUrl : null,
+          isPlaying: !props.paused,
+          options: props.options,
+        });
+        return () => h('div', {
+          class: 'external-lyrics-background',
+          style: { position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 28% 20%, #32415a, #182234 60%, #111a29)' },
+        }, failed.value ? undefined : h(PackagePage, {
+          pluginId: id, expectedRevision: item.revision,
+          readBackground, settings: false, preview: !props.inPlayer, hideLoading: true,
+          onFailed: (cause: unknown) => {
+            failed.value = true;
+            console.warn('第三方歌词背景加载失败，已使用备用背景', { pluginId: id, preview: !props.inPlayer }, cause);
+          },
+        }));
+      },
+    })),
+  };
+}
+
 export function observeExternalLyricsRenderers(ctx: Context) {
   const entries = new Map<string, { revision: string; remove: () => void }>();
+  const backgrounds = new Map<string, { revision: string; remove: () => void }>();
   let generation = 0;
   async function refresh() {
     const request = ++generation;
     try {
       const packages = await listHostPackages(ctx);
       if (request !== generation) return;
+      const wantedBackgrounds = externalLyricsBackgrounds(packages);
+      for (const [id, entry] of backgrounds) {
+        if (wantedBackgrounds.get(id)?.revision === entry.revision) continue;
+        entry.remove();
+        backgrounds.delete(id);
+      }
+      for (const [id, item] of wantedBackgrounds) {
+        if (backgrounds.has(id) || lyricsBackgrounds.has(id)) continue;
+        backgrounds.set(id, { revision: item.revision, remove: registerLyricsBackground(backgroundFor(ctx, item)) });
+      }
       const wanted = new Map(packages.filter(item => item.trust !== 'builtin' && item.desired === 'enabled'
         && item.dataVersion === item.manifest.dataVersion && item.manifest.modules.length === 1
         && ['playback.read', 'lyrics.read'].every(permission => item.grants.includes(permission))
@@ -179,6 +231,8 @@ export function observeExternalLyricsRenderers(ctx: Context) {
     stop();
     for (const entry of entries.values()) entry.remove();
     entries.clear();
+    for (const entry of backgrounds.values()) entry.remove();
+    backgrounds.clear();
   };
 }
 

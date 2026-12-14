@@ -39,7 +39,7 @@ function seekLine(seconds: number) {
       <AmllLyrics v-if="hasTimedLyrics" :lines="lines" :time="time" :track="track"
         :playing="snapshot?.isPlaying ?? false" :align-position="config.alignPosition"
         :enable-blur="config.enableBlur" :enable-scale="config.enableScale"
-        :smooth-scroll="config.smoothScroll" :show-word-progress="config.showWordProgress"
+        :smooth-scroll="config.smoothScroll" :show-word-progress="config.showWordProgress" :glow-strength="config.glowStrength"
         @seek="seekLine" />
       <div v-else-if="lines.length" class="static-lyrics" aria-label="歌词">
         <div v-for="(line, index) in lines" :key="index">{{ line.text }}</div>

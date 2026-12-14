@@ -9,12 +9,12 @@ import type { createCatalog } from './catalog.js';
 import type { createCalls } from './calls.js';
 import type { McpConfig } from './config.js';
 
-export async function startServer(config: McpConfig, catalog: ReturnType<typeof createCatalog>, calls: ReturnType<typeof createCalls>) {
+export async function startServer(config: McpConfig, catalog: ReturnType<typeof createCatalog>, calls: ReturnType<typeof createCalls>, version: string) {
   let active = true, running = 0;
   const handler = createMcpHandler(async request => {
     const directory = await catalog.read(request.requestInfo?.signal);
     await calls.reconcile(directory);
-    const server = new Server({ name: 'org.mono.mcp', version: '1.0.0' }, { capabilities: { tools: {}, resources: {} } });
+    const server = new Server({ name: 'org.mono.mcp', version }, { capabilities: { tools: {}, resources: {} } });
     registerTools(server, directory, calls);
     registerResources(server, directory, calls);
     return server;

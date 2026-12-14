@@ -5,6 +5,8 @@ use tauri::Manager;
 const ID:&str="mono.plugin-manager-host-service";
 mod operations;
 mod availability;
+mod readme;
+mod marketplace;
 pub(crate) mod profiles;
 pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{
  let spec:Value=serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/plugin-manager-remote.json")).expect("compiled plugin manager contract");

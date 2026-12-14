@@ -1,2 +1,6 @@
 html, body, canvas { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 canvas { display: block; }
+
+.cover-fallback { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.cover-fallback img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.25); filter: blur(45px) brightness(.55) saturate(1.2); }
+.amll-mesh { position: absolute; inset: 0; pointer-events: none; }

@@ -7,6 +7,7 @@ pub(crate) mod operations;
 mod audio_frame;
 mod spectrum;
 mod onset;
+pub(crate) mod clock_signal;
 use super::{gateway::Binding, lifecycle::Lifecycle, remote::{native::Methods, registry::{Policies, Registry}}};
 use crate::models::plugin_host::Result;
 use serde_json::Value;
@@ -54,7 +55,7 @@ fn policies() -> Policies {
 pub(crate) const EVENTS: &[(&str,&str)] = &[
     ("ended","playback.read"), ("error","playback.read"),
     ("advanced","playback.read"), ("coverChanged","playback.read"),
-    ("state","playback.read"),
+    ("state","playback.read"), ("clockChanged","playback.read"),
     ("playbackStatusChanged","playback.read"),
     ("audioFrame","playback.read"),
     ("spectrum","playback.read"),
@@ -80,7 +81,7 @@ pub(crate) fn emit(app:&tauri::AppHandle,topic:&str,value:&Value) {
     if let Ok(mut registry)=host.remote_services.lock() {
         let result=if topic=="audioFrame" {
             audio_frame::encode(value).and_then(|frame|registry.emit_latest_rust(ID,SERVICE,topic,&frame))
-        }else if matches!(topic,"state"|"playbackStatusChanged"|"behaviorChanged"){registry.emit_latest_rust(ID,SERVICE,topic,value)
+        }else if matches!(topic,"state"|"clockChanged"|"playbackStatusChanged"|"behaviorChanged"){registry.emit_latest_rust(ID,SERVICE,topic,value)
         }else{registry.emit_rust(ID,SERVICE,topic,value)};
         if let Err(error)=result {super::runtime_log::write("warn", "playback", format_args!("[playback] event failed topic={} code={:?} message={}",topic,error.code,error.message));}
     };

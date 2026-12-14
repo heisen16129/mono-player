@@ -88,4 +88,5 @@
             include_bytes!("../../../src/plugins/artist-panel/manifest.json"),
             include_bytes!("../../../src/plugins/downloads-ui/manifest.json"),
             include_bytes!("../../../src/plugins/plugin-manager-ui/manifest.json"),
+            include_bytes!("../../../src/plugins/plugin-market-preview/manifest.json"),
         ]

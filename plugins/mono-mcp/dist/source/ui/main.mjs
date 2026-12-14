@@ -81,7 +81,7 @@ function createPageClient(port) {
   const remoteListeners = /* @__PURE__ */ new Set();
   let sequence = 0;
   let closed = false;
-  let subscription;
+  const subscriptions = /* @__PURE__ */ new Map();
   function close(notify) {
     if (closed) return;
     closed = true;
@@ -93,7 +93,7 @@ function createPageClient(port) {
       }
     }
     closeListeners.clear();
-    subscription = void 0;
+    subscriptions.clear();
     for (const receiver of remoteListeners) receiver.closed(new Error("Plugin connection is closed"));
     remoteListeners.clear();
     if (notify) {
@@ -123,7 +123,7 @@ function createPageClient(port) {
       return;
     }
     if (value?.type === "mono.host.event") {
-      if (Object.keys(value).sort().join(",") !== "apiVersion,data,sequence,topic,type" || value.apiVersion !== HOST_API_VERSION || (typeof value.topic !== "string" || subscription && value.topic !== subscription.topic) || !Number.isSafeInteger(value.sequence) || value.sequence < 1) {
+      if (Object.keys(value).sort().join(",") !== "apiVersion,data,sequence,topic,type" || value.apiVersion !== HOST_API_VERSION || typeof value.topic !== "string" || !Number.isSafeInteger(value.sequence) || value.sequence < 1) {
         close(true);
         return;
       }
@@ -132,7 +132,7 @@ function createPageClient(port) {
           close(true);
           return;
         }
-        const current = subscription;
+        const current = subscriptions.get(value.topic);
         if (current && current.delivering) {
           close(true);
           return;
@@ -147,7 +147,7 @@ function createPageClient(port) {
           } finally {
             current.delivering = false;
           }
-          if (closed || subscription !== current) return;
+          if (closed || subscriptions.get(value.topic) !== current) return;
         }
         port.postMessage({ type: "mono.host.event.ack", apiVersion: HOST_API_VERSION, sequence: value.sequence });
       } catch {
@@ -187,12 +187,13 @@ function createPageClient(port) {
     async subscribe(topic, listener) {
       if (closed) throw new Error("Plugin connection is closed");
       if (!topic || typeof topic !== "string" || typeof listener !== "function") throw new TypeError("Invalid event subscription");
-      if (subscription) throw new HostCallError("CONFLICT", "Already subscribed");
-      const active2 = { topic, listener, sequence: 0, delivering: false };
-      subscription = active2;
+      if (subscriptions.has(topic)) throw new HostCallError("CONFLICT", "Already subscribed");
+      if (subscriptions.size >= 3) throw new HostCallError("CONFLICT", "Too many event topics");
+      const active2 = { listener, sequence: 0, delivering: false };
+      subscriptions.set(topic, active2);
       const stop = async () => {
-        if (subscription !== active2) return;
-        subscription = void 0;
+        if (subscriptions.get(topic) !== active2) return;
+        subscriptions.delete(topic);
         if (!closed) {
           try {
             await client2.request("events.unsubscribe", { topic });
@@ -300,6 +301,15 @@ function createPageClient(port) {
   return client2;
 }
 
+// ../../src/plugins/remote-client/id.ts
+function createRemoteId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = bytes[6] & 15 | 64;
+  bytes[8] = bytes[8] & 63 | 128;
+  const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 // ../../src/plugins/remote-client/events.ts
 function createRemoteEvents(client2, handle, topics, active2) {
   const subscriptions = /* @__PURE__ */ new Set();
@@ -312,16 +322,21 @@ function createRemoteEvents(client2, handle, topics, active2) {
       if (!active2()) throw new HostCallError("PLUGIN_DISABLED", "Remote service handle is closed");
       if (!topics.has(topic)) throw new HostCallError("PERMISSION_DENIED", "Remote event is not available");
       if (typeof listener !== "function") throw new TypeError("Invalid remote event listener");
-      const response = await client2.request("services.events.subscribe", { handle, topic }, options);
-      if (!response || typeof response.subscriptionId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(response.subscriptionId)) throw new HostCallError("SERVICE_UNAVAILABLE", "Invalid event subscription");
+      const subscriptionId = createRemoteId();
+      const deferActivation = options?.deferActivation === true;
+      let ready;
+      const registration = new Promise((resolve) => {
+        ready = resolve;
+      });
       let releasePush, finishPush;
-      const subscriptionId = response.subscriptionId;
-      let closed = false, closing;
+      let registered = false, closed = false, closing;
       const stop = (notify = true) => {
         closed = true;
+        ready(false);
         releasePush?.();
         finishPush?.();
         subscriptions.delete(stop);
+        if (!registered) return Promise.resolve();
         return closing ??= notify ? client2.request("services.events.unsubscribe", { subscriptionId }) : Promise.resolve();
       };
       if (!active2()) {
@@ -351,6 +366,8 @@ function createRemoteEvents(client2, handle, topics, active2) {
         try {
           release = await client2.receiveRemoteEvents(async (frame) => {
             if (closed || frame.subscriptionId !== subscriptionId) return;
+            const requiresAck = await registration;
+            if (closed) return;
             if (frame.type === "mono.remote.event-end") {
               terminate(frame.error);
               return;
@@ -360,6 +377,15 @@ function createRemoteEvents(client2, handle, topics, active2) {
               return;
             }
             if (frame.sequence <= sequence) return;
+            if (!requiresAck) {
+              sequence = frame.sequence;
+              try {
+                await listener(frame.data);
+              } catch (error) {
+                terminate(error);
+              }
+              return;
+            }
             if (delivering) {
               terminate(Error("Concurrent event delivery"));
               return;
@@ -370,7 +396,7 @@ function createRemoteEvents(client2, handle, topics, active2) {
               if (!closed) {
                 sequence = frame.sequence;
                 delivering = false;
-                await client2.request("services.events.ack", { subscriptionId, sequence });
+                await client2.request("services.events.ack", { subscriptionId, sequence, topic });
               }
             } catch (error) {
               terminate(error);
@@ -379,21 +405,29 @@ function createRemoteEvents(client2, handle, topics, active2) {
             }
           }, terminate);
           releasePush = release;
-          if (closed) {
+          if (closed || !active2()) {
             release();
-            resolveDone();
-            return { close: () => stop(), done };
+            throw new HostCallError("PLUGIN_DISABLED", "Remote service handle is closed");
           }
-          await client2.request("services.events.activate", { subscriptionId });
+          const response = await client2.request("services.events.subscribe", { handle, topic, subscriptionId, deferActivation, ...options?.bandCount === void 0 ? {} : { bandCount: options.bandCount } }, options);
+          if (response?.subscriptionId !== subscriptionId) throw new HostCallError("SERVICE_UNAVAILABLE", "Invalid event subscription");
+          registered = true;
+          if (closed || !active2()) throw new HostCallError("PLUGIN_DISABLED", "Remote service handle is closed");
+          if (typeof response.requiresAck !== "boolean") throw new HostCallError("SERVICE_UNAVAILABLE", "Invalid event subscription");
+          ready(response.requiresAck);
         } catch (error) {
           terminate(error);
           throw error;
         }
-        return { close: async () => {
-          release?.();
-          await stop();
-          resolveDone();
-        }, done };
+        let activation;
+        return {
+          activate: () => closed ? Promise.reject(new HostCallError("PLUGIN_DISABLED", "Remote subscription is closed")) : deferActivation ? activation ??= client2.request("services.events.activate", { subscriptionId }, options).catch((error) => {
+            activation = void 0;
+            throw error;
+          }) : Promise.resolve(),
+          close: () => stop(),
+          done
+        };
       }
       await stop().catch(() => {
       });
@@ -412,13 +446,6 @@ function validateOperationStatus(value, id) {
 }
 
 // ../../src/plugins/remote-client/services.ts
-function operationId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = bytes[6] & 15 | 64;
-  bytes[8] = bytes[8] & 63 | 128;
-  const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 function createRemoteServices(client2) {
   return {
     async resolve(serviceId, options) {
@@ -435,9 +462,9 @@ function createRemoteServices(client2) {
         if (!active2) throw new HostCallError("PLUGIN_DISABLED", "Remote service handle is closed");
         return result;
       };
-      const status = async (operationId2) => {
-        const value = await client2.request("services.operations.status", { handle, operationId: operationId2 });
-        return validateOperationStatus(value, operationId2);
+      const status = async (operationId) => {
+        const value = await client2.request("services.operations.status", { handle, operationId });
+        return validateOperationStatus(value, operationId);
       };
       return {
         descriptor,
@@ -445,7 +472,7 @@ function createRemoteServices(client2) {
         call,
         status,
         startCall(method, params, options2 = {}) {
-          const id = options2.operationId ?? operationId(), controller = new AbortController(), signal = options2.signal, abort = () => controller.abort();
+          const id = options2.operationId ?? createRemoteId(), controller = new AbortController(), signal = options2.signal, abort = () => controller.abort();
           signal?.addEventListener("abort", abort, { once: true });
           if (signal?.aborted) abort();
           const result = call(method, params, { ...options2, operationId: id, signal: controller.signal }).finally(() => signal?.removeEventListener("abort", abort));
@@ -463,7 +490,7 @@ function createRemoteServices(client2) {
   };
 }
 
-// ../../src/plugins/gateway-desktop/page.ts
+// ../../src/plugins/remote-client/pageGateway.ts
 function createPageGateway(client2) {
   let active2 = true;
   const handles = /* @__PURE__ */ new Set();
@@ -504,7 +531,7 @@ function createPageGateway(client2) {
         const done = subscription.done.finally(() => remote.close());
         void done.catch(() => {
         });
-        return { close: async () => {
+        return { activate: subscription.activate, close: async () => {
           try {
             await subscription.close();
           } finally {

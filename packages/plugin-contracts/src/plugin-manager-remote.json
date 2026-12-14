@@ -48,6 +48,61 @@
         }
       }
     },
+    "readMarketCatalog": {
+      "input": {
+        "type": "object",
+        "properties": { "refresh": { "type": "boolean" } },
+        "additionalProperties": false
+      },
+      "output": { "type": "object" }
+    },
+    "downloadMarketPackage": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "pluginId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "version": { "type": "string", "minLength": 1, "maxLength": 96 },
+          "channel": { "type": "string", "enum": ["stable", "experimental"] }
+        },
+        "required": ["pluginId", "version", "channel"],
+        "additionalProperties": false
+      },
+      "output": { "type": "object" }
+    },
+    "marketDownloadProgress": {
+      "input": {
+        "type": "object",
+        "properties": { "pluginId": { "type": "string", "minLength": 1, "maxLength": 128 } },
+        "required": ["pluginId"],
+        "additionalProperties": false
+      },
+      "output": { "type": ["object", "null"] }
+    },
+    "installMarketPackage": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "pluginId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "version": { "type": "string", "minLength": 1, "maxLength": 96 },
+          "channel": { "type": "string", "enum": ["stable", "experimental"] }
+        },
+        "required": ["pluginId", "version", "channel"],
+        "additionalProperties": false
+      },
+      "output": { "type": "object" }
+    },
+    "readReadme": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "pluginId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "revision": { "type": "string", "minLength": 64, "maxLength": 64 }
+        },
+        "required": ["pluginId", "revision"],
+        "additionalProperties": false
+      },
+      "output": { "type": ["string", "null"], "maxLength": 65536 }
+    },
     "listInstances": {
       "input": {
         "type": "object",

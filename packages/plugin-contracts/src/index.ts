@@ -63,6 +63,14 @@ export interface PackageTheme {
   palette: Record<'background' | 'surface' | 'text' | 'muted' | 'accent' | 'border' | 'selected', string> & { primary?: string };
 }
 export interface PluginManifest {
+  /** Optional self-declared author credit; not a verified identity. */
+  author?: string;
+  /** Optional one-line description supplied by the plugin. */
+  description?: string;
+  /** Optional base64 WebP icon for the plugin card, distinct from lyrics-style thumbnails. */
+  iconWebp?: string;
+  /** Catalog label only; does not change trust, permissions, or activation. */
+  experimental?: boolean;
   themes?: PackageTheme[];
   languagePack?: { locale: string; name: string; messages: Record<string, Record<string, string>> };
   schemaVersion: 1;

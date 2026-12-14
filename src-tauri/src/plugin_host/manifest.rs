@@ -67,6 +67,18 @@ pub(crate) fn parse(bytes: &[u8], trust: Trust, host_version: &str) -> Result<Ma
 }
 
 pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) -> Result<()> {
+    if manifest.author.as_ref().is_some_and(|author|
+        author.trim().is_empty() || author.chars().count() > 128 || author.chars().any(char::is_control)) {
+        return Err(HostError::invalid("Invalid plugin author"));
+    }
+    if manifest.description.as_ref().is_some_and(|description|
+        description.trim().is_empty() || description.chars().count() > 160 || description.chars().any(char::is_control)) {
+        return Err(HostError::invalid("Invalid plugin description"));
+    }
+    if manifest.icon_webp.as_ref().is_some_and(|encoded| encoded.len() > 12_000
+        || !STANDARD.decode(encoded).is_ok_and(|bytes| bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP"))) {
+        return Err(HostError::invalid("Invalid plugin icon"));
+    }
     if let Some(pack) = &manifest.language_pack {
         if pack.locale.is_empty() || pack.locale.len() > 64 || pack.locale == "system"
             || !pack.locale.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
@@ -473,3 +485,30 @@ pub(crate) fn supports_host_js(manifest: &Manifest) -> bool {
 
 
 
+
+#[cfg(test)]
+mod experimental_metadata_tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    #[test]
+    fn experimental_is_optional_metadata_for_builtin_and_external_plugins() {
+        for (id, trust) in [("mono.experimental-test", Trust::Builtin), ("org.test.experimental", Trust::Untrusted)] {
+            let mut input = json!({
+                "schemaVersion": 1, "apiVersion": API_VERSION, "id": id, "name": "Test",
+                "version": "1.0.0", "minHostVersion": "0.1.0", "dataVersion": 1, "permissions": [],
+                "modules": [{"id": "page", "runtime": "isolated-web", "entry": "index.html", "required": true}]
+            });
+            let read = |value: &Value| parse(&serde_json::to_vec(value).unwrap(), trust, "0.1.5");
+            assert_eq!(read(&input).unwrap().experimental, None);
+            for value in [true, false] {
+                input["experimental"] = json!(value);
+                let parsed = read(&input).unwrap();
+                assert_eq!(parsed.experimental, Some(value));
+                assert_eq!(serde_json::to_value(parsed).unwrap()["experimental"], json!(value));
+            }
+            input["experimental"] = json!("true");
+            assert!(read(&input).is_err());
+        }
+    }
+}

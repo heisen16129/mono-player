@@ -9,7 +9,7 @@ export interface LyricsBackgroundSnapshot {
 }
 export function bindLyricsSnapshot(
   dispatch: (request: HostRequest) => Promise<unknown>,
-  read: (canReadCover: boolean) => LyricsStyleSnapshot | LyricsBackgroundSnapshot,
+  read: (canReadCover: boolean) => LyricsStyleSnapshot | LyricsBackgroundSnapshot | Promise<LyricsBackgroundSnapshot>,
   background = false,
   operations?: {
     parse(input: LyricsInput): Promise<LyricsDocument | null>;
@@ -19,17 +19,19 @@ export function bindLyricsSnapshot(
   const method = background ? 'lyrics.background.snapshot' : 'lyrics.snapshot';
   return async (request: HostRequest) => {
     const snapshot = request.method === method;
+    const appearance = !background && request.method === 'lyrics.appearance.snapshot';
     const parse = !!operations && request.method === 'lyrics.parse';
     const resolve = !!operations && request.method === 'lyrics.resolveCurrent';
-    if (!snapshot && !parse && !resolve && request.method !== 'host.describe') return dispatch(request);
-    if (snapshot && (!request.params || typeof request.params !== 'object' || Array.isArray(request.params) || Object.keys(request.params).length)) {
+    if (!snapshot && !appearance && !parse && !resolve && request.method !== 'host.describe') return dispatch(request);
+    if ((snapshot || appearance) && (!request.params || typeof request.params !== 'object' || Array.isArray(request.params) || Object.keys(request.params).length)) {
       throw { code: 'INVALID_ARGUMENT' };
     }
     // Native authorization is checked for every lyrics request; cached catalog grants are not authority.
-    const description = await dispatch(snapshot || parse || resolve ? { ...request, method: 'host.describe' } : request) as { permissions: string[]; methods: string[] };
+    const description = await dispatch(snapshot || appearance || parse || resolve ? { ...request, method: 'host.describe' } : request) as { permissions: string[]; methods: string[] };
     const allowed = (background ? ['playback.read'] : ['playback.read', 'lyrics.read']).every(permission => description.permissions.includes(permission));
-    if (snapshot || parse || resolve) {
+    if (snapshot || appearance || parse || resolve) {
       if (!allowed) throw { code: 'PERMISSION_DENIED' };
+      if (appearance) return (await read(false) as LyricsStyleSnapshot).typography ?? null;
       if (snapshot) return read(description.permissions.includes('files.read'));
       const params = request.params as Record<string, unknown> | null;
       if (parse) {
@@ -43,6 +45,7 @@ export function bindLyricsSnapshot(
       return operations!.resolve(params.source);
     }
     return allowed ? { ...description, methods: [...description.methods, method,
+      ...(!background ? ['lyrics.appearance.snapshot'] : []),
       ...(operations ? ['lyrics.parse', 'lyrics.resolveCurrent'] : []),
     ] } : description;
   };

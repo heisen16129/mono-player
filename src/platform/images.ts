@@ -34,11 +34,11 @@ export function artworkBlobDataUrl(blob: Blob) {
   });
 }
 
-export async function artworkUrlDataUrl(url: string) {
+export async function artworkUrlDataUrl(url: string, signal?: AbortSignal) {
   const source = artworkDisplaySrc(url);
   if (!source) return '';
   if (/^data:image\//i.test(source)) return source;
-  const response = await fetch(source);
+  const response = await fetch(source, { signal });
   if (!response.ok) throw new Error(`封面读取失败：${response.status}`);
   const blob = await response.blob();
   if (blob.type && !blob.type.toLowerCase().startsWith('image/')) {

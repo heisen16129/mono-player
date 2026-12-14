@@ -323,6 +323,14 @@ pub(crate) struct LanguagePack {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Manifest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_webp: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub experimental: Option<bool>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub themes: Vec<PackageTheme>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -61,7 +61,7 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
         "playback.control"
     };
     let is_playing=matches!(&control,Control::IsPlaying {});
-    let publish_state = matches!(&control, Control::Pause { .. } | Control::Stop { .. } | Control::Seek { .. });
+    let publish_state = matches!(&control, Control::Pause { .. } | Control::Stop { .. } | Control::Seek { .. } | Control::Speed { .. });
     let (method, payload, position, stop) = match control {
         Control::IsPlaying {}=>(methods::PLAYER_STATE,json!({}),None,false),
         Control::State {}=>(methods::PLAYER_STATE,json!({}),None,false),
@@ -150,7 +150,11 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
                     snapshot.position = position;
                 }
             }
-            let _ = crate::plugin_host::service_events::emit(app, "state", &snapshot);
+            if position.is_some() {
+                let _ = crate::plugin_host::service_events::emit_seek_state(app, &snapshot);
+            } else {
+                let _ = crate::plugin_host::service_events::emit(app, "state", &snapshot);
+            }
         }
     }
     result

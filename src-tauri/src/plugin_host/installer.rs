@@ -73,9 +73,28 @@ pub(crate) fn install(
         .take(package::MAX_ARCHIVE + 1)
         .read_to_end(&mut bytes)
         .map_err(storage_error)?;
+    install_bytes(domains, root, bytes, state, None)
+}
+
+pub(crate) fn install_bytes(
+    domains: &Domains, root: &Path, bytes: Vec<u8>, state: &super::commands::HostState,
+    market_release: Option<(&str, &str)>,
+) -> Result<InstalledPackage> {
     let trust=super::manifest::Trust::Untrusted;
     let package=package::inspect(&bytes,trust,env!("CARGO_PKG_VERSION"))?;
+    if let Some((id, version)) = market_release {
+        if package.manifest.id != id || package.manifest.version != version {
+            return Err(HostError::invalid("Plugin package identity does not match the marketplace release"));
+        }
+    }
     if let Some(previous)=package_catalog::list(domains,&Control::new(Deadline::after(std::time::Duration::from_secs(5))))?.into_iter().find(|previous|previous.manifest.id==package.manifest.id) {
+        if market_release.is_some() {
+            let current = semver::Version::parse(&previous.manifest.version).map_err(|_| HostError::invalid("Invalid installed plugin version"))?;
+            let target = semver::Version::parse(&package.manifest.version).map_err(|_| HostError::invalid("Invalid marketplace plugin version"))?;
+            if !target.cmp_precedence(&current).is_gt() {
+                return Err(HostError::new(ErrorCode::Conflict,"This marketplace release is not newer than the installed plugin"));
+            }
+        }
         super::node_runtime::automatic::stop(state,&previous.manifest.id,&previous.revision,Deadline::after(std::time::Duration::from_secs(30)))?;
     }
     let lifecycle = &state.lifecycle;

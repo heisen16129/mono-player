@@ -482,6 +482,18 @@
       ],
       "additionalProperties": false
     },
+    "clockChanged": {
+      "type": "object",
+      "properties": {
+        "currentPath": { "type": ["string", "null"] },
+        "position": { "type": "number", "minimum": 0 },
+        "duration": { "type": ["number", "null"], "minimum": 0 },
+        "isPlaying": { "type": "boolean" },
+        "speed": { "type": "number" }
+      },
+      "required": ["currentPath", "position", "duration", "isPlaying", "speed"],
+      "additionalProperties": false
+    },
     "state": {
       "type": "object",
       "properties": {

@@ -66,6 +66,16 @@ Startup packages may include a static `startup-preview.webp` at the archive root
 (up to 800x600 pixels, 256 KiB). The style picker loads it only while the tab
 is open. Packages without a valid preview show a placeholder.
 
+The Plugins page keeps the Installed tab first and owns the list slot
+`plugins.tabs` and the keyed panel slot `plugins.tab`. Trusted frontend
+plugins can use `registerPluginPageTab` to contribute an ordered tab and a
+panel under the same unique ID. Panels mount only while selected; removing a
+contribution returns to Installed. The experimental marketplace is a local
+preview and declares no marketplace network or install permissions.
+Optional built-in plugins can contribute their own keyed control to
+`plugins.card-control`. A control manages only the contributing feature;
+package authorization and core built-in lifecycle rules are unchanged.
+
 Registration coverage and UI integration are separate. Slot consumers that
 select hard-coded keys or expect specialized component interfaces need a
 documented adapter before a package contribution can appear or interact there.

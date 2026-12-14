@@ -1,6 +1,6 @@
 import type { RemoteEventPush } from '../../../packages/plugin-contracts/src/remote-event-push';
 import { HOST_API_VERSION, hostResponseCode, isHostErrorCode, type HostRequest, type HostError } from '../../../packages/plugin-contracts/src/index';
-import { createConfigEvents,type ConfigEventSession } from './configEvents';
+import { createPageEvents,type PageEventSession } from './configEvents';
 
 const publicMessages: Record<HostError['code'],string> = {
   CANCELLED:'Plugin request was cancelled',
@@ -10,7 +10,7 @@ const publicMessages: Record<HostError['code'],string> = {
   SERVICE_UNAVAILABLE:'Host service is unavailable', INTERNAL:'Plugin request failed',
 };
 
-interface PageSession extends ConfigEventSession {
+interface PageSession extends PageEventSession {
   lyricsSnapshots?: boolean;
   watchStartupConfirm?(confirm: () => void): () => void;
   watchRemoteEvents?(listener:(frame:RemoteEventPush)=>void):Promise<()=>void>;
@@ -65,7 +65,7 @@ export function connectPage(frame: HTMLIFrameElement, expectedUrl: string, sessi
     if (!closed && session.isCurrent()) channel.port1.postMessage(value);
     else dispose();
   };
-  const events = createConfigEvents(session,send,dispose);
+  const events = createPageEvents(session,send,dispose);
   const unwatchStartupConfirm = session.watchStartupConfirm?.(() =>
     send({ type: 'mono.startup.confirm', apiVersion: HOST_API_VERSION }));
   channel.port1.onmessage = async event => {
@@ -108,9 +108,12 @@ export function connectPage(frame: HTMLIFrameElement, expectedUrl: string, sessi
       }
       let data = input.method === 'events.subscribe' || input.method === 'events.unsubscribe'
         ? await events.dispatch(input) : await session.dispatch(input);
-      if (input.method === 'host.describe' && session.watchConfig && data && typeof data === 'object') {
+      if (input.method === 'host.describe' && data && typeof data === 'object') {
         const description = data as {methods?:unknown};
-        if (Array.isArray(description.methods) && description.methods.includes('config.get')) {
+        if (Array.isArray(description.methods) && ((session.watchConfig && description.methods.includes('config.get'))
+          || (session.watchBackground && description.methods.includes('lyrics.background.snapshot'))
+          || (session.watchAppearance && description.methods.includes('lyrics.appearance.snapshot'))
+          || (session.watchTheme && description.methods.includes('page.theme.snapshot')))) {
           data = {...data,methods:[...description.methods,'events.subscribe','events.unsubscribe']};
         }
       }

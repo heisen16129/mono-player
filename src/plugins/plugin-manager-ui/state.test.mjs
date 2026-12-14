@@ -97,3 +97,22 @@ test('disposing the plugin ignores in-flight results and refuses further reads',
   assert.equal(state.getSnapshot().loaded, false);
   await assert.rejects(state.refresh(), /stopped/);
 });
+
+const catalogSource = await readFile(new URL('./utils/pluginPageCatalog.ts', import.meta.url), 'utf8');
+const catalogModule = ts.transpileModule(catalogSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const { pluginPagePackages, filterPluginPagePackages } = await import(`data:text/javascript;base64,${Buffer.from(catalogModule).toString('base64')}`);
+
+test('experimental visibility and search work for both builtins and third-party packages', () => {
+  const item = (id, trust, experimental) => ({ manifest: { id, name: id, version: '1.0.0', experimental }, trust, desired: 'enabled' });
+  const stableBuiltin = item('mono.stable', 'builtin');
+  const stableExternal = item('org.test.stable', 'untrusted', false);
+  const labBuiltin = item('mono.lab', 'builtin', true);
+  const labExternal = item('org.test.lab', 'untrusted', true);
+  const list = pluginPagePackages([stableBuiltin, stableExternal, labBuiltin, labExternal]);
+  assert.deepEqual(filterPluginPagePackages(list, false, ''), [stableExternal]);
+  assert.deepEqual(filterPluginPagePackages(list, true, ''), [stableExternal, labBuiltin, labExternal]);
+  assert.deepEqual(filterPluginPagePackages(list, false, 'lab'), []);
+  assert.deepEqual(filterPluginPagePackages(list, true, ' LAB '), [labBuiltin, labExternal]);
+  assert.equal(labBuiltin.desired, 'enabled');
+  assert.equal(labExternal.desired, 'enabled');
+});

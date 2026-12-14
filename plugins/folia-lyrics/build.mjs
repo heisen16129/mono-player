@@ -200,7 +200,10 @@ const lyricsStyles = catalog.map((style, variant) => {
 });
 const manifest = {
   schemaVersion: 1, apiVersion: 2, id: 'org.mono.folia-lyrics', name: 'Folia 歌词样式',
-  version: '2.0.22', minHostVersion: '0.1.0', dataVersion: 1,
+  author: 'chthollyphile 和 Folia 贡献者（原作） · 移植：Mono',
+  description: '提供 Folia 的多种歌词样式、背景与字幕效果。',
+  version: '2.0.27', minHostVersion: '0.1.0', dataVersion: 1,
+  iconWebp: (await readFile(join(root, 'icon.webp'))).toString('base64'),
   permissions: ['playback.read', 'lyrics.read', 'files.read', 'services.call', 'services.subscribe',
     'playback.control', 'config.read', 'config.write', 'storage.files.read', 'storage.files.write', 'storage.files.delete'],
   modules: [{ id: 'renderer', runtime: 'isolated-web', entry: 'index.html', required: true, lyricsRenderer: true, lyricsStyles, uiSlots: [{ id: 'subtitle', slot: 'settings.lyrics.style.tab', kind: 'keyed', label: '字幕', view: 'config',
@@ -212,9 +215,9 @@ const manifest = {
     requires: [{ serviceId: 'mono.playback-host-service', version: '^1.0.0', optional: true },
       { serviceId: 'mono.file-storage-host-service', version: '^1.0.0', optional: true }] }],
   configSchema: { fields: Object.fromEntries(catalog.flatMap(style => [
-    [style.mode, { type: 'string', title: style.name, default: '{}', maxLength: 4096, secret: true }],
+    [style.mode, { type: 'string', title: style.name, default: '{}', maxLength: 4096, secret: true, showInPluginManager: false }],
     ...(['tempera', 'monet', 'cappella'].includes(style.mode)
-      ? [[style.mode + 'Images', { type: 'string', title: style.name + '图片', default: '[]', maxLength: 4096, secret: true }]] : []),
+      ? [[style.mode + 'Images', { type: 'string', title: style.name + '图片', default: '[]', maxLength: 4096, secret: true, showInPluginManager: false }]] : []),
   ])) },
 };
 await writeFile(join(shared, 'manifest.json'), JSON.stringify(manifest) + '\n');
@@ -227,6 +230,6 @@ if (process.argv.includes('--pack')) {
       ? spawnSync(process.env.MONO_PLUGIN_PACKAGER, [shared, temporary], { stdio: 'inherit' })
       : spawnSync(process.execPath, [join(root, '../../scripts/pack-plugin.mjs'), shared, temporary], { stdio: 'inherit' });
     if (result.error || result.status !== 0) throw result.error ?? new Error('Packaging failed');
-    await rename(temporary, join(output, 'folia-lyrics-2.0.22.mono-plugin'));
+    await rename(temporary, join(output, 'folia-lyrics-2.0.27.mono-plugin'));
   } finally { await rm(temporary, { force: true }); }
 }

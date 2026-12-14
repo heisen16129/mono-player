@@ -1,6 +1,11 @@
 import { connectPageHost } from '../../../src/plugin-host/isolated-page/connect';
+import { applyHostTheme } from './utils/hostTheme';
 import type { StemBatchStatus, StemEnvironmentStatus, StemSeparationStatus } from './types/stemSeparation';
 const host = connectPageHost();
+void host.then(async client => {
+  const theme = await client.subscribe('page.theme.changed', applyHostTheme);
+  applyHostTheme(theme.initial);
+}).catch(() => { /* Older hosts keep the plugin's own readable theme. */ });
 const control = host.then(client => client.remote.$mount({ namespace: 'org.mono.stem-separation.control', methods: ['getEnvironment', 'checkEnvironment', 'prepareEnvironment', 'cancelEnvironment', 'getTask', 'getBatch', 'startBatch', 'cancelBatch', 'getOutputDirectory'] }));
 const files = host.then(client => client.remote.$mount({ namespace: 'mono.file-operations-host-service', methods: ['beginSelection', 'readSelection', 'cancelSelection', 'releaseEntry', 'revealFile'] }));
 void control.catch(() => {}); void files.catch(() => {});

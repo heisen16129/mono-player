@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePluginContext } from '../../plugins/remote-client/vue';
 const pluginPageHost = createPluginPageHost(usePluginContext());
-import { inject, onMounted, onScopeDispose, ref, shallowRef } from 'vue';
+import { inject, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { createPageSession, type PageActivation } from '../../plugin-host/pages/session';
 import { connectPackagePage } from '../../plugin-host/transport/packageConnection';
 import { createPluginPageHost } from '../../plugin-host/pages/host';
@@ -13,7 +13,9 @@ const parser = inject(LYRICS_PARSER, undefined);
 import type { LyricsBackgroundSnapshot } from '../../plugin-host/pages/lyricsSnapshot';
 import type { LyricsStyleSnapshot } from '../../../packages/plugin-contracts/src/lyrics-style';
 import { bindPagePresentation } from '../../plugin-host/pages/presentation';
+import { bindPageTheme } from '../../plugin-host/pages/theme';
 import { createLyricsPageSession } from '../../plugin-host/pages/lyricsSession';
+import { backgroundSnapshotKey, createBackgroundCoverReader } from '../../plugin-host/pages/backgroundCover';
 
 // One frame owns one authorization; the wrapper remounts it only after cleanup.
 const props = defineProps<{pluginId:string;autoSize?:boolean;hideLoading?: boolean; preview?: boolean;settings?:boolean; expectedRevision?:string;attempt:number;readLyrics?:(canReadCover:boolean)=>LyricsStyleSnapshot;resolveLyrics?:(source:string)=>Promise<LyricsVariant|null>;readBackground?:(canReadCover:boolean)=>LyricsBackgroundSnapshot}>();
@@ -65,17 +67,33 @@ onMounted(async () => {
     activation.value = current;
   } catch (cause) { await fail(cause); }
 });
+const prepareBackgroundCover = createBackgroundCoverReader();
 async function loaded() {
   if (!activation.value || !frame.value || !session.isCurrent() || disconnect) return;
   try {
-    const read = props.readLyrics ?? props.readBackground;
+    const readBackground = props.readBackground;
+    const readLyrics = props.readLyrics;
+    const read = readLyrics ?? (readBackground && (async (canReadCover: boolean) => {
+      const snapshot = readBackground(canReadCover);
+      const cover = canReadCover ? await prepareBackgroundCover(snapshot.cover) : null;
+      return { ...snapshot, cover };
+    }));
     const connection = read
-      ? { ...session, lyricsSnapshots: true, dispatch: bindLyricsSnapshot(session.dispatch, read, Boolean(props.readBackground), props.resolveLyrics ? {
+      ? { ...session, lyricsSnapshots: true,
+        ...(readLyrics && !props.preview && !readBackground ? {
+          watchAppearance: (changed: () => void) => watch(() => JSON.stringify(readLyrics(false).typography), changed),
+        } : {}),
+        ...(readBackground && !readLyrics ? {
+          watchBackground: (changed: () => void) => watch(() => backgroundSnapshotKey(readBackground(true)), changed),
+        } : {}),
+        dispatch: bindLyricsSnapshot(session.dispatch, read, Boolean(props.readBackground), props.resolveLyrics ? {
         parse: async input => await parser?.value?.parse(input) ?? null,
         resolve: props.resolveLyrics,
       } : undefined) }
       : session;
-    disconnect = connectPackagePage(frame.value,activation.value.frameUrl,{...connection,dispatch:bindPagePresentation(connection.dispatch,props.autoSize?height=>emit('resize',height):undefined)}, () => {
+    const presentation = bindPagePresentation(connection.dispatch, props.autoSize ? height => emit('resize', height) : undefined);
+    const theme = bindPageTheme(frame.value, presentation);
+    disconnect = connectPackagePage(frame.value, activation.value.frameUrl, { ...connection, ...theme }, () => {
       if (session.isCurrent()) void fail(new Error('Plugin page connection closed'));
     });
     await session.ready();

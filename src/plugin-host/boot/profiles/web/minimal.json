@@ -326,6 +326,7 @@
       "optional": true,
       "disabled": true
     },
+    { "id": "mono.plugin-market-preview", "name": "mono.plugin-market-preview", "optional": true, "disabled": true },
     {
       "id": "mono.source-search.dialog",
       "name": "mono.source-search.dialog",

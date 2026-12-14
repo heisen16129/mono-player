@@ -322,6 +322,7 @@
       "name": "mono.plugin-manager-ui",
       "optional": true
     },
+    { "id": "mono.plugin-market-preview", "name": "mono.plugin-market-preview", "optional": true },
     {
       "id": "mono.source-search.dialog",
       "name": "mono.source-search.dialog",

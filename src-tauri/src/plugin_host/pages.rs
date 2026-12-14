@@ -169,8 +169,14 @@ impl PageRegistry {
         if prepared.startup {
             self.reset_pages(lifecycle, window, |page| page.startup)?;
         }
-        if (preview || settings) && ((window != "main" && !window.starts_with("web:")) || prepared.package.manifest.modules[prepared.module_index].lyrics_renderer != Some(true)) {
-            return Err(HostError::new(ErrorCode::PermissionDenied,"Preview requires a lyrics renderer"));
+        let page_module = &prepared.package.manifest.modules[prepared.module_index];
+        if preview || settings {
+            let renderer = page_module.lyrics_renderer == Some(true);
+            let background_preview = preview && !settings && page_module.lyrics_background == Some(true)
+                && prepared.grants.iter().any(|grant| grant == "playback.read");
+            if (window != "main" && !window.starts_with("web:")) || (!renderer && !background_preview) {
+                return Err(HostError::new(ErrorCode::PermissionDenied, "Invalid lyrics preview or settings page"));
+            }
         }
         if window == "lyrics-wallpaper" && (prepared.package.manifest.modules[prepared.module_index].desktop_wallpaper != Some(true)
             || !["desktop.wallpaper.open","desktop.presentation.read","services.call"].iter().all(|p|prepared.grants.iter().any(|g|g==p))) {

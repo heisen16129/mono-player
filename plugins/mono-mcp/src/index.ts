@@ -4,6 +4,7 @@ import { createStatus } from './status.js';
 import type { Context } from './context.js';
 import { createCatalog } from './catalog.js';
 import { createCalls } from './calls.js';
+declare const __MONO_MCP_VERSION__: string;
 const serviceId = 'org.mono.mcp.control';
 export default {
   inject: ['remote', 'mono.host'],
@@ -13,7 +14,7 @@ export default {
     const calls = createCalls(ctx, config.requestTimeoutMs);
     ctx.effect(() => () => calls.close());
     const catalog = createCatalog(ctx, config.requestTimeoutMs);
-    const server = await startServer(config, catalog, calls);
+    const server = await startServer(config, catalog, calls, __MONO_MCP_VERSION__);
     status.started();
     ctx.effect(() => async () => { status.stopped(); await server.close(); });
     ctx.provide(serviceId, { status: () => status.snapshot(), connection: () => ({ endpoint: status.snapshot().endpoint, accessToken: config.accessToken }), capabilities: () => catalog.read() });

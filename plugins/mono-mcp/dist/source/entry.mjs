@@ -24173,6 +24173,9 @@ function listPage(items, cursor) {
 }
 
 // src/tools.ts
+function objectOutput(item) {
+  return item.outputSchema?.type === "object" ? item.outputSchema : void 0;
+}
 function registerTools(server, directory, calls) {
   const tools = directory.filter((item) => item.kind === "tools");
   server.setRequestHandler("tools/list", (request) => {
@@ -24180,7 +24183,8 @@ function registerTools(server, directory, calls) {
       name: item.entry.name,
       title: item.entry.title,
       description: item.entry.description,
-      inputSchema: item.inputSchema
+      inputSchema: item.inputSchema,
+      outputSchema: objectOutput(item)
     })), request.params?.cursor);
     return { tools: page.items, nextCursor: page.nextCursor };
   });
@@ -24189,7 +24193,13 @@ function registerTools(server, directory, calls) {
     if (!item) return { isError: true, content: [{ type: "text", text: "Tool is unavailable or not authorized" }] };
     try {
       const result = await calls.invoke(item, directory, request.params.arguments ?? {}, context.mcpReq.signal);
-      return { content: [{ type: "text", text: JSON.stringify(result ?? null) }] };
+      const sourceSearch = item.serviceId === "mono.music-source-host-service" && item.entry.method === "search";
+      const text = sourceSearch && typeof result === "string" ? result : JSON.stringify(result ?? null);
+      const content = [{ type: "text", text }];
+      if (objectOutput(item) && result && typeof result === "object" && !Array.isArray(result)) {
+        return { content, structuredContent: result };
+      }
+      return { content };
     } catch (error2) {
       const code = error2?.code;
       return { isError: true, content: [{ type: "text", text: typeof code === "string" ? `Service call failed: ${code}` : "Service call failed or was cancelled" }] };
@@ -24222,12 +24232,12 @@ function registerResources(server, directory, calls) {
 }
 
 // src/server.ts
-async function startServer(config2, catalog, calls) {
+async function startServer(config2, catalog, calls, version2) {
   let active = true, running = 0;
   const handler = createMcpHandler(async (request) => {
     const directory = await catalog.read(request.requestInfo?.signal);
     await calls.reconcile(directory);
-    const server = new Server({ name: "org.mono.mcp", version: "1.0.0" }, { capabilities: { tools: {}, resources: {} } });
+    const server = new Server({ name: "org.mono.mcp", version: version2 }, { capabilities: { tools: {}, resources: {} } });
     registerTools(server, directory, calls);
     registerResources(server, directory, calls);
     return server;
@@ -24388,7 +24398,7 @@ var index_default = {
     const calls = createCalls(ctx, config2.requestTimeoutMs);
     ctx.effect(() => () => calls.close());
     const catalog = createCatalog(ctx, config2.requestTimeoutMs);
-    const server = await startServer(config2, catalog, calls);
+    const server = await startServer(config2, catalog, calls, "1.0.7");
     status.started();
     ctx.effect(() => async () => {
       status.stopped();

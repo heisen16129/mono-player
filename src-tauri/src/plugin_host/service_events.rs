@@ -5,12 +5,26 @@ pub(crate) fn emit<T: serde::Serialize>(
     topic: &str,
     payload: T,
 ) -> tauri::Result<()> {
+    emit_inner(app, topic, payload, false)
+}
+
+pub(crate) fn emit_seek_state<T: serde::Serialize>(app: &tauri::AppHandle, payload: T) -> tauri::Result<()> {
+    emit_inner(app, "state", payload, true)
+}
+
+fn emit_inner<T: serde::Serialize>(app: &tauri::AppHandle, topic: &str, payload: T, force_clock: bool) -> tauri::Result<()> {
     let result = match topic {"state"=>app.emit("player://state", &payload),"queue"=>app.emit("player://queue", &payload),_=>Ok(())};
     if let Ok(value) = serde_json::to_value(payload) {
         if topic == "state" {
             let status = app.try_state::<super::playback_remote::player::PlayerState>().and_then(|state| {
                 state.update_playback_status(value["isPlaying"].as_bool()?, value["currentPath"].is_string())
             });
+            let clock = app.try_state::<super::playback_remote::player::PlayerState>().and_then(|state| {
+                state.clock_signal.lock().ok()?.observe(&value, std::time::Instant::now(), force_clock)
+            });
+            if let Some(clock) = clock {
+                super::playback_remote::emit(app, "clockChanged", &clock);
+            }
             if let Some(status) = status {
                 super::playback_remote::emit(app, "playbackStatusChanged", &serde_json::json!({ "status": status }));
             }

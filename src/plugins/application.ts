@@ -80,6 +80,7 @@ import * as discover from './discover-ui';
 import * as workspace from './workspace-view';
 import * as artists from './artists-ui';
 import * as pluginManager from './plugin-manager-ui';
+import * as pluginMarketPreview from './plugin-market-preview';
 import type { Plugin } from '@deepseek-ai/cordis';
 
 // Closed compile-time allowlist: Manifest entry strings are never dynamic imports.
@@ -166,4 +167,5 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.workspace-view': workspace,
   'mono.artists-ui': artists,
   'mono.plugin-manager-ui': pluginManager,
+  'mono.plugin-market-preview': pluginMarketPreview,
 };

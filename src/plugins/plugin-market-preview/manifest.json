@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "mono.plugin-market-preview",
+  "name": "插件市场",
+  "author": "Mono",
+  "description": "浏览 Mono 插件市场的在线目录，并从 GitHub Releases 下载插件包。",
+  "experimental": true,
+  "version": "1.0.0",
+  "minHostVersion": "0.1.0",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call"
+  ],
+  "modules": [
+    {
+      "id": "preview",
+      "runtime": "trusted-web",
+      "entry": "index.ts",
+      "required": true,
+      "requires": [
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.plugin-manager-host-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  ]
+}

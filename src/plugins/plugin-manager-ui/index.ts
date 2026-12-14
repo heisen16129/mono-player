@@ -28,5 +28,6 @@ export async function apply(ctx: Context) {
     target.register({ kind: 'list', id: name, order: 20, component: NavigationEntry, bindings: { onOpenPlugins: () => openPluginPage(ctx, { activeView: 'plugins' }, 'all') } })));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('main.page', target => target.register({
     kind: 'keyed', key: 'page.ui-plugin-manager', component: withFileStorage(withPluginContext(View, ctx), ctx['mono.storage-files']),
+    children: { 'plugins.tabs': { kind: 'list' }, 'plugins.tab': { kind: 'keyed' }, 'plugins.card-control': { kind: 'keyed' } },
   })));
 }

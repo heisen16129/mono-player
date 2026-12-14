@@ -11,17 +11,23 @@ fn default_max_length() -> usize { 256 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag="type",rename_all="lowercase",deny_unknown_fields)]
 pub(crate) enum ConfigField {
-    Boolean { title:String, #[serde(rename="default")] default_value:bool },
+    Boolean {
+        title:String,
+        #[serde(rename="default")] default_value:bool,
+        #[serde(rename="showInPluginManager",default,skip_serializing_if="Option::is_none")] show_in_plugin_manager:Option<bool>,
+    },
     String {
         title:String,
         #[serde(default,skip_serializing_if="std::ops::Not::not")] secret:bool,
         #[serde(rename="default")] default_value:String,
+        #[serde(rename="showInPluginManager",default,skip_serializing_if="Option::is_none")] show_in_plugin_manager:Option<bool>,
         #[serde(rename="maxLength",default="default_max_length")] max_length:usize,
         #[serde(default,skip_serializing_if="Option::is_none")] options:Option<Vec<ConfigOption>>,
     },
     Number {
         title:String,
         #[serde(rename="default")] default_value:Number,
+        #[serde(rename="showInPluginManager",default,skip_serializing_if="Option::is_none")] show_in_plugin_manager:Option<bool>,
         #[serde(default,skip_serializing_if="Option::is_none")] minimum:Option<Number>,
         #[serde(default,skip_serializing_if="Option::is_none")] maximum:Option<Number>,
     },

@@ -3,7 +3,10 @@
   "apiVersion": 2,
   "id": "org.mono.nairocy-qishui",
   "name": "OneMusic 汽水",
-  "version": "1.0.0",
+  "author": "onemusic（原脚本） · 适配：Mono",
+  "description": "接入 OneMusic 汽水音源，在 Mono 中搜索和播放歌曲。",
+  "version": "1.0.4",
+  "iconWebp": "UklGRu4EAABXRUJQVlA4IOIEAAAQHQCdASpgAGAAPiEQhkIhoQtUikgMAQJYgDVeZb+k6nXy38N/2M+Dap/1f7yZPPzT/kfyU/xnaP8TL/Gf0fsAeaz9K/8b/RvfV8Wb3AP6F/OOsz9AD9kPSf/XT4Qf2c/ab2Kswg7ZP6N+QHQdesGTmehfkh5me6q/mX5CflvmOv639sHkAcTzxqcUX+Z9kH+i/1Hl6+cP9d9oH2C/yH+k/5fgd/2AOj2K4MzQlXKfZy3bMp649JgntlP/ETMHuBUDAHGfBp4Wg2JVxBU8+omlA70wO9HGAM3NxRmpcxBO+hiy8uQbSYoJFIJ59503FSoAAP7/YBpAWcAmP4Zemumf97uvKq8DGX+X7CZyWukOwuRFS2AOZdupUMzmwyoxiq7lFwRxj5M4BPMoHSjtoiN7N2c71KYfvfTEC4VtPqF0PuwD9cdei340nf46DJA/+N+q0RvG9+IR1H9TNnEGXQGUMvHDNXkrUpl6GaIuVYX9fd286CGQVB4wGPpAJHj+/Yn8YvmHECsGChT/aj+to5R3cPlY32KeI7Q2LtSTLpzFH62NzJrkSOVwy1IYJemcJSSICV/317pmrXEepx2+OGM7gghFUPZp/d4+/WearvPT9HTk+mQFfy//0qcFjF/GgHkQEeSCNd26X+LqTVlDiOSTsMKTucFX6IeoOFerORJwbjFiYWZj+R0ltyZLjZrcFDal/C26/tQL/v8Zs+3dcAGSK5615MsMX7dabn8vkmb/h++BlHCf+L6sdlTDFqNJVkpyf4g9HoiPHoxggWnDO7zzL+ol1Tb5c9zjCHPRXKPuNLbPplNF49iqJBg0BF1qM3J2rCgGWqK5EZ3v/FGKQd/cuczpZJVB02BCVonMu75AuGZmqxF3j4sFrj9KwP9PqX845HTMlbt6KNoBnv1QBh2JeBjf2rgBT2a828p4vP5SqFOP98Owx/59WV/T4QJQUGCmtMY4v/+9tf6s7vZEJeDh+wb202CBWtsQR7PljAnn/5QBC693rCoYhD40clvIOCKwXZ4ZUhPnch9r/VaV6doFW3v2HHB9uudqiBHZjymMmSlH8VPoXy9MPY6yGmP/L9e4plB/6V9ZlAPUI4SPmv2X3Z4KRt2sgLiZDObyst8X/NMJuuPz/3k+zeiTxcLsk1j7711DqjTdfDWMs9+qtmrdtQmd2dT/i44EMJPlsg2Cp6fLhoj/Kp/w4HoXi7jEjqHPmEo8CGf8Drsh18V/Oaqqbh6fQhZsBzePzVhqVrrCukQKvza7eTboLutZi0mRVuJmfeqdeKJx1EMwr9HKY+yWYfh5gKVyoRV5JjoQdITZlhZleULngzqSyMm5Zscov4eCqbOgQig+qcMS2/6pvh313jqO6PSJQed+32Op9+fEw3zpPlubV2h0LP93VtTfSm1DfNtX8xmvzFwXf//xc2lMabV97TrIoRSm+lhuwK+9pVDpZWROQktTeIOBt8Ftyc8nGE/seXFfEQ35HkftosjtnVaem8fgPvuJqT+sFUOr9UyUDUgqz6Lg7r+yId/nIYYBuMh3Gm7pIWkTYVdPRSbYVx8Nvjb2/q6wEnmJqrR9jwvrgDlAYT5+DWNWR9gASEyCip6SzwocBFPcodBPXUwtziUyLeaqXVgmz6KGfZftwyfbCc+WA8PTCf0VTcFSAAAAAA==",
   "minHostVersion": "0.1.0",
   "dataVersion": 1,
   "permissions": [
