@@ -64,7 +64,7 @@ export function createRemoteClient(gateway: GatewayService): RemoteClient {
           ensure(); const result = await handle.call<T>(method, params, callOptions); ensure(); return result;
         } });
         Object.defineProperties(api, {
-          $subscribe: { value: async (topic: string, listener: (data: unknown) => void | Promise<void>, requestOptions?: GatewayRequestOptions) => {
+          $subscribe: { value: async (topic: string, listener: (data: unknown) => void | Promise<void>, requestOptions?: import('../../../packages/plugin-contracts/src/gateway').GatewaySubscriptionOptions) => {
             ensure(); if (!events.includes(topic)) throw new HostCallError('PERMISSION_DENIED', 'Remote event was not imported');
             const subscription = await handle.subscribe(topic, data => { ensure(); return listener(data); }, requestOptions);
             if (!entry.active || !active) { await subscription.close(); throw unavailable(); }

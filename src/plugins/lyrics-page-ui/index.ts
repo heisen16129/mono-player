@@ -17,7 +17,6 @@ import { withArtwork } from '../../composables/useArtworkResource';
 import type { Context } from '@deepseek-ai/cordis';
 import View from './Surface.vue';
 import LyricsRendererHost from './components/LyricsRendererHost.vue';
-import WallpaperEngineWebBackground from './components/WallpaperEngineWebBackground.vue';
 import type {} from '../ui-slots';
 import type {} from '../navigation';
 import { createLyricsPresentation } from './presentation';
@@ -53,10 +52,7 @@ export async function apply(ctx: Context) {
     })));
   ctx.effect(() => () => presentation.dispose());
   ctx.effect(() => ctx['mono.slots'].whenDeclared('lyrics.page', target => target.register({
-    kind: 'single', component: withArtwork(surface, ctx), bindings: { presentation }, children: { 'lyrics.renderer': { kind: 'chain' }, 'lyrics.background.web': { kind: 'single' }, 'lyrics.menu.actions': { kind: 'list' } },
-  })));
-  ctx.effect(() => ctx['mono.slots'].whenDeclared('lyrics.background.web', target => target.register({
-    kind: 'single', component: WallpaperEngineWebBackground,
+    kind: 'single', component: withArtwork(surface, ctx), bindings: { presentation }, children: { 'lyrics.renderer': { kind: 'chain' }, 'lyrics.effects': { kind: 'list' }, 'lyrics.menu.actions': { kind: 'list' } },
   })));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('lyrics.renderer', target => target.register({
     kind: 'chain', priority: -100, component: LyricsRendererHost,

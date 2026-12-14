@@ -50,3 +50,19 @@ for (const deferActivation of [false, true]) {
     await subscription.done;
   });
 }
+
+test('spectrum band count reaches the native event subscription request', async () => {
+  const client = {
+    async receiveRemoteEvents() { return () => {}; },
+    async request(method, params) {
+      if (method === 'services.events.subscribe') {
+        assert.equal(params.topic, 'spectrum');
+        assert.equal(params.bandCount, 96);
+        return { subscriptionId: id, requiresAck: false };
+      }
+    },
+  };
+  const subscription = await createRemoteEvents(client, 'handle', new Set(['spectrum']), () => true)
+    .subscribe('spectrum', () => {}, { bandCount: 96 });
+  await subscription.close();
+});

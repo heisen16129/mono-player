@@ -171,9 +171,8 @@ impl AudioBackend {
                         &mut decoded.audio,
                         Box::new(rodio::source::Empty::new()),
                     );
-                    let audio = SpectrumSource::new(
+                    let audio = AudioFrameSource::new(
                         audio,
-                        Arc::clone(&self.spectrum_levels),
                         Arc::clone(&self.audio_frame),
                     );
                     let audio = BoundarySource {

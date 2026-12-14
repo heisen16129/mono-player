@@ -427,7 +427,8 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | `playbackStatusChanged` | 播放状态变化 | `{ status }` | 状态切换为 `playing`、`paused` 或 `stopped` 时推送，免回执 |
 | `advanced` | 播放已切歌 | `source`、`track`、`position` | 使用 source、track 和 position 同步当前曲目 |
 | `coverChanged` | 歌曲封面变化 | `id`、`path`、`artwork`、`associatedArtwork`、`coverVersion` | 根据歌曲 ID 和封面版本刷新对应封面 |
-| `state` | 播放器状态更新 | `currentPath`、`position`、`isPlaying`、`duration`、`volume`、`speed`、`spectrumLevels`、`isMuted`、`sourceType`、`activeCachePath`、`isBuffering`、`isCrossfading`、`lastError` | 使用进度、播放状态、音量等载荷更新播放栏 |
+| `state` | 播放器状态更新 | `currentPath`、`position`、`isPlaying`、`duration`、`volume`、`speed`、`isMuted`、`sourceType`、`activeCachePath`、`isBuffering`、`isCrossfading`、`lastError` | 使用进度、播放状态、音量等载荷更新播放栏 |
+| `spectrum` | 音频频谱 | `bands`，每项包含 `lowHz`、`highHz`、`level`。检测到起音时另有 `onset`（`id`、`positionSeconds`、`strength`），后续帧短暂重复同一 ID | 订阅选项传入整数 `bandCount`（1–128）。暂停或停止时 `bands` 为空，可用于让动效回落。需要 `playback.read` 和 `services.subscribe`。 |
 | `audioFrame` | 音频采样帧 | `sequence`、`sampleRate`、`channels`、`samplesF32Le` | 按序号、采样率和声道解码 samplesF32Le，用于音频可视化 |
 | `behaviorChanged` | 播放行为变化 | 播放行为配置 | 同步配置变化 |
 

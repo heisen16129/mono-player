@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import type { WallpaperWebSession } from '../composables/useWallpaperEngineWeb';
+import type { WallpaperWebSession } from '../../lyrics-page-ui/composables/useWallpaperEngineWeb';
 
 const props = defineProps<{ session: WallpaperWebSession; interactive: boolean }>();
 const emit = defineEmits<{ ready: []; failed: [] }>();

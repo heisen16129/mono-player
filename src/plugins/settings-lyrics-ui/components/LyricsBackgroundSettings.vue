@@ -10,7 +10,7 @@ import { useLyricsAppearance } from '../../lyrics-renderers/composables/useLyric
 import { useArtworkDominantColor } from '../../../composables/useArtworkDominantColor';
 import { useConfiguredBackground } from '../../../composables/useBackgroundResource';
 import FoliaBackgroundTuning from './FoliaBackgroundTuning.vue';
-import FoliaBackground from '../../lyrics-renderers/backgrounds/FoliaBackground.vue';
+import StyledLyricsBackground from '../../lyrics-renderers/backgrounds/StyledLyricsBackground.vue';
 import LyricsBackgroundLayer from '../../lyrics-renderers/components/LyricsBackgroundLayer.vue';
 import UrlBackgroundSettings from './UrlBackgroundSettings.vue';
 import { backgroundModes, foliaMediaSource, type TuningMode } from '../../lyrics-renderers/backgrounds/settings';
@@ -73,7 +73,7 @@ const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('
    <button v-for="mode in backgroundModes" :key="mode.id" :aria-pressed="settings.backgroundMode===mode.id && !nativeDefault" @click="selectBackgroundType(mode.id)">
     <span class="picture" :class="mode.id" aria-hidden="true">
      <LyricsBackgroundLayer v-if="(mode.id==='monet'||mode.id==='nomand')&&tiles[mode.id]" :background="tiles[mode.id]!" :cover-url="coverUrl" />
-     <FoliaBackground v-else-if="mode.id==='monet'||mode.id==='nomand'||mode.id==='sora'" :cover-url="coverUrl" :settings="{...settings,backgroundMode:mode.id}" paused thumbnail />
+     <StyledLyricsBackground v-else-if="mode.id==='monet'||mode.id==='nomand'||mode.id==='sora'" :cover-url="coverUrl" :settings="{...settings,backgroundMode:mode.id}" paused thumbnail />
      <template v-else>{{ ({common:'◯ △',latent:'◌',url:'↗'})[mode.id] }}</template>
     </span>
     {{ mode.name }}

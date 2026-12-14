@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LyricsHostBackgroundOutlet } from '../../lyrics-background/outlet';
 import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { sampleCover } from '../sampleCover';
 import { matchSubtitleTracks } from '../../lyrics-renderers/subtitleTracks';
@@ -10,9 +11,6 @@ import { Pause, Play } from '@lucide/vue';
 import { currentLyricsContext } from '../../lyrics-renderers/appearanceSession';
 import { useLyricsAppearance } from '../../lyrics-renderers/composables/useLyricsAppearance';
 const appearance=useLyricsAppearance();
-import FoliaBackground from '../../lyrics-renderers/backgrounds/FoliaBackground.vue';
-import WebWallpaperPresentation from '../../lyrics-renderers/backgrounds/WebWallpaperPresentation.vue';
-import LyricsBackgroundLayer from '../../lyrics-renderers/components/LyricsBackgroundLayer.vue';
 import { foliaMediaSource } from '../../lyrics-renderers/backgrounds/settings';
 import { useArtworkDominantColor } from '../../../composables/useArtworkDominantColor';
 import { usePlayerStore } from '../../../stores/player';
@@ -104,14 +102,15 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
  <div ref="previewBox" class="preview" :class="{'no-animation':config.animation===false,'custom-weight':appearance.settings.value.fontWeight!==null}" :style="{'--preview-ratio': playbackViewport.width / Math.max(1, playbackViewport.height), aspectRatio: playbackViewport.width + ' / ' + playbackViewport.height, ...appearance.style.value,'--lyrics-base-color':colors.base.value,'--lyrics-highlight-color':colors.highlight.value,'--lyrics-glow-color':colors.glow.value,'--lyrics-font-size':`${(appearance.settings.value.lyricFontSize ?? readSetting('lyricFontSize'))*appearance.settings.value.fontScale}px`,fontFamily:'var(--lyrics-font-family)'}">
   <div class="toolbar"><div><button :aria-pressed="!realtime" @click="realtime=false">内置</button><button :aria-pressed="realtime" :disabled="!currentLyricsContext?.lines.length" @click="realtime=true">实时</button></div><button :aria-label="paused?'继续预览':'暂停预览'" @click="togglePause"><Play v-if="paused" :size="14"/><Pause v-else :size="14"/></button></div>
   <div class="preview-viewport" :style="viewportStyle">
-  <WebWallpaperPresentation
-    v-if="!appearance.usesPluginBackground.value && shared && previewBackground.wallpaperProjectType === 'web'
-      && previewBackground.source === 'wallpaper' && previewBackground.mediaUrl && (previewBackground.monetTuning || previewBackground.nomandTuning)"
-    :background="previewBackground" :cover-url="displayedCover" :interactive="false" :paused="paused">
-    <img class="web-wallpaper-poster" :src="previewBackground.mediaUrl" alt="">
-  </WebWallpaperPresentation>
-  <LyricsBackgroundLayer v-else-if="!appearance.usesPluginBackground.value&&shared" :background="previewBackground" :cover-url="displayedCover || ''" :window-opacity="background.windowOpacity" />
-  <FoliaBackground v-else-if="!appearance.usesPluginBackground.value" :in-player="false" :settings="appearance.settings.value" :cover-url="displayedCover || ''" :paused="paused||(realtime&&currentLyricsContext?.isPlaying===false)" />
+  <LyricsHostBackgroundOutlet
+    :plugin="appearance.usesPluginBackground.value"
+    :background="previewBackground"
+    :settings="appearance.settings.value"
+    :cover-url="displayedCover || ''"
+    :paused="paused || (!shared && realtime && currentLyricsContext?.isPlaying === false)"
+    :use-styled-background="!shared"
+    preview
+  />
   <component v-if="renderer?.previewComponent" :is="renderer.previewComponent"
    :key="renderer.id" class="plugin-preview" :read-preview="readPreview" :config="config" />
   <p v-else class="preview-status" role="status">当前歌词样式暂无预览。</p>
@@ -123,5 +122,4 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
 
 .preview-viewport{position:absolute;inset:0 auto auto 0;transform-origin:top left;overflow:hidden}
 .plugin-preview{position:absolute;inset:0}
-.web-wallpaper-poster{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
 </style>

@@ -2,11 +2,15 @@
 import { useLayoutPanel } from '../../plugin-host/ui/context';
 import { useSlotOutlet } from '../ui-slots/renderer';
 import RecoveryWindowControls from '../window-controls-ui/recovery';
+import { lyricsHostBackgroundOutletKey } from '../lyrics-background/outlet';
 const WindowControls = useSlotOutlet();
-import { computed } from 'vue';
+import { computed, provide } from 'vue';
 import { usePlayerStore } from '../../stores/player';
 import { useThemeResource } from '../../composables/useBackgroundResource';
 import PackageThemeVideo from './components/PackageThemeVideo.vue';
+
+// Both background consumers render the slot owned by this shell.
+provide(lyricsHostBackgroundOutletKey, WindowControls);
 
 const player = usePlayerStore();
 const theme = computed(() => player.customThemes.find(theme => theme.id === player.theme));

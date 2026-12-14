@@ -204,12 +204,6 @@
           "speed": {
             "type": "number"
           },
-          "spectrumLevels": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
-          },
           "isMuted": {
             "type": "boolean"
           },
@@ -517,12 +511,6 @@
         "speed": {
           "type": "number"
         },
-        "spectrumLevels": {
-          "type": "array",
-          "items": {
-            "type": "number"
-          }
-        },
         "isMuted": {
           "type": "boolean"
         },
@@ -558,6 +546,67 @@
         "volume",
         "speed"
       ]
+    },
+    "spectrum": {
+      "type": "object",
+      "properties": {
+        "bands": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "properties": {
+              "lowHz": {
+                "type": "number",
+                "minimum": 0
+              },
+              "highHz": {
+                "type": "number",
+                "minimum": 0
+              },
+              "level": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "lowHz",
+              "highHz",
+              "level"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "onset": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "positionSeconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "strength": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "id",
+            "positionSeconds",
+            "strength"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "bands"
+      ],
+      "additionalProperties": false
     },
     "audioFrame": {
       "type": "object",

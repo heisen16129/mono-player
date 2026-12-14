@@ -13,7 +13,7 @@ import { registerPlaybackActions } from './ui';
 import type {Context,Plugin} from '@deepseek-ai/cordis';
 import type {CorePlayback} from '../../../packages/plugin-contracts/src/playback';
 
-export function createPlaybackPlugin(backend:CorePlayback, behavior: PlaybackBehaviorRemote):Plugin<void> {
+export function createPlaybackPlugin(backend:CorePlayback, behavior: PlaybackBehaviorRemote, subscribeSpectrum: PlaybackService['subscribeSpectrum']):Plugin<void> {
   return {name:'mono.playback',async apply(ctx:Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 22 }]);
     let active = true;
@@ -122,6 +122,7 @@ export function createPlaybackPlugin(backend:CorePlayback, behavior: PlaybackBeh
       changeQuality:options=>playQueue(()=>backend.changeQuality(options)),
       readSession:()=>run(()=>backend.readSession()),
       on,
+      subscribeSpectrum,
     });
     ctx.inject(['mono.slots', 'mono.playback'], child => registerPlaybackActions(child, behavior, reportError));
   }};

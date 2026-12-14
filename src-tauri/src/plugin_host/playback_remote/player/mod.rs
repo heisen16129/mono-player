@@ -152,7 +152,6 @@ pub(crate) struct PlayerSnapshot {
     #[serde(default)]
     pub(crate) is_muted: bool,
     pub(crate) speed: f32,
-    pub(crate) spectrum_levels: Vec<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) audio_frame: Option<AudioFrameSnapshot>,
     pub(crate) source_type: Option<String>,
@@ -378,7 +377,8 @@ fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
         let mut had_active_source = false;
         let mut last_online_position = 0.0_f64;
         let mut online_stalled_ticks = 0_u16;
-        let mut last_audio_frame_sequence = 0_u64;
+        let mut last_audio_frame_sequence = None;
+        let mut onset = super::onset::OnsetDetector::default();
         let mut cache_write_revision = 0;
         let mut recent_playback = recent_playback::RecentPlaybackTracker::default();
         loop {
@@ -432,10 +432,14 @@ fn spawn_audio_worker_state_watcher(app: AppHandle, generation: Option<u64>) {
             if state_ticks % 30 == 0 { session::save_logged(&app); }
             state_ticks = state_ticks.wrapping_add(1);
             if let Some(audio_frame) = snapshot.audio_frame.as_ref() {
-                if audio_frame.sequence != last_audio_frame_sequence {
-                    last_audio_frame_sequence = audio_frame.sequence;
+                if Some(audio_frame.sequence) != last_audio_frame_sequence {
+                    last_audio_frame_sequence = Some(audio_frame.sequence);
+                    crate::plugin_host::playback_remote::emit_spectrum(&app, Some(audio_frame), snapshot.position, &mut onset);
                     let _ = crate::plugin_host::service_events::emit(&app,"audioFrame", audio_frame);
                 }
+            }
+            if snapshot.audio_frame.is_none() && last_audio_frame_sequence.take().is_some() {
+                crate::plugin_host::playback_remote::emit_spectrum(&app, None, snapshot.position, &mut onset);
             }
             if state_ticks % PLAYER_STATE_EMIT_EVERY_AUDIO_FRAME_TICKS != 1 {
                 thread::sleep(PLAYER_AUDIO_FRAME_POLL_INTERVAL);

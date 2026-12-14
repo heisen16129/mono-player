@@ -200,7 +200,7 @@ const lyricsStyles = catalog.map((style, variant) => {
 });
 const manifest = {
   schemaVersion: 1, apiVersion: 2, id: 'org.mono.folia-lyrics', name: 'Folia 歌词样式',
-  version: '2.0.20', minHostVersion: '0.1.0', dataVersion: 1,
+  version: '2.0.22', minHostVersion: '0.1.0', dataVersion: 1,
   permissions: ['playback.read', 'lyrics.read', 'files.read', 'services.call', 'services.subscribe',
     'playback.control', 'config.read', 'config.write', 'storage.files.read', 'storage.files.write', 'storage.files.delete'],
   modules: [{ id: 'renderer', runtime: 'isolated-web', entry: 'index.html', required: true, lyricsRenderer: true, lyricsStyles, uiSlots: [{ id: 'subtitle', slot: 'settings.lyrics.style.tab', kind: 'keyed', label: '字幕', view: 'config',
@@ -227,6 +227,6 @@ if (process.argv.includes('--pack')) {
       ? spawnSync(process.env.MONO_PLUGIN_PACKAGER, [shared, temporary], { stdio: 'inherit' })
       : spawnSync(process.execPath, [join(root, '../../scripts/pack-plugin.mjs'), shared, temporary], { stdio: 'inherit' });
     if (result.error || result.status !== 0) throw result.error ?? new Error('Packaging failed');
-    await rename(temporary, join(output, 'folia-lyrics-2.0.20.mono-plugin'));
+    await rename(temporary, join(output, 'folia-lyrics-2.0.22.mono-plugin'));
   } finally { await rm(temporary, { force: true }); }
 }

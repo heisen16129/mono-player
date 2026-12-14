@@ -34,7 +34,7 @@ const mocks = {
   '../content/external-pages/platform': {},
 };
 for (const [name, path] of [['interface', '../index.ts'], ['lyrics', '../../settings-lyrics-ui/index.ts']]) {
-  test(name + ' settings activate the wallpaper preview remote', async () => {
+  test(name + ' settings mount only the wallpaper library listing method', async () => {
     const plugin = await load(path, id => {
       if (id.endsWith('.vue')) return { default: {} };
       if (id.endsWith('/wallpaperLibrary')) return wallpaperLibrary;
@@ -56,10 +56,9 @@ for (const [name, path] of [['interface', '../index.ts'], ['lyrics', '../../sett
     });
     await plugin.apply({ remote, effect: noop, provide: noop });
     await remote[namespace].listWallpaperEngineProjects({ manualRoot: null });
-    await remote[namespace].openWallpaperEngineWebPreview({ projectId: 'test-project' });
+    assert.equal(remote[namespace].openWallpaperEngineWebPreview, undefined);
     assert.deepEqual(calls, [
       [namespace, 'listWallpaperEngineProjects', { manualRoot: null }],
-      [namespace, 'openWallpaperEngineWebPreview', { projectId: 'test-project' }],
     ]);
     await remote.$close();
   });

@@ -14,9 +14,9 @@ import { getVisualizerTuning, type VisualizerTuningBundle } from '@folia/compone
 import { normalizeLyricRenderOverride } from '@folia/utils/lyricRenderQuality';
 import { connectPageHost } from '../../src/plugin-host/isolated-page/connect';
 import { createPluginConfig } from '../../src/plugins/plugin-config/client';
-import { decodeAudioFrame } from '../../src/plugins/playback/audioFrameCodec';
+import { createSpectrumSubscription } from '../../src/plugins/playback/spectrumSubscription';
 import type { PlaybackState } from '../../packages/plugin-contracts/src/playback-events';
-import { foliaAudioSpectrum, foliaVocalLevel } from './audioSpectrum';
+import { spectrumByte, vocalBandLevel } from './spectrumPresentation';
 import { connectCanvasImages, readCanvasImages, type CanvasImage } from './canvasImages';
 import { readNebbiaGroups } from './nebbiaGroups';
 import { applyCompoundTuning } from './compoundTuning';
@@ -197,6 +197,8 @@ showStatus('正在读取歌词…');
 async function start() {
   const client = await connectPageHost();
   let stopped = false;
+  let stopSpectrum: (() => void) | undefined;
+  let stopDetailedSpectrum: (() => void) | undefined;
   let timer = 0;
   let config: ConfigValues = {};
   let canvasStorage: CanvasStorage;
@@ -215,6 +217,8 @@ async function start() {
     if (stopped) return;
     stopped = true;
     clearTimeout(timer);
+    stopSpectrum?.();
+    stopDetailedSpectrum?.();
     root.unmount();
     client.close();
   }
@@ -226,7 +230,7 @@ async function start() {
       draw();
     }).catch(console.warn);
   }
-  const needsAudioFrame = requestedStyle === 'monet' || usesNebbiaGroups;
+  const needsDetailedSpectrum = requestedStyle === 'monet' || usesNebbiaGroups;
   void client.request<{ permissions: string[] }>('host.describe', {}).then(async ({ permissions }) => {
     if (stopped) return;
     if (requestedStyle === 'tempera' || usesPortrait || usesCappellaAssets) void connectCanvasImages(client, permissions, usesPortrait, pluginConfig as Pick<ReturnType<typeof createPluginConfig>, 'get' | 'set'>).then(storage => {
@@ -239,11 +243,11 @@ async function start() {
     const playback = await client.remote.$mount({
       namespace: 'mono.playback-host-service',
       methods: canSeek ? ['seek'] : [],
-      events: canSubscribe ? (needsAudioFrame ? ['state', 'audioFrame'] : ['state']) : [],
+      events: canSubscribe ? ['state', 'spectrum'] : [],
     });
     if (canSeek) seek = seconds => { void playback.seek({ seconds }).catch(console.warn); };
-    if (!canSubscribe) return;
-    async function subscribe(topic: 'state' | 'audioFrame', listener: (value: unknown) => void) {
+    if (!canSubscribe || stopped) return;
+    async function subscribe(topic: 'state', listener: (value: unknown) => void) {
       if (stopped) return;
       const subscription = await playback.$subscribe(topic, listener);
       void subscription.done.catch(() => {});
@@ -251,22 +255,21 @@ async function start() {
     }
     void subscribe('state', value => {
       const state = value as PlaybackState;
-      levels = state.isPlaying ? state.spectrumLevels ?? [] : [];
       if (!state.isPlaying) {
+        levels = [];
         bins = emptyBins;
         vocalLevel = undefined;
       }
     }).catch(console.warn);
-    if (needsAudioFrame) void subscribe('audioFrame', value => {
-      const frame = decodeAudioFrame(value);
-      if (frame.samples.length !== 2048) {
-        vocalLevel = undefined;
-        return;
-      }
-      const spectrum = Uint8Array.from(foliaAudioSpectrum(frame.samples));
-      if (usesNebbiaGroups) vocalLevel = foliaVocalLevel(spectrum, frame.sampleRate);
-      else bins = spectrum;
-    }).catch(console.warn);
+    stopSpectrum = createSpectrumSubscription(playback)({ bandCount: 5 }, bands => {
+      levels = bands.map(band => band.level);
+    });
+    if (needsDetailedSpectrum) {
+      stopDetailedSpectrum = createSpectrumSubscription(playback)({ bandCount: 128 }, bands => {
+        if (usesNebbiaGroups) vocalLevel = vocalBandLevel(bands);
+        else bins = Uint8Array.from(bands, band => spectrumByte(band.level));
+      });
+    }
   }).catch(() => {});
   async function refresh() {
     try {

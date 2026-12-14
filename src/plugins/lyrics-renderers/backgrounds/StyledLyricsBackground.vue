@@ -50,11 +50,23 @@ const contributionOptions = computed(() => Object.fromEntries(Object.entries(con
  const value = props.settings.backgroundOptions?.[contributed.value!.id]?.[key] ?? option.default;
  return [key, Number.isFinite(value) ? Math.min(option.max, Math.max(option.min, value)) : option.default];
 })));
-let engine:BackgroundEngine|undefined,levels:number[]=[],stopAudio:(()=>void)|undefined,closed=false;
+let engine: BackgroundEngine | undefined;
+let levels: number[] = [];
+const usesAudio = computed(() => {
+  if (props.thumbnail || props.paused || reduced.value || !ready.value) return false;
+  if (mode.value === 'latent') return props.inPlayer || !config.value.latent.dynamicOnlyInPlayer;
+  return props.settings.geometric && !['monet', 'nomand', 'sora', 'url'].includes(mode.value);
+});
+watch([usesAudio, () => player.getPlaybackService()], ([enabled, playback], _, cleanup) => {
+  if (!enabled || !playback) return;
+  const stop = playback.subscribeSpectrum({ bandCount: 5 }, bands => {
+    levels = bands.map(band => band.level);
+  });
+  cleanup(() => { stop(); levels = []; });
+});
 onMounted(()=>{
  if (props.thumbnail) return;
  const query=matchMedia('(prefers-reduced-motion: reduce)');reduced.value=query.matches;const change=()=>{reduced.value=query.matches;};query.addEventListener('change',change);stopMotion=()=>query.removeEventListener('change',change);
- void player.requirePlayback().on('state',state=>{levels=state.spectrumLevels??[];}).then(stop=>{if(closed)stop();else stopAudio=stop;}).catch(()=>{});
  const observer=new ResizeObserver(entries=>{ready.value=entries.some(e=>e.contentRect.width>0&&e.contentRect.height>0);});if(host.value)observer.observe(host.value);stopResize=()=>observer.disconnect();
 });
 let stopResize:(()=>void)|undefined,stopMotion:(()=>void)|undefined;
@@ -118,7 +130,7 @@ watch([host,engineKey],(_,__,cleanup)=>{
  },120);
 },{flush:'post'});
 watch([()=>props.paused,reduced],()=>engine?.pause(props.paused||reduced.value));
-onUnmounted(()=>{closed=true;engine?.dispose();engine=undefined;stopAudio?.();stopMotion?.();stopResize?.();});
+onUnmounted(()=>{engine?.dispose();engine=undefined;stopMotion?.();stopResize?.();});
 </script>
 <template>
  <div ref="host" class="folia-background" :style="{backgroundColor:mode==='sora'?soraColor:theme.backgroundColor}" aria-hidden="true">

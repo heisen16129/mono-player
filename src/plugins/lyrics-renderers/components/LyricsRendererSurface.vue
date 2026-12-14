@@ -2,21 +2,19 @@
 import { readSetting } from '../../../plugin-host/ui/featureSettings';
 import { computed, watch, onUnmounted } from 'vue';
 import LyricsRendererPlayerBar from './LyricsRendererPlayerBar.vue';
-import LyricsBackgroundLayer from './LyricsBackgroundLayer.vue';
 import { currentLyricsContext } from '../appearanceSession';
 import type { LyricsRendererContext } from '../types/lyricsRenderer';
 import { usePlaybackBarAutoHide } from '../../playback-bar/useAutoHide';
-const props=defineProps<{context:LyricsRendererContext;windowBackgroundOpacity?:number;edgeToEdge?:boolean}>();
+const props=defineProps<{context:LyricsRendererContext;edgeToEdge?:boolean}>();
 const autoHideEnabled = computed(() => readSetting('lyricsDockMode') === 'hidden');
 const { hidden: autoHidden, handleLit, setHovered, wake, enterHandle, leaveHandle } = usePlaybackBarAutoHide(autoHideEnabled);
-const surfaceStyle=computed(()=>({...(props.windowBackgroundOpacity===undefined?{}:{background:'transparent'}),'--lyrics-player-bar-cover-height':'var(--player-height)'}));
+const surfaceStyle=computed(()=>({'--lyrics-player-bar-cover-height':'var(--player-height)'}));
 let published:LyricsRendererContext|null=null;
 watch(()=>props.context,context=>{published=context;currentLyricsContext.value=published;},{immediate:true});
 onUnmounted(()=>{if(currentLyricsContext.value===published)currentLyricsContext.value=null;});
 </script>
 <template>
- <div class="lyrics-renderer-surface" :class="{'native-wallpaper-scene':context.background.source==='wallpaper'&&context.background.wallpaperProjectType==='scene'}" :style="surfaceStyle" @contextmenu.prevent>
-  <LyricsBackgroundLayer :background="context.background" :cover-url="context.coverUrl" :window-opacity="windowBackgroundOpacity" />
+ <div class="lyrics-renderer-surface" :style="surfaceStyle" @contextmenu.prevent>
   <slot name="header" />
   <div class="lyrics-renderer-content" :class="{ 'edge-to-edge': edgeToEdge }"><slot /></div>
   <Transition name="lyrics-player-bar"><LyricsRendererPlayerBar :context="context" show-progress :auto-hidden="autoHidden" :set-hovered="setHovered" /></Transition>
@@ -65,5 +63,5 @@ onUnmounted(()=>{if(currentLyricsContext.value===published)currentLyricsContext.
 @media (prefers-reduced-motion: reduce) {
   .lyrics-player-handle, .lyrics-player-handle span { transition: none; }
 }
-.lyrics-renderer-surface{position:relative;display:block;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--smw-lyrics-bg,var(--smw-bg-canvas))}.lyrics-renderer-content{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;padding:18px clamp(28px,5vw,72px) 8px}.lyrics-renderer-content.edge-to-edge{padding:0}.lyrics-player-bar-enter-active,.lyrics-player-bar-leave-active{transition:opacity .2s ease,transform .2s ease}.lyrics-player-bar-enter-from,.lyrics-player-bar-leave-to{opacity:0;pointer-events:none;transform:translateY(100%)}@media(prefers-reduced-motion:reduce){.lyrics-player-bar-enter-active,.lyrics-player-bar-leave-active{transition:opacity 120ms ease}}
+.lyrics-renderer-surface{position:relative;display:block;width:100%;height:100%;min-height:0;overflow:hidden}.lyrics-renderer-content{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;padding:18px clamp(28px,5vw,72px) 8px}.lyrics-renderer-content.edge-to-edge{padding:0}.lyrics-player-bar-enter-active,.lyrics-player-bar-leave-active{transition:opacity .2s ease,transform .2s ease}.lyrics-player-bar-enter-from,.lyrics-player-bar-leave-to{opacity:0;pointer-events:none;transform:translateY(100%)}@media(prefers-reduced-motion:reduce){.lyrics-player-bar-enter-active,.lyrics-player-bar-leave-active{transition:opacity 120ms ease}}
 </style>

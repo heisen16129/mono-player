@@ -98,7 +98,6 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
         };
         return () => h(LyricsRendererSurface, {
           context: props.context,
-          windowBackgroundOpacity: props.context.background.windowOpacity,
           edgeToEdge,
         }, { default: () => h('div', { style: {
           height: edgeToEdge ? '100%' : 'calc(100% - var(--lyrics-player-bar-cover-height, 72px))',

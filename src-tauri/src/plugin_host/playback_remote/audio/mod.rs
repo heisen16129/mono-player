@@ -17,7 +17,7 @@ use std::{
     io::{self, Read, Seek, SeekFrom, Write},
     panic::{catch_unwind, AssertUnwindSafe},
     path::PathBuf,
-    sync::atomic::{AtomicBool, AtomicU32, Ordering},
+    sync::atomic::{AtomicBool, Ordering},
     sync::{Arc, Condvar, Mutex},
     thread,
     time::Duration,
@@ -36,11 +36,7 @@ const PAUSE_FADE_DURATION: Duration = Duration::from_millis(450);
 const STOP_FADE_DURATION: Duration = Duration::from_millis(700);
 const MIN_CROSSFADE_DURATION_MS: u64 = 300;
 const MAX_CROSSFADE_DURATION_MS: u64 = 30_000;
-const SPECTRUM_BANDS: usize = 5;
-const SPECTRUM_WINDOW_SAMPLES: usize = 1024;
 const AUDIO_FRAME_SAMPLES: usize = 2048;
-const SPECTRUM_FREQUENCIES: [f32; SPECTRUM_BANDS] = [80.0, 250.0, 700.0, 1800.0, 5000.0];
-const SPECTRUM_GAIN: f32 = 2.8;
 const HTTP_STREAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const HTTP_STREAM_READ_TIMEOUT: Duration = Duration::from_secs(8);
 
@@ -373,7 +369,6 @@ struct AudioBackend {
     current_cache_path: Option<PathBuf>,
     current_stream_state: Option<Arc<(Mutex<StreamingHttpState>, Condvar)>>,
     is_crossfading: Arc<AtomicBool>,
-    spectrum_levels: Arc<[AtomicU32; SPECTRUM_BANDS]>,
     audio_frame: Arc<Mutex<crate::plugin_host::playback_remote::player::AudioFrameSnapshot>>,
     last_error: Option<String>,
     volume: f32,
@@ -397,7 +392,6 @@ impl Default for AudioBackend {
             current_cache_path: None,
             current_stream_state: None,
             is_crossfading: Arc::new(AtomicBool::new(false)),
-            spectrum_levels: Arc::new(std::array::from_fn(|_| AtomicU32::new(0.0f32.to_bits()))),
             audio_frame: Arc::new(Mutex::new(crate::plugin_host::playback_remote::player::AudioFrameSnapshot::default())),
             last_error: None,
             volume: 0.72,
@@ -412,9 +406,8 @@ impl AudioBackend {
     where S: Source<Item = f32> + Send + 'static {
         let duration = source_total_duration(&decoder, "local-file");
         let decoder = pcm_buffer::PcmBuffer::new(decoder).map_err(|error|error.to_string())?;
-        let source = SpectrumSource::new(
+        let source = AudioFrameSource::new(
             decoder,
-            Arc::clone(&self.spectrum_levels),
             Arc::clone(&self.audio_frame),
         );
         let stream = match self.ensure_output_stream() {
@@ -503,9 +496,8 @@ impl AudioBackend {
             }
         };
         let duration = source_total_duration(&decoder, "http-stream");
-        let source = SpectrumSource::new(
+        let source = AudioFrameSource::new(
             decoder,
-            Arc::clone(&self.spectrum_levels),
             Arc::clone(&self.audio_frame),
         );
         let stream = match self.ensure_output_stream() {
@@ -563,7 +555,6 @@ impl AudioBackend {
         self.current_duration = None;
         self.current_cache_path = None;
         self.current_stream_state = None;
-        clear_spectrum_levels(&self.spectrum_levels);
         self.is_crossfading.store(false, Ordering::SeqCst);
         if let Some(sink) = self.sink.take() {
             if fade {
@@ -710,11 +701,6 @@ impl AudioBackend {
             volume: self.volume,
             is_muted: self.muted_volume.is_some(),
             speed: self.speed,
-            spectrum_levels: if is_playing {
-                spectrum_levels_snapshot(&self.spectrum_levels)
-            } else {
-                vec![0.0; SPECTRUM_BANDS]
-            },
             audio_frame: if is_playing {
                 self.audio_frame
                     .lock()
@@ -838,14 +824,12 @@ where
     }
 }
 
-struct SpectrumSource<S> {
+struct AudioFrameSource<S> {
     output_frame: Vec<f32>,
     frame_position: usize,
     audio_extension: crate::workers::audio_extension::Endpoint,
     inner: S,
-    levels: Arc<[AtomicU32; SPECTRUM_BANDS]>,
     audio_frame: Arc<Mutex<crate::plugin_host::playback_remote::player::AudioFrameSnapshot>>,
-    samples: Vec<f32>,
     mono_samples: Vec<f32>,
     channel_sum: f32,
     channel_index: u16,
@@ -853,16 +837,14 @@ struct SpectrumSource<S> {
     sample_rate: f32,
 }
 
-impl<S> SpectrumSource<S>
+impl<S> AudioFrameSource<S>
 where
     S: Source,
 {
     fn new(
         inner: S,
-        levels: Arc<[AtomicU32; SPECTRUM_BANDS]>,
         audio_frame: Arc<Mutex<crate::plugin_host::playback_remote::player::AudioFrameSnapshot>>,
     ) -> Self {
-        clear_spectrum_levels(&levels);
         let sample_rate = inner.sample_rate() as f32;
         let channels = inner.channels().max(1);
         if let Ok(mut frame) = audio_frame.lock() {
@@ -870,12 +852,10 @@ where
         }
         Self {
             inner,
-            levels,
             audio_frame,
             audio_extension: crate::workers::audio_extension::Endpoint::new(sample_rate, channels),
             output_frame: vec![0.;channels as usize],
             frame_position: channels as usize,
-            samples: Vec::with_capacity(SPECTRUM_WINDOW_SAMPLES),
             mono_samples: Vec::with_capacity(AUDIO_FRAME_SAMPLES),
             channel_sum: 0.0,
             channel_index: 0,
@@ -885,7 +865,7 @@ where
     }
 }
 
-impl<S> Iterator for SpectrumSource<S>
+impl<S> Iterator for AudioFrameSource<S>
 where
     S: Source,
 {
@@ -908,7 +888,6 @@ where
                 return None;
             }
         };
-        self.samples.push(sample);
         self.channel_sum += sample;
         self.channel_index += 1;
         if self.channel_index >= self.channels {
@@ -927,15 +906,11 @@ where
                 self.mono_samples.clear();
             }
         }
-        if self.samples.len() >= SPECTRUM_WINDOW_SAMPLES {
-            update_spectrum_levels(&self.levels, &self.samples, self.sample_rate);
-            self.samples.clear();
-        }
         Some(sample)
     }
 }
 
-impl<S> Source for SpectrumSource<S>
+impl<S> Source for AudioFrameSource<S>
 where
     S: Source,
 {
@@ -971,63 +946,15 @@ where
         if result.is_ok() {
             self.audio_extension.reset();
             self.frame_position = self.output_frame.len();
-            self.samples.clear();
             self.mono_samples.clear();
             self.channel_sum = 0.0;
             self.channel_index = 0;
             if let Ok(mut frame) = self.audio_frame.lock() {
                 frame.samples.clear();
             }
-            clear_spectrum_levels(&self.levels);
         }
         result
     }
-}
-
-fn clear_spectrum_levels(levels: &[AtomicU32; SPECTRUM_BANDS]) {
-    for level in levels {
-        level.store(0.0f32.to_bits(), Ordering::Relaxed);
-    }
-}
-
-fn spectrum_levels_snapshot(levels: &[AtomicU32; SPECTRUM_BANDS]) -> Vec<f32> {
-    levels
-        .iter()
-        .map(|level| f32::from_bits(level.load(Ordering::Relaxed)).clamp(0.0, 1.0))
-        .collect()
-}
-
-fn update_spectrum_levels(levels: &[AtomicU32; SPECTRUM_BANDS], samples: &[f32], sample_rate: f32) {
-    if samples.is_empty() || sample_rate <= 0.0 {
-        return;
-    }
-
-    for (index, frequency) in SPECTRUM_FREQUENCIES.iter().enumerate() {
-        let energy = goertzel_energy(samples, sample_rate, *frequency);
-        let level = (energy * SPECTRUM_GAIN).sqrt().clamp(0.0, 1.0);
-        levels[index].store(level.to_bits(), Ordering::Relaxed);
-    }
-}
-
-fn goertzel_energy(samples: &[f32], sample_rate: f32, frequency: f32) -> f32 {
-    let normalized = frequency / sample_rate;
-    let coefficient = 2.0 * (2.0 * std::f32::consts::PI * normalized).cos();
-    let mut previous = 0.0;
-    let mut previous2 = 0.0;
-
-    for (index, sample) in samples.iter().enumerate() {
-        let window = 0.5
-            - 0.5
-                * ((2.0 * std::f32::consts::PI * index as f32)
-                    / (samples.len().saturating_sub(1).max(1) as f32))
-                    .cos();
-        let value = sample * window + coefficient * previous - previous2;
-        previous2 = previous;
-        previous = value;
-    }
-
-    let power = previous2 * previous2 + previous * previous - coefficient * previous * previous2;
-    (power / samples.len() as f32).max(0.0)
 }
 
 struct StreamingHttpReader {

@@ -3,7 +3,7 @@ import type {PlaybackQueueSnapshot} from './playback';
 
 export interface PlaybackState {
   currentPath:string | null;position:number;isPlaying:boolean;duration?:number | null;
-  volume:number;speed:number;isMuted?:boolean;spectrumLevels?:number[];
+  volume:number;speed:number;isMuted?:boolean;
 }
 export interface PlaybackAudioFrame {sequence:number;sampleRate:number;channels:number;samples:number[]}
 export interface PlaybackAdvanced {source:string;track:LibraryTrack | null;position:number}
@@ -14,7 +14,7 @@ export interface PlaybackEventMap {
   desktopLyricsClosed:null;
   desktopLyricsVisibilityChanged:boolean;
   lyricsChanged:PlaybackLyricsUpdate;
-  state:PlaybackState;audioFrame:PlaybackAudioFrame;advanced:PlaybackAdvanced;queue:PlaybackQueueSnapshot;
+  state:PlaybackState;advanced:PlaybackAdvanced;queue:PlaybackQueueSnapshot;
   coverChanged:PlaybackCoverChanged;error:string;ended:null;
 }
 export type PlaybackEventTopic = keyof PlaybackEventMap;

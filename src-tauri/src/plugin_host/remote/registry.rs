@@ -191,8 +191,8 @@ impl Registry{
   if !same(&captured.consumer_binding,consumer) || captured.method!="readResource" || captured.resource_lease().is_none() || provider.version!="3.0.0" || provider.methods!=super::music::methods(){return Err(denied());}
   let access=if captured.is_compiled_download(){if module!="service"{return Err(denied());}access::authorize_download(db,lifecycle,consumer,&provider.binding,&provider.module,&captured.service,"readResource",provider.runtime)?}else if captured.is_compiled_playback(){if module!="service"{return Err(denied());}access::authorize_playback(db,lifecycle,consumer,&provider.binding,&provider.module,&captured.service,"readResource",provider.runtime)?}else{access::authorize_runtime(db,lifecycle,consumer,module,&provider.binding,&provider.module,&captured.service,&provider.version,"readResource",&["source.use","source.media.read"],provider.runtime)?}.preserve_resource_scope(captured);access.check()?;Ok(access)
  }
- pub(crate) fn subscribe(&mut self,consumer:&Binding,module:&str,id:&str,topic:&str,subscription_id:String,defer_activation:bool)->Result<Value>{
-  let handle=self.handles.get(id).filter(|h|same(&h.consumer,consumer) && h.module==module).ok_or_else(denied)?;let access=handle.events.get(topic).ok_or_else(denied)?.clone();self.events.subscribe(consumer,module,id,topic,access,subscription_id,defer_activation)
+ pub(crate) fn subscribe(&mut self,consumer:&Binding,module:&str,id:&str,topic:&str,subscription_id:String,defer_activation:bool,band_count:Option<u16>)->Result<Value>{
+  let handle=self.handles.get(id).filter(|h|same(&h.consumer,consumer) && h.module==module).ok_or_else(denied)?;let access=handle.events.get(topic).ok_or_else(denied)?.clone();self.events.subscribe(consumer,module,id,topic,access,subscription_id,defer_activation,band_count)
  }
  pub(crate) fn bind_event_sink(&mut self,consumer:&Binding,module:&str,sink:std::sync::Arc<dyn Fn(Value)+Send+Sync>){self.events.bind_sink(consumer,module,sink);}
  pub(crate) fn activate_event(&mut self,consumer:&Binding,module:&str,id:&str)->Result<()>{self.events.activate(consumer,module,id)}
@@ -218,6 +218,14 @@ impl Registry{
  pub(crate) fn emit_latest_rust(&mut self,plugin:&str,service:&str,topic:&str,data:&Value)->Result<Value>{
   let binding=self.rust_provider_binding(plugin,service).ok_or_else(denied)?;
   self.emit_with_delivery(&binding,service,topic,data,Delivery::Latest)
+ }
+ pub(crate) fn spectrum_band_counts(&mut self,binding:&Binding,service:&str)->std::collections::BTreeSet<u16>{
+  self.events.spectrum_band_counts(binding,service)
+ }
+ pub(crate) fn emit_spectrum(&mut self,binding:&Binding,service:&str,count:u16,data:&Value)->Result<Value>{
+  let provider=self.providers.get(service).filter(|p|same(&p.binding,binding) && live(&p.lease)).ok_or_else(denied)?;
+  if !provider.events.get("spectrum").is_some_and(|schema|schema.accepts(data)){return Err(HostError::invalid("Invalid spectrum frame"));}
+  self.events.publish_selected(binding,service,"spectrum",data,Delivery::Latest,Some(count))
  }
  pub(crate) fn emit_owned_rust(&mut self,provider:&Binding,consumer:&Binding,service:&str,topic:&str,data:&Value)->Result<Value>{
   let registered=self.providers.get(service).filter(|p|same(&p.binding,provider) && live(&p.lease)).ok_or_else(denied)?;

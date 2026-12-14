@@ -5,6 +5,8 @@ pub(crate) mod audio;
 pub(crate) mod behavior;
 pub(crate) mod operations;
 mod audio_frame;
+mod spectrum;
+mod onset;
 use super::{gateway::Binding, lifecycle::Lifecycle, remote::{native::Methods, registry::{Policies, Registry}}};
 use crate::models::plugin_host::Result;
 use serde_json::Value;
@@ -55,6 +57,7 @@ pub(crate) const EVENTS: &[(&str,&str)] = &[
     ("state","playback.read"),
     ("playbackStatusChanged","playback.read"),
     ("audioFrame","playback.read"),
+    ("spectrum","playback.read"),
     ("behaviorChanged","settings.read"),
 ];
 fn event_policies()->Policies {
@@ -84,3 +87,28 @@ pub(crate) fn emit(app:&tauri::AppHandle,topic:&str,value:&Value) {
 }
 
 
+
+fn emit_spectrum(
+    app: &tauri::AppHandle,
+    frame: Option<&player::AudioFrameSnapshot>,
+    position: f64,
+    detector: &mut onset::OnsetDetector,
+) {
+    use tauri::Manager;
+    let Some(host) = app.try_state::<super::commands::HostState>() else { return; };
+    let Ok(mut registry) = host.remote_services.lock() else { return; };
+    let Some(binding) = registry.rust_provider_binding(ID, SERVICE) else { return; };
+    let counts = registry.spectrum_band_counts(&binding, SERVICE);
+    if counts.is_empty() || frame.is_none() { *detector = onset::OnsetDetector::default(); }
+    if counts.is_empty() { return; }
+    let spectrum = frame.and_then(|frame| spectrum::Spectrum::analyze(&frame.samples, frame.sample_rate));
+    let onset = spectrum.as_ref().and_then(|spectrum|
+        detector.update(spectrum.onset_levels(), position, std::time::Instant::now())
+    );
+    for count in counts {
+        let bands = spectrum.as_ref().map_or_else(|| serde_json::json!([]), |spectrum| spectrum.bands(count));
+        let mut payload = serde_json::json!({ "bands": bands });
+        if let Some(onset) = onset { payload["onset"] = serde_json::json!(onset); }
+        let _ = registry.emit_spectrum(&binding, SERVICE, count, &payload);
+    }
+}

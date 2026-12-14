@@ -2,8 +2,7 @@
 import { settingsText } from '../../ui-language/settingsText';
 import { useFileSelection } from '../../storage-files/vue';
 const { selectFolders } = useFileSelection();
-import { ExternalLink, FolderOpen, RefreshCw, X } from '@lucide/vue';
-import { isTauri } from '@tauri-apps/api/core';
+import { FolderOpen, RefreshCw, X } from '@lucide/vue';
 import { onMounted, ref } from 'vue';
 import { type WallpaperEngineLibrarySnapshot, type WallpaperEngineProject } from '../types/wallpaperEngine';
 import { usePluginContext } from '../../remote-client/vue';
@@ -26,28 +25,6 @@ const manualRoot = ref(props.manualRoot);
 const loading = ref(false);
 const error = ref('');
 const previewRevision = ref(0);
-const previewing = ref('');
-const previewError = ref('');
-const desktop = isTauri();
-
-async function openInteractivePreview(project: WallpaperEngineProject) {
-  if (!desktop || !project.webPlayable || previewing.value) return;
-  previewing.value = project.id;
-  previewError.value = '';
-  try {
-    const api = ctx.remote['mono.wallpaper-engine-host-service'];
-    if (typeof api?.openWallpaperEngineWebPreview !== 'function') {
-      previewError.value = settingsText('wallpaper.interactive.preview.restart');
-      return;
-    }
-    await api.openWallpaperEngineWebPreview({projectId: project.id}, {timeoutMs:15000});
-  } catch (reason) {
-    previewError.value = reason instanceof Error ? reason.message : String(reason);
-  } finally {
-    previewing.value = '';
-  }
-}
-
 function projectBadge(project: WallpaperEngineProject) {
   if (project.enginePlayable) return 'Scene';
   if (project.mediaType === 'video') return settingsText('video');
@@ -121,9 +98,9 @@ onMounted(refresh);
         </p>
 
         <div v-else class="project-grid">
-          <p v-if="previewError" role="alert" class="picker-status error project-error">{{ previewError }}</p>
-          <article v-for="project in snapshot?.projects" :key="project.id" class="project-card">
           <button
+            v-for="project in snapshot?.projects"
+            :key="project.id"
             class="project-item"
             :class="{ selected: project.id === selectedId, disabled: !canSelectProject(project) }"
             type="button"
@@ -139,14 +116,6 @@ onMounted(refresh);
               <small>{{ project.sourceLabel }}</small>
             </span>
           </button>
-          <button
-            v-if="desktop && project.webPlayable"
-            type="button"
-            class="project-interactive"
-            :disabled="!!previewing"
-            @click="openInteractivePreview(project)"
-          ><ExternalLink :size="13" />{{ settingsText('wallpaper.interactive.preview') }}</button>
-          </article>
         </div>
       </section>
     </div>
@@ -217,6 +186,7 @@ header button { width: 32px; padding: 0; }
 
 .project-grid {
   display: grid;
+  align-content: start;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 8px;
   overflow: auto;
@@ -225,15 +195,6 @@ header button { width: 32px; padding: 0; }
   scrollbar-width: thin;
 }
 
-.project-error { grid-column: 1 / -1; padding: 8px; }
-.project-card { display: grid; align-content: start; min-width: 0; gap: 4px; }
-.project-interactive {
-  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  min-height: 26px; border: 1px solid var(--smw-border); border-radius: 6px;
-  background: var(--smw-bg-input); color: var(--smw-text-body); font: var(--smw-font-caption); cursor: pointer;
-}
-.project-interactive:hover:not(:disabled) { background: var(--smw-bg-selected); }
-.project-interactive:disabled { opacity: .55; }
 .project-item {
   display: grid;
   min-width: 0;

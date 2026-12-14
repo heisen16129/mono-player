@@ -2,7 +2,7 @@ import type { RemoteServiceDescriptor, RemoteCallDelegation, OperationStatus, Tr
 
 export interface GatewayRequestOptions { signal?: AbortSignal; timeoutMs?: number }
 export interface GatewayCallOptions extends GatewayRequestOptions { delegation?: RemoteCallDelegation; operationId?: string; durable?: boolean }
-export interface GatewaySubscriptionOptions extends GatewayRequestOptions { deferActivation?: boolean }
+export interface GatewaySubscriptionOptions extends GatewayRequestOptions { deferActivation?: boolean; bandCount?: number }
 export interface GatewaySubscription { activate(): Promise<void>; close(): Promise<void>; done: Promise<void> }
 export interface GatewayHandle {
   descriptor: RemoteServiceDescriptor;

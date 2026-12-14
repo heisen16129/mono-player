@@ -23,7 +23,6 @@ watch(showCover, () => {
   <LyricsRendererSurface
     :context="props.context"
     :class="{'mono-static-lyrics':props.context.config.animation===false,'mono-custom-weight':props.context.appearance?.fontWeight!=null}"
-    :window-background-opacity="props.context.background.windowOpacity"
   >
     <template #header>
       <div class="lyrics-renderer-header">

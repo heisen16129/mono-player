@@ -1,3 +1,4 @@
+import { lyricsHostBackgroundSlot } from '../lyrics-background/outlet';
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/base.css?inline';
 import pluginStyle1 from './styles/theme-layout.css?inline';
@@ -42,6 +43,7 @@ export async function apply(ctx: Context) {
       'player.bar': { kind: 'single' },
       'settings.page': { kind: 'single' },
       'lyrics.page': { kind: 'single' },
+      [lyricsHostBackgroundSlot]: { kind: 'single' },
       'shell.overlay': { kind: 'list' },
     },
   }));

@@ -9,7 +9,7 @@ const MAX_PLAY_SCALE = 1 / 3;
 const ATTACK_SMOOTHING = 0.42;
 const RELEASE_SMOOTHING = 0.16;
 const PAUSE_DECAY = 0.08;
-const FFT_LOG_GAIN = 0;
+const SPECTRUM_DISPLAY_GAIN = 12;
 const SPECTRUM_RESPONSE_POWER = 2.1;
 const SPECTRUM_ACTIVE_THRESHOLD = 0.015;
 const SPECTRUM_ACTIVE_FLOOR = 0.12;
@@ -19,7 +19,7 @@ const props = defineProps<TrackCoverEqualizerProps>();
 const player=usePlayerStore();
 
 const barScales = ref<number[]>(Array.from({ length: BAR_COUNT }, () => BASELINE_SCALE));
-const spectrumLevels = ref<number[]>([]);
+const bandLevels = ref<number[]>([]);
 let animationFrame = 0;
 let disposed = false;
 let unlistenState: (() => void) | null = null;
@@ -32,9 +32,7 @@ const spectrumBars = computed<TrackCoverEqualizerBarStyle[]>(() => {
 
 function normalizeSpectrumLevel(value: unknown) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
-  const clamped = Math.max(0, Math.min(1, value));
-  if (FFT_LOG_GAIN <= 0) return clamped;
-  return Math.log1p(clamped * FFT_LOG_GAIN) / Math.log1p(FFT_LOG_GAIN);
+  return Math.max(0, Math.min(1, value * SPECTRUM_DISPLAY_GAIN));
 }
 
 function responseLevel(level: number) {
@@ -44,7 +42,7 @@ function responseLevel(level: number) {
 }
 
 function targetScale(index: number) {
-  const level = normalizeSpectrumLevel(spectrumLevels.value[index]);
+  const level = normalizeSpectrumLevel(bandLevels.value[index]);
   return BASELINE_SCALE + (MAX_PLAY_SCALE - BASELINE_SCALE) * responseLevel(level);
 }
 
@@ -61,15 +59,15 @@ function stopSpectrumListener() {
   listenerRevision++;
   unlistenState?.();
   unlistenState = null;
-  spectrumLevels.value = [];
+  bandLevels.value = [];
 }
 
 async function startSpectrumListener() {
   if (unlistenState || disposed || !props.playing) return;
   const service=player.getPlaybackService(),revision=++listenerRevision;if(!service)return;
-  const unlisten = await service.on('state',(state) => {
+  const unlisten = service.subscribeSpectrum({ bandCount: BAR_COUNT }, bands => {
     if(disposed || revision!==listenerRevision || player.getPlaybackService()!==service)return;
-    spectrumLevels.value = state.isPlaying ? (state.spectrumLevels ?? []) : [];
+    bandLevels.value = bands.map(band => band.level);
     if (props.playing) requestAnimation();
   });
   if (disposed || !props.playing || revision!==listenerRevision || player.getPlaybackService()!==service) {

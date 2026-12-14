@@ -7,12 +7,12 @@ import * as outputContract from '../../../packages/plugin-contracts/src/audio-ou
 import * as queueContract from '../../../packages/plugin-contracts/src/playback-queue-remote.json';
 import * as desktopContract from '../../../packages/plugin-contracts/src/desktop-remote.json';
 import { createPlaybackPlugin } from './index';
-import { decodeAudioFrame } from './audioFrameCodec';
+import { createSpectrumSubscription } from './spectrumSubscription';
 
 // Import only the UI adapter's methods; backend additions do not widen its permissions.
 const methods = ["readCurrent", "readPlaybackBar", "isPlaying", "readState", "readBehavior", "updateBehavior", "pause", "stop", "seek", "setSpeed", "resume", "play", "playTrackById", "changeQuality", "readSession"] as const satisfies readonly (keyof typeof contract.methods)[];
 const events = [
-  'state', 'audioFrame', 'advanced', 'ended', 'error', 'coverChanged',
+  'state', 'spectrum', 'advanced', 'ended', 'error', 'coverChanged',
   'behaviorChanged',
 ] as const satisfies readonly (keyof typeof contract.events)[];
 
@@ -49,7 +49,7 @@ export function createRemotePlaybackPlugin(): Plugin<void> {
         if (topic === 'lyricsChanged') throw new Error('Lyrics updates are received by the desktop lyrics window');
         const receive = async (value: unknown) => {
           const current=++revision;
-          const snapshot = topic === 'queue' ? await readQueue() : topic === 'audioFrame' ? decodeAudioFrame(value) : value;
+          const snapshot = topic === 'queue' ? await readQueue() : value;
           if (active && current===revision) listener(snapshot as PlaybackEventMap[K]);
         };
         const subscription = topic === 'queue'
@@ -88,7 +88,7 @@ export function createRemotePlaybackPlugin(): Plugin<void> {
         startQueue: options => queue.startQueue(options, { timeoutMs: 30000 }),
         changeQuality: options => remote.changeQuality(options, { timeoutMs: 30000 }),
         readSession: () => remote.readSession({}),
-      }, remote));
+      }, remote, createSpectrumSubscription(remote)));
     },
   };
 }
