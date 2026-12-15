@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TrackPageBinder } from '../../plugin-host/pages/trackPage';
 import { usePluginContext } from '../../plugins/remote-client/vue';
 const pluginPageHost = createPluginPageHost(usePluginContext());
 import { inject, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
@@ -19,7 +20,7 @@ import { createLyricsPageSession } from '../../plugin-host/pages/lyricsSession';
 import { backgroundSnapshotKey, createBackgroundCoverReader } from '../../plugin-host/pages/backgroundCover';
 
 // One frame owns one authorization; the wrapper remounts it only after cleanup.
-const props = defineProps<{pluginId:string;autoSize?:boolean;hideLoading?: boolean; preview?: boolean;settings?:boolean; expectedRevision?:string;attempt:number;readLyrics?:(canReadCover:boolean)=>LyricsStyleSnapshot;resolveLyrics?:(source:string)=>Promise<LyricsVariant|null>;readBackground?:(canReadCover:boolean)=>LyricsBackgroundSnapshot}>();
+const props = defineProps<{pluginId:string;autoSize?:boolean;bindPage?:TrackPageBinder;watchTrackPage?:(changed:()=>void)=>()=>void;hideLoading?: boolean; preview?: boolean;settings?:boolean; expectedRevision?:string;attempt:number;readLyrics?:(canReadCover:boolean)=>LyricsStyleSnapshot;resolveLyrics?:(source:string)=>Promise<LyricsVariant|null>;readBackground?:(canReadCover:boolean)=>LyricsBackgroundSnapshot}>();
 const emit = defineEmits<{ resize: [height:number]; failed: [attempt: number, retryable: boolean, cause: unknown] }>();
 let retryAllowed = true;
 const activation = shallowRef<PageActivation>();
@@ -93,9 +94,10 @@ async function loaded() {
         resolve: props.resolveLyrics,
       } : undefined) }
       : session;
-    const presentation = bindPagePresentation(connection.dispatch, props.autoSize ? height => emit('resize', height) : undefined);
+    const dispatch = props.bindPage?.(connection.dispatch, session.isCurrent) ?? connection.dispatch;
+    const presentation = bindPagePresentation(dispatch, props.autoSize ? height => emit('resize', height) : undefined);
     const theme = bindPageTheme(frame.value, presentation);
-    disconnect = connectPackagePage(frame.value, activation.value.frameUrl, { ...connection, ...theme }, () => {
+    disconnect = connectPackagePage(frame.value, activation.value.frameUrl, { ...connection, ...theme, watchTrackPage: props.watchTrackPage }, () => {
       if (session.isCurrent()) void fail(new Error('Plugin page connection closed'));
     });
     await session.ready();

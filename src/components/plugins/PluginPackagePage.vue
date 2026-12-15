@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { onScopeDispose, ref } from 'vue';
+import type { TrackPageBinder } from '../../plugin-host/pages/trackPage';
 import PluginPackageFrame from './PluginPackageFrame.vue';
 import type { LyricsBackgroundSnapshot } from '../../plugin-host/pages/lyricsSnapshot';
 import type { LyricsVariant } from '../../../packages/plugin-contracts/src/lyrics';
 import type { LyricsStyleSnapshot } from '../../../packages/plugin-contracts/src/lyrics-style';
 
 // Switching packages must remount this wrapper and its authorization scope.
-const props = defineProps<{ pluginId: string; autoSize?: boolean; hideLoading?: boolean; preview?: boolean; settings?: boolean; expectedRevision?: string; readLyrics?: (canReadCover:boolean) => LyricsStyleSnapshot; resolveLyrics?: (source:string) => Promise<LyricsVariant | null>; readBackground?: (canReadCover:boolean) => LyricsBackgroundSnapshot }>();
+const props = defineProps<{ pluginId: string; autoSize?: boolean; bindPage?: TrackPageBinder; watchTrackPage?: (changed: () => void) => () => void; hideLoading?: boolean; preview?: boolean; settings?: boolean; expectedRevision?: string; readLyrics?: (canReadCover:boolean) => LyricsStyleSnapshot; resolveLyrics?: (source:string) => Promise<LyricsVariant | null>; readBackground?: (canReadCover:boolean) => LyricsBackgroundSnapshot }>();
 const emit = defineEmits<{ failed: [cause: unknown] }>();
 const height = ref(640);
 const frame = ref<InstanceType<typeof PluginPackageFrame>>();

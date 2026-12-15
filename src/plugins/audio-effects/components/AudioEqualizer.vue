@@ -8,6 +8,7 @@ import { Pencil, Plus, RotateCcw, X } from '@lucide/vue';
 import { useEqualizer, type EqualizerSettings } from '../services/equalizer';
 const { readEqualizer, saveEqualizer } = useEqualizer();
 import { presets, controls, neutralEffects, selectedEqualizerName, validatePluginPreset } from './equalizerModel';
+defineProps<{ compact?: boolean }>();
 const emit=defineEmits<{modeChange:[name:string]}>();
 const settings=ref<EqualizerSettings>({enabled:false,gains:Array(10).fill(0),effects:neutralEffects()});
 const ready=ref(false),error=ref(''),mode=ref('水平');
@@ -64,7 +65,7 @@ function remember(){
  void save();
 }
 function choose(index:number){
- const item=index<6?presets[index]:custom.value[index-6];
+ const item=index<presets.length?presets[index]:custom.value[index-presets.length];
  mode.value=item.name;
  settings.value.gains=[...item.gains];settings.value.effects={...item.effects};void save();
 }
@@ -96,28 +97,34 @@ onMounted(async()=>{
 </script>
 
 <template>
- <section class="effects-panel">
+ <section class="effects-panel" :class="{compact}">
   <fieldset :disabled="!ready">
    <div class="presets">
     <button v-for="(item,index) in presets" :key="item.name" :class="{selected:mode===item.name}" @click="choose(index)">{{displayEqualizerPreset(item.name)}}</button>
-    <span class="plugin-presets"><SlotOutlet name="audio-effects.presets" :slot-props="{selectedName:mode,applyPreset:applyPluginPreset}" /></span>
+    <span v-if="!compact" class="plugin-presets"><SlotOutlet name="audio-effects.presets" :slot-props="{selectedName:mode,applyPreset:applyPluginPreset}" /></span>
     <span v-for="(item,index) in custom" :key="index" class="custom-preset" :class="{selected:mode===item.name}">
-     <input v-if="editing===index" :ref="el=>{if(el)nameInput=el as HTMLInputElement}" v-model="draftName" class="preset-name" :aria-label="settingsText('effects.preset.name')" maxlength="30" @keydown.enter.prevent="finishRename" @keydown.esc="editing=null" @blur="finishRename">
+     <button v-if="compact" type="button" @click="choose(presets.length+index)">{{displayEqualizerPreset(item.name)}}</button>
+     <input v-else-if="editing===index" :ref="el=>{if(el)nameInput=el as HTMLInputElement}" v-model="draftName" class="preset-name" :aria-label="settingsText('effects.preset.name')" maxlength="30" @keydown.enter.prevent="finishRename" @keydown.esc="editing=null" @blur="finishRename">
      <template v-else><button :title="settingsText('effects.preset.rename.hint') + ' '+displayEqualizerPreset(item.name)" @click="choose(presets.length+index)" @dblclick="rename(index)">{{displayEqualizerPreset(item.name)}}</button><button class="rename" :aria-label="settingsText('effects.preset.rename') + ' '+displayEqualizerPreset(item.name)" :title="settingsText('effects.preset.rename')" @click="rename(index)"><Pencil :size="11" /></button><button class="remove" :aria-label="settingsText('effects.preset.remove') + ' '+displayEqualizerPreset(item.name)" :title="settingsText('effects.preset.remove.hint')" @click="removeCustom(index)"><X :size="12" /></button></template>
     </span>
-    <button class="add" :aria-label="settingsText('effects.preset.add')" :title="settingsText('effects.preset.add.hint')" @click="addCustom"><Plus :size="15" /></button>
-    <button class="reset" :disabled="!ready || customIndex<0" :aria-label="settingsText('effects.preset.reset')" :title="settingsText('effects.preset.reset')" @click="reset"><RotateCcw :size="16" :stroke-width="1.5" /></button>
+    <button v-if="!compact" class="add" :aria-label="settingsText('effects.preset.add')" :title="settingsText('effects.preset.add.hint')" @click="addCustom"><Plus :size="15" /></button>
+    <button v-if="!compact" class="reset" :disabled="!ready || customIndex<0" :aria-label="settingsText('effects.preset.reset')" :title="settingsText('effects.preset.reset')" @click="reset"><RotateCcw :size="16" :stroke-width="1.5" /></button>
    </div>
-   <h3>{{ settingsText('effects.band.gain') }}</h3>
-   <EqualizerBands :gains="settings.gains" @change="(index, value) => { settings.gains[index] = value; remember(); }" />
+   <h3 v-if="!compact">{{ settingsText('effects.band.gain') }}</h3>
+   <EqualizerBands :gains="settings.gains" :compact="compact" @change="(index, value) => { settings.gains[index] = value; remember(); }" />
+   <template v-if="!compact">
    <div class="section-heading"><h3>{{ settingsText('effects.chain') }}</h3><span>{{ settingsText('effects.chain.after') }}</span></div>
    <div class="effect-grid"><label v-for="control in controls" :key="control.key"><span class="effect-label">{{settingsText('effects.control.'+control.key)}}<small v-if="control.noise" :title="settingsText('effects.noise.warning')">{{ settingsText('effects.noise') }}</small><output>{{effectLabel(control)}}</output></span><input type="range" min="0" :max="control.log?1000:control.max*100" step="1" :value="effectPosition(control)" :aria-label="settingsText('effects.control.'+control.key)" @input="effectInput(control,$event)"></label></div>
+   </template>
   </fieldset>
   <p v-if="error" role="alert">{{error}}</p>
  </section>
 </template>
 
 <style scoped>
+.effects-panel.compact { padding: 0; }
+.compact .presets { margin: 0 0 12px; }
+.compact .presets button { padding: 4px 8px; font-size: 11px; }
 .effects-panel{--accent:var(--smw-button-primary);color:var(--smw-text-primary);min-height:0;overflow:auto;padding:0 24px 20px;font-family:inherit;color-scheme:inherit}fieldset{border:0;padding:0;margin:0;min-width:0}button{font:inherit}.presets{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:12px 0 27px}.presets button{border:0;border-radius:8px;padding:6px 12px;background:var(--smw-bg-panel);color:var(--smw-text-secondary);font: var(--smw-font-control);cursor:pointer}.presets .selected{background:var(--accent);color:var(--smw-button-primary-text, #fff)}.presets .reset{margin-left:auto;display:grid;place-items:center;width:28px;height:28px;background:none;padding:0;color:var(--smw-text-secondary)}.presets .reset:disabled{opacity:.35;cursor:not-allowed}.presets .reset:not(:disabled):hover{background:var(--smw-bg-panel)}h3{font: var(--smw-font-section-title);color:var(--smw-text-secondary);margin:0 0 10px;}.section-heading{display:flex;justify-content:space-between;align-items:center;margin:23px 4px 0}.section-heading span{font: var(--smw-font-caption);color:var(--smw-text-muted, var(--smw-text-secondary));margin-bottom:10px}.effect-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px 28px;padding:16px;background:var(--smw-bg-panel);border-radius:14px;border:1px solid var(--smw-border-soft)}.effect-label{display:flex;align-items:center;gap:6px;font: var(--smw-font-body);margin-bottom:7px}.effect-label small{font: var(--smw-font-caption);background:var(--smw-bg-selected);border-radius:3px;padding:0 4px;color:var(--smw-text-secondary)}.effect-label output{margin-left:auto;font:var(--smw-font-caption);font-variant-numeric:tabular-nums;color:var(--smw-text-secondary)}.effect-grid input{width:100%;height:4px;display:block;margin:10px 0 2px;accent-color:var(--accent);cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}[role=alert]{font: var(--smw-font-caption);color:var(--smw-text-primary)}@media(max-width:620px){.effects-panel{padding:0 12px 18px}.effect-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.presets{margin-bottom:20px}}
 .custom-preset{display:inline-flex;align-items:center;border-radius:8px;background:var(--smw-bg-panel);max-width:100%}.custom-preset.selected{background:var(--accent);color:var(--smw-button-primary-text,#fff)}.custom-preset button{background:none;color:inherit}.custom-preset:not(.selected){color:var(--smw-text-secondary)}.custom-preset .remove{padding:6px;display:grid;place-items:center}.custom-preset .remove:hover{background:var(--smw-bg-selected)}.custom-preset .rename{padding:6px 7px 6px 0;display:grid;place-items:center}.presets .add{display:grid;place-items:center;padding:6px}.preset-name{width:110px;max-width:100%;border:1px solid var(--accent);border-radius:7px;padding:5px 8px;font: var(--smw-font-body);background:var(--smw-bg-workspace);color:var(--smw-text-primary)}
 .plugin-presets{display:contents}.plugin-presets :deep(button){border:0;border-radius:8px;padding:6px 12px;background:var(--smw-bg-panel);color:var(--smw-text-secondary);font: var(--smw-font-control);cursor:pointer}.plugin-presets :deep(button[aria-pressed=true]){background:var(--accent);color:var(--smw-button-primary-text,#fff)}

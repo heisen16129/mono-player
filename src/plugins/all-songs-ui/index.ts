@@ -14,6 +14,7 @@ export function apply(ctx: Context) {
   registerWorkspacePlayback(ctx, 'page.all-songs');
   ctx.effect(() => ctx['mono.pages'].register({
     key: 'page.all-songs',
+    replacement: 'library-track-page',
     matches: ({ state }) => state.activeView === 'library' && !state.isLibraryPanelMode && !state.activePlaylistId && state.activeCollection === 'all' && state.activeLibraryFilter === 'all',
     resolve: (_context, params) => ({ key: 'page.all-songs', props: { ...params } }),
   }));

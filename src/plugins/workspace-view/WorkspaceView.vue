@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { readSetting } from '../../plugin-host/ui/featureSettings';
-import { computed, ref, toRef } from 'vue';
+import { computed, onErrorCaptured, onScopeDispose, ref, toRef } from 'vue';
 import { t } from '../ui-language/i18n';
 import { useWorkspaceCollectionDisplay } from './composables/useWorkspaceCollectionDisplay';
 import { usePlayerStore } from '../../stores/player';
@@ -8,11 +8,29 @@ import type { WorkspaceTrackListProps, WorkspaceViewProps } from './types/worksp
 import CollectionHero from './components/CollectionHero.vue';
 import WorkspaceSearchToolbar from './components/WorkspaceSearchToolbar.vue';
 import WorkspaceTrackList from './components/WorkspaceTrackList.vue';
+import { usePluginContext } from '../remote-client/vue';
+
+import type { TrackTableController } from '../track-table/types/trackTable';
 
 const props = defineProps<WorkspaceViewProps>();
 
 
-const trackListRef = ref<InstanceType<typeof WorkspaceTrackList> | null>(null);
+const trackListRef = ref<TrackTableController | null>(null);
+const pages = usePluginContext()['mono.pages'];
+const pageRevision = ref(0);
+onScopeDispose(pages.subscribe(() => { pageRevision.value++; }));
+const activeLayout = computed(() => {
+  void pageRevision.value;
+  return pages.resolveTrackReplacement(props.workspacePageKey, props.allowTrackLayout);
+});
+function restoreLayout(error: unknown) {
+  const entry = activeLayout.value;
+  if (!entry) return;
+  console.error('Track page layout failed; falling back to the list', error);
+  pages.rejectTrackReplacement(entry);
+  return false;
+}
+onErrorCaptured(restoreLayout);
 const player = usePlayerStore();
 
 const locale = computed(() => readSetting('locale'));
@@ -52,7 +70,12 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
 </script>
 
 <template>
-  <section class="workspace content-page" :class="{ 'favorites-workspace': isWideCollection }">
+  <section v-if="activeLayout" class="replacement">
+    <component :is="activeLayout.component" :key="activeLayout.id"
+      v-bind="workspaceTrackListProps" :query="modelValue"
+      @update:query="player.query = $event" @failed="restoreLayout" />
+  </section>
+  <section v-else class="workspace content-page" :class="{ 'favorites-workspace': isWideCollection }">
     <WorkspaceSearchToolbar
       :model-value="modelValue"
       :live="activeCollection === 'all' && !isPlaylistView"
@@ -78,13 +101,11 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
       @locate="trackListRef?.locateCurrentTrack()"
     />
 
-    <WorkspaceTrackList
-      ref="trackListRef"
-      v-bind="{ ...workspaceTrackListProps }"
-    />
+    <WorkspaceTrackList ref="trackListRef" v-bind="workspaceTrackListProps" />
   </section>
 </template>
 
 <style scoped>
 @import './components/workspaceDetail.css';
+.replacement { position:relative; height:100%; min-height:0; min-width:0; overflow:hidden; }
 </style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { settingsText } from '../../ui-language/settingsText';
 import { computed } from 'vue';
-const props = defineProps<{ gains: number[] }>();
+const props = defineProps<{ gains: number[]; compact?: boolean }>();
 const emit = defineEmits<{ change: [index: number, value: number] }>();
 const frequencies = ['31','62','125','250','500','1k','2k','4k','8k','16k'];
 const curve = computed(() => {
@@ -16,7 +16,7 @@ const curve = computed(() => {
 </script>
 
 <template>
-  <div class="band-box">
+  <div class="band-box" :class="{compact}">
     <div class="scale"><span>+12 dB</span><span>0</span><span>−12 dB</span></div>
     <div class="chart">
       <div class="values"><output v-for="(gain,index) in gains" :key="index">{{ gain > 0 ? '+' : '' }}{{ gain }}</output></div>
@@ -24,7 +24,7 @@ const curve = computed(() => {
         <svg class="curve" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><line x1="50" x2="950" y1="50" y2="50" class="zero" /><path :d="curve" vector-effect="non-scaling-stroke" /></svg>
         <label v-for="(gain,index) in gains" :key="index" class="fader">
           <span class="gain-fill" :style="{ top: `${Math.min(50,(12-gain)/24*100)}%`, height: `${Math.abs(gain)/24*100}%` }"></span>
-          <input type="range" min="-12" max="12" step="1" :value="gain" :aria-label="`${frequencies[index]} Hz ${settingsText('effects.gain')}`" @input="emit('change',index,Number(($event.target as HTMLInputElement).value))">
+          <input type="range" min="-12" max="12" step="0.1" :value="gain" :aria-label="`${frequencies[index]} Hz ${settingsText('effects.gain')}`" @input="emit('change',index,Number(($event.target as HTMLInputElement).value))">
         </label>
       </div>
       <div class="frequencies"><span v-for="frequency in frequencies" :key="frequency">{{ frequency }}</span></div>
@@ -34,6 +34,10 @@ const curve = computed(() => {
 </template>
 
 <style scoped>
+.band-box.compact { padding: 10px 8px; }
+.compact :is(.values, .frequencies) { font-size: 10px; }
+.compact .scale, .compact .unit { display: none; }
+.compact .stage { height: 112px; }
 .band-box { display:flex; position:relative; padding:16px 44px 14px 20px; background:var(--smw-bg-panel); border:1px solid var(--smw-border-soft); border-radius:14px; color:var(--smw-text-secondary); font:var(--smw-font-caption); font-variant-numeric:tabular-nums; }
 .scale { width:46px; flex-shrink:0; display:flex; flex-direction:column; justify-content:space-between; padding:22px 0 22px; }
 .chart { flex:1; min-width:0; }

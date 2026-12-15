@@ -14,9 +14,16 @@
         margin: 0;
         background: transparent;
       }
+      :root[data-startup-pending] {
+        background: transparent;
+      }
     </style>
     <script>
       document.documentElement.dataset.theme = 'wallpaperTone';
+      const surface = new URLSearchParams(location.search);
+      if (!surface.has('tray') && !surface.has('desktopLyrics')) {
+        document.documentElement.dataset.startupPending = '';
+      }
     </script>
   </head>
   <body>

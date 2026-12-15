@@ -6,7 +6,6 @@ import { bindHmrHost, type HmrHost } from '../hmr-context';
 import {observeApplicationServices,type ApplicationServices} from './services';
 import {createRemoteSourcesPlugin} from '../../plugins/sources/remote';
 import type {SourcesService} from '../../plugins/sources/types';
-import { createDownloadsManagerPlugin } from '../../plugins/downloads-ui';
 import type {DownloadService} from '../../plugins/downloads-ui/service/types';
 import { BuiltinRuntime, BuiltinActivationError } from '../loader/runtime';
 import { type Activation, type LifecycleBridge } from '../loader/types';
@@ -67,8 +66,6 @@ export function createApplicationSession(bridge: LifecycleBridge & {
   const mount = async (activation: Activation) => {
       const plugin = activation.manifest.id==='mono.sources'
         ? createRemoteSourcesPlugin()
-        : activation.manifest.id === 'mono.downloads-manager'
-        ? createDownloadsManagerPlugin(activation.config?.pageEnabled !== false)
         : activation.manifest.id === 'mono.playback'
         ? createRemotePlaybackPlugin()
         : activation.manifest.id === 'mono.library'

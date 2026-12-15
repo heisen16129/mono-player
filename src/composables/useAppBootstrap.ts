@@ -1,4 +1,4 @@
-import { watch, type Ref } from 'vue';
+import { ref, watch, type Ref } from 'vue';
 import type { RemoteContext } from '../plugins/remote-client/service';
 import type { usePlayerStore } from '../stores/player';
 import type { LibraryService } from '../plugins/library/types';
@@ -25,6 +25,7 @@ export function useAppBootstrap({
   loadLibraryPanelWidth,
   player,
 }: UseAppBootstrapOptions) {
+  const startupThemeReady = ref(false);
   // The same native connection can supply a new set of UI services after a
   // hot reload. Wait for those bindings, not for a new connection generation.
   watch([applicationContext, library, playback, builtinUIReady],
@@ -39,9 +40,11 @@ export function useAppBootstrap({
       void (async () => {
         recordStartupStage('bootstrap-start');
         try {
-          const [failedSettings] = await Promise.all([
+          const [, failedSettings] = await Promise.all([
+            player.loadStartupTheme(isCurrent).finally(() => {
+              if (isCurrent()) startupThemeReady.value = true;
+            }),
             context.get('mono.settings-loading')?.loadStartup(),
-            player.loadStartupTheme(isCurrent),
           ]);
           if (!isCurrent()) return;
           recordStartupStage('preferences-ready');
@@ -62,4 +65,5 @@ export function useAppBootstrap({
         }
       })();
     }, { immediate: true });
+  return { startupThemeReady };
 }

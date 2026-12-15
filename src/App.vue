@@ -26,10 +26,13 @@ watch(builtinUI.favoriteService,service=>player.setFavoriteService(service),{imm
 const isAppReady = ref(false);
 const { isLyricsDesktopTransparent, isLyricsOpen, isLyricsTransitioning } = useLyricsViewVisibility(builtinUI.lyricsPresentation);
 const hasThemeBackground = computed(() => player.customThemes.some(theme=>theme.id===player.theme && Boolean(theme.background)));
-useAppBootstrap({ applicationContext: builtinUI.applicationContext, library: builtinUI.library, playback: builtinUI.playback,
+const { startupThemeReady } = useAppBootstrap({ applicationContext: builtinUI.applicationContext, library: builtinUI.library, playback: builtinUI.playback,
   isAppReady, builtinUIReady: builtinUI.ready,
   loadLibraryPanelWidth:builtinUI.loadLibraryPanelWidth,player,
 });
+watch(startupThemeReady, ready => {
+  if (ready) document.documentElement.removeAttribute('data-startup-pending');
+}, { immediate: true, flush: 'sync' });
 
 const isBuiltinUIReady = builtinUI.ready;
 const hasBuiltinUIFailed = builtinUI.failed;
@@ -58,13 +61,13 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
     </div>
   </div>
   <WindowControls
-    v-if="(showStartup && !isBuiltinUIReady) || hasBuiltinUIFailed"
+    v-if="(showStartup && (!isBuiltinUIReady || !startupThemeReady)) || hasBuiltinUIFailed"
     class="floating-window-controls startup-window-controls"
     :startup-failed="hasBuiltinUIFailed"
   />
   <PluginUIRecovery v-if="hasBuiltinUIFailed" />
   <PluginStartupOutlet
-    v-else-if="showStartup"
+    v-else-if="showStartup && startupThemeReady"
     :shell-ready="shellReady"
     :play-package="!startupPresentationFinished"
     @presentation-finished="startupPresentationFinished = true"
@@ -77,7 +80,7 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
   <component
     :is="AppShellLayout"
     :key="AppShellIdentity[1]"
-    v-if="isBuiltinUIReady"
+    v-if="isBuiltinUIReady && startupThemeReady"
     :ready="isAppReady"
     :startup-active="showStartup && !hasBuiltinUIFailed"
     :has-theme-background="hasThemeBackground"

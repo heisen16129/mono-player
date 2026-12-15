@@ -103,6 +103,42 @@
     "zh-CN": "低音增强",
     "en-US": "Bass boost"
   },
+  "effects.pop": {
+    "zh-CN": "流行",
+    "en-US": "Pop"
+  },
+  "effects.rock": {
+    "zh-CN": "摇滚",
+    "en-US": "Rock"
+  },
+  "effects.classical": {
+    "zh-CN": "古典",
+    "en-US": "Classical"
+  },
+  "effects.jazz": {
+    "zh-CN": "爵士",
+    "en-US": "Jazz"
+  },
+  "effects.electronic": {
+    "zh-CN": "电子",
+    "en-US": "Electronic"
+  },
+  "effects.metal": {
+    "zh-CN": "重金属",
+    "en-US": "Metal"
+  },
+  "effects.folk": {
+    "zh-CN": "民谣",
+    "en-US": "Folk"
+  },
+  "effects.night": {
+    "zh-CN": "深夜",
+    "en-US": "Late night"
+  },
+  "effects.live": {
+    "zh-CN": "现场",
+    "en-US": "Live"
+  },
   "effects.control.highpass": {
     "zh-CN": "低频截止",
     "en-US": "Low cut"

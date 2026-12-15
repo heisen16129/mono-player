@@ -221,7 +221,7 @@ function canScrollWheelTarget(target: HTMLElement, deltaY: number) {
   outline: none;
 }
 
-:global(body:has(.mono-window.lyrics-open) .base-dialog-overlay:not(.use-app-theme)) {
+:global(body:has(.mono-window.lyrics-open) :is(.base-dialog-overlay:not(.use-app-theme), .lyrics-dialog-surface)) {
   --smw-text-primary: rgba(255, 255, 255, 0.96);
   --smw-text-body: rgba(255, 255, 255, 0.9);
   --smw-text-secondary: rgba(255, 255, 255, 0.68);
@@ -235,10 +235,10 @@ function canScrollWheelTarget(target: HTMLElement, deltaY: number) {
   --smw-bg-selected: rgba(255, 255, 255, 0.16);
 }
 
-:global(body:has(.mono-window.lyrics-open) .base-dialog-overlay:not(.use-app-theme) > .base-dialog) {
-  border-color: rgba(255, 255, 255, 0.2);
-  background: rgba(22, 22, 24, 0.28);
+:global(body:has(.mono-window.lyrics-open) :is(.base-dialog-overlay:not(.use-app-theme) > .base-dialog, .lyrics-dialog-surface)) {
+  border-color: var(--lyrics-glass-border);
+  background: var(--lyrics-glass-bg);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(30px) saturate(1.08);
+  backdrop-filter: var(--lyrics-glass-filter);
 }
 </style>

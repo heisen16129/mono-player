@@ -13,9 +13,10 @@ import type {} from '../track-table';
 import { withArtwork } from '../../composables/useArtworkResource';
 import type { Context } from '@deepseek-ai/cordis';
 import WorkspaceView from './WorkspaceView.vue';
+import type {} from '../ui-slots';
 
 export const name = 'mono.workspace-view';
-export const inject = ['mono.search-input', 'mono.folder-cover', 'mono.empty-state', 'mono.default-cover', 'mono.track-table'];
+export const inject = ['mono.search-input', 'mono.folder-cover', 'mono.empty-state', 'mono.default-cover', 'mono.track-table', 'mono.pages'];
 export function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 8 }, { css: pluginStyle1, order: 37 }]);
   const WorkspaceViewWithDefaultCover = withEmptyState(withDefaultCover(WorkspaceView, ctx), ctx);

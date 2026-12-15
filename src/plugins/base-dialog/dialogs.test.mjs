@@ -85,7 +85,24 @@ test('audio effects use the common header actions and a single common close butt
   checkMask(html);
 });
 
-test('the header toggle waits for loaded settings and saves only the enabled change', async () => {
+test('the playback action links its button to a dismissible equalizer popover', async () => {
+  const Action = (await load('../audio-effects/components/PlayerEqualizerAction.vue', {
+    '@lucide/vue': icons,
+    './AudioEqualizer.vue': { default: EqualizerBody },
+    '../../ui-language/settingsText': audioText,
+  })).default;
+  const html = await markup(Action);
+  const target = html.match(/popovertarget="([^"]+)"/)?.[1];
+  assert.ok(target);
+  assert.ok(html.includes(`id="${target}"`));
+  const panel = html.match(/<section[^>]+>/)?.[0] ?? '';
+  assert.match(panel, /popover="auto"/);
+  assert.match(panel, /role="dialog"/);
+  assert.match(panel, /aria-label="音频均衡器"/);
+  assert.doesNotMatch(html, /频段增益/);
+});
+
+for (const compact of [false, true]) test(`the ${compact ? 'quick' : 'full'} equalizer saves enabled changes and applies presets`, async () => {
   const mounts = [], saved = [];
   const initial = { enabled: true, gains: [...equalizerModel.presets[1].gains], effects: { ...equalizerModel.presets[1].effects }, mode: 'Lo-Fi' };
   const AudioEqualizer = (await load('../audio-effects/components/AudioEqualizer.vue', {
@@ -101,11 +118,11 @@ test('the header toggle waits for loaded settings and saves only the enabled cha
     }) },
   })).default;
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null } });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null, setItem() {} } });
   const scope = vue.effectScope();
   let controls;
   try {
-    scope.run(() => AudioEqualizer.setup({}, { emit: () => {}, expose: value => { controls = vue.proxyRefs(value); } }));
+    const render = scope.run(() => AudioEqualizer.setup({ compact }, { emit: () => {}, expose: value => { controls = vue.proxyRefs(value); } }));
     assert.equal(controls.ready, false);
     controls.setEnabled(true);
     assert.equal(controls.enabled, false);
@@ -119,6 +136,31 @@ test('the header toggle waits for loaded settings and saves only the enabled cha
     await Promise.resolve();
     controls.setEnabled(true);
     assert.deepEqual(saved[1], initial);
+    await Promise.resolve();
+
+    function nodesOf(node, type) {
+      if (node?.type === type) return [node];
+      return Array.isArray(node?.children) ? node.children.flatMap(child => nodesOf(child, type)) : [];
+    }
+    const presetButtons = nodesOf(render({}, []), 'button');
+    assert.equal(presetButtons.some(button => button.props?.class === 'add'), !compact);
+    const metal = presetButtons.find(button => button.children === '重金属');
+    assert.ok(metal);
+    metal.props.onClick();
+    assert.deepEqual(saved[2], {
+      enabled: true, mode: 'melune.metal', gains: [4, 4.1, 5.4, 4.7, 1.1, -2, -0.7, 0.8, 3.2, 4],
+      effects: equalizerModel.neutralEffects(),
+    });
+    await Promise.resolve();
+    const customPreset = presetButtons.find(button => button.children === '自定义 1');
+    assert.ok(customPreset);
+    customPreset.props.onClick();
+    assert.deepEqual(saved[3], { enabled: true, mode: '自定义 1', gains: Array(10).fill(0), effects: equalizerModel.neutralEffects() });
+    await Promise.resolve();
+    const [bands] = nodesOf(render({}, []), EqualizerBody).filter(node => node.props?.onChange);
+    assert.equal(bands.props.compact, compact);
+    bands.props.onChange(3, 2.7);
+    assert.deepEqual(saved[4], { ...saved[3], gains: [0, 0, 0, 2.7, 0, 0, 0, 0, 0, 0] });
   } finally {
     scope.stop();
     if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);

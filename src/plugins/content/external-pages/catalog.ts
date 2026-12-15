@@ -34,7 +34,8 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
       if (!active || current !== generation) return;
       const eligible = packages.filter(item => {
         const pages = item.manifest.modules.filter(module => module.runtime === 'isolated-web');
-        return !item.manifest.languagePack && item.trust !== 'builtin' && item.desired === 'enabled'
+        return !pages[0]?.uiSlots?.some(spec => spec.slot === 'library.page-replacement')
+          && !item.manifest.languagePack && item.trust !== 'builtin' && item.desired === 'enabled'
           && item.dataVersion === item.manifest.dataVersion && pages.length === 1
           && !pages[0].desktopCard && !pages[0].lyricsRenderer && !pages[0].desktopWallpaper
           && !pages[0].uiSlots?.some(spec => (spec.slot === 'startup.page' || spec.view === 'page-dialog' || (spec.slot === 'main.page' && spec.kind === 'keyed' && spec.view === 'page')));

@@ -7,6 +7,7 @@ import { defineComponent, h, provide } from 'vue';
 import type { RemoteContext } from '../remote-client/service';
 import * as contract from '../../../packages/plugin-contracts/src/audio-effects-remote.json';
 import Settings from './components/AudioEffectsSettings.vue';
+import PlayerEqualizerAction from './components/PlayerEqualizerAction.vue';
 
 export const name = 'mono.audio-effects';
 export const inject = ['mono.slots', 'mono.base.dialog', 'mono.remote-client', 'mono.audio-effects-host'];
@@ -22,5 +23,9 @@ export async function apply(ctx: Context) {
   ctx.effect(() => ctx['mono.slots'].whenDeclared('audio-effects.panels', slot => slot.register({
     kind: 'keyed', key: name, component: withBaseDialog(component, ctx),
     children: { 'audio-effects.presets': { kind: 'list' } },
+  })));
+  const playerAction = defineComponent({ setup() { provide(equalizerKey, client); return () => h(PlayerEqualizerAction); } });
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('player.actions', slot => slot.register({
+    kind: 'list', id: name + '.player', order: 35, component: playerAction,
   })));
 }

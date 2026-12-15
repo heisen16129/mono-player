@@ -185,6 +185,7 @@ const page = ref<InstanceType<typeof PluginPackagePage>>();
 const acting = ref(false);
 const busy = computed(() => acting.value || (!snapshot.value.loaded && snapshot.value.loading));
 const permissionLabels: Record<string,string> = {
+  'ui.library-page.replace':'替换「全部歌曲」页面',
   'runtime.ui.execute':'在主界面运行宿主已审查的插件代码（与宿主相同权限）',
   'audio.process':'处理正在播放的音频',
   'desktop.wallpaper.open':'在桌面图标后显示歌词壁纸',

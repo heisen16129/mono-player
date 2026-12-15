@@ -1,6 +1,7 @@
 import * as lyricsHostBackground from './lyrics-background';
 import * as appUpdate from './app-update';
 import * as playlistService from './playlist';
+import * as downloadsManager from './downloads-ui';
 import * as baseContextMenu from './base-context-menu';
 import * as baseDialog from './base-dialog';
 import * as windowControls from './window-controls-ui';
@@ -86,6 +87,7 @@ import type { Plugin } from '@deepseek-ai/cordis';
 // Closed compile-time allowlist: Manifest entry strings are never dynamic imports.
 export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.playlist-manager': playlistService,
+  'mono.downloads-manager': downloadsManager,
   'mono.lyrics-search': lyricsSearch,
   'mono.source-search.dialog': sourceSearchUI,
   'mono.track-table': trackTable,

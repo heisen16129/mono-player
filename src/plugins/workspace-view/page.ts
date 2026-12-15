@@ -4,7 +4,7 @@ import { usePlaybackTrack } from '../playback/useTrack';
 import { usePlaybackClock } from '../playback/useClock';
 import type { WorkspaceViewProps } from './types/workspace';
 
-export type WorkspaceCollectionData = Pick<WorkspaceViewProps, 'activeCollection' | 'activePlaylistId' | 'libraryFilter' | 'libraryTitle' | 'tracks'> & {
+export type WorkspaceCollectionData = Pick<WorkspaceViewProps, 'activeCollection' | 'activePlaylistId' | 'libraryFilter' | 'libraryTitle' | 'tracks' | 'allowTrackLayout'> & {
   error?: string | null;
   statistics: { count: number; totalSeconds: number };
 };

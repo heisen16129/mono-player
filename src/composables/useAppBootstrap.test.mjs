@@ -30,9 +30,10 @@ function fixture() {
     async prepareStartupView() { calls.push('prepared:' + context.value.id); },
   };
   const renderer = vue.createRenderer({ createElement: () => ({}), insert() {}, remove() {}, patchProp() {} });
+  let startupThemeReady;
   const app = renderer.createApp({ setup() {
-    useAppBootstrap({ applicationContext: context, library, playback, builtinUIReady: ready, isAppReady, player,
-      loadLibraryPanelWidth: async () => {} });
+    ({ startupThemeReady } = useAppBootstrap({ applicationContext: context, library, playback, builtinUIReady: ready, isAppReady, player,
+      loadLibraryPanelWidth: async () => {} }));
     return () => vue.h('main');
   } });
   app.mount({});
@@ -43,8 +44,39 @@ function fixture() {
     ready.value = true;
   }
   function retire() { ready.value = false; context.value = library.value = playback.value = undefined; }
-  return { activate, retire, calls, isAppReady, player, dispose: () => app.unmount() };
+  return { activate, retire, calls, isAppReady, startupThemeReady, player, dispose: () => app.unmount() };
 }
+
+test('startup presentation waits for the theme but can run while playback initializes', async () => {
+  const ui = fixture();
+  try {
+    const theme = deferred(), current = deferred();
+    ui.activate('initial', { theme: theme.promise, current: current.promise });
+    await settle();
+    assert.equal(ui.startupThemeReady.value, false);
+    theme.resolve();
+    await settle();
+    assert.equal(ui.startupThemeReady.value, true);
+    assert.equal(ui.isAppReady.value, false);
+    current.resolve();
+    await settle();
+    assert.equal(ui.isAppReady.value, true);
+  } finally { ui.dispose(); }
+});
+
+test('a theme read error allows startup presentation with the fallback theme', async () => {
+  const ui = fixture();
+  try {
+    const theme = deferred();
+    ui.activate('initial', { theme: theme.promise });
+    await settle();
+    theme.reject(new Error('theme unavailable'));
+    await settle();
+    assert.equal(ui.startupThemeReady.value, true);
+    assert.equal(ui.isAppReady.value, true);
+    assert.equal(ui.player.error, 'theme unavailable');
+  } finally { ui.dispose(); }
+});
 
 test('hot reload restores the theme and playback without changing the native connection', async () => {
   const ui = fixture();

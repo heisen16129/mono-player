@@ -317,8 +317,7 @@
     {
       "id": "mono.downloads-manager",
       "name": "mono.downloads-manager",
-      "optional": false,
-      "config": { "pageEnabled": false }
+      "optional": false
     },
     {
       "id": "mono.plugin-manager-ui",
