@@ -25,11 +25,13 @@ export interface LyricsRendererBackgroundContext {
 }
 
 export interface LyricsRendererContext {
+  palette: import('../currentAppearance').LyricsPalette;
   appearance?: import('../appearance').LyricsAppearance;
   subtitleTracks?: import('../appearance').SubtitleTracks;
   isOpen:boolean;
   lines: LyricLine[];
   currentTime: number;
+  playbackSpeed: number;
   isPlaying: boolean;
   isFavorite: boolean;
   activeLyricIndex: number;

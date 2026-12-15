@@ -163,7 +163,7 @@ function canScrollWheelTarget(target: HTMLElement, deltaY: number) {
   max-height: var(--base-dialog-max-height, none);
   overflow: var(--base-dialog-overflow, visible);
   border: 1px solid var(--smw-border-soft);
-  border-radius: 8px;
+  border-radius: var(--smw-overlay-radius);
   background: var(--smw-bg-workspace);
   box-shadow: 0 18px 46px rgba(15, 23, 42, 0.14);
   overscroll-behavior: contain;

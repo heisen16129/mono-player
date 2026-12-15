@@ -22,6 +22,8 @@ export interface LyricsStyleSnapshot {
   cover: string | null;
   associatedArtwork?: string | null;
   currentTime: number;
+  playbackSpeed?: number;
+  lyricsPending?: boolean;
   duration: number | null;
   isPlaying: boolean;
   activeLyricIndex: number;

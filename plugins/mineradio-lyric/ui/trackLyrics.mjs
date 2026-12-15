@@ -18,6 +18,25 @@ export async function readNewTrackLyrics(track, lookup, parse, isCurrent) {
 }
 
 // Only a completed request for this track can establish that it has no lyrics.
+export function mergeTrackSnapshot(snapshot, transition, displayed, sameSource) {
+  const matches = snapshot.source ? sameSource(snapshot.source, transition.source)
+    : !!snapshot.title && snapshot.title === transition.title;
+  if (!matches || (transition.awaitingHost && snapshot.title !== transition.title)) {
+    // The lyrics page may publish the previous track while the new track is being committed.
+    if (transition.awaitingHost) return null;
+    return { snapshot, transition: undefined };
+  }
+  if (snapshot.lines.length) {
+    return { snapshot, transition: undefined };
+  }
+  const fallbackLines = transition.directLines
+    ?? (snapshot.lyricsPending && sameSource(displayed?.source, transition.source) ? displayed.lines : undefined);
+  return {
+    snapshot: { ...snapshot, source: snapshot.source ?? transition.source, lines: fallbackLines ?? snapshot.lines },
+    transition: { ...transition, awaitingHost: false },
+  };
+}
+
 export function stageFallbackTitle(snapshot, checkedSource) {
   return checkedSource && snapshot.source === checkedSource && !snapshot.lines.length
     ? String(snapshot.title ?? '').trim() : '';

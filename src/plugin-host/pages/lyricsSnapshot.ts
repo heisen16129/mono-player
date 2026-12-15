@@ -27,7 +27,7 @@ export function bindLyricsSnapshot(
       throw { code: 'INVALID_ARGUMENT' };
     }
     // Native authorization is checked for every lyrics request; cached catalog grants are not authority.
-    const description = await dispatch(snapshot || appearance || parse || resolve ? { ...request, method: 'host.describe' } : request) as { permissions: string[]; methods: string[] };
+    const description = await dispatch(snapshot || appearance || parse || resolve ? { ...request, method: 'host.describe', params: {} } : request) as { permissions: string[]; methods: string[] };
     const allowed = (background ? ['playback.read'] : ['playback.read', 'lyrics.read']).every(permission => description.permissions.includes(permission));
     if (snapshot || appearance || parse || resolve) {
       if (!allowed) throw { code: 'PERMISSION_DENIED' };

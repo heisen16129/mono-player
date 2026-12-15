@@ -283,3 +283,65 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .settings-action-spinning { animation: none; }
 }
+
+/* Shared appearance for host overlays. */
+:root {
+  --smw-overlay-radius: 10px;
+  --smw-overlay-shadow: 0 14px 34px rgb(0 0 0 / 16%);
+}
+
+.mono-menu-surface {
+  padding: 6px;
+  border: 1px solid var(--smw-border-soft);
+  border-radius: var(--smw-overlay-radius);
+  background: var(--smw-bg-workspace);
+  box-shadow: var(--smw-overlay-shadow);
+}
+
+.mono-menu-surface button:not(.plugin-switch) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--smw-text-body);
+  font: var(--smw-font-control);
+  font-weight: var(--smw-font-weight-regular);
+  text-align: start;
+  cursor: pointer;
+}
+
+.mono-menu-surface button:enabled:hover {
+  background: var(--smw-bg-hover);
+  color: var(--smw-text-primary);
+}
+
+.mono-menu-surface button:disabled {
+  cursor: default;
+  opacity: 0.48;
+}
+
+.mono-menu-surface button:focus-visible,
+.mono-dialog-actions button:focus-visible {
+  outline: 2px solid var(--smw-button-primary);
+  outline-offset: -2px;
+}
+
+.mono-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 18px 16px;
+  border-top: 1px solid var(--smw-border-soft);
+}
+
+.mono-dialog-actions :is(.secondary-button, .confirm-button) {
+  --button-min-height: 34px;
+  --button-min-width: 64px;
+  --button-padding-x: 16px;
+}

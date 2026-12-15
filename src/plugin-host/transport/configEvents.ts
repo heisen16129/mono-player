@@ -5,19 +5,20 @@ export interface PageEventSession {
   watchConfig?(changed:() => void):Promise<() => void>;
   watchBackground?(changed:() => void):() => void;
   watchAppearance?(changed:() => void):() => void;
+  watchLyrics?(changed:() => void):() => void;
   watchTheme?(changed:() => void):() => void;
 }
 
 /** One subscription and one unacknowledged event per topic; changes coalesce. */
 export function createPageEvents(session:PageEventSession,send:(value:unknown) => void,failed:() => void) {
-  type Topic = 'config.changed' | 'lyrics.background.changed' | 'lyrics.appearance.changed' | 'page.theme.changed';
+  type Topic = 'config.changed' | 'lyrics.background.changed' | 'lyrics.appearance.changed' | 'lyrics.content.changed' | 'page.theme.changed';
   type Subscription = {topic:Topic;remove?:() => void;dirty:boolean;reading:boolean;awaiting?:number;lastValue?:string};
   const subscriptions = new Map<Topic,Subscription>();
   const active = (subscription: Subscription) => subscriptions.get(subscription.topic) === subscription;
   let sequence = 0, reads = 0;
   const read = (topic: Topic) => session.dispatch({
     apiVersion: HOST_API_VERSION, requestId: 'page-event-' + (++reads),
-    method: topic === 'config.changed' ? 'config.get' : topic === 'lyrics.background.changed' ? 'lyrics.background.snapshot' : topic === 'page.theme.changed' ? 'page.theme.snapshot' : 'lyrics.appearance.snapshot', params: {},
+    method: topic === 'config.changed' ? 'config.get' : topic === 'lyrics.background.changed' ? 'lyrics.background.snapshot' : topic === 'page.theme.changed' ? 'page.theme.snapshot' : topic === 'lyrics.content.changed' ? 'lyrics.snapshot' : 'lyrics.appearance.snapshot', params: {},
   });
   const stopTopic = (topic:Topic) => { const previous = subscriptions.get(topic); subscriptions.delete(topic); previous?.remove?.(); };
   const stop = () => { for (const topic of subscriptions.keys()) stopTopic(topic); };
@@ -59,10 +60,10 @@ export function createPageEvents(session:PageEventSession,send:(value:unknown) =
         throw {code:'INVALID_ARGUMENT',message:'Invalid event topic'};
       }
       const topic = (request.params as {topic:unknown}).topic;
-      if (topic !== 'config.changed' && topic !== 'lyrics.background.changed' && topic !== 'lyrics.appearance.changed' && topic !== 'page.theme.changed') throw {code:'INVALID_ARGUMENT',message:'Invalid event topic'};
+      if (topic !== 'config.changed' && topic !== 'lyrics.background.changed' && topic !== 'lyrics.appearance.changed' && topic !== 'lyrics.content.changed' && topic !== 'page.theme.changed') throw {code:'INVALID_ARGUMENT',message:'Invalid event topic'};
       if (request.method === 'events.unsubscribe') { stopTopic(topic); return null; }
       if (subscriptions.has(topic)) throw {code:'CONFLICT',message:'Already subscribed'};
-      const watch = topic === 'config.changed' ? session.watchConfig : topic === 'lyrics.background.changed' ? session.watchBackground : topic === 'page.theme.changed' ? session.watchTheme : session.watchAppearance;
+      const watch = topic === 'config.changed' ? session.watchConfig : topic === 'lyrics.background.changed' ? session.watchBackground : topic === 'page.theme.changed' ? session.watchTheme : topic === 'lyrics.content.changed' ? session.watchLyrics : session.watchAppearance;
       if (!watch) throw {code:'UNSUPPORTED',message:'Events are unavailable'};
       const subscription: Subscription = {topic,dirty:false,reading:true};
       subscriptions.set(topic, subscription);

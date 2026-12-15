@@ -49,11 +49,11 @@ function updateMinutes(event: Event) {
   width: 64px;
   height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--smw-border-soft);
+  border: 1px solid var(--smw-border);
   border-radius: 8px;
   color: var(--smw-text-primary);
-  background: var(--smw-bg-elevated);
-  font: var(--smw-font-nav);
+  background: var(--smw-bg-input);
+  font: var(--smw-font-control);
   text-align: center;
 }
 

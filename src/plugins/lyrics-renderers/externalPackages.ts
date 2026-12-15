@@ -14,7 +14,6 @@ import { externalLyricsBackgrounds, numericBackgroundOptions } from './backgroun
 import PluginPackagePage from '../../components/plugins/PluginPackagePage.vue';
 import { matchSubtitleTracks } from './subtitleTracks';
 import LyricsRendererSurface from './components/LyricsRendererSurface.vue';
-import { useLyricsColors } from './composables/useLyricsColors';
 import { useLyricsAppearance } from './composables/useLyricsAppearance';
 import { fontFamily } from './appearance';
 import { lyricsBackgroundState } from './lyricsBackgroundState';
@@ -87,7 +86,6 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
       setup(props) {
         const player = usePlayerStore();
         const appearance = useLyricsAppearance();
-        const colors = useLyricsColors(true);
         const resolveLyrics = async (source: string) => {
           const track = player.currentTrack;
           if (!track || queueSourceKey(track) !== source) throw { code: 'CONFLICT' };
@@ -108,10 +106,13 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
           const variant = selectTrackLyricsVariant(lyrics);
           return variant ? { content: variant.content, format: variant.format } : null;
         };
-        const snapshotLines = computed(() => props.context.lines.map(({ text, time, words }) => ({ text, time, ...(style?.subtitleTracks ? matchSubtitleTracks(time, props.context.subtitleTracks) : {}), words: words?.map(({ text, time, duration }) => ({ text, time, duration })) })));
+        const rendererLines = computed(() => props.context.lines);
+        const subtitleTracks = computed(() => props.context.subtitleTracks);
+        const snapshotLines = computed(() => rendererLines.value.map(({ text, time, words }) => ({ text, time, ...(style?.subtitleTracks ? matchSubtitleTracks(time, subtitleTracks.value) : {}), words: words?.map(({ text, time, duration }) => ({ text, time, duration })) })));
         const readLyrics = (canReadCover: boolean) => {
-          const { title, artist, album, currentTime, duration, isPlaying, activeLyricIndex, lyricTimeOffset } = props.context;
+          const { title, artist, album, currentTime, duration, isPlaying, activeLyricIndex, lyricTimeOffset, playbackSpeed, isLoading } = props.context;
           return { background: lyricsBackgroundState(appearance.settings.value, appearance.mediaFor(appearance.settings.value.backgroundMode).wallpaperProjectId), variant: style?.variant, source: canReadCover && player.currentTrack ? queueSourceKey(player.currentTrack) : undefined, title, artist, album, currentTime, duration, isPlaying, activeLyricIndex, lyricTimeOffset,
+            playbackSpeed, lyricsPending: isLoading,
             cover: canReadCover ? props.context.coverUrl : null,
             associatedArtwork: canReadCover ? player.currentTrack?.associatedArtwork ?? null : null,
             typography: {
@@ -120,9 +121,9 @@ function rendererFor(ctx: Context, item: HostPackage, style?: ReturnType<typeof 
               fontScale: appearance.settings.value.fontScale,
               fontWeight: appearance.settings.value.fontWeight,
               opacity: appearance.settings.value.opacity,
-              color: colors.base.value,
-              highlight: colors.highlight.value,
-              glow: colors.glow.value,
+              color: props.context.palette.base,
+              highlight: props.context.palette.highlight,
+              glow: props.context.palette.glow,
             },
             lines: snapshotLines.value };
         };

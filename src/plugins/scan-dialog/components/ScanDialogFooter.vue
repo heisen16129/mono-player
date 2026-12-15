@@ -16,7 +16,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <footer class="scan-dialog-actions">
+  <footer class="scan-dialog-actions mono-dialog-actions">
     <p v-if="progressText" class="scan-progress">{{ progressText }}</p>
     <button v-if="confirming" class="secondary-button" type="button" :disabled="canceling" @click="emit('cancel')">
       {{ canceling ? t(locale, 'canceling') : t(locale, 'cancel') }}
@@ -28,19 +28,8 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
-.scan-dialog-actions {
-  --button-min-height: 32px;
-  --button-padding-x: 16px;
-  --button-min-width: 58px;
 
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-top: 14px;
-  padding: 14px 18px 16px;
-  border-top: 1px solid var(--smw-border-soft);
-}
+.scan-dialog-actions { margin-top: 14px; }
 
 .scan-progress {
   min-width: 0;

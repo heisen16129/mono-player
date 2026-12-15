@@ -26,6 +26,8 @@
   pushDesktopLyricsState = function () {};
   var state = {
     trackKey: '',
+    trackId: null,
+    firstStageLinePending: false,
     coverKey: '',
 
 
@@ -271,12 +273,16 @@
     var song = payload.track;
     if (!song) return;
     var nextKey = keyOf([song.id, song.name, song.artist, song.album]);
-    if (nextKey !== state.trackKey) {
-      state.trackKey = nextKey;
+    if (song.id !== state.trackId) {
+      state.trackId = song.id;
       ++trackSwitchToken;
       state.lyricPayload = null;
+      state.firstStageLinePending = true;
       lyricsLines = [];
       clearStageLyrics();
+    }
+    if (nextKey !== state.trackKey) {
+      state.trackKey = nextKey;
       setText('thumb-title', song.name);
       setText('thumb-artist', song.artist);
       if (typeof updateControlTrackInfo === 'function') updateControlTrackInfo(song);
@@ -308,6 +314,45 @@
       applyLyricsState(lyricPayload.lines, lyricPayload.karaoke, lyricPayload.timingSource, [], 'none', { reason: 'mono-context' });
     }
   }
+
+  function showFirstMonoStageLine() {
+    if (!state.firstStageLinePending || !fx.particleLyrics || !audio || audio.ended
+      || (!playing && !stageLyricProgressPreviewActive()) || !lyricsLines.length) return;
+    if (stageLyrics.current && stageLyrics.currentIdx >= 0) {
+      state.firstStageLinePending = false;
+      return;
+    }
+    var index = findStageLyricIndexAtTime(getAdjustedLyricPlaybackTime(stageLyricPlaybackSeconds()));
+    if (index < 0) return; // The first timed line isn't due yet.
+    var entry = stageLyricContextEntry(index, index);
+    if (!entry) return;
+    var mode = normalizeLyricDisplayMode(fx.lyricDisplayMode);
+    var trackRow = mode === 'single' ? null : stageLyricTrackBaseEntry(index);
+    var payload = {
+      mode: mode, key: 'mono-first|' + index + '|' + entry.text,
+      entries: [entry], activeLine: 0, trackIndex: index,
+      trackKey: trackRow ? stageLyricTrackKeyForMode(mode) : '',
+      trackEntries: trackRow ? [trackRow] : [],
+      trackStart: index, trackEnd: index, trackLightweight: !!trackRow,
+    };
+    // Build just one row with the original GPU renderer. Its persistent-track
+    // path streams adjacent rows afterwards; never build the entire song here.
+    state.firstStageLinePending = false;
+    stageLyrics.transitionLineStep = 0;
+    if (!showStageLine(payload, false)) return;
+    stageLyrics.currentIdx = index;
+    disposeStageLyricPrewarmMesh();
+    clearStageLyricWarmup();
+    markStageLyricsPlaybackResume('playback-started');
+    if (!trackRow) scheduleStageLyricSingleLineNextPrewarm(index, stageLyricPlaybackSeconds(), 'single-line-next');
+  }
+
+  var tickOriginalStageLyrics = tickLyricsParticles;
+  tickLyricsParticles = function () {
+    try { showFirstMonoStageLine(); }
+    catch (error) { console.warn('MineRadio first 3D lyric failed; using normal warm-up', error); }
+    tickOriginalStageLyrics();
+  };
 
   function applyPlayback(payload) {
     audio = hostClock;
@@ -353,7 +398,7 @@
   Object.defineProperty(hostClock, 'currentTime', {
     get: function () {
       var elapsed = hostClock.paused ? 0 : (performance.now() - clockMeasuredAt) / 1000;
-      return Math.min(hostClock.duration || Infinity, clockPosition + elapsed);
+      return Math.min(hostClock.duration || Infinity, clockPosition + elapsed * (hostClock.playbackRate || 1));
     },
     set: function (seconds) { clockPosition = seconds; clockMeasuredAt = performance.now(); },
   });
@@ -429,6 +474,14 @@
     document.addEventListener(eventType, scheduleMotionSave, { signal: options.signal });
   });
   window.__monoMineradioOriginal = {
+    setPlayback: function (state) {
+      applyPlayback({ currentTime: state.position, duration: state.duration ?? hostClock.duration,
+        playing: state.isPlaying, playbackRate: state.speed > 0 ? state.speed : hostClock.playbackRate,
+        volume: 1, muted: false, favorite: false });
+    },
+    setCover: function (url) {
+      if (playlist[currentIdx]) applyTrack({ track: { ...playlist[currentIdx], cover: url } });
+    },
     configure: configure,
     showMessage: showToast,
     update: function (snapshot) {
@@ -445,8 +498,8 @@
       currentIdx = 0;
       timingOffset = snapshot.lyricTimeOffset || 0;
       applyTrack({ track: song });
-      applyPlayback({ currentTime: snapshot.currentTime, duration: snapshot.duration || 0,
-        playing: snapshot.isPlaying, playbackRate: 1, volume: 1, muted: false, favorite: false });
+      if (!snapshot.keepClock) applyPlayback({ currentTime: snapshot.currentTime, duration: snapshot.duration || 0,
+        playing: snapshot.isPlaying, playbackRate: snapshot.playbackSpeed || 1, volume: 1, muted: false, favorite: false });
       var typography = snapshot.typography;
       var nextTypographyKey = keyOf(typography);
       if (typography && nextTypographyKey !== typographyKey) {

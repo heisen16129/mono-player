@@ -117,6 +117,12 @@ export function connectPage(frame: HTMLIFrameElement, expectedUrl: string, sessi
           data = {...data,methods:[...description.methods,'events.subscribe','events.unsubscribe']};
         }
       }
+      if (input.method === 'host.describe' && data && typeof data === 'object' && session.watchLyrics) {
+        const description = data as {methods?: unknown};
+        if (Array.isArray(description.methods) && description.methods.includes('lyrics.snapshot')) {
+          data = {...data, methods: [...new Set([...description.methods, 'events.subscribe', 'events.unsubscribe', 'lyrics.content.changed'])]};
+        }
+      }
       send({ requestId: input.requestId, code: 1, message: '操作成功', data: data ?? null });
     } catch (error) {
       // Preserve recognized status codes, never arbitrary exception messages.

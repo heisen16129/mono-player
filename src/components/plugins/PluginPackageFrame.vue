@@ -7,6 +7,7 @@ import { connectPackagePage } from '../../plugin-host/transport/packageConnectio
 import { createPluginPageHost } from '../../plugin-host/pages/host';
 import { startLyricsPreview, startLyricsSettings } from '../../plugins/lyrics-renderers/services/pages';
 import { bindLyricsSnapshot } from '../../plugin-host/pages/lyricsSnapshot';
+import { watchLyricsUpdates } from '../../plugin-host/pages/lyricsUpdates';
 import { LYRICS_PARSER } from '../../plugin-host/ui/context';
 import type { LyricsVariant } from '../../../packages/plugin-contracts/src/lyrics';
 const parser = inject(LYRICS_PARSER, undefined);
@@ -80,6 +81,7 @@ async function loaded() {
     }));
     const connection = read
       ? { ...session, lyricsSnapshots: true,
+        ...(readLyrics ? { watchLyrics: (changed: () => void) => watchLyricsUpdates(readLyrics, changed) } : {}),
         ...(readLyrics && !props.preview && !readBackground ? {
           watchAppearance: (changed: () => void) => watch(() => JSON.stringify(readLyrics(false).typography), changed),
         } : {}),

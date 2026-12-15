@@ -15,13 +15,14 @@ import { usePresentation as useBarPresentation } from '../playback-bar/usePresen
 import type {} from '../playback-bar';
 import LyricsView from './LyricsView.vue';
 import { useSurfaceEnvironment } from './useSurfaceEnvironment';
+import { usePlaybackLyricsPalette } from './composables/usePlaybackLyricsPalette';
 
 defineOptions({ inheritAttrs: false });
 interface Props { presentation: LyricsPresentation }
 const props = defineProps<Props>();
 const player = usePlayerStore();
 const { activeTrack, isPreparingActiveTrack } = usePlaybackTrack();
-const { playbackTime, isAudioPlaying } = usePlaybackClock();
+const { playbackTime, isAudioPlaying, playbackSpeed } = usePlaybackClock();
 const lyrics = usePlaybackLyricsState(activeTrack, isPreparingActiveTrack);
 const barService = usePluginService('mono.playback-bar.presentation');
 const bar = useBarPresentation(() => barService.value);
@@ -33,13 +34,14 @@ const stop = watch(() => props.presentation, (service, _previous, cleanup) => {
 }, { immediate: true, flush: 'sync' });
 onScopeDispose(stop);
 const { hydrateLyricsRendererSettings } = useLyricsRendererSettings();
+const palette = usePlaybackLyricsPalette(() => snapshot.value.isLyricsOpen || snapshot.value.isLyricsTransitioning, hydrateLyricsRendererSettings);
 useLyricsRendererPreload({
   activeTrack, hasMountedLyrics: computed(() => snapshot.value.hasOpenedLyrics),
   presentation: computed(() => props.presentation), hydrateRendererSettings: hydrateLyricsRendererSettings,
   mountLyrics: () => props.presentation.preload(),
 });
 const surfaceReady = useSurfaceEnvironment(() => props.presentation, () => snapshot.value.isLyricsOpen);
-const viewProps = computed<LyricsViewProps>(() => ({ activeTrack: activeTrack.value, currentTime: playbackTime.value,
+const viewProps = computed<LyricsViewProps>(() => ({ palette: palette.value, activeTrack: activeTrack.value, currentTime: playbackTime.value, playbackSpeed: playbackSpeed.value,
   isPlaying: isAudioPlaying.value, isFavorite: player.isFavorite(activeTrack.value), isOpen: snapshot.value.isLyricsOpen,
   isPlayerDockHidden: bar.value.manuallyHidden || readSetting('lyricsDockMode') === 'hidden', lyricFormat: lyrics.playbackLyricFormat.value, lyricsMetadata: lyrics.playbackLyricMetadata.value,
   lyricsStatus: lyrics.activeLyricsViewStatus.value, lyricsError: lyrics.lyricsViewState.value.error }));

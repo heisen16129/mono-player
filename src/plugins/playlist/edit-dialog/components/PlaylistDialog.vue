@@ -29,7 +29,7 @@ const title = computed(() => props.editing ? uiText('重命名歌单') : uiText(
 </script>
 
 <template>
-  <BaseDialog :label="title" :close-label="t(locale, 'close')" :title="title" width="min(420px, calc(100vw - 32px))" @close="$emit('close')">
+  <BaseDialog :label="title" :close-label="t(locale, 'cancel')" :title="title" width="min(420px, calc(100vw - 32px))" @close="$emit('close')">
 
       <form class="playlist-dialog-form" @submit.prevent="$emit('confirm')">
         <div class="playlist-dialog-body">
@@ -49,9 +49,9 @@ const title = computed(() => props.editing ? uiText('重命名歌单') : uiText(
           />
         </div>
 
-        <footer class="scan-dialog-actions">
+        <footer class="mono-dialog-actions">
           <button class="secondary-button" type="button" @click="$emit('close')">
-            {{ t(locale, 'close') }}
+            {{ t(locale, 'cancel') }}
           </button>
           <button class="confirm-button" type="submit" :disabled="!name.trim()">
             {{ t(locale, 'confirm') }}
@@ -68,16 +68,5 @@ const title = computed(() => props.editing ? uiText('重命名歌单') : uiText(
   padding: 16px 18px 20px;
 }
 
-.scan-dialog-actions {
-  --button-min-height: 32px;
-  --button-padding-x: 16px;
-  --button-min-width: 58px;
-
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  padding: 14px 18px 16px;
-  border-top: 1px solid var(--smw-border-soft);
-}
 
 </style>

@@ -54,9 +54,9 @@ const emit = defineEmits<{
   max-height: min(460px, calc(100vh - 148px));
   overflow: hidden;
   border: 1px solid var(--smw-border-soft);
-  border-radius: 8px;
-  background: var(--smw-player-bg);
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.14);
+  border-radius: var(--smw-overlay-radius);
+  background: var(--smw-bg-workspace);
+  box-shadow: var(--smw-overlay-shadow);
 }
 
 :global(.mono-window.lyrics-open .queue-popover) {

@@ -48,7 +48,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="menuRef"
-    class="base-context-menu"
+    class="base-context-menu mono-menu-surface"
     :style="{ left: `${menuPosition.left}px`, top: `${menuPosition.top}px`, '--base-context-menu-width': minWidth, '--base-context-menu-z-index': zIndex }"
     role="menu"
     @click.stop
@@ -68,43 +68,14 @@ onBeforeUnmount(() => {
   max-height: calc(100vh - 20px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 6px;
-  border: 1px solid var(--smw-border-soft);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--smw-bg-workspace) 96%, transparent);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.16);
-  backdrop-filter: blur(12px);
 }
 
-.base-context-menu :deep(button) {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 7px;
-  color: var(--smw-text-body);
-  background: transparent;
-  font: var(--smw-font-control);
-  font-weight: var(--smw-font-weight-regular);
-  text-align: left;
-  cursor: pointer;
-}
 
-.base-context-menu :deep(button:hover:not(:disabled)) {
-  color: var(--smw-text-primary);
-  background: var(--smw-bg-hover);
-}
 
 .base-context-menu :deep(svg) {
   color: var(--smw-icon-muted);
 }
 
-.base-context-menu :deep(button:disabled) {
-  cursor: default;
-  opacity: 0.48;
-}
 
 .base-context-menu :deep(.context-menu-meta) {
   display: grid;

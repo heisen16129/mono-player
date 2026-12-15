@@ -386,7 +386,7 @@ onScopeDispose(() => { disposed=true; });
                 </SlotOutlet>
               </template>
             </div>
-            <div v-if="canManage(item)" :id="actionPanelId(item)" popover class="plugin-actions"
+            <div v-if="canManage(item)" :id="actionPanelId(item)" popover class="plugin-actions mono-menu-surface"
               role="group" :aria-label="settingsText('ui.plugins.more') + ': ' + item.manifest.name" @click.stop="closeActionsOnSelect">
             <button v-if="hasManagerSettings(item)" :disabled="busy" @click="openDetails(item, 'settings')">{{ settingsText('ui.settings') }}</button>
             <button v-if="hasWallpaper(item)" :disabled="busy || item.desired !== 'enabled'" @click="selectWallpaper(item)">开启壁纸</button>
@@ -551,13 +551,10 @@ h2, h3, .plugin-card-heading strong { font: var(--smw-font-section-title); }
 .plugin-host-manager .card-more { flex-basis: 28px; width: 28px; height: 26px; }
 .install-button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; white-space: nowrap; }
 .plugin-actions {
-  position: fixed; inset: auto; margin: 0; padding: 5px; width: max-content; min-width: 126px;
-  max-width: calc(100vw - 16px); overflow: auto; border: 1px solid var(--smw-border);
-  border-radius: 8px; background: var(--smw-bg-workspace); color: var(--smw-text-primary);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  position: fixed; inset: auto; margin: 0; width: max-content; min-width: 126px;
+  max-width: calc(100vw - 16px); overflow: auto;
 }
 .plugin-actions:popover-open { display: grid; gap: 2px; }
-.plugin-actions button:not(.plugin-switch) { width: 100%; text-align: start; border: 0; background: transparent; }
 form { padding: 16px; border: 1px solid var(--border-color, #8884); border-radius: 8px; }
 .permission-form, .uninstall-form { border: 0; }
 .permission-form { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; padding: 0; }
@@ -565,7 +562,7 @@ form { padding: 16px; border: 1px solid var(--border-color, #8884); border-radiu
 .permission-form footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--smw-border); }
 .uninstall-form footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 p { font: var(--smw-font-caption); opacity: .75; margin: 6px 0; }
-button:not(.plugin-switch) {
+button:not(.plugin-switch, .plugin-actions button) {
   padding: 6px 12px;
   border: 1px solid var(--smw-border);
   border-radius: 6px;
@@ -573,10 +570,10 @@ button:not(.plugin-switch) {
   color: var(--smw-text-primary);
   background: var(--smw-bg-panel);
 }
-button:not(.plugin-switch):enabled:hover { background: var(--smw-bg-selected); }
-button:focus-visible { outline: 2px solid var(--smw-text-primary); outline-offset: 2px; }
+button:not(.plugin-switch, .plugin-actions button):enabled:hover { background: var(--smw-bg-selected); }
+button:not(.plugin-actions button):focus-visible { outline: 2px solid var(--smw-text-primary); outline-offset: 2px; }
 select { font: var(--smw-font-control); }
-button:disabled { opacity: .45; }
+button:not(.plugin-actions button):disabled { opacity: .45; }
 .permission-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0; }
 .permission-actions span { font: var(--smw-font-body); opacity:.75; }
 label { display: block; margin: 12px 0; }

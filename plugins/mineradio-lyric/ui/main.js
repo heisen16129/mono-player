@@ -3,7 +3,7 @@ import { connectPageHost } from '../../../src/plugin-host/isolated-page/connect'
 import { createPluginConfig } from '../../../src/plugins/plugin-config/client';
 import { decodeAudioFrame } from '../../../src/plugins/playback/audioFrameCodec';
 import { toLyrics } from './lyrics.mjs';
-import { readNewTrackLyrics, stageFallbackTitle } from './trackLyrics.mjs';
+import { mergeTrackSnapshot, readNewTrackLyrics, stageFallbackTitle } from './trackLyrics.mjs';
 import './stage.css';
 
 const status = document.querySelector('#mineradio-status');
@@ -13,12 +13,12 @@ const connection = connectPageHost({ signal: lifetime.signal });
 const requestFrame = requestAnimationFrame.bind(window);
 
 let runtime;
-let timer;
 let lastSnapshot;
 let lines;
 let stopConfig;
 let audioSubscription;
-let trackSubscription;
+const playbackSubscriptions = new Set();
+let stopLyrics;
 let settings;
 let variant;
 
@@ -33,10 +33,11 @@ function applySettings() {
 function stop() {
   if (lifetime.signal.aborted) return;
   lifetime.abort();
-  clearTimeout(timer);
   stopConfig?.().catch(() => {});
   audioSubscription?.close().catch(() => {});
-  trackSubscription?.close().catch(() => {});
+  stopLyrics?.().catch(() => {});
+  for (const sub of playbackSubscriptions) void sub.close().catch(() => {});
+  playbackSubscriptions.clear();
   runtime?.dispose();
 }
 
@@ -141,12 +142,11 @@ async function start() {
   if (lifetime.signal.aborted) { await stopConfig(); return; }
 
   let advancedGeneration = 0;
-  let advancedAt = 0;
-  let activeSource;
-  let directLines;
+  let transition;
   let checkedEmptySource;
   let directRequest;
-  function showSnapshot(snapshot) {
+  function showSnapshot(input) {
+    const snapshot = { ...input };
     if (Number.isInteger(snapshot.variant) && snapshot.variant >= 0 && snapshot.variant < presets.length) {
       document.body.classList.add('mineradio-host-settings');
       if (variant !== snapshot.variant) {
@@ -154,11 +154,12 @@ async function start() {
         applySettings();
       }
     }
-    const key = JSON.stringify(snapshot.lines);
-    if (key !== lines || !lastSnapshot) snapshot.lyrics = toLyrics(snapshot.lines);
-    else snapshot.lyrics = lastSnapshot.lyrics;
+    const renderedLyrics = toLyrics(snapshot.lines);
+    // Parse results and appearance snapshots need not serialize keys in the same order.
+    const key = JSON.stringify(renderedLyrics);
+    snapshot.lyrics = key === lines && lastSnapshot ? lastSnapshot.lyrics : renderedLyrics;
     if (snapshot.associatedArtwork) snapshot.cover = associatedCover(snapshot.associatedArtwork);
-    if (snapshot.lines.length && checkedEmptySource === snapshot.source) checkedEmptySource = undefined;
+    if (snapshot.lines.length && sameSource(checkedEmptySource, snapshot.source)) checkedEmptySource = undefined;
     snapshot.fallbackTitle = stageFallbackTitle(snapshot, checkedEmptySource);
     runtime.update(snapshot);
     lines = key;
@@ -171,19 +172,24 @@ async function start() {
     directRequest?.abort();
     checkedEmptySource = undefined;
     status.textContent = '';
-    directLines = undefined;
-    activeSource = source;
-    advancedAt = performance.now();
+    transition = undefined;
     if (!track || !source || !description.methods.includes('lyrics.parse')) return;
-    // Use the queued track payload directly, without waiting for the next snapshot tick.
+    const alreadyCurrent = sameSource(lastSnapshot?.source, source) && lastSnapshot.title === track.title;
+    transition = { source, title: track.title, directLines: undefined, awaitingHost: !alreadyCurrent };
+    // This event can arrive before the lyrics page has loaded anything for the track.
     const snapshot = {
       ...(lastSnapshot ?? {}),
       source, title: track.title, artist: Array.isArray(track.artist) ? track.artist.join(' / ') : track.artist ?? '',
       album: track.album ?? '', cover: track.artwork ?? null, associatedArtwork: track.associatedArtwork ?? null,
       currentTime: Number(position) || 0, duration: track.duration ?? null,
-      isPlaying: lastSnapshot?.isPlaying ?? false, activeLyricIndex: -1, lyricTimeOffset: 0, lines: [],
+      isPlaying: latestClock && sameSource(latestClock.currentPath, source) ? latestClock.isPlaying : (lastSnapshot?.isPlaying ?? false),
+      keepClock: false, lyricsPending: true, activeLyricIndex: -1, lyricTimeOffset: 0, lines: [],
+      ...(alreadyCurrent && lastSnapshot.lines.length ? {
+        lines: lastSnapshot.lines, lyricTimeOffset: lastSnapshot.lyricTimeOffset, lyricsPending: false,
+      } : {}),
     };
     showSnapshot(snapshot);
+    if (latestClock && sameSource(latestClock.currentPath, source)) runtime.setPlayback(latestClock);
     await loadTrackLyrics(snapshot, track);
   }
 
@@ -211,38 +217,17 @@ async function start() {
         input => client.request('lyrics.parse', input, requestOptions),
         isCurrent,
       );
-      if (!isCurrent() || !next || (lastSnapshot?.source === source && lastSnapshot.lines.length)) return;
-      const current = lastSnapshot?.source === source ? lastSnapshot : snapshot;
-      if (next.length) directLines = next;
-      else checkedEmptySource = source;
-      showSnapshot({ ...current, lines: next });
+      if (!isCurrent() || !next || !sameSource(lastSnapshot?.source, source) || lastSnapshot.lines.length) return;
+      if (next.length && transition) transition.directLines = next;
+      else if (!next.length) checkedEmptySource = lastSnapshot.source;
+      showSnapshot({ ...lastSnapshot, keepClock: true, lyricsPending: false, lines: next });
     } catch (error) {
       if (isCurrent()) console.warn('MineRadio direct lyrics request failed; using the host snapshot', error);
+    } finally {
+      if (directRequest === request) directRequest = undefined;
     }
   }
   lifetime.signal.addEventListener('abort', () => directRequest?.abort(), { once: true });
-
-  if (description.permissions.includes('services.subscribe')) {
-    void client.remote.$mount({
-      namespace: 'mono.playback-host-service',
-      methods: [],
-      events: ['audioFrame', 'advanced'],
-    }, { signal: lifetime.signal }).then(async playback => {
-      void playback.$subscribe('advanced', value => { void onAdvanced(value); }).then(subscription => {
-        if (lifetime.signal.aborted) void subscription.close().catch(() => {});
-        else trackSubscription = subscription;
-        void subscription.done.catch(error => { if (!lifetime.signal.aborted) console.warn(error); });
-      }).catch(error => { if (!lifetime.signal.aborted) console.warn(error); });
-      const subscription = await playback.$subscribe('audioFrame', value => runtime.setAudioFrame(decodeAudioFrame(value)));
-      void subscription.done.catch(error => { if (!lifetime.signal.aborted) console.warn(error); });
-      if (lifetime.signal.aborted) await subscription.close();
-      else audioSubscription = subscription;
-    }).catch(error => {
-      if (lifetime.signal.aborted) return;
-      console.warn('MineRadio 音频帧订阅失败', error);
-      runtime.showMessage('封面律动无法接收音频帧');
-    });
-  }
 
   const coverCache = new Map();
   let coverService;
@@ -251,7 +236,9 @@ async function start() {
       coverCache.set(url, null);
       const service = coverService ??= client.remote.$mount({ namespace: 'mono.artwork-host-service', methods: ['readRemote'] }, { signal: lifetime.signal });
       void service.then(api => api.readRemote({ url })).then(result => {
-        if (!lifetime.signal.aborted) coverCache.set(url, result.url);
+        if (lifetime.signal.aborted) return;
+        coverCache.set(url, result.url);
+        if (lastSnapshot?.associatedArtwork === url) runtime.setCover(result.url);
       }).catch(error => {
         if (!lifetime.signal.aborted) {
           console.warn('MineRadio 关联封面读取失败', error);
@@ -262,38 +249,93 @@ async function start() {
     return coverCache.get(url);
   }
 
-  async function refresh() {
-    try {
-      const snapshot = await client.request('lyrics.snapshot', {}, { signal: lifetime.signal });
-      if (lifetime.signal.aborted) return;
-      const newSource = snapshot.source && snapshot.source !== activeSource;
-      if (newSource) {
-        // A snapshot sent just before the new song must not overwrite the direct result.
-        if (activeSource && performance.now() - advancedAt < 1200) return;
-        advancedGeneration++;
-        directRequest?.abort();
-        checkedEmptySource = undefined;
-        directLines = undefined;
-        activeSource = snapshot.source;
-      }
-      if (snapshot.source && snapshot.source === activeSource && !snapshot.lines.length && directLines) {
-        snapshot.lines = directLines;
-      }
-      showSnapshot(snapshot);
-      // Verify an empty snapshot on first open or if a track event was missed.
-      if (newSource && !snapshot.lines.length && description.methods.includes('lyrics.resolveCurrent')
-        && description.methods.includes('lyrics.parse')) {
-        void loadTrackLyrics(snapshot);
-      }
-    } catch (error) {
-      if (lifetime.signal.aborted) return;
-      if (!lastSnapshot) status.textContent = '暂时无法读取歌词';
-      console.warn(error);
-    } finally {
-      if (!lifetime.signal.aborted) timer = setTimeout(refresh, 350);
+  const contentPush = description.methods.includes('lyrics.content.changed');
+  let latestClock;
+  function sameSource(a, b) {
+    if (!a || !b) return false;
+    if (a === b) return true;
+    const windows = value => /^[a-z]:[\\/]/i.test(value) || value.startsWith('\\\\');
+    const normal = value => value.replaceAll('\\', '/').replace(/^\/\/\?\//, '').toLowerCase();
+    return windows(a) && windows(b) && normal(a) === normal(b);
+  }
+  function receiveClock(state) {
+    if (lifetime.signal.aborted || !Number.isFinite(state?.position) || typeof state?.isPlaying !== 'boolean') return;
+    latestClock = state;
+    if (!lastSnapshot || lastSnapshot.preview) return;
+    if (state.currentPath && lastSnapshot.source && !sameSource(state.currentPath, lastSnapshot.source)) return;
+    runtime.setPlayback(state);
+  }
+
+  function receiveContent(snapshot) {
+    if (lifetime.signal.aborted || !snapshot || !Array.isArray(snapshot.lines)) return;
+    if (!snapshot.preview && transition) {
+      const merged = mergeTrackSnapshot(snapshot, transition, lastSnapshot, sameSource);
+      if (!merged) return;
+      snapshot = merged.snapshot;
+      transition = merged.transition;
+    }
+    checkedEmptySource = snapshot.lines.length || snapshot.lyricsPending ? undefined : snapshot.source;
+    const sameTrack = lastSnapshot && sameSource(lastSnapshot.source, snapshot.source);
+    const keepClock = !snapshot.preview && sameTrack && lastSnapshot.isPlaying === snapshot.isPlaying
+      && lastSnapshot.playbackSpeed === snapshot.playbackSpeed && lastSnapshot.duration === snapshot.duration;
+    showSnapshot({ ...snapshot, keepClock });
+    if (!snapshot.preview && !sameTrack && latestClock && sameSource(latestClock.currentPath, snapshot.source)) {
+      runtime.setPlayback(latestClock);
     }
   }
-  await refresh();
+
+  // Snapshots supply initial lyrics, edits and appearance. Switching tracks
+  // always starts from the playback event, without waiting for this feed.
+  let received = false;
+  if (contentPush) {
+    const subscription = await client.subscribe('lyrics.content.changed', snapshot => {
+      received = true;
+      receiveContent(snapshot);
+    });
+    if (lifetime.signal.aborted) { await subscription.close(); return; }
+    stopLyrics = subscription.close;
+    if (!received) receiveContent(subscription.initial);
+  } else {
+    const snapshot = await client.request('lyrics.snapshot', {}, { signal: lifetime.signal });
+    if (lifetime.signal.aborted) return;
+    receiveContent(snapshot);
+    if (!snapshot.preview && snapshot.source && !snapshot.lines.length && description.methods.includes('lyrics.parse')) {
+      void loadTrackLyrics(snapshot);
+    }
+  }
+
+  if (!lastSnapshot?.preview && description.permissions.includes('services.subscribe')) {
+    const namespace = 'mono.playback-host-service';
+    const events = ['audioFrame', 'clockChanged', 'advanced'];
+    let clockTopic = 'clockChanged';
+    const mount = () => client.remote.$mount({ namespace, methods: ['readState'], events }, { signal: lifetime.signal });
+    void mount().catch(error => {
+      if (lifetime.signal.aborted || error.code !== 'PERMISSION_DENIED') throw error;
+      events[1] = clockTopic = 'state';
+      return mount();
+    }).then(async playback => {
+      const callbacks = {
+        audioFrame: value => runtime.setAudioFrame(decodeAudioFrame(value)),
+        clockChanged: receiveClock,
+        state: receiveClock,
+        advanced: value => { void onAdvanced(value); },
+      };
+      await Promise.all(events.map(async topic => {
+        const subscription = await playback.$subscribe(topic, callbacks[topic]);
+        if (lifetime.signal.aborted) { await subscription.close().catch(() => {}); return; }
+        playbackSubscriptions.add(subscription);
+        void subscription.done.catch(error => { if (!lifetime.signal.aborted) console.warn(error); });
+      }));
+      if (lifetime.signal.aborted) return;
+      const before = latestClock;
+      if (!before) {
+        const state = await playback.readState({}, { signal: lifetime.signal });
+        if (latestClock === before) callbacks[clockTopic](state);
+      }
+    }).catch(error => {
+      if (!lifetime.signal.aborted) console.warn('MineRadio playback events unavailable', error);
+    });
+  }
 }
 
 void start().catch(error => {

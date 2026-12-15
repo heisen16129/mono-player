@@ -107,3 +107,66 @@ test('live lyric appearance publishes only authorized typography and coexists wi
   assert.equal(messages.length, 2);
   assert.equal(removed, 2);
 });
+
+test('live lyrics subscription only reads on content changes and retains native authorization', async () => {
+  const { shallowRef, nextTick } = await import('vue');
+  const vue = new URL(import.meta.resolve('vue')).href;
+  const module = compile('../pages/lyricsUpdates.ts').replace("'vue'", JSON.stringify(vue));
+  const { watchLyricsUpdates } = await import(asUrl(module));
+  const value = shallowRef({
+    source: 'track:a', title: 'A', artist: '', album: '', cover: 'cover:a',
+    currentTime: 0, isPlaying: true, activeLyricIndex: -1, lines: [], lyricsPending: true,
+  });
+  const calls = [], messages = [];
+  let authorized = true;
+  const dispatch = bindLyricsSnapshot(async request => {
+    calls.push(request.method);
+    return { permissions: authorized ? ['playback.read', 'lyrics.read'] : [], methods: [] };
+  }, canReadCover => ({ ...value.value, cover: canReadCover ? value.value.cover : null }));
+  const events = createPageEvents({ dispatch, watchLyrics: changed => watchLyricsUpdates(() => value.value, changed) },
+    msg => messages.push(msg), () => {});
+  try {
+    const initial = await events.dispatch(subscribe('lyrics.content.changed'));
+    assert.equal(initial.cover, null, 'content push does not bypass cover permission');
+    for (let i = 0; i < 4; i++) {
+      value.value = { ...value.value, currentTime: i / 10, activeLyricIndex: i };
+      await nextTick();
+    }
+    assert.deepEqual(calls, ['host.describe']);
+    assert.deepEqual(messages, []);
+    value.value = { ...value.value, lyricsPending: false, lines: [{ text: 'ready', time: 0 }] };
+    await nextTick(); await tick();
+    assert.equal(messages[0].topic, 'lyrics.content.changed');
+    assert.equal(messages[0].data.lines[0].text, 'ready');
+    events.acknowledge({ type: 'mono.host.event.ack', apiVersion: 2, sequence: messages[0].sequence });
+    authorized = false;
+    value.value = { ...value.value, source: 'track:b', lines: [{ text: 'not authorized', time: 0 }] };
+    await nextTick(); await tick();
+    assert.equal(messages.length, 1);
+    assert.equal(calls.length, 3);
+  } finally { events.stop(); }
+});
+
+test('direct lyrics requests authorize with empty host.describe params, then use the original payload', async () => {
+  const auth = [], calls = [];
+  let permissions = ['playback.read', 'lyrics.read'];
+  const input = { content: '[00:00.00]first line', format: 'lrc' };
+  const lines = [{ time: 0, text: 'first line' }];
+  const dispatch = bindLyricsSnapshot(async request => {
+    assert.equal(request.method, 'host.describe');
+    // Match the native gateway: host.describe rejects every nonempty params object.
+    if (Object.keys(request.params).length) throw { code: 'INVALID_ARGUMENT' };
+    auth.push(request.requestId);
+    return { permissions, methods: [] };
+  }, () => assert.fail('direct operations do not need the main lyrics page'), false, {
+    async parse(input) { calls.push(['parse', input]); return { lines }; },
+    async resolve(source) { calls.push(['resolve', source]); return input; },
+  });
+  const request = (method, params) => dispatch({ apiVersion: 2, requestId: method, method, params });
+  assert.deepEqual(await request('lyrics.parse', input), { lines });
+  assert.deepEqual(await request('lyrics.resolveCurrent', { source: 'track:a' }), input);
+  permissions = ['playback.read'];
+  await assert.rejects(request('lyrics.parse', input), { code: 'PERMISSION_DENIED' });
+  assert.deepEqual(calls, [['parse', input], ['resolve', 'track:a']]);
+  assert.deepEqual(auth, ['lyrics.parse', 'lyrics.resolveCurrent', 'lyrics.parse']);
+});

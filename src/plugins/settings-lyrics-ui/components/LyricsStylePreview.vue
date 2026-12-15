@@ -47,9 +47,9 @@ onUnmounted(() => stopMeasuring?.());
 
 const player=usePlayerStore();
 const configured = computed(() => appearance.mediaFor(appearance.settings.value.backgroundMode));
-const colors=useLyricsColors(true);
 const realtime=ref(false),paused=ref(false),index=ref(1);
 const displayedCover = computed(() => realtime.value ? props.coverUrl || null : sampleCover);
+const colors = useLyricsColors(true, { coverOverride: () => displayedCover.value ?? '' });
 const sample = computed(() => [settingsText('lyrics.editor.sample.line.1'), settingsText('lyrics.editor.sample.line.2'), settingsText('lyrics.editor.sample.line.3'), settingsText('lyrics.editor.sample.line.4'), settingsText('lyrics.editor.sample.line.5')].map(text => ({ text, time: null })));
 const frozen=ref<LyricLine[]>([]),frozenIndex=ref(0);
 const lines=computed(()=>paused.value?frozen.value:realtime.value&&currentLyricsContext.value?.lines.length?currentLyricsContext.value.lines:sample.value);

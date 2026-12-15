@@ -40,6 +40,7 @@ const props = defineProps<LyricsViewProps>();
 
 const emit = defineEmits<LyricsViewEmits>();
 
+const emptyLyricLines: LyricLine[] = [];
 const loadedLyricLines = ref<LyricLine[]>([]);
 const isLoadingLyrics = ref(false);
 const {
@@ -169,6 +170,7 @@ const {
   lyricTimeOffset,
 });
 const { lyricsViewStyle } = useLyricsViewStyle({
+  palette: () => props.palette,
   backgroundCoverUrl,
   lyricFontSize,
 });
@@ -197,17 +199,21 @@ useLyricsTrackLoader({
 
 const subtitleTracks=useLyricsSubtitleTracks(activeLyrics,activeTrackIdentityKey);
 const lyricsRendererContext = computed<LyricsRendererContext>(() => ({
+  palette: props.palette,
   appearance:appearance.settings.value,
   subtitleTracks:subtitleTracks.value,
   isOpen:props.isOpen,
-  lines: props.lyricsStatus === 'loading' ? [] : loadedLyricLines.value,
+  lines: props.lyricsStatus === 'loading' ? emptyLyricLines : loadedLyricLines.value,
   currentTime: props.currentTime,
+  playbackSpeed: props.playbackSpeed,
   isPlaying: props.isPlaying,
   isFavorite: props.isFavorite,
   activeLyricIndex: activeLyricIndex.value,
   lyricTimeOffset: lyricTimeOffset.value,
   fontSize: lyricFontSize.value,
-  lyricColor: appearance.settings.value.lyricFontColor ?? readSetting('lyricFontColor'),
+  lyricColor: props.palette.base,
+  lyricHighlightColor: props.palette.highlight,
+  lyricGlowColor: props.palette.glow,
   useThemeLyricColor: appearance.settings.value.useThemeLyricColor ?? readSetting('useThemeLyricColor'),
   coverUrl: displayCoverUrl.value,
   background: rendererBackground.value,

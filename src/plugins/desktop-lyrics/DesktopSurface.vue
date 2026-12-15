@@ -33,7 +33,7 @@ let unlistenWindowMoved: WindowUnlisten | null = null;
 let disposed = false;
 
 const { track: activeTrack, lyricContent, lyricFormat } = ctx['mono.desktop-lyrics.content'];
-const { lyricColor, lyricGlowColor, lyricBaseColor } = useDesktopLyricsColors(ctx, activeTrack);
+const { lyricColor, lyricGlowColor, lyricBaseColor } = useDesktopLyricsColors();
 const currentTime = ref(0), isPlaying = ref(false), speed = ref(1);
 const playbackClock = ctx['mono.desktop-lyrics.clock'];
 function syncPlaybackClock() {

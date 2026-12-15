@@ -66,7 +66,6 @@ watch(() => props.open, async (open, _previous, cleanup) => {
 
 <style scoped>
 .settings-drawer-layer {
-  --settings-glass-fill: color-mix(in srgb, var(--smw-bg-workspace) 60%, transparent);
   --settings-glass-card: color-mix(in srgb, var(--smw-bg-panel) 8%, transparent);
   --settings-glass-input: color-mix(in srgb, var(--smw-bg-input) 12%, transparent);
   --settings-glass-selected: color-mix(in srgb, var(--smw-bg-selected) 30%, transparent);
@@ -103,11 +102,9 @@ watch(() => props.open, async (open, _previous, cleanup) => {
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--smw-border);
-  border-radius: 18px;
-  background: var(--settings-glass-fill);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 12%), 0 2px 8px rgb(0 0 0 / 4%);
+  border-radius: var(--smw-overlay-radius);
+  background: var(--settings-solid-fill);
+  box-shadow: var(--smw-overlay-shadow);
   outline: none;
   color: var(--smw-text-body);
 }
@@ -123,14 +120,6 @@ watch(() => props.open, async (open, _previous, cleanup) => {
 .settings-drawer-panel :deep(select option) {
   color: var(--smw-text-primary);
   background: var(--settings-solid-fill);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .settings-drawer-panel {
-    background: var(--settings-solid-fill);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
 }
 
 .settings-drawer-enter-active .settings-drawer-panel {
@@ -156,9 +145,6 @@ watch(() => props.open, async (open, _previous, cleanup) => {
     padding-top: 4px;
   }
 
-  .settings-drawer-panel {
-    border-radius: 14px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
