@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ReplacementOutlet from '../ui-slots/ReplacementOutlet';
+import { usePageSlotOutlet } from '../ui-slots/PageSlotOutlet';
 import { onScopeDispose, ref, watch } from 'vue';
 import { useNavigationState } from '../navigation/useState';
 import type {} from '../library-content-layout';
@@ -7,6 +9,8 @@ import { useSlotOutlet } from '../ui-slots/renderer';
 const ctx = usePluginContext();
 const LibraryContentLayout = ctx['mono.library-content-layout'].component;
 const ColumnSlot = useSlotOutlet();
+const pages = ctx['mono.pages'];
+const DetailPage = usePageSlotOutlet(pages, 'library.content');
 const { activeFolderPath, activeLibraryFilter, activeView } = useNavigationState();
 const libraryState = ctx['mono.library-home-ui.state'];
 const showAlbums = ref(libraryState.getAlbums());
@@ -15,10 +19,9 @@ watch(() => [activeFolderPath.value, activeLibraryFilter.value, activeView.value
 </script>
 
 <template>
-  <ColumnSlot
-    v-if="showAlbums && !$slots.detail"
-    name="library.albums"
-  />
+  <ReplacementOutlet v-if="showAlbums && !$slots.detail" :pages="pages" address="page.albums">
+    <ColumnSlot name="library.albums" />
+  </ReplacementOutlet>
   <LibraryContentLayout v-else>
     <template #panel>
       <ColumnSlot name="library.navigation"
@@ -26,8 +29,8 @@ watch(() => [activeFolderPath.value, activeLibraryFilter.value, activeView.value
     </template>
     <template #detail>
       <slot name="detail">
-        <ColumnSlot name="library.content"
-          :entry-key="activeLibraryFilter === 'recentAdded' ? 'page.recent-added' : activeLibraryFilter === 'recentPlayed' ? 'page.recent-played' : 'page.all-songs'"
+        <DetailPage
+          :entry-key="activeLibraryFilter === 'recentAdded' ? 'page.recent-added' : activeLibraryFilter === 'recentPlayed' ? 'page.recent-played' : activeFolderPath ? 'page.folder' : 'page.all-songs'"
         />
       </slot>
     </template>

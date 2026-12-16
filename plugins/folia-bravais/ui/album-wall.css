@@ -1,0 +1,44 @@
+/* Adapted from Folia's bravaisAlbumPoster.css (AGPL-3.0). */
+#wall-scroll .poster .mono-bravais-album-art {
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate; pointer-events: none;
+}
+#wall-scroll .poster .mono-bravais-album-art > img {
+  inset: auto;
+  width: var(--album-art-size); height: var(--album-art-size);
+  left: var(--album-art-x); top: var(--album-art-y);
+  object-fit: cover; filter: none;
+}
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard] {
+  background: var(--bravais-album-accent, #ad7869);
+}
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard] > img {
+  filter: grayscale(1) contrast(2.2) brightness(1.3); mix-blend-mode: multiply;
+}
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard]::before,
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard]::after {
+  content: ""; position: absolute; inset: 0; transition: opacity 260ms ease;
+}
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard]::before {
+  background: var(--bravais-album-block, #413532); mix-blend-mode: lighten;
+}
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard]::after {
+  background-image: radial-gradient(rgb(0 0 0 / 24%) 1.1px, transparent 1.5px);
+  background-size: 6px 6px; mix-blend-mode: multiply;
+}
+#wall-scroll .poster:is(:hover, :focus-visible, .is-current, .is-expanded) .mono-bravais-album-art[data-album-art=shard] > img {
+  filter: none; mix-blend-mode: normal;
+}
+#wall-scroll .poster:is(:hover, :focus-visible, .is-current, .is-expanded) .mono-bravais-album-art[data-album-art=shard]::before,
+#wall-scroll .poster:is(:hover, :focus-visible, .is-current, .is-expanded) .mono-bravais-album-art[data-album-art=shard]::after { opacity: 0; }
+.mono-bravais-cover-flight {
+  position: fixed; top: 0; left: 0; z-index: 2147483000;
+  transform-origin: 0 0; will-change: transform; pointer-events: none;
+  background: #20191a;
+}
+.mono-bravais-cover-flight > canvas { width: 100%; height: 100%; display: block; object-fit: cover; }
+.mono-bravais-flight-target > img,
+.mono-bravais-flight-target::before { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  #wall-scroll .poster .mono-bravais-album-art::before,
+  #wall-scroll .poster .mono-bravais-album-art::after { transition: none; }
+}

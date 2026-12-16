@@ -7,8 +7,8 @@ import type { LyricsVariant } from '../../../packages/plugin-contracts/src/lyric
 import type { LyricsStyleSnapshot } from '../../../packages/plugin-contracts/src/lyrics-style';
 
 // Switching packages must remount this wrapper and its authorization scope.
-const props = defineProps<{ pluginId: string; autoSize?: boolean; bindPage?: TrackPageBinder; watchTrackPage?: (changed: () => void) => () => void; hideLoading?: boolean; preview?: boolean; settings?: boolean; expectedRevision?: string; readLyrics?: (canReadCover:boolean) => LyricsStyleSnapshot; resolveLyrics?: (source:string) => Promise<LyricsVariant | null>; readBackground?: (canReadCover:boolean) => LyricsBackgroundSnapshot }>();
-const emit = defineEmits<{ failed: [cause: unknown] }>();
+const props = defineProps<{ pluginId: string; autoSize?: boolean; bindPage?: TrackPageBinder; nativeAnchorUpdates?: boolean; watchTrackPage?: (changed: () => void) => () => void; hideLoading?: boolean; recoverImmediately?: boolean; loadTimeoutMs?: number; preview?: boolean; settings?: boolean; expectedRevision?: string; readLyrics?: (canReadCover:boolean) => LyricsStyleSnapshot; resolveLyrics?: (source:string) => Promise<LyricsVariant | null>; readBackground?: (canReadCover:boolean) => LyricsBackgroundSnapshot }>();
+const emit = defineEmits<{ ready: []; unready: []; failed: [cause: unknown] }>();
 const height = ref(640);
 const frame = ref<InstanceType<typeof PluginPackageFrame>>();
 const attempt = ref(0);
@@ -23,10 +23,10 @@ function failure(owner: number, canRetry: boolean, cause: unknown) {
   retryable.value = canRetry;
   emit('failed', cause);
 }
-async function close() {
+async function close(keepPreview = false) {
   closed.value = true;
   retryable.value = false;
-  await frame.value?.close();
+  await frame.value?.close(keepPreview);
 }
 async function retry() {
   if (disposed || closed.value || retrying.value || !retryable.value) return;
@@ -45,7 +45,7 @@ defineExpose({ close });
 
 <template>
   <div class="package-page-shell" :style="autoSize ? { height: `${height}px`, flex: 'none' } : undefined">
-    <PluginPackageFrame ref="frame" :key="attempt" v-bind="props" :attempt="attempt" class="package-frame" @failed="failure" @resize="height = $event" />
+    <PluginPackageFrame ref="frame" :key="attempt" v-bind="props" :attempt="attempt" class="package-frame" @ready="emit('ready')" @unready="emit('unready')" @failed="failure" @resize="height = $event" />
     <button v-if="failed && !closed" type="button" :disabled="!retryable || retrying" @click="retry">重新加载页面</button>
   </div>
 </template>

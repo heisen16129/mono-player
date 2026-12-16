@@ -1,19 +1,20 @@
-import { trackPagePermissions } from '../../plugin-host/pages/trackPage';
+import { authorizedReplacementAddress, isReplacementSlot } from '../ui-slots/replacementAddress';
 import type { LayoutService } from '../../../packages/plugin-contracts/src/ui-layout';
 import type { SettingsTabsService } from '../ui-settings/model';
 import type { SlotContribution, SlotRegistry } from '../../../packages/plugin-contracts/src/ui-slots';
 import type { HostPackage } from '../../plugin-host/package-management/packages';
 import type { ExternalPageCatalogHost } from './external-pages/catalog';
 
-interface LibraryPageReplacementHost {
+interface PageReplacementHost {
   owner(target: string): object | undefined;
   subscribe(changed: () => void): () => void;
   register(target: string, item: HostPackage): () => void;
+  registerPage?(key: string): () => void;
 }
 
 const tabSlots = new Set(['settings.tab', 'settings.lyrics.style.tab']);
 
-export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPageCatalogHost, component: unknown, tabSlot?: { name: string; tabs: SettingsTabsService }, navigation?: { layout: LayoutService; pageDialog?: unknown; menuEntry?: unknown }, libraryPages?: LibraryPageReplacementHost) {
+export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPageCatalogHost, component: unknown, tabSlot?: { name: string; tabs: SettingsTabsService }, navigation?: { layout: LayoutService; pageDialog?: unknown; menuEntry?: unknown }, pageHost?: PageReplacementHost) {
   const active = new Map<string, { fingerprint: string; owner?: object; release: () => void }>();
   let generation = 0;
   let disposed = false;
@@ -41,34 +42,37 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
           [`${item.manifest.id}:${module.id}:${spec.id}` as string, { item, spec }] as const))));
       const byTarget = new Map<string, { id: string; owner: object }[]>();
       for (const [id, { item, spec }] of wanted) {
-        if (spec.slot !== 'library.page-replacement' || !spec.key || spec.kind !== 'keyed' || spec.view !== 'page'
-          || !trackPagePermissions.every(permission => item.grants.includes(permission))
+        const target = authorizedReplacementAddress(spec, item.grants);
+        if (!target
           || !item.manifest.modules.some(module => module.runtime === 'isolated-web' && module.uiSlots?.includes(spec))) continue;
-        const owner = libraryPages?.owner(spec.key);
+        const owner = pageHost?.owner(target);
         if (!owner) continue;
-        const candidates = byTarget.get(spec.key) ?? [];
+        const candidates = byTarget.get(target) ?? [];
         candidates.push({ id, owner });
-        byTarget.set(spec.key, candidates);
+        byTarget.set(target, candidates);
       }
-      // A collision affects only this target; never silently choose a winner.
-      const eligible = new Map<string, object>();
-      for (const candidates of byTarget.values()) {
-        if (candidates.length === 1) eligible.set(candidates[0].id, candidates[0].owner);
+      // Preserve an active authorized replacement if an externally-enabled package competes for its target.
+      // If startup has multiple candidates and nobody owns the target yet, keep the original.
+      const eligible = new Map<string, { owner: object; target: string }>();
+      for (const [target, candidates] of byTarget) {
+        const current = candidates.find(candidate => active.get(candidate.id)?.owner === candidate.owner);
+        const choice = current ?? (candidates.length === 1 ? candidates[0] : undefined);
+        if (choice) eligible.set(choice.id, { owner: choice.owner, target });
       }
       for (const [id, entry] of active) {
         const next = wanted.get(id);
         if (next && JSON.stringify([next.item.revision, next.item.grants]) === entry.fingerprint
-          && (next.spec.slot !== 'library.page-replacement' || (entry.owner && eligible.get(id) === entry.owner))) continue;
+          && (!isReplacementSlot(next.spec.slot) || (entry.owner && eligible.get(id)?.owner === entry.owner))) continue;
         entry.release();
         active.delete(id);
       }
       for (const [id, { item, spec }] of wanted) {
         if (active.has(id)) continue;
-        if (spec.slot === 'library.page-replacement') {
-          const owner = eligible.get(id);
-          if (!owner || !spec.key || !libraryPages) continue;
-          const release = libraryPages.register(spec.key, item);
-          active.set(id, { fingerprint: JSON.stringify([item.revision, item.grants]), owner, release });
+        if (isReplacementSlot(spec.slot)) {
+          const target = eligible.get(id);
+          if (!target || !pageHost) continue;
+          const release = pageHost.register(target.target, item);
+          active.set(id, { fingerprint: JSON.stringify([item.revision, item.grants]), owner: target.owner, release });
           continue;
         }
         if (spec.slot === 'startup.page') continue;
@@ -91,11 +95,15 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
             const remove = target.register(contribution);
             if (contribution.kind !== 'keyed') return remove;
             const key = contribution.key;
-            if (spec.slot === 'main.page' && navigation) {
-              return () => {
-                if (navigation.layout.getSnapshot().panelId === key) navigation.layout.selectPanel(null);
-                remove();
-              };
+            if (spec.slot === 'main.page') {
+              try {
+                const unregisterPage = pageHost?.registerPage?.(key);
+                return () => {
+                  if (navigation?.layout.getSnapshot().panelId === key) navigation.layout.selectPanel(null);
+                  unregisterPage?.();
+                  remove();
+                };
+              } catch (error) { remove(); throw error; }
             }
             if (!tabSlot) return remove;
             try {
@@ -120,7 +128,7 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
     packageRequest = undefined;
     void refresh();
   });
-  const unsubscribeTargets = libraryPages?.subscribe(() => { void refresh(); });
+  const unsubscribeTargets = pageHost?.subscribe(() => { void refresh(); });
   const unsubscribeInstances = host.subscribeInstances?.(() => {
     // A pending catalog read will query the instances once the packages arrive.
     if (needsBackground) void refresh();

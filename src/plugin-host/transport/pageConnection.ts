@@ -12,6 +12,7 @@ const publicMessages: Record<HostError['code'],string> = {
 
 interface PageSession extends PageEventSession {
   lyricsSnapshots?: boolean;
+  nativeAnchorUpdates?: boolean;
   watchStartupConfirm?(confirm: () => void): () => void;
   watchRemoteEvents?(listener:(frame:RemoteEventPush)=>void):Promise<()=>void>;
   isCurrent(): boolean;
@@ -87,7 +88,9 @@ export function connectPage(frame: HTMLIFrameElement, expectedUrl: string, sessi
       && Object.keys(event.data).sort().join(',') === 'apiVersion,type') { dispose(); return; }
     const input = request(event.data);
     if (!input) return;
-    const snapshot = session.lyricsSnapshots && ['lyrics.snapshot', 'lyrics.background.snapshot'].includes(input.method);
+    // Repeated, idempotent geometry for the active shell uses the same bounded live lane as snapshots.
+    const snapshot = (session.lyricsSnapshots && ['lyrics.snapshot', 'lyrics.background.snapshot'].includes(input.method))
+      || (session.nativeAnchorUpdates && input.method === 'page.nativeSlot.place');
     if (seen.has(input.requestId) || active.has(input.requestId)) return;
     if (!snapshot) {
       if (seen.size >= 4096) { dispose(); return; }

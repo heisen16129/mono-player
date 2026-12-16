@@ -15,7 +15,7 @@ export function useCollection() {
   return computed<WorkspaceCollectionData>(() => {
     const path = activeFolderPath.value;
     const folder = path ? player.libraryStatistics.folders.find(item => normalizePath(item.path) === normalizePath(path)) : undefined;
-    return { allowTrackLayout: !path, activeCollection: 'all', activePlaylistId: null, libraryFilter: 'all',
+    return { folderCollection: Boolean(path), activeCollection: 'all', activePlaylistId: null, libraryFilter: 'all',
       libraryTitle: path ? folder?.title ?? t(readSetting('locale'), 'localFolder') : t(readSetting('locale'), 'localLibrary'),
       tracks: path ? tracks.value : player.filteredTracks,
       error: path ? error.value : null,

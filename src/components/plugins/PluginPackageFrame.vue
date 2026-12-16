@@ -20,8 +20,8 @@ import { createLyricsPageSession } from '../../plugin-host/pages/lyricsSession';
 import { backgroundSnapshotKey, createBackgroundCoverReader } from '../../plugin-host/pages/backgroundCover';
 
 // One frame owns one authorization; the wrapper remounts it only after cleanup.
-const props = defineProps<{pluginId:string;autoSize?:boolean;bindPage?:TrackPageBinder;watchTrackPage?:(changed:()=>void)=>()=>void;hideLoading?: boolean; preview?: boolean;settings?:boolean; expectedRevision?:string;attempt:number;readLyrics?:(canReadCover:boolean)=>LyricsStyleSnapshot;resolveLyrics?:(source:string)=>Promise<LyricsVariant|null>;readBackground?:(canReadCover:boolean)=>LyricsBackgroundSnapshot}>();
-const emit = defineEmits<{ resize: [height:number]; failed: [attempt: number, retryable: boolean, cause: unknown] }>();
+const props = defineProps<{pluginId:string;autoSize?:boolean;bindPage?:TrackPageBinder;nativeAnchorUpdates?:boolean;watchTrackPage?:(changed:()=>void)=>()=>void;hideLoading?: boolean; recoverImmediately?: boolean; loadTimeoutMs?: number; preview?: boolean;settings?:boolean; expectedRevision?:string;attempt:number;readLyrics?:(canReadCover:boolean)=>LyricsStyleSnapshot;resolveLyrics?:(source:string)=>Promise<LyricsVariant|null>;readBackground?:(canReadCover:boolean)=>LyricsBackgroundSnapshot}>();
+const emit = defineEmits<{ ready: []; unready: []; resize: [height:number]; failed: [attempt: number, retryable: boolean, cause: unknown] }>();
 let retryAllowed = true;
 const activation = shallowRef<PageActivation>();
 const frame = ref<HTMLIFrameElement>();
@@ -33,32 +33,52 @@ const session = props.settings ? createLyricsPageSession(props.pluginId, { ...pl
   : createPageSession(props.pluginId, pluginPageHost);
 let disconnect: (() => void) | undefined;
 const closing = ref(false);
+
 let failing = false;
-function disconnectFrame() {
+let startupTimer: ReturnType<typeof setTimeout> | undefined;
+function stopStartupTimer() {
+  clearTimeout(startupTimer);
+  startupTimer = undefined;
+}
+function disconnectFrame(keepPreview = false) {
   const release = disconnect;
   disconnect = undefined;
-  activation.value = undefined;
+  if (!keepPreview) activation.value = undefined;
   release?.();
 }
-async function close() {
+async function close(keepPreview = false) {
+
+  if (!closing.value) emit('unready');
   closing.value = true;
-  disconnectFrame();
-  await session.close();
+  stopStartupTimer();
+  // Revoke JS access promptly. During shell handoff leave the current pixels
+  // in place until the native instance stops, instead of showing a blank page.
+  const cleanup = session.close();
+  try { disconnectFrame(keepPreview); }
+  catch (error) { console.warn('Plugin transport cleanup failed', error); }
+  await cleanup;
+  activation.value = undefined;
 }
 const fail = async (cause: unknown) => {
   if (closing.value || failing) return;
   failing = true;
+  stopStartupTimer();
   error.value = retryAllowed ? '插件页面无法加载，可以重试。' : '插件版本已变更，请刷新插件列表。';
   try {
-    await close();
+    const cleanup = close();
+    if (props.recoverImmediately) emit('failed', props.attempt, false, cause);
+    await cleanup;
   } catch (cleanupError) {
     retryAllowed = false;
     error.value = '插件页面关闭失败，请重启应用。';
     console.warn('Plugin page cleanup failed', cleanupError);
   }
-  emit('failed', props.attempt, retryAllowed, cause);
+  if (!props.recoverImmediately) emit('failed', props.attempt, retryAllowed, cause);
 };
 onMounted(async () => {
+  if (props.loadTimeoutMs) startupTimer = setTimeout(() => {
+    void fail(new Error('连接插件超时'));
+  }, props.loadTimeoutMs);
   try {
     const current = await session.start();
     if (!session.isCurrent()) return;
@@ -97,23 +117,27 @@ async function loaded() {
     const dispatch = props.bindPage?.(connection.dispatch, session.isCurrent) ?? connection.dispatch;
     const presentation = bindPagePresentation(dispatch, props.autoSize ? height => emit('resize', height) : undefined);
     const theme = bindPageTheme(frame.value, presentation);
-    disconnect = connectPackagePage(frame.value, activation.value.frameUrl, { ...connection, ...theme, watchTrackPage: props.watchTrackPage }, () => {
+    disconnect = connectPackagePage(frame.value, activation.value.frameUrl, { ...connection, ...theme, nativeAnchorUpdates: props.nativeAnchorUpdates, watchTrackPage: props.watchTrackPage }, () => {
       if (session.isCurrent()) void fail(new Error('Plugin page connection closed'));
     });
     await session.ready();
+    if (session.isCurrent() && !closing.value) {
+      stopStartupTimer();
+      emit('ready');
+    }
   } catch (cause) { await fail(cause); }
 }
 onScopeDispose(() => {
   void close().catch(() => console.warn('Plugin page cleanup failed'));
 });
-defineExpose({close});
+defineExpose({ close });
 </script>
 
 <template>
   <div class="plugin-package-page">
     <p v-if="error" role="alert">{{ error }}</p>
     <iframe v-else-if="activation" ref="frame" :src="activation.frameUrl"
-      :title="activation.title" sandbox="allow-scripts" referrerpolicy="no-referrer" @load="loaded" @error="fail(new Error('Plugin iframe failed to load'))" />
+      :title="activation.title" :inert="closing" sandbox="allow-scripts" referrerpolicy="no-referrer" @load="loaded" @error="fail(new Error('Plugin iframe failed to load'))" />
     <p v-else-if="!closing && !hideLoading" role="status">正在加载插件…</p>
   </div>
 </template>

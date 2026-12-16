@@ -4,7 +4,8 @@ import { useNotifications } from '../notifications/composables/useNotifications'
 import { computed, defineComponent, h, onScopeDispose, ref } from 'vue';
 import { useLayoutPanel } from '../../plugin-host/ui/context';
 import { usePluginContext } from '../remote-client/vue';
-import { useSlotOutlet, useKeyedSlotEntry } from '../ui-slots/renderer';
+import { useKeyedSlotEntry } from '../ui-slots/renderer';
+import { usePageSlotOutlet } from '../ui-slots/PageSlotOutlet';
 import PluginSurfaceBoundary from '../../plugin-host/ui/components/PluginSurfaceBoundary.vue';
 import type { PageSelection } from '../ui-slots/pages';
 import type { AppPageOutletEmits } from './types/pageOutlet';
@@ -27,9 +28,9 @@ const selection = computed(() => {
     : pages.select(context);
 });
 const selectedEntry = useKeyedSlotEntry('main.page', () => selection.value?.key);
-const PageSlot = useSlotOutlet();
+const PageSlot = usePageSlotOutlet(pages, 'main.page');
 function renderPage(page: PageSelection): ReturnType<typeof h> {
-  return h(PageSlot, { name: 'main.page', entryKey: page.key, slotProps: page.props },
+  return h(PageSlot, { entryKey: page.key, slotProps: page.props },
     Object.fromEntries(Object.entries(page.children ?? {}).map(([name, child]) => [name, () => renderPage(child)])));
 }
 const Page = defineComponent({ setup: () => () => selection.value ? renderPage(selection.value) : null });

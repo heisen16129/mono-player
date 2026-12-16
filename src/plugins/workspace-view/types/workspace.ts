@@ -3,7 +3,7 @@ import type { Track } from '../../../types/music';
 
 export interface WorkspaceViewProps {
   workspacePageKey?: string;
-  allowTrackLayout?: boolean;
+  folderCollection?: boolean;
   coverEntry?: string;
   activeCollection: LibraryCollection;
   activePlaylistId: string | null;

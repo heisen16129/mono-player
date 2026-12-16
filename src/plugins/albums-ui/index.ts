@@ -9,7 +9,7 @@ import View from './AlbumsView.vue';
 import { createAlbumViewState, type AlbumViewState } from './state';
 
 export const name = 'mono.albums-ui';
-export const inject = ['mono.slots', 'mono.track-table', 'mono.library-content-layout', 'mono.search-input', 'mono.navigation'];
+export const inject = ['mono.pages', 'mono.slots', 'mono.track-table', 'mono.library-content-layout', 'mono.search-input', 'mono.navigation'];
 
 export function apply(ctx: Context) {
   const albums = createAlbumViewState(() => {
@@ -17,6 +17,9 @@ export function apply(ctx: Context) {
     (ctx.get('mono.navigation') as NavigationService).libraryHome.selectAlbums(true);
   });
   ctx.provide('mono.albums-ui', albums);
+  ctx.effect(() => ctx['mono.pages'].register({ key: 'page.albums',
+    resolve: (_context, props) => ({ key: 'page.albums', props }),
+  }));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('library.header-actions', target =>
     target.register({ kind: 'list', id: name, order: 30, component: LibraryHeaderAction, bindings: { onOpenAlbums: albums.show } })));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('artists.header-actions', target =>

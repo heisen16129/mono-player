@@ -67,15 +67,14 @@ provide(themeBackgroundPresentation, computed(() => ({
       <ThemeBackground v-if="showThemeBackground && !lyricsDesktopTransparent"
         :live="ready && !startupActive" />
     </div>
-    <Teleport to="body" :disabled="!startupActive">
-      <WindowControls
-        v-if="ready || startupActive"
-        name="shell.window-controls"
-        :slot-props="{ class: startupActive ? 'floating-window-controls startup-window-controls' : 'floating-window-controls' }"
-      >
-        <RecoveryWindowControls v-if="startupActive" class="floating-window-controls startup-window-controls" />
+    <Teleport v-if="startupActive" to="body">
+      <WindowControls name="shell.window-controls"
+        :slot-props="{ class: 'floating-window-controls startup-window-controls' }">
+        <RecoveryWindowControls class="floating-window-controls startup-window-controls" />
       </WindowControls>
     </Teleport>
+    <WindowControls v-else-if="ready" name="shell.window-controls"
+      :slot-props="{ class: 'floating-window-controls' }" />
     <slot name="overlays"></slot>
 
     <aside class="app-shell-menu">

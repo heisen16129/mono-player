@@ -43,7 +43,7 @@ export async function apply(ctx: Context) {
     kind: 'list', id: name + '.account', order: -10, component: AccountAction,
     bindings: { openLyricsStyle, isStyleOpen },
   })));
-  ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.overlay', target => target.register({
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.settings-overlays', target => target.register({
     kind: 'list', id: name + '.style', order: 20,
     component: withFileStorage(withLyricsContext(StyleOverlay), ctx['mono.storage-files']),
     children: { [lyricsStyleTabSlot]: { kind: 'keyed' } },

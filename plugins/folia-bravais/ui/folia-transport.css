@@ -1,0 +1,146 @@
+/* Geometry follows Folia FloatingPlayerControls (32rem expanded; 60% desktop / 80% compact; bottom 32px). */
+:is(#scene,#mono-lattice) #transport.folia-player-capsule {
+  position: absolute; display: block; z-index: 8; bottom: 32px; left: 50%;
+  transform: translateX(-50%); width: min(307.2px, calc(60vw - 20px)); height: 48px;
+  padding: 0; border: 0; border-radius: 0; background: none; backdrop-filter: none; box-shadow: none;
+  color: var(--text-primary, #f2e8e6); outline: none; isolation: isolate;
+  transition: width 240ms cubic-bezier(.22,.75,.25,1), height 220ms cubic-bezier(.22,.75,.25,1);
+}
+:is(#scene,#mono-lattice) #transport.folia-player-capsule.is-capsule-expanded {
+  width: min(512px, calc(100vw - 32px)); height: 72px;
+}
+:is(#scene,#mono-lattice) #transport.folia-player-capsule::after {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 -32px; pointer-events: auto;
+}
+#transport .folia-capsule-main, #transport .folia-capsule-toolbar-buttons {
+  background: color-mix(in srgb, var(--bg-color,#221921) 72%, transparent);
+  backdrop-filter: blur(24px);
+  border: 1px solid #ffffff15;
+  box-shadow: 0 20px 46px -18px #10090d99;
+}
+#transport .folia-capsule-main {
+  width: 100%; height: 100%; box-sizing: border-box; border-radius: 1000px;
+  display: grid; grid-template-columns: minmax(0,1fr);
+  align-items: center; padding: 8px 31px;
+  transition: border-radius 220ms ease, background-color 180ms ease;
+}
+#transport.is-capsule-expanded .folia-capsule-main {
+  border-radius: 36px;
+  display: grid; grid-template-columns: 48px minmax(0,1fr) auto;
+  grid-template-rows: repeat(2,minmax(0,1fr));
+  column-gap: 16px; row-gap: 4px; padding: 11px 12px;
+  background: color-mix(in srgb, var(--bg-color,#221921) 84%, transparent);
+}
+:is(#scene,#mono-lattice) #transport.folia-player-capsule button {
+  position: static; inset: auto; border: 0; padding: 0; width: 24px; height: 24px;
+  background: transparent; opacity: 1; pointer-events: auto;
+  display: inline-grid; place-items: center; border-radius: 999px;
+  color: inherit; cursor: pointer; flex: none;
+}
+:is(#scene,#mono-lattice) #transport.folia-player-capsule button:disabled { opacity: .28; cursor: default; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule button:hover:not(:disabled) { background: #ffffff1a; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule button:focus-visible,
+:is(#scene,#mono-lattice) #transport.folia-player-capsule:focus-visible .folia-capsule-main { outline: 2px solid currentColor; outline-offset: 2px; }
+#transport.folia-player-capsule svg { width: 16px; height: 16px; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule #pause {
+  grid-area: 1 / 1 / span 2 / span 1; width: 48px; height: 48px;
+  color: var(--bg-color,#221921); background: var(--text-primary,#f2e8e6);
+  box-shadow: 0 3px 9px #0004; transition: transform 150ms ease;
+}
+:is(#scene,#mono-lattice) #transport.folia-player-capsule #pause:hover:not(:disabled) {
+  background: var(--text-primary,#f2e8e6); transform: scale(1.05);
+}
+#transport.folia-player-capsule #pause svg { width: 20px; height: 20px; }
+#transport .folia-capsule-title-nav {
+  grid-area: 1 / 2; display: grid; grid-template-columns: 24px minmax(0,1fr) 24px;
+  min-width: 0; align-items: center; column-gap: 5px;
+}
+#transport .folia-capsule-title {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
+  font-size: 14px; font-weight: 700;
+}
+#transport .folia-capsule-slots {
+  grid-area: 1 / 3 / span 2 / span 1; display: flex; align-items: center; gap: 4px;
+}
+:is(#scene,#mono-lattice) #transport.folia-player-capsule .folia-capsule-slots button { width: 36px; height: 36px; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule:not(.is-capsule-expanded) :is(#pause,.folia-capsule-title-nav,.folia-capsule-slots) { display: none; }
+#transport .folia-capsule-progress {
+  grid-area: 1 / 1; width: 100%; min-width: 0;
+  display: grid; grid-template-columns: 32px minmax(0,1fr) 32px; align-items: center; gap: 12px;
+}
+#transport.is-capsule-expanded .folia-capsule-progress { grid-area: 2 / 2; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule :is(#position,#duration) {
+  color: inherit; opacity: .60; min-width: 0;
+  font: 500 10px/1 ui-monospace,Consolas,monospace; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+#transport.folia-player-capsule #position { text-align: right; }
+#transport.folia-player-capsule #duration { text-align: left; }
+#transport .folia-capsule-rail {
+  position: relative; display: block; height: 6px; border-radius: 99px;
+  background: #ffffff1a; min-width: 0;
+}
+#transport .folia-capsule-rail.is-seek-disabled { opacity: .6; }
+#transport .folia-capsule-fill {
+  position: absolute; inset: 0 auto 0 0; width: var(--folia-seek-pct,0%);
+  background: currentColor; border-radius: inherit;
+}
+#transport .folia-capsule-thumb {
+  position: absolute; top: 50%; left: var(--folia-seek-pct,0%); width: 12px; height: 12px;
+  transform: translate(-50%,-50%); border-radius: 50%; background: currentColor; opacity: 0;
+}
+#transport .folia-capsule-rail:not(.is-seek-disabled):is(:hover,:focus-within) .folia-capsule-thumb { opacity: 1; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule #seek {
+  position: absolute; z-index: 1; inset: -7px 0; width: 100%; height: 20px;
+  opacity: 0; margin: 0; cursor: pointer;
+}
+:is(#scene,#mono-lattice) #transport.folia-player-capsule #seek:disabled { cursor: default; }
+#transport .folia-capsule-toolbar {
+  position: absolute; bottom: 100%; left: 50%; transform: translate(-50%,6px);
+  padding-bottom: 12px; opacity: 0; visibility: hidden; pointer-events: none;
+  transition: transform 160ms ease-out, opacity 160ms ease-out, visibility 160ms;
+}
+#transport.shows-capsule-quick .folia-capsule-toolbar {
+  visibility: visible; transform: translate(-50%,0); opacity: 1; pointer-events: auto;
+}
+#transport .folia-capsule-toolbar-buttons { display: flex; gap: 2px; padding: 4px; border-radius: 999px; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule .folia-capsule-toolbar button { width: 32px; height: 32px; opacity: .78; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule .folia-capsule-toolbar button:hover:not(:disabled) { opacity: 1; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule button[aria-pressed="true"] { background: #ffffff20; }
+@media (max-width: 767px) {
+  :is(#scene,#mono-lattice) #transport.folia-player-capsule { width: min(409.6px, calc(80vw - 26px)); }
+  :is(#scene,#mono-lattice) #transport.folia-player-capsule.is-capsule-expanded { width: min(512px, calc(100vw - 32px)); }
+}
+@media (max-width: 539px) {
+  :is(#scene,#mono-lattice) #transport.folia-player-capsule.is-capsule-expanded { height: 132px; }
+  #transport.is-capsule-expanded .folia-capsule-main {
+    grid-template-columns: 1fr 48px 1fr; grid-template-rows: 22px 48px 25px; gap: 5px;
+    padding: 10px 22px; justify-items: center;
+  }
+  #transport .folia-capsule-title-nav { grid-area: 1 / 1 / 1 / span 3; width: 100%; }
+  :is(#scene,#mono-lattice) #transport.folia-player-capsule #pause { grid-area: 2 / 2; }
+  #transport .folia-capsule-slots { grid-area: 2 / 3; justify-self: start; }
+  #transport.is-capsule-expanded .folia-capsule-progress { grid-area: 3 / 1 / 3 / span 3; }
+}
+@media (pointer: coarse) {
+  :is(#scene,#mono-lattice) #transport.folia-player-capsule .folia-capsule-toolbar button { width: 44px; height: 44px; }
+  #transport.folia-player-capsule .folia-capsule-toolbar svg { width: 20px; height: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#scene,#mono-lattice) #transport.folia-player-capsule, #transport .folia-capsule-main,
+  #transport .folia-capsule-toolbar, :is(#scene,#mono-lattice) #transport.folia-player-capsule #pause { transition: none; }
+}
+/* Folia TrackTitleNavigator: arrow previews are dimmer than the current track. */
+:is(#scene,#mono-lattice) #transport.folia-player-capsule :is(#previous,#next) { opacity: 0; transition: opacity .2s ease; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule .folia-capsule-title-nav:is(:hover,:focus-within) :is(#previous,#next) { opacity: .70; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule :is(#previous,#next):hover { opacity: 1; }
+:is(#scene,#mono-lattice) #transport.folia-player-capsule :is(#previous,#next)[hidden] { display: none; }
+#transport.folia-player-capsule #previous { grid-column: 1; grid-row: 1; }
+#transport.folia-player-capsule #next { grid-column: 3; grid-row: 1; }
+#transport .folia-capsule-title { grid-column: 2; grid-row: 1; transition: opacity .2s ease; }
+#transport .folia-capsule-title.is-preview-title { opacity: .55; }
+@media (hover: none) {
+  :is(#scene,#mono-lattice) #transport.folia-player-capsule :is(#previous,#next) { opacity: .70; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#scene,#mono-lattice) #transport.folia-player-capsule :is(#previous,#next), #transport .folia-capsule-title { transition: none; }
+}

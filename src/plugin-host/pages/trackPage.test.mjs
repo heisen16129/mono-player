@@ -30,6 +30,12 @@ test('valid session reads only public page fields and asks native permission usi
   assert.equal(await f.request('library.page.state'), 10);
   assert.equal(await f.request('config.get'), 'original');
 });
+test('generic page permission does not grant track operations on its own', async () => {
+  const allowed = fixture(['ui.page.replace', ...trackPagePermissions.slice(1)]);
+  assert.equal(await allowed.request('library.page.locate'), 0);
+  const denied = fixture(['ui.page.replace']);
+  await assert.rejects(denied.request('library.page.read', { offset: 0, count: 1 }), { code: 'PERMISSION_DENIED' });
+});
 test('rejects missing opt-in permission, invalid bounds, arbitrary paths and closed sessions', async () => {
   const denied = fixture(trackPagePermissions.filter(permission => permission !== 'ui.library-page.replace'));
   await assert.rejects(denied.request('library.page.play', { id: 7 }), { code: 'PERMISSION_DENIED' });

@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "org.mono.folia-bravais",
+  "name": "Folia Bravais 封面墙",
+  "author": "chthollyphile 和 Folia 贡献者（原作） · 适配：Mono",
+  "description": "用 Folia 的 Bravais 排布浏览 Mono 本地曲库、文件夹和专辑。",
+  "version": "1.0.27",
+  "minHostVersion": "0.1.8",
+  "dataVersion": 1,
+  "permissions": [
+    "services.call",
+    "services.subscribe",
+    "library.read",
+    "lyrics.local.read",
+    "library.directories.read",
+    "files.read",
+    "playback.read",
+    "playback.control",
+    "playback.queue.write", "favorites.read", "favorites.write", "playlists.read", "playlists.write"
+  ],
+  "modules": [
+    {
+      "id": "page",
+      "runtime": "isolated-web",
+      "entry": "ui/index.html",
+      "required": true,
+      "requires": [
+        { "serviceId": "mono.library-host-service", "version": "^1.0.0" },
+        { "serviceId": "mono.artwork-host-service", "version": "^1.0.0" },
+        { "serviceId": "mono.playback-host-service", "version": "^1.0.0" },
+        { "serviceId": "mono.playback-queue-host-service", "version": "^1.0.0" },
+        { "serviceId": "mono.favorite-host-service", "version": "^1.0.0", "optional": true },
+        { "serviceId": "mono.playlist-host-service", "version": "^1.0.0", "optional": true },
+        { "serviceId": "mono.local-lyrics-host-service", "version": "^1.0.0", "optional": true }
+      ]
+    }
+  ]
+}

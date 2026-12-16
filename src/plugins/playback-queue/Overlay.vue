@@ -8,8 +8,8 @@ const props = defineProps<{ service: PlaybackQueueService; elements: QueueElemen
 const state = useQueueView(() => props.service);
 </script>
 <template>
-  <Teleport to=".mono-window">
-    <PlaybackQueuePanel v-if="state.isOpen && state.context" v-bind="state.context"
+  <Teleport v-if="state.isOpen && state.context" to=".mono-window">
+    <PlaybackQueuePanel v-bind="state.context"
       @locate="service.locate()" @play-track="service.play($event)" @set-control="elements.setControl($event)"
       @set-locator="elements.setLocator($event)" />
   </Teleport>

@@ -3,6 +3,11 @@ import type { Track } from '../../types/music';
 
 export const trackPagePermissions = ['ui.library-page.replace', 'library.read', 'playback.read', 'playback.control', 'playback.queue.write'] as const;
 
+export function canAccessTrackPage(permissions: readonly string[]) {
+  return (permissions.includes('ui.page.replace') || permissions.includes(trackPagePermissions[0]))
+    && trackPagePermissions.slice(1).every(permission => permissions.includes(permission));
+}
+
 type Dispatch = (request: HostRequest) => Promise<unknown>;
 export type TrackPageBinder = (dispatch: Dispatch, isCurrent: () => boolean) => Dispatch;
 interface TrackPageActions {
@@ -21,7 +26,7 @@ export function bindTrackPage(dispatch: Dispatch, actions: TrackPageActions, isC
     const methods = ['library.page.read', 'library.page.search', 'library.page.covers', 'library.page.play', 'library.page.locate', 'library.page.state'];
     if (!methods.includes(request.method)) throw { code: 'NOT_FOUND' };
     const description = await dispatch({ ...request, method: 'host.describe', params: {} }) as { permissions?: string[] };
-    if (!trackPagePermissions.every(permission => description.permissions?.includes(permission))) throw { code: 'PERMISSION_DENIED' };
+    if (!canAccessTrackPage(description.permissions ?? [])) throw { code: 'PERMISSION_DENIED' };
     if (!isCurrent()) throw { code: 'PLUGIN_DISABLED' };
     const p = request.params;
     if (!p || typeof p !== 'object' || Array.isArray(p)) throw { code: 'INVALID_ARGUMENT' };

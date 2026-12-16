@@ -11,7 +11,7 @@ export function apply(ctx: Context) {
   ctx.provide('mono.pages', pages);
   ctx.effect(() => () => pages.dispose());
   ctx.provide('mono.slots', slots);
-  const renderer = createUIRenderer(slots);
+  const renderer = createUIRenderer(slots, pages);
   ctx.provide('mono.slots.renderer', renderer);
   ctx.effect(() => () => renderer.dispose());
   ctx.effect(() => () => slots.dispose());

@@ -33,6 +33,7 @@ export type SlotContribution = SlotBase & (
 /** Opaque identity; knowing a slot name does not grant rendering authority. */
 export interface SlotOwner { readonly token: symbol }
 export interface SlotEntry {
+  readonly id?: string;
   readonly owner: SlotOwner;
   readonly component: unknown;
   readonly bindings: SlotProps;

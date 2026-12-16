@@ -38,7 +38,8 @@ impl Adapter for Mutate {
     fn execute(session:&Session<'_>,input:CollectionMutation)->Result<Self::Output>{
         let favorite=matches!(&input,CollectionMutation::AddFavorite{..}|CollectionMutation::RemoveFavorite{..});
         write::apply(session,input)?;let result=Read::execute(session,favorite)?;
-        Ok((result,if favorite{"favorites-changed"}else{"playlists-changed"}))
+        use crate::plugin_host::{favorite_host_service, playlist_host_service};
+        Ok((result, if favorite { favorite_host_service::CHANGED } else { playlist_host_service::CHANGED }))
     }
 }
 pub(crate) fn read(engine:&Domains,favorite:bool,control:&Control)->Result<Value>{

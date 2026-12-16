@@ -45,6 +45,8 @@ export async function apply(ctx: Context) {
       'lyrics.page': { kind: 'single' },
       [lyricsHostBackgroundSlot]: { kind: 'single' },
       'shell.overlay': { kind: 'list' },
+      'shell.notifications': { kind: 'list' },
+      'shell.settings-overlays': { kind: 'list' },
     },
   }));
 

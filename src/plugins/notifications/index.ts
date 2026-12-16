@@ -14,7 +14,7 @@ export function apply(ctx: Context) {
   ctx.provide('mono.notifications', notifications);
   ctx.effect(() => listenForPlayerErrors(notifications));
   ctx.effect(() => () => notifications.dispose());
-  ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.overlay', target => target.register({
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.notifications', target => target.register({
     kind: 'list', id: name, order: 30, component: Overlay, bindings: { notifications },
   })));
 }

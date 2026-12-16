@@ -14,7 +14,6 @@ export function apply(ctx: Context) {
   registerWorkspacePlayback(ctx, 'page.all-songs');
   ctx.effect(() => ctx['mono.pages'].register({
     key: 'page.all-songs',
-    replacement: 'library-track-page',
     matches: ({ state }) => state.activeView === 'library' && !state.isLibraryPanelMode && !state.activePlaylistId && state.activeCollection === 'all' && state.activeLibraryFilter === 'all',
     resolve: (_context, params) => ({ key: 'page.all-songs', props: { ...params } }),
   }));
@@ -23,7 +22,12 @@ export function apply(ctx: Context) {
   ctx.effect(() => ctx['mono.slots'].whenDeclared('main.page', target => target.register({
     kind: 'keyed', key: 'page.all-songs', component: page, bindings: { workspacePageKey: 'page.all-songs' },
   })));
-  ctx.effect(() => ctx['mono.slots'].whenDeclared('library.content', target => target.register({
-    kind: 'keyed', key: 'page.all-songs', component: page, bindings: { workspacePageKey: 'page.all-songs' },
-  })));
+  ctx.effect(() => ctx['mono.pages'].register({ key: 'page.folder',
+    resolve: (_context, props) => ({ key: 'page.folder', props }),
+  }));
+  for (const key of ['page.all-songs', 'page.folder']) {
+    ctx.effect(() => ctx['mono.slots'].whenDeclared('library.content', target => target.register({
+      kind: 'keyed', key, component: page, bindings: { workspacePageKey: 'page.all-songs' },
+    })));
+  }
 }

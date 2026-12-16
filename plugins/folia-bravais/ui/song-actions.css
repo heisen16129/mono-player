@@ -1,0 +1,39 @@
+/* Folia Bravais corner tools adapted for Mono's direct tile elements. */
+.poster { container-type: inline-size; }
+.poster .bravais-tile-quick {
+  position: absolute; top: 12px; right: 12px; z-index: 5; display: flex; gap: 6px;
+  opacity: 0; pointer-events: none;
+  filter: drop-shadow(0 1px 2px #000a) drop-shadow(0 2px 8px #0008);
+  transition: opacity .15s ease;
+}
+.poster.is-expanded .bravais-tile-quick { top: 18px; right: 18px; }
+@media (hover: hover) {
+  .poster:hover .bravais-tile-quick { opacity: 1; pointer-events: auto; }
+}
+.poster .bravais-tile-quick:focus-within { opacity: 1; pointer-events: auto; }
+.poster.is-expanded .bravais-tile-quick[data-beside="more"] { right: 68px; }
+.poster .bravais-focus-more { z-index: 5; }
+.poster .bravais-focus-more .bravais-focus-menu { position: absolute; top: calc(100% + 6px); right: 0; }
+.poster .bravais-tile-quick .bravais-chrome-button { width: 32px; min-height: 32px; padding: 0; }
+.poster.is-expanded .bravais-tile-quick .bravais-chrome-button { width: 44px; min-height: 44px; }
+.poster .bravais-tile-quick svg { width: 16px; height: 16px; }
+.poster.is-expanded .bravais-tile-quick svg,
+.poster .bravais-focus-more-toggle svg { width: 18px; height: 18px; }
+.poster .bravais-focus-menu button:disabled { opacity: .35; cursor: default; }
+@container (width < 120px) { .poster .bravais-tile-quick { display: none; } }
+@media (hover: none) { .poster.is-expanded .bravais-tile-quick { opacity: 1; pointer-events: auto; } }
+@media (prefers-reduced-motion: reduce) { .poster .bravais-tile-quick { transition: none; } }
+.bravais-song-playlists {
+  color: var(--text-primary, #faf6f8); background: #2c242b; border: 1px solid #ffffff32;
+  width: min(440px, calc(100vw - 32px)); padding: 18px; border-radius: 12px;
+}
+.bravais-song-playlists::backdrop { background: #110d10a6; }
+.bravais-song-playlists h2 { margin: 0 44px 12px 0; font-size: 1.15rem; }
+.bravais-song-playlists > button { position: absolute; top: 8px; right: 8px; }
+.bravais-song-playlists [role="group"] { display: grid; gap: 4px; max-height: min(55vh, 360px); overflow-y: auto; }
+.bravais-song-playlists [role="group"] button {
+  padding: 9px 12px; background: #ffffff11; color: inherit; text-align: start;
+  border: 0; border-radius: 6px; font: inherit;
+}
+.bravais-song-playlists [role="group"] button:hover:not(:disabled) { background: #ffffff20; }
+.bravais-song-playlists [role="group"] button:disabled { opacity: .6; }

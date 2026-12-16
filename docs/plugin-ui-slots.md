@@ -147,3 +147,52 @@ for a full-stage layout, `coverThumbnail` to show the current song cover in
 the standard thumbnail, and `thumbnailAccent` for a six-digit hex accent
 color. `animationFields` lists the configuration fields shown in the animation
 tab in display order.
+
+
+## 页面和组件替换
+
+- 宿主按当前页面地址选择实现，不修改导航路由。已接入主内容的已注册页面、音乐池右栏和专辑页（含专辑详情）。已启用的独立插件页面也可作为目标，例如 `package.org.example.page` 对应布局 ID `package:org.example.page`。
+- 通用整页替换：清单的隔离网页模块声明 `uiSlots: [{ "id": "download-page", "slot": "page.replacement", "kind": "keyed", "key": "page.downloads", "view": "page", "label": "下载页" }]`，并申请 `ui.page.replace`。被替换的页面不需要额外声明。
+- 局部替换使用 `slot: "page.replacement.track-list"`，`key` 仍是页面 ID，内部地址为 `页面ID#track-list`。只有页面实际挂载的组件出口才可以被替换。歌曲工作区目前提供 `track-list`，原搜索、页头、导航和播放栏保留。
+- 替换插件自带界面，在隔离网页中按需挂载。替换权限不会自动授予歌曲数据或播放控制；这些仍走各自的权限检查。旧封面墙清单的 `library.page-replacement` 继续对应 `page.all-songs`，不改既有安装包。
+- 同一个目标只挂一个实现。关闭替换或挂载失败时恢复原页面；不增加页面内切换按钮。设置子页与歌词层仍按现有方式挂载。
+
+- 整窗外壳通过同一个出口替换，地址 shell.root 只由宿主控制。插件安装启用不会自动替换，需要在独立插件页点击「使用此插件替换整套界面」。插件自己布局，不叠加宿主的恢复按钮。停用插件、版本变化或加载失败时回到默认布局，播放服务不重启。整窗选择仅保存在当前会话，完全退出后重新打开应用会先显示默认布局。
+
+### 整窗替换中的 Mono 设置入口
+
+被用户激活的整窗插件可以自己绘制设置按钮。按钮可用时调用
+`page.settings.entry({ visible: true })`，隐藏时报告 `visible: false`。
+当宿主返回 `true`，点击按钮调用 `page.settings.open({})` 打开原生
+Mono 设置。入口隐藏时 Mono 恢复自带按钮；常规插件预览不能调用
+这个整窗动作。插件不需要上报图标坐标，也不能通过这个动作指定页面。
+
+### 两种布局共用的 Mono 设置详情
+
+由 Mono 设置打开的原生详情弹窗注册在 `shell.settings-overlays`。宿主在
+默认布局或第三方整窗之外挂载一次。例如「偏好设置 → 歌词 → Mono」
+仍然打开原有的歌词样式弹窗，第三方页面不需要声明或复制这个弹窗。
+普通 `shell.overlay` 的浮层不会默认搬到整窗之外。
+
+### 整窗替换中的 Mono 原生歌词页
+
+所有由用户激活的整窗替换共用同一个 Mono 原生歌词层，与插件 ID 无关。
+插件可以自绘入口，先调用 `page.playback.available({})`；返回 `true` 后，
+点击入口调用 `page.playback.open({})`。宿主要求现有的 `playback.control` 权限
+且原生歌词页可用。普通预览不提供这两个动作，插件不能传歌曲、URL 或布局参数。
+
+宿主在整窗内容上方打开当前歌曲的原生歌词页，不重播、不改进度或队列。
+关闭歌词页回到原整窗页面；停用或切走整窗插件时，Mono 收起由这一整窗会话
+打开的歌词页。插件无需自绘歌词层；未接入这个动作的插件不会自动新增按钮。
+
+### 整窗替换与通知
+
+Mono 通知由宿主的 `shell.notifications` 插槽渲染，位于整窗替换区域之外。
+默认界面和任意整窗主页共用原有通知；更换主页不会重新挂载通知组件，
+第三方主页也不需要声明插槽、重绘提示或申请新的权限。普通
+`shell.overlay` 浮层仍跟随默认界面，不会随通知一起跨界面挂载。
+
+整窗主页在具备 `library.read`、`playlists.read` 和 `playlists.write`
+时，可用 `page.playlist.available({})` 检查 Mono 原生歌单选择器。
+调用 `page.playlist.open({ trackId })` 时只传 Mono 本地曲库的歌曲 ID；
+由宿主重新读取歌单并显示原生「添加到歌单」，包括「新建歌单」。

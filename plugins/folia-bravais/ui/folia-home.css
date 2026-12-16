@@ -1,0 +1,56 @@
+/* Folia BravaisSeamHomeTools: 40px columns, 8px gaps, compact 36px column. */
+#seam-content.is-folia-home-adapter {
+  --folia-dock-size:40px; --folia-dock-gap:8px;
+  gap:clamp(6px,2vh,18px);
+  padding:clamp(10px,2.4vh,18px) 8px clamp(38px,7vh,64px);
+}
+#seam-content .folia-home-head,
+#seam-content .folia-home-middle { display:flex; flex-direction:column; align-items:center; width:100%; gap:clamp(8px,2vh,18px); }
+#seam-content .folia-home-head #spine { margin:0; gap:clamp(8px,1.75vh,13px); }
+#seam-content .folia-home-middle { flex:1 0 auto; justify-content:center; }
+#seam-content .folia-home-middle #routes { gap:clamp(1px,1vh,8px); }
+#seam-content .folia-home-middle .all-label {
+  font-size:11px; color:color-mix(in srgb,currentColor 72%, transparent);
+  width:max-content; max-width:100%; white-space:nowrap; position:relative;
+}
+#seam-content .folia-home-middle .all-label::before {
+  content:""; height:1px; width:20px; background:currentColor; opacity:.25;
+  position:absolute; top:-6px; left:calc(50% - 10px);
+}
+#seam-content .folia-home-dock { z-index:2; position:relative; flex:none; width:100%; }
+#seam-content .folia-home-dock #tools {
+  display:grid; grid-template-columns:repeat(2,var(--folia-dock-size)); gap:var(--folia-dock-gap);
+  width:max-content; padding:0; margin:0;
+}
+#seam-content .folia-home-dock #tools::before { display:none; }
+#seam-content .folia-home-dock #tools .bravais-seam-icon {
+  width:var(--folia-dock-size); height:var(--folia-dock-size); min-width:0;
+  padding:0; border-radius:12px; display:grid; place-items:center;
+}
+#seam-content .folia-home-dock #tools .bravais-seam-icon[data-bravais-seam-action=more] { grid-column:2; }
+#seam-content .folia-home-dock #tools svg { width:18px; height:18px; }
+#seam-content .folia-home-menu {
+  position:absolute; z-index:3; bottom:calc(100% + 8px); top:auto; left:50%;
+  transform:translateX(-50%); width:max-content; max-width:100%; padding:5px;
+  background:color-mix(in srgb, var(--bravais-seam-surface, #30252c) 68%, #211a22);
+  border:1px solid #fff2; border-radius:12px; overflow:hidden;
+}
+#seam-content .folia-home-menu:not([hidden]) { display:grid; gap:3px; animation:folia-home-pop 140ms ease-out both; }
+#seam-content .folia-home-menu button {
+  width:100%; display:flex; gap:4px; align-items:center; justify-content:center;
+  font-size:10px; white-space:nowrap;
+}
+#seam-content .folia-home-menu svg { width:13px; height:13px; flex:none; }
+@keyframes folia-home-pop { from { opacity:0; transform:translate(-50%,5px) scale(.95); } }
+@media(max-width:650px) {
+  #seam-content.is-folia-home-adapter { --folia-dock-size:36px; --folia-dock-gap:4px; }
+  #seam-content .folia-home-dock #tools { grid-template-columns:var(--folia-dock-size); }
+  #seam-content .folia-home-dock #tools .bravais-seam-icon[data-bravais-seam-action=more] { grid-column:1; }
+  #seam-content .folia-home-menu svg { display:none; }
+}
+@media(prefers-reduced-motion:reduce) { #seam-content .folia-home-menu:not([hidden]) { animation:none; } }
+
+/* Folia BravaisSeamHome uses the transparent FoldHorizontal control, not a selected home tab. */
+#scene #home-seam-fold { display:grid; place-items:center; width:36px; height:36px; padding:0; border:1px solid transparent; border-radius:12px; background:transparent; }
+#scene #home-seam-fold svg { width:16px; height:16px; }
+#scene #home-seam-fold:hover { border-color:color-mix(in srgb,currentColor 26%,transparent); background:color-mix(in srgb,currentColor 16%,transparent); }

@@ -1,5 +1,8 @@
 import type { SlotRegistry } from '../../../../packages/plugin-contracts/src/ui-slots';
 import type { LayoutService } from '../../../../packages/plugin-contracts/src/ui-layout';
+import { defineComponent, h, type Component } from 'vue';
+import type { PageRegistry } from '../../ui-slots/pages';
+import { isReplacementSlot, windowShellAddress } from '../../ui-slots/replacementAddress';
 import type { HostPackage } from '../../../plugin-host/package-management/packages';
 import type { HostInstance } from '../../../plugin-host/runtime-management/background';
 
@@ -13,17 +16,13 @@ export interface ExternalPageCatalogHost {
 
 /** Adapts isolated packages; package code never enters the host's JS context. */
 export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutService,
-  host: ExternalPageCatalogHost, components: { page: unknown; root?: unknown }) {
-  const entries = new Map<string, { revision: string; title: string; release(): void }>();
-  let rootOwner: string | undefined;
-  let releaseRoot: (() => void) | undefined;
-  let rootEpoch = 0;
-  function restoreInterface() {
-    rootEpoch++;
-    const release = releaseRoot;
-    releaseRoot = undefined;
-    rootOwner = undefined;
-    release?.();
+  host: ExternalPageCatalogHost, components: { page: unknown; root?: Component; shellAction?: Component }, registerPage?: (key: string) => () => void, pages?: PageRegistry) {
+  const entries = new Map<string, { token: symbol; revision: string; title: string; release(): void }>();
+  let selectedShell: { id: string; release: () => void } | undefined;
+  function releaseShell() {
+    const current = selectedShell;
+    selectedShell = undefined;
+    current?.release();
   }
   let active = true, generation = 0;
   async function refresh() {
@@ -34,7 +33,7 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
       if (!active || current !== generation) return;
       const eligible = packages.filter(item => {
         const pages = item.manifest.modules.filter(module => module.runtime === 'isolated-web');
-        return !pages[0]?.uiSlots?.some(spec => spec.slot === 'library.page-replacement')
+        return !pages[0]?.uiSlots?.some(spec => isReplacementSlot(spec.slot))
           && !item.manifest.languagePack && item.trust !== 'builtin' && item.desired === 'enabled'
           && item.dataVersion === item.manifest.dataVersion && pages.length === 1
           && !pages[0].desktopCard && !pages[0].lyricsRenderer && !pages[0].desktopWallpaper
@@ -49,25 +48,51 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
       for (const [id, item] of wanted) {
         if (entries.has(id)) continue;
         const panelId = `package:${id}`;
-        const useAsInterface = () => {
-          if (!active || entries.get(id)?.revision !== item.revision || !components.root) return;
-          restoreInterface();
-          const epoch = ++rootEpoch;
-          const restoreCurrentInterface = () => { if (epoch === rootEpoch) restoreInterface(); };
-          rootOwner = id;
-          releaseRoot = slots.register('root', {
-            kind: 'single', priority: 100, component: components.root,
-            bindings: { pluginId: id, expectedRevision: item.revision, restoreInterface: restoreCurrentInterface, externalInterface: true },
-          });
+        const token = Symbol(id);
+        const useAsInterface = (prepare?: () => Promise<void>) => {
+          const root = components.root;
+          if (!active || entries.get(id)?.token !== token || !root || !pages) {
+            throw new Error('插件版本或状态已变更，请刷新后重新打开。');
+          }
+          // Capture the handoff before unmounting the manager that owns the preview.
+          // Run it only after successful registration; the replacement owns the wait.
+          let handoff: Promise<void> | undefined;
+          const visibleRoot = defineComponent({ inheritAttrs: false, setup(_, { attrs }) {
+            return () => h(root, {
+              pluginId: id, expectedRevision: item.revision, handoff, onFailed: attrs.onFailed,
+            });
+          } });
+          releaseShell();
+          selectedShell = { id, release: pages.registerReplacement({ target: windowShellAddress, id, component: visibleRoot }) };
+          if (prepare) {
+            try { handoff = Promise.resolve(prepare()); }
+            catch (error) { handoff = Promise.reject(error); }
+            // The root may already have been released by a catalog revision change.
+            void handoff.catch(() => {});
+          }
+
         };
+        const canUseAsInterface = Boolean(pages && components.root && item.manifest.modules.length === 1);
         const bindings = Object.freeze({
           pluginId: id, expectedRevision: item.revision, title: item.manifest.name, panelId, layout,
-          ...(item.manifest.modules.length === 1 ? { useAsInterface } : {}),
+          ...(canUseAsInterface ? { useAsInterface } : {}),
         });
-        const page = slots.whenDeclared('main.page', target => target.register({
-          kind: 'keyed', key: panelId, component: components.page, bindings,
-        }));
-        entries.set(id, { revision: item.revision, title: item.manifest.name, release() { if (rootOwner === id) restoreInterface(); page(); } });
+        const page = slots.whenDeclared('main.page', target => {
+          const release = target.register({ kind: 'keyed', key: panelId, component: components.page, bindings });
+          try {
+            const unregister = registerPage?.(panelId);
+            return () => { unregister?.(); release(); };
+          } catch (error) { release(); throw error; }
+        });
+        const shellAction = canUseAsInterface && components.shellAction;
+        const releaseAction = shellAction ? slots.whenDeclared('plugins.shell-action', target => target.register({
+          kind: 'keyed', key: id, component: shellAction, bindings: { useAsInterface },
+        })) : undefined;
+        entries.set(id, { token, revision: item.revision, title: item.manifest.name, release() {
+          if (selectedShell?.id === id) releaseShell();
+          releaseAction?.();
+          page();
+        } });
       }
     } catch (error) { if (active && current === generation) host.report(error); }
   }
@@ -78,7 +103,7 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
     dispose() {
       if (!active) return;
       active = false; generation++; stop();
-      restoreInterface();
+      releaseShell();
       for (const entry of entries.values()) entry.release();
       entries.clear();
     },
