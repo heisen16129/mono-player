@@ -1,5 +1,5 @@
 import { initializeHost } from './mono';
-import { createApp } from 'vue';
+import { createApp, nextTick } from 'vue';
 import App from './App.vue';
 import { installListCoverVisibilityRecovery } from './covers';
 import { installIconFontWatch } from './ui/iconFont';
@@ -14,5 +14,6 @@ installListCoverVisibilityRecovery();
 
 initializeHost().then(mono => {
   const app = createApp(App); app.mount('#app');
+  void nextTick().then(() => mono.presented()).catch(error => console.warn('Plugin presentation unavailable', error));
   window.addEventListener('pagehide', () => { app.unmount(); void mono.close().catch(() => {}); }, { once: true });
 }).catch(error => { document.querySelector('#app')!.textContent = error.message; });

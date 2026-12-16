@@ -35,7 +35,7 @@
     --smw-account-expand: 1;
   }
 
-  .mono-window.sidebar-collapsed:not(.lyrics-open) > .app-shell-content {
+  .mono-window.sidebar-collapsed:not(.lyrics-open) > .app-shell-content-layer > .app-shell-content {
     --account-cutout-top: calc(100% - var(--smw-collapsed-nav-bottom) - var(--smw-account-box-height));
     --account-cutout-bottom: calc(100% - var(--smw-collapsed-nav-bottom));
     clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%,

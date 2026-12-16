@@ -4,11 +4,11 @@
   pointer-events: none;
 }
 /* The area color belongs on the shell slot, not on every component inside it. */
-.mono-window.shared-window-background > .app-shell-menu {
+.mono-window.shared-window-background > .app-shell-content-layer > .app-shell-menu {
   background-color: var(--smw-region-menu-bg, transparent);
 }
 
-.mono-window.shared-window-background > .app-shell-content {
+.mono-window.shared-window-background > .app-shell-content-layer > .app-shell-content {
   background-color: var(--smw-region-content-bg, transparent);
 }
 

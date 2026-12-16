@@ -1,7 +1,7 @@
 import type { Component } from 'vue';
 import type { SlotProps } from '../../../packages/plugin-contracts/src/ui-slots';
 import type { AppPageOutletProps, AppPageOutletEmits } from '../content/types/pageOutlet';
-import { pageReplacementAddress, splitReplacementAddress, windowShellAddress } from './replacementAddress';
+import { pageReplacementAddress, splitReplacementAddress, homeLayoutAddress } from './replacementAddress';
 
 export interface PageContext {
   state: AppPageOutletProps;
@@ -26,7 +26,7 @@ interface Replacement {
 type RegisteredReplacement = Replacement & { readonly token: symbol };
 
 export function createPageRegistry() {
-  const windowShellOwner = {};
+  const homeLayoutOwner = {};
   const routes = new Map<string, PageRoute>();
   const addresses = new Map<string, PageRoute>();
   const listeners = new Set<() => void>();
@@ -35,7 +35,7 @@ export function createPageRegistry() {
   const changed = () => { for (const listener of [...listeners]) listener(); };
   const replacementChanged = () => { for (const listener of [...replacementListeners]) listener(); };
   const replacementOwner = (address: string) => {
-    if (address === windowShellAddress) return windowShellOwner;
+    if (address === homeLayoutAddress) return homeLayoutOwner;
     const parsed = splitReplacementAddress(address);
     return parsed && addresses.get(parsed.page);
   };
@@ -43,7 +43,7 @@ export function createPageRegistry() {
     register(route: PageRoute) {
       if (routes.has(route.key)) throw new Error('Page route already registered: ' + route.key);
       const address = pageReplacementAddress(route.key);
-      if (address === windowShellAddress || addresses.has(address)) throw new Error('Page address already registered: ' + address);
+      if (address === homeLayoutAddress || addresses.has(address)) throw new Error('Page address already registered: ' + address);
       routes.set(route.key, route);
       addresses.set(address, route);
       changed();

@@ -12,7 +12,7 @@ export interface BackgroundMedia {
   wallpaperPreview(projectId: string): Promise<BackgroundResource>;
   theme(themeId: string, slot: 'preview' | 'background', source?: string): Promise<BackgroundResource>;
 }
-export function createBackgroundMedia(ctx: Context): BackgroundMedia {
+export function createBackgroundMedia(ctx: Context | RemoteContext): BackgroundMedia {
   let client: Promise<RemoteNamespace> | undefined;
   let active = true;
   ctx.effect(() => () => { active = false; });

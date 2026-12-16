@@ -30,7 +30,7 @@ export async function apply(ctx: Context) {
   ctx.effect(() => ctx['mono.slots'].whenDeclared('player.actions', slot => slot.register({
     kind: 'list', id: name, order: 5, component: withPluginContext(SearchAction, ctx),
   })));
-  ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.overlay', slot => slot.register({
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.runtime', slot => slot.register({
     kind:'list',id:name,order:25,component:withPluginContext(Runtime,ctx),
   })));
   ctx.effect(()=>ctx['mono.slots'].whenDeclared('lyrics.menu.actions',slot=>slot.register({kind:'list',id:name,order:30,component:withPluginContext(SettingsActions,ctx)})));

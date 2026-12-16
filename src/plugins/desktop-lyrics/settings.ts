@@ -37,7 +37,7 @@ export async function registerDesktopLyricsSettings(ctx: Context) {
     },
   });
   ctx.inject(['mono.playback'], playbackCtx => {
-    playbackCtx.effect(() => slots.whenDeclared('shell.overlay', target => target.register({
+    playbackCtx.effect(() => slots.whenDeclared('shell.runtime', target => target.register({
       kind: 'list', id: 'mono.desktop-lyrics.sync', order: 11, component: PlaybackSync,
     })));
     playbackCtx.effect(() => slots.whenDeclared('player.actions', target => target.register({

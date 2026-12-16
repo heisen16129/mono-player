@@ -16,6 +16,7 @@ export async function connectControlService() {
     let pendingWrite = Promise.resolve();
     return {
       origin, token,
+      presented: () => client.request('page.presented', {}),
       async parseLyrics<T>(input: { content: string; format: string }) {
         if (!lyrics) throw new Error('歌词解析服务不可用');
         return lyrics.parseLyrics<T>(input);

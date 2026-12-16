@@ -14,7 +14,7 @@ export function registerEditDialog(ctx:Context){
   const DialogOverlay = withBaseDialog(Overlay, ctx);
 
 const service=createPlaylistDialogsService<Track>(()=>selectCoverPath(ctx['mono.storage-files']));ctx.provide('mono.playlist.edit.dialog.state',service);ctx.effect(()=>()=>service.dispose());
-ctx.effect(()=>ctx['mono.slots'].whenDeclared('shell.overlay',slot=>slot.register({kind:'list',id:name,order:20,component:withArtwork(withPluginContext(DialogOverlay,ctx),ctx),bindings:{service}})));
+ctx.effect(()=>ctx['mono.slots'].whenDeclared('shell.dialogs',slot=>slot.register({kind:'list',id:name,order:21,component:withArtwork(withPluginContext(DialogOverlay,ctx),ctx),bindings:{service}})));
 }
 declare module '@deepseek-ai/cordis/lib/types/context'{interface Context{'mono.playlist.edit.dialog.state':import('../../../types/appDialogs').AppPlaylistDialogsService}}
 

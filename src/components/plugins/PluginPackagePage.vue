@@ -7,7 +7,7 @@ import type { LyricsVariant } from '../../../packages/plugin-contracts/src/lyric
 import type { LyricsStyleSnapshot } from '../../../packages/plugin-contracts/src/lyrics-style';
 
 // Switching packages must remount this wrapper and its authorization scope.
-const props = defineProps<{ pluginId: string; autoSize?: boolean; bindPage?: TrackPageBinder; nativeAnchorUpdates?: boolean; watchTrackPage?: (changed: () => void) => () => void; hideLoading?: boolean; recoverImmediately?: boolean; loadTimeoutMs?: number; preview?: boolean; settings?: boolean; expectedRevision?: string; readLyrics?: (canReadCover:boolean) => LyricsStyleSnapshot; resolveLyrics?: (source:string) => Promise<LyricsVariant | null>; readBackground?: (canReadCover:boolean) => LyricsBackgroundSnapshot }>();
+const props = defineProps<{ pluginId: string; autoSize?: boolean; bindPage?: TrackPageBinder; nativeAnchorUpdates?: boolean; watchTrackPage?: (changed: () => void) => () => void; hideLoading?: boolean; requirePresentation?: boolean; recoverImmediately?: boolean; loadTimeoutMs?: number; preview?: boolean; settings?: boolean; expectedRevision?: string; readLyrics?: (canReadCover:boolean) => LyricsStyleSnapshot; resolveLyrics?: (source:string) => Promise<LyricsVariant | null>; readBackground?: (canReadCover:boolean) => LyricsBackgroundSnapshot }>();
 const emit = defineEmits<{ ready: []; unready: []; failed: [cause: unknown] }>();
 const height = ref(640);
 const frame = ref<InstanceType<typeof PluginPackageFrame>>();

@@ -4,9 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { compileTemplate, parse } from 'vue/compiler-sfc';
 
 const vueUrl = pathToFileURL(createRequire(import.meta.url).resolve('vue/dist/vue.cjs.js')).href;
-const { createRenderer, defineComponent, h, nextTick, onUnmounted, ref, Teleport, provide } = await import(vueUrl);
+const { createRenderer, defineComponent, h, nextTick, onUnmounted, ref, Teleport } = await import(vueUrl);
 async function moduleUrl(relative, dependencies = {}) {
   const source = await readFile(new URL(relative, import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, {
@@ -16,18 +17,23 @@ async function moduleUrl(relative, dependencies = {}) {
     (match, key) => dependencies[key] ? 'from ' + JSON.stringify(dependencies[key]) : match));
 }
 const addresses = await moduleUrl('./replacementAddress.ts');
+const { hasStandalonePluginPage } = await import(await moduleUrl('../plugin-manager-ui/utils/pluginPages.ts', { '../../ui-slots/replacementAddress': addresses }));
 const { createPageRegistry } = await import(await moduleUrl('./pages.ts', { './replacementAddress': addresses }));
 const bridge = await moduleUrl('../../plugin-host/pages/trackPage.ts');
 const { trackPagePermissions } = await import(bridge);
-const { authorizedReplacementAddress, pageReplacementPermission, windowShellAddress } = await import(addresses);
+const { authorizedReplacementAddress, pageReplacementPermission, homeLayoutAddress } = await import(addresses);
 const outletUrl = await moduleUrl('./ReplacementOutlet.ts', { vue: vueUrl });
 const { default: ReplacementOutlet } = await import(outletUrl);
-const { createSlotRegistry } = await import(await moduleUrl('./registry.ts'));
-const windowAnchorUrl = await moduleUrl('../content/external-pages/windowSlotAnchor.ts');
+const registryUrl = await moduleUrl('./registry.ts');
+const { createSlotRegistry, applicationSlotOwner } = await import(registryUrl);
 const backgroundUrl = await moduleUrl('../lyrics-background/outlet.ts', { vue: vueUrl });
-const { LyricsHostBackgroundOutlet, lyricsHostBackgroundOutletKey, lyricsHostBackgroundSlot } = await import(backgroundUrl);
-const rendererUrl = await moduleUrl('./renderer.ts', { vue: vueUrl, './ReplacementOutlet': outletUrl, '../lyrics-background/outlet': backgroundUrl,
-  './replacementAddress': addresses, '../content/external-pages/windowSlotAnchor': windowAnchorUrl });
+const { LyricsHostBackgroundOutlet, lyricsHostBackgroundSlot } = await import(backgroundUrl);
+const hostSlotsUrl = await moduleUrl('./appHostSlots.ts', { '../lyrics-background/outlet': backgroundUrl });
+const { appHostSlots } = await import(hostSlotsUrl);
+const windowAnchorUrl = await moduleUrl('../content/external-pages/windowSlotAnchor.ts');
+const rendererUrl = await moduleUrl('./renderer.ts', { vue: vueUrl, './ReplacementOutlet': outletUrl,
+  './replacementAddress': addresses, '../content/external-pages/windowSlotAnchor': windowAnchorUrl,
+  './registry': registryUrl, './appHostSlots': hostSlotsUrl, '../lyrics-background/outlet': backgroundUrl });
 const { createNotificationsService } = await import(await moduleUrl('../notifications/model.ts'));
 const { createSlotRoot, createUIRenderer, SlotOutlet, useNativeWindowPanels } = await import(rendererUrl);
 const { createExternalPageCatalog } = await import(await moduleUrl('../content/external-pages/catalog.ts', { vue: vueUrl, '../../ui-slots/replacementAddress': addresses }));
@@ -237,11 +243,26 @@ test('main page mounting keeps routing intact and lazily replaces built-in and p
   } finally { app.unmount(); }
 });
 
-test('whole-window selection uses the same outlet and restores without replacing host services', async () => {
+const homeSpec = { id: 'home', slot: homeLayoutAddress, kind: 'keyed', view: 'page', key: 'home', label: 'Home' };
+const homeModule = { runtime: 'isolated-web', uiSlots: [homeSpec] };
+function appFrame(Root, { ready = ref(true), hostSlots = [], setupRoot = () => {}, layers } = {}) {
+  return defineComponent({ setup() {
+    setupRoot();
+    return () => h(Root, null, { default: ({ ContentLayout, DefaultLayout, HostLayerOutlet }) => {
+      const content = h(ContentLayout, null, { default: () => h(DefaultLayout) });
+      return layers ? layers(content) : [
+        content,
+        ...(ready.value ? hostSlots.map(name => h(HostLayerOutlet, { name })) : []),
+      ];
+    } });
+  } });
+}
+
+test('home selection swaps only content while the native root and host services stay alive', async () => {
   const registry = createSlotRegistry(), pages = createPageRegistry();
   const player = ref('Song A');
   const overlay = node('persistent-overlay');
-  let fail, nativeMounts = 0, pluginMounts = 0, changed;
+  let fail, nativeMounts = 0, rootMounts = 0, pluginMounts = 0, changed;
   const Native = defineComponent({ setup() {
     nativeMounts++;
     return () => h('main', [h(SlotOutlet, { name: 'main.page', entryKey: 'package:org.example.shell' }), h('output', player.value), h(Teleport, { to: overlay }, [h('aside', 'native overlay')])]);
@@ -256,14 +277,14 @@ test('whole-window selection uses the same outlet and restores without replacing
   } });
   registry.register('root', { kind: 'single', component: Native, children: { 'main.page': { kind: 'keyed' } } });
   const nativeOwner = registry.resolveRoot()[0].owner.token;
-  const item = { manifest: { id: 'org.example.shell', name: 'Shell', dataVersion: 1, modules: [{ runtime: 'isolated-web' }] },
+  const item = { manifest: { id: 'org.example.shell', name: 'Shell', dataVersion: 1, modules: [homeModule] },
     trust: 'untrusted', desired: 'enabled', dataVersion: 1, revision: 'one' };
   let packages = [item];
   const host = { list: async () => packages, report: error => { throw error; },
     subscribe: fn => { changed = fn; return () => {}; } };
   const catalog = createExternalPageCatalog(registry, {}, host, { page: Page, root: External }, undefined, pages);
   const mounted = node('root');
-  const app = testRenderer().createApp(createUIRenderer(registry, pages).Root);
+  const app = testRenderer().createApp(appFrame(createUIRenderer(registry, pages).Root, { setupRoot: () => { rootMounts++; } }));
   const snapshot = (parent = mounted) => parent.name === '#comment' ? '' : parent.text + parent.children.map(snapshot).join('');
   const button = (parent = mounted) => parent.name === 'button' ? parent : parent.children.map(button).find(Boolean);
   app.mount(mounted);
@@ -278,6 +299,7 @@ test('whole-window selection uses the same outlet and restores without replacing
     assert.equal(snapshot(), 'plugin navSong A');
     assert.equal(overlay.children.filter(node => node.name === 'aside').length, 1);
     assert.equal(nativeMounts, 1);
+    assert.equal(rootMounts, 1);
     assert.equal(registry.resolveRoot()[0].owner.token, nativeOwner);
     button().props.onClick(); await nextTick();
     assert.equal(snapshot(), 'plugin navSong B');
@@ -287,10 +309,10 @@ test('whole-window selection uses the same outlet and restores without replacing
     button().props.onClick(); await nextTick();
     packages = [{ ...item, desired: 'disabled' }]; changed(); await next();
     assert.equal(snapshot(), 'Song B');
-    assert.equal(pages.resolveReplacement(windowShellAddress), undefined);
+    assert.equal(pages.resolveReplacement(homeLayoutAddress), undefined);
     packages = [item]; changed(); await next();
     assert.equal(snapshot(), 'use new shellSong B');
-    assert.equal(pages.resolveReplacement(windowShellAddress), undefined);
+    assert.equal(pages.resolveReplacement(homeLayoutAddress), undefined);
     button().props.onClick(); await next();
     assert.equal(snapshot(), 'plugin navSong B', 'same package can take over after re-enabling');
     assert.equal(overlay.children.filter(node => node.name === 'aside').length, 1);
@@ -298,7 +320,7 @@ test('whole-window selection uses the same outlet and restores without replacing
 });
 
 test('the ordinary page permission cannot replace the window from a manifest', () => {
-  assert.equal(authorizedReplacementAddress({ slot: 'page.replacement', kind: 'keyed', view: 'page', key: windowShellAddress },
+  assert.equal(authorizedReplacementAddress({ slot: 'page.replacement', kind: 'keyed', view: 'page', key: homeLayoutAddress },
     [pageReplacementPermission]), undefined);
 });
 
@@ -307,9 +329,10 @@ test('plugin manager preview exposes the same explicitly selected full-window ac
   registry.register('root', { kind: 'single', component: {},
     children: { 'main.page': { kind: 'keyed' }, 'plugins.shell-action': { kind: 'keyed' } } });
   const id = 'org.mono.folia-bravais';
-  const pkg = { manifest: { id, name: 'Bravais', dataVersion: 1, modules: [{ runtime: 'isolated-web' }] },
+  const pkg = { manifest: { id, name: 'Bravais', dataVersion: 1, modules: [homeModule] },
     trust: 'untrusted', desired: 'enabled', dataVersion: 1, revision: 'r1' };
-  let packages = [pkg], refresh, called = [];
+  const legacy = { ...pkg, manifest: { ...pkg.manifest, id: 'org.example.legacy', modules: [{ runtime: 'isolated-web' }] } };
+  let packages = [pkg, legacy], refresh, called = [];
   const host = { list: async () => packages, report: error => { throw error; },
     subscribe: listener => { refresh = listener; return () => {}; } };
   const shellAction = defineComponent({ props: ['useAsInterface', 'prepare'], setup(props) {
@@ -319,19 +342,22 @@ test('plugin manager preview exposes the same explicitly selected full-window ac
   try {
     await next();
     const defaultRoot = registry.resolveRoot()[0];
+    assert.equal(registry.resolve(defaultRoot.owner, 'plugins.shell-action', {}, legacy.manifest.id).length, 0, 'legacy preview cannot select home');
+    assert.equal(pages.replacementOwner('shell.root'), undefined);
+    assert.equal(authorizedReplacementAddress(homeSpec, [pageReplacementPermission]), undefined, 'declaration is not automatic selection');
     let releasePreview;
     const pending = new Promise(resolve => { releasePreview = resolve; });
     const action = registry.resolve(defaultRoot.owner, 'plugins.shell-action', { prepare: async () => {
-      assert.equal(pages.resolveReplacement(windowShellAddress)?.id, id, 'register the replacement before retiring its launcher');
+      assert.equal(pages.resolveReplacement(homeLayoutAddress)?.id, id, 'register the replacement before retiring its launcher');
       called.push('closing preview');
       await pending;
       called.push('preview closed');
     } }, id)[0];
     assert.equal(action.component, shellAction);
-    assert.equal(pages.resolveReplacement(windowShellAddress), undefined);
+    assert.equal(pages.resolveReplacement(homeLayoutAddress), undefined);
     const render = shellAction.setup(action.bindings);
     render().props.onClick();
-    const replacement = pages.resolveReplacement(windowShellAddress);
+    const replacement = pages.resolveReplacement(homeLayoutAddress);
     assert.equal(replacement?.id, id);
     const root = replacement.component.setup(null, { attrs: {} })();
     assert.deepEqual(called, ['closing preview']);
@@ -343,7 +369,7 @@ test('plugin manager preview exposes the same explicitly selected full-window ac
     packages = [{ ...pkg, desired: 'disabled' }]; refresh(); await next();
     assert.equal(registry.resolve(defaultRoot.owner, 'plugins.shell-action', {}, id).length, 0);
     assert.throws(() => action.bindings.useAsInterface(), /插件版本或状态已变更/);
-    assert.equal(pages.resolveReplacement(windowShellAddress), undefined);
+    assert.equal(pages.resolveReplacement(homeLayoutAddress), undefined);
 
     // Reinstalling exactly the same archive keeps the digest. Its old action
     // is nevertheless stale, and only the new preview may select the shell.
@@ -351,51 +377,56 @@ test('plugin manager preview exposes the same explicitly selected full-window ac
     const reinstalled = registry.resolve(defaultRoot.owner, 'plugins.shell-action', {}, id)[0];
     assert.throws(() => action.bindings.useAsInterface(), /插件版本或状态已变更/);
     reinstalled.bindings.useAsInterface();
-    assert.equal(pages.resolveReplacement(windowShellAddress)?.id, id);
+    assert.equal(pages.resolveReplacement(homeLayoutAddress)?.id, id);
 
     // An upgrade invalidates the selected shell and the previous action.
     packages = [{ ...pkg, revision: 'r2' }]; refresh(); await next();
-    assert.equal(pages.resolveReplacement(windowShellAddress), undefined);
+    assert.equal(pages.resolveReplacement(homeLayoutAddress), undefined);
     assert.throws(() => reinstalled.bindings.useAsInterface(), /插件版本或状态已变更/);
     const upgraded = registry.resolve(defaultRoot.owner, 'plugins.shell-action', {}, id)[0];
     upgraded.bindings.useAsInterface();
-    const entry = pages.resolveReplacement(windowShellAddress);
+    const entry = pages.resolveReplacement(homeLayoutAddress);
     assert.equal(entry.component.setup(null, { attrs: {} })().props.expectedRevision, 'r2');
   } finally { catalog.dispose(); }
 });
 
-test('replacement window can render the native settings, manager and window controls without mounting the original shell', async () => {
-  const registry = createSlotRegistry();
+test('content chrome resolves native actions but does not own or duplicate host dialogs', async () => {
+  const registry = createSlotRegistry(appHostSlots);
   const renderer = testRenderer();
   let originalMounts = 0;
   registry.register('root', { kind: 'single', component: defineComponent({ setup() { originalMounts++; return () => null; } }),
-    children: { 'settings.page': { kind: 'single' }, 'shell.content': { kind: 'single' }, 'shell.window-controls': { kind: 'single' }, 'shell.overlay': { kind: 'list' } } });
+    children: { 'shell.content': { kind: 'single' }, 'shell.overlay': { kind: 'list' } } });
   const view = label => defineComponent({ setup: () => () => h('span', label) });
   registry.register('settings.page', { kind: 'single', component: view('settings') });
   registry.register('shell.window-controls', { kind: 'single', component: view('window') });
   registry.register('shell.content', { kind: 'single', component: view('content'), children: { 'main.page': { kind: 'keyed' } } });
   const remove = registry.register('main.page', { kind: 'keyed', key: 'page.ui-plugin-manager', component: view('plugins') });
   registry.register('shell.overlay', { kind: 'list', id: 'foreign-overlay', component: view('foreign') });
-  registry.register('shell.overlay', { kind: 'list', id: 'mono.playlist.add.dialog', component: view('add') });
-  registry.register('shell.overlay', { kind: 'list', id: 'mono.playlist.edit.dialog', component: view('edit') });
-  registry.register('shell.overlay', { kind: 'list', id: 'mono.playlist.cover-crop.dialog', component: view('crop') });
+  registry.register('shell.dialogs', { kind: 'list', id: 'mono.playlist.add.dialog', component: view('add') });
+  registry.register('shell.dialogs', { kind: 'list', id: 'mono.playlist.edit.dialog', component: view('edit') });
+  registry.register('shell.dialogs', { kind: 'list', id: 'mono.playlist.cover-crop.dialog', component: view('crop') });
   const wrapper = defineComponent({ setup() {
     const panels = useNativeWindowPanels(registry);
-    return () => h('main', [h(panels.SettingsPanel), h(panels.PluginsPanel), h(panels.WindowControls), panels.hasPlaylistDialogs.value ? h(panels.PlaylistDialogs) : null]);
+    assert.equal(panels.hasSettings.value, true);
+    assert.equal(panels.hasPlaylistDialogs.value, true);
+    assert.equal(panels.SettingsPanel, undefined);
+    assert.equal(panels.LyricsPanel, undefined);
+    assert.equal(panels.PlaylistDialogs, undefined);
+    return () => h('main', [h(panels.PluginsPanel)]);
   } });
   const mount = node('root'), app = renderer.createApp(wrapper);
   const read = (n = mount) => n.text + n.children.map(read).join('');
   app.mount(mount);
   try {
-    assert.equal(read(), 'settingspluginswindowaddeditcrop');
+    assert.equal(read(), 'plugins');
     assert.equal(originalMounts, 0);
     remove(); await nextTick();
-    assert.equal(read(), 'settingswindowaddeditcrop');
+    assert.equal(read(), '');
   } finally { app.unmount(); }
 });
 
 test('the host notification outlet stays mounted through any whole-window replacement', async () => {
-  const registry = createSlotRegistry(), pages = createPageRegistry();
+  const registry = createSlotRegistry(appHostSlots), pages = createPageRegistry();
   const { Root } = createUIRenderer(registry, pages);
   const ready = ref(false);
   const notifications = createNotificationsService({ schedule: () => () => {} });
@@ -410,10 +441,10 @@ test('the host notification outlet stays mounted through any whole-window replac
       : null;
   } });
   const Default = defineComponent({ setup: () => () => h('main', 'default shell') });
-  registry.register('root', { kind: 'single', component: Default, children: { 'shell.notifications': { kind: 'list' } } });
+  registry.register('root', { kind: 'single', component: Default });
   const removeToast = registry.register('shell.notifications', { kind: 'list', id: 'mono.notifications', component: Toast });
   const mounted = node('root');
-  const app = testRenderer().createApp(defineComponent({ setup: () => () => h(Root, { ready: ready.value }) }));
+  const app = testRenderer().createApp(appFrame(Root, { ready, hostSlots: ['shell.notifications'] }));
   const snapshot = (parent = mounted) => parent.text + parent.children.map(snapshot).join('');
   app.mount(mounted);
   try {
@@ -423,7 +454,7 @@ test('the host notification outlet stays mounted through any whole-window replac
     await nextTick();
     assert.equal(snapshot(), 'default shelldefault notification');
     for (const id of ['org.mono.folia-bravais', 'org.example.another-home']) {
-      const remove = pages.registerReplacement({ target: windowShellAddress, id,
+      const remove = pages.registerReplacement({ target: homeLayoutAddress, id,
         component: defineComponent({ setup: () => () => h('main', id) }) });
       await nextTick();
       assert.ok(snapshot().endsWith('default notification'), 'notification survives the shell handoff');
@@ -451,14 +482,14 @@ test('the host notification outlet stays mounted through any whole-window replac
 });
 
 test('native settings detail is a persistent sibling of the default shell and every replacement', async () => {
-  const registry = createSlotRegistry(), pages = createPageRegistry();
+  const registry = createSlotRegistry(appHostSlots), pages = createPageRegistry();
   const { Root } = createUIRenderer(registry, pages);
   const detailOpen = ref(false);
   let detailMounts = 0, detailUnmounts = 0;
   const layout = label => defineComponent({ setup: () => () => h('main', label) });
   registry.register('root', {
     kind: 'single', component: layout('default shell'),
-    children: { 'shell.settings-overlays': { kind: 'list' }, 'shell.overlay': { kind: 'list' } },
+    children: { 'shell.overlay': { kind: 'list' } },
   });
   registry.register('shell.overlay', { kind: 'list', id: 'unrelated.overlay', component: layout('unrelated overlay') });
   registry.register('shell.settings-overlays', { kind: 'list', id: 'mono.settings-lyrics-ui.style', component: defineComponent({
@@ -469,7 +500,7 @@ test('native settings detail is a persistent sibling of the default shell and ev
     },
   }) });
   const mounted = node('root');
-  const app = testRenderer().createApp(defineComponent({ setup: () => () => h(Root, { ready: true }) }));
+  const app = testRenderer().createApp(appFrame(Root, { hostSlots: ['shell.settings-overlays'] }));
   const snapshot = (parent = mounted) => parent.text + parent.children.map(snapshot).join('');
   app.mount(mounted);
   try {
@@ -478,7 +509,7 @@ test('native settings detail is a persistent sibling of the default shell and ev
     assert.equal(snapshot(), 'default shelllyrics settings detail');
     detailOpen.value = false; await nextTick();
     for (const id of ['org.mono.folia-bravais', 'org.example.another-layout']) {
-      const remove = pages.registerReplacement({ target: windowShellAddress, id, component: layout(id) });
+      const remove = pages.registerReplacement({ target: homeLayoutAddress, id, component: layout(id) });
       await next();
       assert.equal(snapshot(), id);
       detailOpen.value = true; await nextTick();
@@ -493,28 +524,133 @@ test('native settings detail is a persistent sibling of the default shell and ev
   } finally { app.unmount(); }
 });
 
-test('a replacement window routes native lyrics background props to the same Mono contribution as the default layout', async () => {
-  const registry = createSlotRegistry();
-  const Background = defineComponent({
-    props: { setting: String, coverUrl: String, paused: Boolean },
-    setup: props => () => h('aside', [props.setting, props.coverUrl, props.paused ? 'paused' : 'playing'].join(':')),
-  });
-  registry.register('root', { kind: 'single', component: defineComponent({ setup: () => () => null }),
-    children: { [lyricsHostBackgroundSlot]: { kind: 'single' } } });
-  registry.register(lyricsHostBackgroundSlot, { kind: 'single', component: Background });
-  const input = ref({ setting: 'monet', coverUrl: 'cover-A', paused: false });
-  const nativeShell = defineComponent({ setup() {
-    const { LyricsBackgroundOutlet } = useNativeWindowPanels(registry);
-    provide(lyricsHostBackgroundOutletKey, LyricsBackgroundOutlet);
-    return () => h(LyricsHostBackgroundOutlet, input.value);
+
+test('background, lyrics and dialog layers stay mounted above a repeatedly replaced content outlet', async () => {
+  const registry = createSlotRegistry(), pages = createPageRegistry();
+  const { Root } = createUIRenderer(registry, pages);
+  const counts = { background: 0, lyrics: 0, dialogs: 0 };
+  const layer = id => defineComponent({ setup() {
+    counts[id]++;
+    return () => h('aside', id);
   } });
-  const m = node('root'), app = testRenderer().createApp(nativeShell);
-  const text = (p = m) => p.text + p.children.map(text).join('');
+  const background = layer('background'), lyrics = layer('lyrics'), dialogs = layer('dialogs');
+  registry.register('root', { kind: 'single', component: defineComponent({ setup: () => () => h('section', 'default') }) });
+  const mounted = node('root'), app = testRenderer().createApp(appFrame(Root, {
+    layers: content => h('main', [h(background), content, h(lyrics), h(dialogs)]),
+  }));
+  const snapshot = (p = mounted) => p.text + p.children.map(snapshot).join('');
+  app.mount(mounted);
+  try {
+    for (const id of ['Folia', 'another-home']) {
+      const remove = pages.registerReplacement({ target: homeLayoutAddress, id,
+        component: defineComponent({ setup: () => () => h('section', id) }) });
+      await next();
+      assert.equal(snapshot(), 'background' + id + 'lyricsdialogs');
+      remove(); await next();
+      assert.equal(snapshot(), 'backgrounddefaultlyricsdialogs');
+    }
+    assert.deepEqual(counts, { background: 1, lyrics: 1, dialogs: 1 });
+  } finally { app.unmount(); }
+});
+
+test('the real App template compiles every host outlet as a scoped dynamic component', async () => {
+  const filename = 'App.vue';
+  const source = await readFile(new URL('../../App.vue', import.meta.url), 'utf8');
+  const { descriptor } = parse(source, { filename });
+  const result = compileTemplate({ source: descriptor.template.content, filename, id: 'app-host-outlet-test' });
+  assert.deepEqual(result.errors, []);
+  assert.doesNotMatch(result.code, /resolveComponent\("HostLayerOutlet"\)/);
+  assert.equal((result.code.match(/resolveDynamicComponent\(HostLayerOutlet\)/g) ?? []).length, 8);
+});
+
+test('App.vue owns all five sibling layers; ShellLayout.vue owns only default content regions', async () => {
+  const parseFile = async path => {
+    const source = await readFile(new URL(path, import.meta.url), 'utf8');
+    const { descriptor, errors } = parse(source);
+    assert.deepEqual(errors, []);
+    return descriptor.template.ast;
+  };
+  const app = await parseFile('../../App.vue');
+  const shell = await parseFile('../ui-layout/ShellLayout.vue');
+  const named = node => node.props?.find(prop => prop.name === 'data-mono-layer')?.value?.content;
+  function find(node) {
+    if (node.tag === 'main' && node.props?.some(p => p.name === 'class' && p.value?.content === 'mono-window')) return node;
+    return Array.isArray(node.children) ? node.children.map(find).find(Boolean) : undefined;
+  }
+  const host = find(app);
+  assert.ok(host, 'the five host layers must be positioned in App.vue');
+  assert.deepEqual(host.children.map(named).filter(Boolean), ['background', 'content', 'lyrics', 'dialogs', 'notifications']);
+  const content = host.children.find(node => named(node) === 'content');
+  assert.ok(content.children.some(node => node.props?.some(p => p.exp?.content === 'ContentLayout')));
+  assert.deepEqual(shell.children.filter(node => node.tag).map(node => node.tag), ['aside', 'section', 'section']);
+  assert.equal(shell.children.some(named), false);
+});
+
+test('the installed Folia manifest can open a preview from the manager, with no legacy home format', async () => {
+  const folia = JSON.parse(await readFile(new URL('../../../plugins/folia-bravais/manifest.json', import.meta.url), 'utf8'));
+  const preview = spec => ({ modules: [{ runtime: 'isolated-web', uiSlots: spec ? [spec] : [] }] });
+  assert.equal(hasStandalonePluginPage(folia), true);
+  assert.equal(hasStandalonePluginPage(preview({ ...homeSpec, slot: 'shell.root' })), false);
+  assert.equal(hasStandalonePluginPage(preview({ ...homeSpec, key: 'not-home' })), false);
+  assert.equal(hasStandalonePluginPage(preview()), true);
+  assert.equal(hasStandalonePluginPage(preview({ ...homeSpec, slot: 'main.page', key: 'example' })), true);
+});
+
+test('App-owned lyrics background mounts inside lyrics under the App owner, even with no default layout', async () => {
+  const registry = createSlotRegistry(appHostSlots), pages = createPageRegistry();
+  const { Root } = createUIRenderer(registry, pages);
+  const appOwner = applicationSlotOwner(registry);
+  let backgroundMounts = 0, backgroundOwner;
+  const Background = defineComponent({ props: ['coverUrl'], setup(props) {
+    backgroundMounts++;
+    return () => h('div', 'background:' + props.coverUrl);
+  } });
+  registry.register(lyricsHostBackgroundSlot, { kind: 'single', component: Background });
+  backgroundOwner = registry.resolve(appOwner, lyricsHostBackgroundSlot)[0].owner;
+  const Lyrics = defineComponent({ setup: () => () => h('section', [
+    h('p', 'lyrics'),
+    h(LyricsHostBackgroundOutlet, { coverUrl: 'active-cover' }),
+  ]) });
+  registry.register('lyrics.page', { kind: 'single', component: Lyrics });
+  const lyricsOwner = registry.resolve(appOwner, 'lyrics.page')[0].owner;
+  const releaseDefault = registry.register('root', { kind: 'single', component: defineComponent({ setup: () => () => h('div', 'default') }),
+    children: { 'shell.overlay': { kind: 'list' } } });
+  const layoutOwner = registry.resolveRoot()[0].owner;
+  const denied = { message: /Slot rendering is not authorized/ };
+  assert.throws(() => registry.resolve(lyricsOwner, lyricsHostBackgroundSlot), denied);
+  assert.throws(() => registry.resolve(layoutOwner, 'lyrics.page'), denied);
+  assert.throws(() => registry.resolve(backgroundOwner, 'lyrics.page'), denied);
+  assert.throws(() => registry.resolve(appOwner, 'shell.overlay'), denied);
+  assert.throws(() => registry.resolve(undefined, 'root'), denied);
+  registry.register('shell.overlay', { kind: 'list', id: 'page-only', component: defineComponent({ setup: () => () => h('div', 'must not render') }) });
+  const m = node('root'), app = testRenderer().createApp(appFrame(Root, { hostSlots: ['lyrics.page', 'shell.overlay'] }));
+  const value = (n = m) => n.text + n.children.map(value).join('');
   app.mount(m);
   try {
-    assert.equal(text(), 'monet:cover-A:playing');
-    input.value = { setting: 'plugin', coverUrl: 'cover-B', paused: true };
-    await nextTick();
-    assert.equal(text(), 'plugin:cover-B:paused');
-  } finally { app.unmount(); }
+    assert.equal(value(), 'defaultlyricsbackground:active-cover');
+    const releaseHome = pages.registerReplacement({ target: homeLayoutAddress, id: 'new-home',
+      component: defineComponent({ setup: () => () => h('div', 'Folia') }) });
+    releaseDefault();
+    await next();
+    assert.equal(value(), 'Folialyricsbackground:active-cover');
+    assert.equal(backgroundMounts, 1);
+    releaseHome();
+    await next();
+    assert.equal(value(), 'lyricsbackground:active-cover');
+    assert.equal(registry.resolve(appOwner, lyricsHostBackgroundSlot)[0].owner, backgroundOwner);
+  } finally { app.unmount(); registry.dispose(); }
+});
+
+test('playlist dialogs paint add, create, then crop regardless of registration order', async () => {
+  const names = ['add-dialog', 'edit-dialog', 'cover-crop'];
+  const registry = createSlotRegistry(appHostSlots);
+  try {
+    for (const folder of ['edit-dialog', 'cover-crop', 'add-dialog']) {
+      const source = await readFile(new URL('../playlist/' + folder + '/index.ts', import.meta.url), 'utf8');
+      const registration = source.match(/whenDeclared\('shell\.dialogs'.*?order:\s*(\d+)/);
+      assert.ok(registration, folder + ' must register in the public dialog layer');
+      registry.register('shell.dialogs', { kind: 'list', id: folder, order: Number(registration[1]), component: {} });
+    }
+    assert.deepEqual(registry.resolve(applicationSlotOwner(registry), 'shell.dialogs').map(({ id }) => id), names);
+  } finally { registry.dispose(); }
 });

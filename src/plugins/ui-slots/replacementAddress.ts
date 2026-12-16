@@ -1,13 +1,16 @@
 import type { PackageSlotContribution } from '../../../packages/plugin-contracts/src/ui-slots';
 
-export const windowShellAddress = 'shell.root';
+export const homeLayoutAddress = 'shell.home-layout';
+export function declaresHomeLayout(spec: PackageSlotContribution) {
+  return spec.slot === homeLayoutAddress && spec.kind === 'keyed' && spec.key === 'home' && spec.view === 'page' && spec.requiresBackground !== true;
+}
 export const pageReplacementPermission = 'ui.page.replace';
 export const legacyPageReplacementPermission = 'ui.library-page.replace';
 
 export function authorizedReplacementAddress(spec: PackageSlotContribution, grants: readonly string[]) {
   const target = packageReplacementAddress(spec);
   // A package manifest cannot select the whole window. Only the host's explicit action can.
-  if (target === windowShellAddress) return undefined;
+  if (target === homeLayoutAddress || target === 'shell.root') return undefined;
   if (spec.slot === 'library.page-replacement') {
     return target === 'page.all-songs' && grants.includes(legacyPageReplacementPermission) ? target : undefined;
   }

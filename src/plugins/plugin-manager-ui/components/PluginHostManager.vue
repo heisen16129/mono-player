@@ -2,6 +2,7 @@
 import { Ellipsis, Plus, RefreshCw, Search } from '@lucide/vue';
 import { useNotifications } from '../../notifications/composables/useNotifications';
 import { hasStandalonePluginPage } from '../utils/pluginPages';
+import { declaresHomeLayout } from '../../ui-slots/replacementAddress';
 import { pluginPagePackages, filterPluginPagePackages } from '../utils/pluginPageCatalog';
 import { pluginManagementCall } from '../../../plugin-host/management/call';
 import { usePluginContext } from '../../remote-client/vue';
@@ -165,6 +166,7 @@ const removing = shallowRef<HostPackage>();
 const grants = ref<string[]>([]);
 const opened = ref('');
 const openedRevision = ref('');
+const previewUsesHomeLifecycle = computed(() => packages.value.find(item => item.manifest.id === opened.value)?.manifest.modules.some(module => module.uiSlots?.some(declaresHomeLayout)) === true);
 
 const previewIsCurrent = computed(() => {
   const item = packages.value.find(entry => entry.manifest.id === opened.value);
@@ -386,7 +388,7 @@ onScopeDispose(() => { disposed=true; });
         </div>
       <p v-if="shellSwitchError" role="alert">{{ shellSwitchError }}</p>
             <PluginPackagePage :key="opened + ':' + openedRevision" ref="page" :plugin-id="opened" :expected-revision="openedRevision"
-        :load-timeout-ms="12000" class="package-content" />
+         :require-presentation="!previewUsesHomeLifecycle" :load-timeout-ms="12000" class="package-content" />
     </template>
     <PluginDetails v-else-if="detail" :key="detail.manifest.id + ':' + detail.revision + ':' + detailTab"
       :item="detail" :initial-tab="detailTab" :permission-labels="permissionLabels"

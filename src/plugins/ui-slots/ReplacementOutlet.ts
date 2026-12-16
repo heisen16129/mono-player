@@ -19,8 +19,8 @@ export default defineComponent({
       void revision.value;
       return props.address ? props.pages.resolveReplacement(props.address) : undefined;
     });
-    // Whole windows own overlays and iframe sessions. Commit the old tree's
-    // unmount before mounting the next tree (including a return to Mono).
+    // Retire the previous content tree and its isolated session before mounting the next.
+    // The application's native layers remain mounted outside this outlet.
     const changing = ref(false);
     const current = shallowRef(active.value);
     let epoch = 0;

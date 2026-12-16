@@ -19,7 +19,7 @@ export function apply(ctx: Context) {
   const searchUI = createSourceSearchUI();
   ctx.provide(name, searchUI);
   ctx.effect(() => () => searchUI.dispose());
-  ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.overlay', slot => slot.register({
+  ctx.effect(() => ctx['mono.slots'].whenDeclared('shell.dialogs', slot => slot.register({
     kind: 'list', id: name, order: 24, component: withPluginContext(withArtwork(OverlayWithDefaultCover, ctx), ctx), bindings: { searchUI },
   })));
 }

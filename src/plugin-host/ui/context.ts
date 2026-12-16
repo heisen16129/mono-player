@@ -24,8 +24,7 @@ export function useLayoutService() {
   return service;
 }
 
-export function useLayoutPanel() {
-  const service = useLayoutService();
+export function useLayoutPanel(service = useLayoutService()) {
   const snapshot = shallowRef<LayoutSnapshot>();
   const unwatch = watch(service, (value, _previous, cleanup) => {
     snapshot.value = value?.getSnapshot();

@@ -1,4 +1,3 @@
-import { lyricsHostBackgroundSlot } from '../lyrics-background/outlet';
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/base.css?inline';
 import pluginStyle1 from './styles/theme-layout.css?inline';
@@ -38,15 +37,9 @@ export async function apply(ctx: Context) {
     kind: 'single', component: withBackgroundMedia(AppShellLayout, createBackgroundMedia(ctx)),
     children: {
       'shell.navigation': { kind: 'single' },
-      'shell.window-controls': { kind: 'single' },
       'shell.content': { kind: 'single' },
       'player.bar': { kind: 'single' },
-      'settings.page': { kind: 'single' },
-      'lyrics.page': { kind: 'single' },
-      [lyricsHostBackgroundSlot]: { kind: 'single' },
       'shell.overlay': { kind: 'list' },
-      'shell.notifications': { kind: 'list' },
-      'shell.settings-overlays': { kind: 'list' },
     },
   }));
 

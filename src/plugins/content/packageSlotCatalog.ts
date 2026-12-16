@@ -1,4 +1,4 @@
-import { authorizedReplacementAddress, isReplacementSlot } from '../ui-slots/replacementAddress';
+import { authorizedReplacementAddress, homeLayoutAddress, isReplacementSlot } from '../ui-slots/replacementAddress';
 import type { LayoutService } from '../../../packages/plugin-contracts/src/ui-layout';
 import type { SettingsTabsService } from '../ui-settings/model';
 import type { SlotContribution, SlotRegistry } from '../../../packages/plugin-contracts/src/ui-slots';
@@ -75,7 +75,7 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
           active.set(id, { fingerprint: JSON.stringify([item.revision, item.grants]), owner: target.owner, release });
           continue;
         }
-        if (spec.slot === 'startup.page') continue;
+        if (spec.slot === 'startup.page' || spec.slot === homeLayoutAddress) continue;
         if (spec.view === 'page-dialog' && !navigation?.pageDialog) continue;
         const menuEntry = spec.slot === 'mono.navigation-menu' && spec.view === 'page';
         if (menuEntry && !navigation?.menuEntry) continue;

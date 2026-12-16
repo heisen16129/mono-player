@@ -49,7 +49,7 @@ async function save(key: string, value: ConfigValue) {
   </template>
   <RendererSlotConfig v-else-if="spec.view === 'config' && spec.rendererIds"
     :renderer-id="rendererId" :spec="spec" :item="item" />
-  <PluginPackagePage v-else-if="spec.view === 'page'" :class="{ 'content-page': spec.slot === 'main.page' }" :auto-size="spec.slot.startsWith('settings.')" :plugin-id="item.manifest.id" :expected-revision="item.revision" />
+  <PluginPackagePage v-else-if="spec.view === 'page'" require-presentation :class="{ 'content-page': spec.slot === 'main.page' }" :auto-size="spec.slot.startsWith('settings.')" :plugin-id="item.manifest.id" :expected-revision="item.revision" />
   <span v-else-if="spec.view === 'label'">{{ spec.label }}</span>
   <section v-else :aria-label="spec.label">
     <h3>{{ spec.label }}</h3>

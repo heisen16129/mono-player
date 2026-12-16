@@ -1,5 +1,7 @@
 import type { InjectionKey, Ref } from 'vue';
 
+export const hostDialogTarget: InjectionKey<Ref<HTMLElement | null>> = Symbol('mono-app-dialog-layer');
+
 export const lyricsBackgroundTarget: InjectionKey<Ref<HTMLElement | null>> = Symbol('window-lyrics-background');
 
 export interface ThemeBackgroundPresentation {

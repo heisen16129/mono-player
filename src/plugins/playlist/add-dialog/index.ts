@@ -18,7 +18,7 @@ export function registerAddDialog(ctx:Context){
   const OverlayWithDefaultCover = withDefaultCover(DialogOverlay, ctx);
 
 const service=createPlaylistDialogsService<Track>(()=>selectCoverPath(ctx['mono.storage-files']));ctx.provide('mono.playlist.add.dialog.state',service);ctx.effect(()=>()=>service.dispose());
-ctx.effect(()=>ctx['mono.slots'].whenDeclared('shell.overlay',slot=>slot.register({kind:'list',id:name,order:20,component:withArtwork(withPluginContext(OverlayWithDefaultCover,ctx),ctx),bindings:{service}})));
+ctx.effect(()=>ctx['mono.slots'].whenDeclared('shell.dialogs',slot=>slot.register({kind:'list',id:name,order:20,component:withArtwork(withPluginContext(OverlayWithDefaultCover,ctx),ctx),bindings:{service}})));
   return service.openAdd;
 }
 

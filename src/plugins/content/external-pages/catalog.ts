@@ -2,7 +2,7 @@ import type { SlotRegistry } from '../../../../packages/plugin-contracts/src/ui-
 import type { LayoutService } from '../../../../packages/plugin-contracts/src/ui-layout';
 import { defineComponent, h, type Component } from 'vue';
 import type { PageRegistry } from '../../ui-slots/pages';
-import { isReplacementSlot, windowShellAddress } from '../../ui-slots/replacementAddress';
+import { declaresHomeLayout, isReplacementSlot, homeLayoutAddress } from '../../ui-slots/replacementAddress';
 import type { HostPackage } from '../../../plugin-host/package-management/packages';
 import type { HostInstance } from '../../../plugin-host/runtime-management/background';
 
@@ -49,9 +49,11 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
         if (entries.has(id)) continue;
         const panelId = `package:${id}`;
         const token = Symbol(id);
+        const canUseAsInterface = Boolean(pages && components.root && item.manifest.modules.length === 1
+          && item.manifest.modules[0].uiSlots?.some(declaresHomeLayout));
         const useAsInterface = (prepare?: () => Promise<void>) => {
           const root = components.root;
-          if (!active || entries.get(id)?.token !== token || !root || !pages) {
+          if (!active || entries.get(id)?.token !== token || !canUseAsInterface || !root || !pages) {
             throw new Error('插件版本或状态已变更，请刷新后重新打开。');
           }
           // Capture the handoff before unmounting the manager that owns the preview.
@@ -63,7 +65,7 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
             });
           } });
           releaseShell();
-          selectedShell = { id, release: pages.registerReplacement({ target: windowShellAddress, id, component: visibleRoot }) };
+          selectedShell = { id, release: pages.registerReplacement({ target: homeLayoutAddress, id, component: visibleRoot }) };
           if (prepare) {
             try { handoff = Promise.resolve(prepare()); }
             catch (error) { handoff = Promise.reject(error); }
@@ -72,10 +74,9 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
           }
 
         };
-        const canUseAsInterface = Boolean(pages && components.root && item.manifest.modules.length === 1);
         const bindings = Object.freeze({
           pluginId: id, expectedRevision: item.revision, title: item.manifest.name, panelId, layout,
-          ...(canUseAsInterface ? { useAsInterface } : {}),
+          ...(canUseAsInterface ? { useAsInterface } : { homeLayoutUnavailable: true }),
         });
         const page = slots.whenDeclared('main.page', target => {
           const release = target.register({ kind: 'keyed', key: panelId, component: components.page, bindings });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, provide, ref, shallowRef, watch } from 'vue';
 import { SlotOutlet } from './plugins/ui-slots/renderer';
 import PluginStartupOutlet from './plugin-host/startup/components/PluginStartupOutlet.vue';
 import { useBuiltinUI } from './composables/useBuiltinUI';
@@ -12,6 +12,12 @@ import { useLyricsViewVisibility } from './plugins/lyrics-page-ui/composables/us
 import { usePlayerStore } from './stores/player';
 import { bindFeatureSettings } from './plugin-host/ui/featureSettings';
 import { getErrorMessage } from './utils/error';
+import { useLayoutPanel } from './plugin-host/ui/context';
+import { createBackgroundMedia } from './platform/backgroundMedia';
+import { useThemeResource } from './composables/useBackgroundResource';
+import ThemeBackground from './plugins/ui-layout/components/ThemeBackground.vue';
+import { hostDialogTarget, lyricsBackgroundTarget, themeBackgroundPresentation, windowBackgroundSource } from './plugins/ui-layout/windowBackground';
+import { followsHomeLyricsBackground, lyricsAppearanceResolved } from './plugins/lyrics-renderers/composables/useLyricsAppearance';
 
 const builtinUI = useBuiltinUI();
 const player = usePlayerStore();
@@ -25,7 +31,41 @@ watch(builtinUI.playlistService,service=>player.setPlaylistService(service),{imm
 watch(builtinUI.favoriteService,service=>player.setFavoriteService(service),{immediate:true,flush:'sync'});
 const isAppReady = ref(false);
 const { isLyricsDesktopTransparent, isLyricsOpen, isLyricsTransitioning } = useLyricsViewVisibility(builtinUI.lyricsPresentation);
-const hasThemeBackground = computed(() => player.customThemes.some(theme=>theme.id===player.theme && Boolean(theme.background)));
+const layoutState = useLayoutPanel(builtinUI.layout);
+const theme = computed(() => player.customThemes.find(theme => theme.id === player.theme));
+const packageArtwork = computed(() => theme.value?.variables['--smw-shell-package-artwork'] === '1');
+const startupLightBackdrop = computed(() => theme.value?.variables['--smw-shell-backdrop'] === 'startupLight');
+const sharedWindowBackground = computed(() => startupLightBackdrop.value || theme.value?.variables['--smw-shell-shared-background'] === '1');
+const media = computed(() => {
+  const ctx = builtinUI.applicationContext.value;
+  return ctx ? createBackgroundMedia(ctx) : undefined;
+});
+const themeBackground = useThemeResource(() => theme.value?.id || '', 'background', () => theme.value?.background || '', () => true, () => media.value);
+const themeStill = useThemeResource(() => theme.value?.id || '', 'preview', () => theme.value?.preview || '', () => packageArtwork.value, () => media.value);
+const themeVideo = computed(() => packageArtwork.value ? theme.value?.variables['--smw-shell-package-video'] || '' : '');
+const hasThemeBackground = computed(() => Boolean(theme.value?.background) && !packageArtwork.value);
+const source = computed(() => windowBackgroundSource(isLyricsOpen.value, lyricsAppearanceResolved.value, followsHomeLyricsBackground.value));
+const showThemeBackground = computed(() => source.value === 'theme' || (isLyricsOpen.value && isLyricsTransitioning.value));
+const backgroundTarget = shallowRef<HTMLElement | null>(null);
+const dialogTarget = shallowRef<HTMLElement | null>(null);
+provide(lyricsBackgroundTarget, backgroundTarget);
+provide(hostDialogTarget, dialogTarget);
+provide(themeBackgroundPresentation, computed(() => ({
+  image: themeVideo.value ? themeStill.value : themeBackground.value,
+  artwork: packageArtwork.value, photo: hasThemeBackground.value,
+  startupLight: startupLightBackdrop.value, video: themeVideo.value,
+})));
+const hostClasses = computed(() => ({
+  'sidebar-collapsed': layoutState.value?.sidebarCollapsed,
+  'lyrics-open': isLyricsOpen.value || isLyricsTransitioning.value,
+  'lyrics-use-home-background': (isLyricsOpen.value || isLyricsTransitioning.value) && followsHomeLyricsBackground.value,
+  'lyrics-closing': !isLyricsOpen.value && isLyricsTransitioning.value,
+  'lyrics-desktop-transparent': isLyricsDesktopTransparent.value,
+  'has-theme-background': hasThemeBackground.value,
+  'package-theme-background': packageArtwork.value,
+  'startup-light-backdrop': startupLightBackdrop.value,
+  'shared-window-background': sharedWindowBackground.value,
+}));
 const { startupThemeReady } = useAppBootstrap({ applicationContext: builtinUI.applicationContext, library: builtinUI.library, playback: builtinUI.playback,
   isAppReady, builtinUIReady: builtinUI.ready,
   loadLibraryPanelWidth:builtinUI.loadLibraryPanelWidth,player,
@@ -39,7 +79,7 @@ const hasBuiltinUIFailed = builtinUI.failed;
 const startupPresentationFinished = ref(false);
 const shellReady = computed(() => isAppReady.value && isBuiltinUIReady.value);
 const showStartup = computed(() => !shellReady.value || !startupPresentationFinished.value);
-const AppShellLayout = builtinUI.shell;
+const AppSlotHost = builtinUI.shell;
 const AppShellIdentity = builtinUI.shellIdentity;
 const AppMainContent = builtinUI.contentSurface;
 const monoConnection = builtinUI.connectionStatus;
@@ -77,44 +117,134 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
       <PluginUIRecovery />
       <WindowControls class="floating-window-controls startup-window-controls" :startup-failed="hasBuiltinUIFailed" />
     </template>
-  <component
-    :is="AppShellLayout"
-    :key="AppShellIdentity[1]"
-    v-if="isBuiltinUIReady && startupThemeReady"
-    :ready="isAppReady"
-    :startup-active="showStartup && !hasBuiltinUIFailed"
-    :has-theme-background="hasThemeBackground"
-    :lyrics-desktop-transparent="isLyricsDesktopTransparent"
-    :lyrics-open="isLyricsOpen"
-    :lyrics-transitioning="isLyricsTransitioning"
-  >
-    <template #overlays>
-
-      <template v-if="isAppReady">
-        <SlotOutlet name="settings.page" />
-        <SlotOutlet name="shell.overlay" />
-        <SlotOutlet name="lyrics.page" />
-      </template>
-    </template>
-
-    <template v-if="isAppReady" #menu>
-      <SlotOutlet name="shell.navigation" />
-    </template>
-
-    <template v-if="isAppReady" #content>
-      <PluginSurfaceBoundary :reset-key="AppMainContent" :available="!!AppMainContent">
-      <SlotOutlet name="shell.content" />
-      </PluginSurfaceBoundary>
-    </template>
-
-    <template v-if="isAppReady" #dock>
-      <SlotOutlet name="player.bar" />
-    </template>
-  </component>
+    <component :is="AppSlotHost" v-if="isBuiltinUIReady && startupThemeReady"
+      :key="AppShellIdentity[1]" v-slot="{ ContentLayout, DefaultLayout, HostLayerOutlet }">
+      <main class="mono-window" :class="hostClasses">
+        <div ref="backgroundTarget" class="window-background" data-mono-layer="background">
+          <ThemeBackground v-if="showThemeBackground && !isLyricsDesktopTransparent"
+            :live="isAppReady && !showStartup" />
+        </div>
+        <div class="app-shell-content-layer" data-mono-layer="content">
+          <component :is="ContentLayout">
+            <component :is="DefaultLayout">
+              <template v-if="isAppReady" #menu>
+                <SlotOutlet name="shell.navigation" />
+              </template>
+              <template v-if="isAppReady" #content>
+                <PluginSurfaceBoundary :reset-key="AppMainContent" :available="!!AppMainContent">
+                  <SlotOutlet name="shell.content" />
+                </PluginSurfaceBoundary>
+              </template>
+              <template v-if="isAppReady" #dock>
+                <SlotOutlet name="player.bar" />
+              </template>
+            </component>
+            <SlotOutlet v-if="isAppReady" name="shell.overlay" />
+          </component>
+        </div>
+        <div class="app-shell-lyrics-layer" data-mono-layer="lyrics">
+          <component :is="HostLayerOutlet" v-if="isAppReady" name="lyrics.page" />
+        </div>
+        <div class="app-shell-dialog-layer" data-mono-layer="dialogs">
+          <div ref="dialogTarget" class="app-shell-dialog-target"></div>
+          <template v-if="isAppReady">
+            <component :is="HostLayerOutlet" name="settings.page" />
+            <component :is="HostLayerOutlet" name="shell.runtime" />
+            <component :is="HostLayerOutlet" name="shell.dialogs" />
+            <component :is="HostLayerOutlet" name="shell.settings-overlays" />
+          </template>
+        </div>
+        <div class="app-shell-notification-layer" data-mono-layer="notifications">
+          <component :is="HostLayerOutlet" v-if="isAppReady" name="shell.notifications" />
+        </div>
+        <Teleport v-if="showStartup && !hasBuiltinUIFailed" to="body">
+          <component :is="HostLayerOutlet" name="shell.window-controls" :slot-props="{ class: 'floating-window-controls startup-window-controls' }">
+            <WindowControls class="floating-window-controls startup-window-controls" />
+          </component>
+        </Teleport>
+        <component :is="HostLayerOutlet" v-else-if="isAppReady" name="shell.window-controls"
+          :slot-props="{ class: 'floating-window-controls' }" />
+      </main>
+    </component>
   </PluginSurfaceBoundary>
 </template>
 
+<style>
+.mono-wallpaper-mode .floating-window-controls { display: none; }
+</style>
+
 <style scoped>
+@property --app-sidebar-width {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 260px;
+}
+
+.mono-window {
+  --app-sidebar-width: var(--sidebar-width);
+  --sidebar-motion-duration: 340ms;
+  --sidebar-motion-easing: cubic-bezier(0.22, 0.76, 0.22, 1);
+  grid-template-columns: var(--app-sidebar-width) minmax(0, 1fr);
+  transition: --app-sidebar-width var(--sidebar-motion-duration) var(--sidebar-motion-easing);
+}
+
+.mono-window.sidebar-collapsed {
+  --app-sidebar-width: var(--sidebar-collapsed-width);
+}
+
+.mono-window.lyrics-desktop-transparent {
+  --lyrics-window-base: transparent;
+  background: transparent !important;
+}
+
+.window-background {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.app-shell-content-layer, .app-shell-lyrics-layer, .app-shell-dialog-layer, .app-shell-dialog-target, .app-shell-notification-layer { display: contents; }
+/* An error message from a public overlay cannot occupy a normal content grid cell. */
+.app-shell-lyrics-layer > :deep(.mono-slot-fallback),
+.app-shell-dialog-layer > :deep(.mono-slot-fallback),
+.app-shell-notification-layer > :deep(.mono-slot-fallback) {
+  position: absolute; inset: auto 12px calc(var(--player-height) + 12px) 12px; z-index: 100;
+}
+
+.mono-window.lyrics-desktop-transparent :deep(.external-interface),
+.mono-window.lyrics-open:has(.web-wallpaper-editing) :deep(.external-interface),
+.mono-window.lyrics-desktop-transparent :deep(.app-shell-menu),
+.mono-window.lyrics-desktop-transparent :deep(.app-shell-content),
+.mono-window.lyrics-desktop-transparent :deep(.app-shell-dock) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.mono-window.lyrics-open:not(.lyrics-closing) .app-shell-content-layer > :deep(.app-shell-menu),
+.mono-window.lyrics-use-home-background:not(.lyrics-closing) .app-shell-content-layer > :deep(.app-shell-content),
+.mono-window.lyrics-open:has(.web-wallpaper-editing) .app-shell-content-layer > :deep(.app-shell-content) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (max-width: 820px) {
+  .mono-window,
+  .mono-window.sidebar-collapsed {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mono-window {
+    transition: none;
+  }
+}
+
+
 .mono-connection-banner {
   position: fixed;
   top: 10px;

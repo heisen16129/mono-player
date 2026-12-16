@@ -7,7 +7,15 @@ interface Entry { contribution: SlotContribution; owner: SlotOwner; sequence: nu
 interface Declaration { spec: SlotDeclaration; owner?: SlotOwner; entries: Entry[]; target: SlotTarget }
 interface Waiter { callback: (target: SlotTarget) => () => void; cleanup?: () => void }
 
-export function createSlotRegistry(): SlotRegistry {
+const applicationOwners = new WeakMap<SlotRegistry, SlotOwner>();
+
+/** Only trusted host renderer code obtains the application's opaque owner. */
+export function applicationSlotOwner(registry: SlotRegistry) {
+  return applicationOwners.get(registry);
+}
+
+export function createSlotRegistry(appSlots?: Readonly<Record<string, SlotDeclaration>>): SlotRegistry {
+  const appOwner = appSlots && Object.freeze({ token: Symbol('mono.app-host') });
   const declarations = new Map<string, Declaration>();
   const owners = new Map<SlotOwner, Entry>();
   const waiters = new Map<string, Set<Waiter>>();
@@ -132,8 +140,13 @@ export function createSlotRegistry(): SlotRegistry {
     return result;
   }
 
-  mutate(() => declare('root', { kind: 'single' }));
-  return {
+  mutate(() => {
+    declare('root', { kind: 'single' });
+    if (appOwner && appSlots) {
+      for (const [name, spec] of Object.entries(appSlots)) declare(name, spec, appOwner);
+    }
+  });
+  const registry: SlotRegistry = {
     whenDeclared(name, callback) {
       assertLive();
       return mutate(() => {
@@ -175,7 +188,7 @@ export function createSlotRegistry(): SlotRegistry {
     resolve(owner, name, props = {}, key) {
       assertLive();
       const declaration = declarations.get(name);
-      if (!owners.has(owner) || !declaration || declaration.owner !== owner) throw new Error(`Slot rendering is not authorized: ${name}`);
+      if ((!owners.has(owner) && (!appOwner || owner !== appOwner)) || !declaration || declaration.owner !== owner) throw new Error(`Slot rendering is not authorized: ${name}`);
       return select(declaration, props, key);
     },
     subscribe(listener) { assertLive(); listeners.add(listener); return () => { listeners.delete(listener); }; },
@@ -188,10 +201,13 @@ export function createSlotRegistry(): SlotRegistry {
     dispose() {
       if (disposed) return;
       disposed = true;
+      applicationOwners.delete(registry);
       mutate(() => {
         try { cleanupAll([...declarations].map(([name, declaration]) => () => withdraw(name, declaration))); }
         finally { waiters.clear(); listeners.clear(); }
       });
     },
   };
+  if (appOwner) applicationOwners.set(registry, appOwner);
+  return registry;
 }

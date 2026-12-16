@@ -79,6 +79,7 @@ window.addEventListener('pagehide', () => { active = false; generation++; connec
 void connecting.then(async value => { client = value; if (!active) { client.close(); return; } stopTheme=await connectTheme(client,applyAppearance); if(!active){await stopTheme();return;}
   resizeObserver=new ResizeObserver(()=>{const height=Math.ceil($('panel').getBoundingClientRect().height);void client.request('page.resize',{height}).catch(()=>{});});
   resizeObserver.observe($('panel'));
+  void client.request('page.presented', {}).catch(error => console.warn('Plugin presentation unavailable', error));
   await action('refresh'); }).catch(error => {
   if (active) { $('error').textContent = error.message || String(error); $('error').hidden = false; }
 });

@@ -14,5 +14,5 @@ function switchInterface() {
 </script>
 
 <template>
-  <button type="button" :disabled="disabled" :title="reason" @click.stop="switchInterface">使用此插件替换整套界面</button>
+  <button type="button" :disabled="disabled" :title="reason" @click.stop="switchInterface">使用此插件作为主页</button>
 </template>

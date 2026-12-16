@@ -5,7 +5,7 @@
   "name": "Folia Bravais 封面墙",
   "author": "chthollyphile 和 Folia 贡献者（原作） · 适配：Mono",
   "description": "用 Folia 的 Bravais 排布浏览 Mono 本地曲库、文件夹和专辑。",
-  "version": "1.0.27",
+  "version": "1.0.28",
   "minHostVersion": "0.1.8",
   "dataVersion": 1,
   "permissions": [
@@ -25,6 +25,7 @@
       "runtime": "isolated-web",
       "entry": "ui/index.html",
       "required": true,
+      "uiSlots": [{ "id": "folia-home-layout", "slot": "shell.home-layout", "label": "Folia Bravais", "kind": "keyed", "key": "home", "view": "page" }],
       "requires": [
         { "serviceId": "mono.library-host-service", "version": "^1.0.0" },
         { "serviceId": "mono.artwork-host-service", "version": "^1.0.0" },

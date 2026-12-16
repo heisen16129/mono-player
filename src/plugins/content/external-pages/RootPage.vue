@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Plug, Settings, X } from '@lucide/vue';
-import { computed, nextTick, onMounted, onScopeDispose, provide, ref, shallowRef } from 'vue';
+import { computed, inject, nextTick, onMounted, onScopeDispose, provide, ref } from 'vue';
 import PluginPackagePage from '../../../components/plugins/PluginPackagePage.vue';
 import { useNativeWindowPanels } from '../../ui-slots/renderer';
 import { usePluginContext } from '../../remote-client/vue';
@@ -11,8 +11,7 @@ import { bindWindowPlayback, createWindowLyricsLifecycle } from './windowPlaybac
 import { usePluginService } from '../../remote-client/useService';
 import { useLyricsViewVisibility } from '../../lyrics-page-ui/composables/useLyricsViewVisibility';
 import type {} from '../../lyrics-page-ui';
-import { lyricsHostBackgroundOutletKey } from '../../lyrics-background/outlet';
-import { lyricsBackgroundTarget } from '../../ui-layout/windowBackground';
+import { hostDialogTarget } from '../../ui-layout/windowBackground';
 import { bindWindowSettings } from './windowSettings';
 import { bindWindowPlaylist } from './windowPlaylist';
 import type {} from '../../playlist/service';
@@ -43,9 +42,8 @@ let disposed = false;
 const shellReady = ref(!props.handoff);
 const lyricsLifecycle = createWindowLyricsLifecycle();
 const lyricsPresentation = usePluginService('mono.lyrics-page-ui.presentation');
-const { isLyricsOpen, isLyricsDesktopTransparent } = useLyricsViewVisibility(lyricsPresentation);
-const lyricsBackdrop = shallowRef<HTMLElement | null>(null);
-provide(lyricsBackgroundTarget, lyricsBackdrop);
+const { isLyricsOpen } = useLyricsViewVisibility(lyricsPresentation);
+const dialogTarget = inject(hostDialogTarget, null);
 onScopeDispose(() => { disposed = true; lyricsLifecycle.close(); });
 onMounted(async () => {
   try {
@@ -63,11 +61,8 @@ provide(activeWindowShellKey, {
 });
 const navigation = ctx['mono.navigation'];
 const settingsOpen = ref(navigation.getSnapshot().isSettingsOpen);
-const { hasSettings, hasSettingsAction, SettingsAction, hasPlugins, hasLyrics, SettingsPanel, PluginsPanel, WindowControls, LyricsPanel, LyricsBackgroundOutlet, hasPlaylistDialogs, PlaylistDialogs } = useNativeWindowPanels(ctx['mono.slots'], () => ({ activeView: settingsOpen.value ? 'settings' : 'home', locale: preferredLocale.value }));
-provide(lyricsHostBackgroundOutletKey, LyricsBackgroundOutlet);
-const playbackMounted = ref(false);
+const { hasSettings, hasSettingsAction, SettingsAction, hasPlugins, hasLyrics, PluginsPanel, hasPlaylistDialogs } = useNativeWindowPanels(ctx['mono.slots'], () => ({ activeView: settingsOpen.value ? 'settings' : 'home', locale: preferredLocale.value }));
 const bindPlayback = bindWindowPlayback(() => hasLyrics.value && Boolean(lyricsPresentation.value) && !disposed, () => {
-  playbackMounted.value = true;
   lyricsLifecycle.open(lyricsPresentation.value, () => navigation.open('lyrics.page'));
 });
 const bindAnchor = bindWindowSlotAnchor(() => hasSettings.value && hasSettingsAction.value && !disposed, anchor => {
@@ -79,7 +74,6 @@ const bindAnchor = bindWindowSlotAnchor(() => hasSettings.value && hasSettingsAc
 });
 const customSettingsEntry = ref(false);
 const bindSettings = bindWindowSettings(() => hasSettings.value && !disposed, openSettings, visible => { customSettingsEntry.value = visible; });
-const playlistMounted = ref(false);
 const playlistOpen = ref(false);
 let unsubscribePlaylist: (() => void) | undefined;
 const findTrack = (id: number) => ctx.get('mono.library')?.state.getSnapshot().tracks.find(track => track.id === id);
@@ -91,7 +85,6 @@ const bindPlaylist = bindWindowPlaylist({
     const playlists = ctx.get('mono.playlist'), add = ctx.get('mono.playlist.add.dialog.state');
     if (!playlists || !add || pluginsOpen.value || settingsOpen.value) throw { code: 'CONFLICT' };
     if (playlistOpen.value) return;
-    playlistMounted.value = true;
     unsubscribePlaylist ??= add.subscribe(() => { playlistOpen.value = Boolean(add.getSnapshot().addToPlaylistTrack); });
     playlists.openAdd(track);
   },
@@ -104,7 +97,7 @@ function clearPlaylist() {
     ctx.get('mono.playlist.edit.dialog.state')?.closeCreate();
     ctx.get('mono.playlist.add.dialog.state')?.closeAdd();
   }
-  playlistOpen.value = playlistMounted.value = false;
+  playlistOpen.value = false;
 }
 onScopeDispose(clearPlaylist);
 const bindPage: TrackPageBinder = (dispatch, isCurrent) => {
@@ -144,8 +137,8 @@ function openSettings() {
 </script>
 
 <template>
-  <main ref="shellElement" class="external-interface" :class="{ 'lyrics-desktop-transparent': playbackMounted && isLyricsDesktopTransparent }">
-    <div ref="frameElement" class="external-frame" :inert="pluginsOpen || settingsOpen || playlistOpen || (playbackMounted && isLyricsOpen)">
+  <main ref="shellElement" class="external-interface">
+    <div ref="frameElement" class="external-frame" :inert="pluginsOpen || settingsOpen || playlistOpen || isLyricsOpen">
       <PluginPackagePage v-if="shellReady" ref="frame" :key="frameAttempt" :plugin-id="props.pluginId" :expected-revision="props.expectedRevision"
         :bind-page="bindPage" native-anchor-updates @unready="clearPageEntries" :load-timeout-ms="12000" recover-immediately @failed="failShell" />
       <p v-else class="shell-loading" role="status">正在切换界面…</p>
@@ -158,32 +151,20 @@ function openSettings() {
       <button v-if="hasSettings && !anchoredSettings && !customSettingsEntry" type="button" aria-label="Mono 设置" title="Mono 设置" @click="openSettings"><Settings :size="17" /></button>
       <button v-if="hasPlugins" ref="pluginButton" type="button" aria-label="Mono 插件" title="Mono 插件" @click="openPlugins"><Plug :size="17" /></button>
     </nav>
-    <div v-if="playbackMounted && hasLyrics" class="mono-shell-lyrics-layer"
-      :class="{ 'is-open': isLyricsOpen }" :inert="!isLyricsOpen || pluginsOpen || settingsOpen || playlistOpen">
-      <div ref="lyricsBackdrop" class="mono-shell-lyrics-backdrop"></div>
-      <LyricsPanel />
-    </div>
-    <WindowControls />
-    <SettingsPanel v-if="hasSettings" />
-    <PlaylistDialogs v-if="playlistMounted && hasPlaylistDialogs" />
-    <div v-if="pluginsOpen && hasPlugins" class="mono-shell-plugin-shade" @pointerdown.self="closePlugins">
+    <Teleport v-if="dialogTarget && pluginsOpen && hasPlugins" :to="dialogTarget">
+    <div class="mono-shell-plugin-shade" @pointerdown.self="closePlugins">
       <section class="mono-shell-plugins" role="dialog" aria-modal="true" aria-label="Mono 插件" @keydown="handleEscape">
         <button ref="closeButton" class="mono-shell-close" type="button" aria-label="关闭插件管理" @click="closePlugins"><X :size="19" /></button>
         <PluginsPanel />
       </section>
     </div>
+    </Teleport>
   </main>
 </template>
 
 <style scoped>
-.external-interface { position: relative; height: 100vh; overflow: hidden; }
+.external-interface { position: absolute; inset: 0; z-index: 1; overflow: hidden; }
 .external-frame { width: 100%; height: 100%; }
-.mono-shell-lyrics-layer { position: absolute; inset: 0; z-index: 18; display: grid; grid-template-rows: minmax(0, 1fr); pointer-events: none; }
-.mono-shell-lyrics-layer.is-open { pointer-events: auto; }
-.mono-shell-lyrics-backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.mono-shell-lyrics-layer :deep(.lyrics-view) { z-index: 1; }
-.external-interface.lyrics-desktop-transparent { --lyrics-window-base: transparent; background: transparent; }
-.external-interface.lyrics-desktop-transparent > .external-frame { visibility: hidden; }
 .shell-loading { padding: 24px; }
 .mono-anchored-settings { position:absolute; z-index:12; display:grid; place-items:center; }
 .mono-anchored-settings :deep(button) { display:grid; place-items:center; width:100%; height:100%; padding:0; color:#fcf6fb; background:transparent; cursor:pointer; border:1px solid transparent; border-radius:12px; }

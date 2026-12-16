@@ -32,7 +32,7 @@ async function close() {
       width="min(980px, calc(100vw - 32px))" max-height="calc(100vh - 40px)"
       @close="close">
       <div class="package-dialog-body">
-        <PluginPackagePage ref="page" hide-loading :plugin-id="pluginId" :expected-revision="expectedRevision" />
+        <PluginPackagePage ref="page" require-presentation hide-loading :plugin-id="pluginId" :expected-revision="expectedRevision" />
       </div>
     </BaseDialog>
   </Teleport>

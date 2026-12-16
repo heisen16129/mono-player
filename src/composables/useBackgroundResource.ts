@@ -12,10 +12,11 @@ export function useBackgroundMedia() {
   return inject(MEDIA, undefined);
 }
 
-export function useThemeResource(themeId: () => string, slot: 'preview' | 'background', path: () => string, enabled: () => boolean = () => true) {
-  const media = useBackgroundMedia();
+export function useThemeResource(themeId: () => string, slot: 'preview' | 'background', path: () => string,
+  enabled: () => boolean = () => true, getMedia?: () => BackgroundMedia | undefined) {
+  const injected = useBackgroundMedia();
   const url = shallowRef('');
-  watch([themeId, path, enabled], ([id, path, enabled], _, cleanup) => {
+  watch([themeId, path, enabled, getMedia ?? (() => injected)], ([id, path, enabled, media], _, cleanup) => {
     let current = true;
     let resource: BackgroundResource | undefined;
     url.value = '';

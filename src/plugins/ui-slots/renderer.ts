@@ -4,8 +4,10 @@ import {
 } from 'vue';
 import ReplacementOutlet from './ReplacementOutlet';
 import { accountActionSlot, settingsActionId } from '../content/external-pages/windowSlotAnchor';
-import { windowShellAddress } from './replacementAddress';
-import { lyricsHostBackgroundSlot } from '../lyrics-background/outlet';
+import { homeLayoutAddress } from './replacementAddress';
+import { lyricsHostBackgroundOutletKey } from '../lyrics-background/outlet';
+import { applicationSlotOwner } from './registry';
+import { appHostSlots } from './appHostSlots';
 import type { PageRegistry } from './pages';
 import type { SlotEntry, SlotOwner, SlotProps, SlotRegistry } from '../../../packages/plugin-contracts/src/ui-slots';
 
@@ -17,7 +19,7 @@ const SlotBoundary = defineComponent({
     const failed = ref(false);
     onErrorCaptured((error, _instance, info) => { console.error('Slot contribution failed', info, error); failed.value = true; return false; });
     return () => failed.value
-      ? h('section', { role: 'alert' }, [h('p', '此界面暂时无法显示。'), h('button', { style: { font: 'var(--smw-font-control, 600 13px/18px system-ui, sans-serif)' }, onClick: () => { failed.value = false; } }, '重新显示')])
+      ? h('section', { role: 'alert', class: 'mono-slot-fallback' }, [h('p', '此界面暂时无法显示。'), h('button', { style: { font: 'var(--smw-font-control, 600 13px/18px system-ui, sans-serif)' }, onClick: () => { failed.value = false; } }, '重新显示')])
       : slots.default?.()[0];
   },
 });
@@ -113,22 +115,47 @@ export function createSlotRoot(registry: SlotRegistry, methods: string[] = []) {
 
 export function createUIRenderer(registry: SlotRegistry, pages?: PageRegistry): UIRenderer {
   const DefaultRoot = createSlotRoot(registry);
+  const appOwner = applicationSlotOwner(registry);
+  const HostLayerOutlet = defineComponent({
+    name: 'MonoAppLayerOutlet', inheritAttrs: false,
+    props: { name: { type: String, required: true }, slotProps: { type: Object as PropType<SlotProps>, default: () => ({}) } },
+    setup(props, { slots }) {
+      const revision = ref(0);
+      onUnmounted(registry.subscribe(() => { revision.value++; }));
+      return () => {
+        void revision.value;
+        if (!appOwner || !Object.hasOwn(appHostSlots, props.name) || !registry.kindOf(props.name)) return slots.default?.();
+        const rendered = cells(registry, registry.resolve(appOwner, props.name, props.slotProps), slots);
+        return rendered.length
+          ? (registry.kindOf(props.name) === 'list' ? rendered : rendered[0])
+          : slots.default?.();
+      };
+    },
+  });
+  const ContentLayout = pages && defineComponent({
+    name: 'MonoContentLayoutOutlet',
+    inheritAttrs: false,
+    setup(_, { slots }) {
+      return () => h(ReplacementOutlet, { pages, address: homeLayoutAddress, stageBeforeMount: true }, slots);
+    },
+  });
   const Root = defineComponent({ inheritAttrs: false, setup(_, { attrs, slots }) {
     const revision = ref(0);
     onUnmounted(registry.subscribe(() => { revision.value++; }));
-    const hostOverlays = computed(() => {
-      void revision.value;
-      const owner = registry.resolveRoot()[0]?.owner;
-      return owner ? ['shell.notifications', 'shell.settings-overlays'].flatMap(name =>
-        registry.has(name) ? registry.resolve(owner, name) : []) : [];
-    });
-    return () => [
-      pages ? h(ReplacementOutlet, { pages, address: windowShellAddress, stageBeforeMount: true }, {
-        default: () => h(DefaultRoot, attrs, slots),
-      }) : h(DefaultRoot, attrs, slots),
-      // Host notifications and settings dialogs outlive a window replacement.
-      ...(attrs.ready !== false ? cells(registry, hostOverlays.value) : []),
-    ];
+    const root = computed(() => { void revision.value; return registry.resolveRoot()[0]; });
+    // Local layout outlets still use the default layout owner. Public layers never use it.
+    provide(lyricsHostBackgroundOutletKey, HostLayerOutlet);
+    provide(contextKey, { registry, get owner() {
+      const entry = root.value;
+      if (!entry) throw new Error('The Mono layout has not declared its host slots');
+      return entry.owner;
+    } });
+    return () => {
+      if (!root.value && !appOwner) return null;
+      const native = () => h(DefaultRoot, attrs);
+      return slots.default?.({ ContentLayout, DefaultLayout: DefaultRoot, HostLayerOutlet })
+        ?? (ContentLayout ? h(ContentLayout, null, { default: native }) : native());
+    };
   } });
   let release: (() => void) | undefined;
   let stopped = false;
@@ -180,8 +207,11 @@ export function useNativeWindowPanels(registry: SlotRegistry, accountProps: () =
   const revision = ref(0);
   onUnmounted(registry.subscribe(() => { revision.value++; }));
   const root = computed(() => { void revision.value; return registry.resolveRoot()[0]; });
-  const settings = computed(() => root.value && registry.has('settings.page')
-    ? registry.resolve(root.value.owner, 'settings.page')[0] : undefined);
+  const appOwner = applicationSlotOwner(registry);
+  const settings = computed(() => {
+    void revision.value;
+    return appOwner && registry.has('settings.page') ? registry.resolve(appOwner, 'settings.page')[0] : undefined;
+  });
   const settingsAction = computed(() => {
     if (!root.value || !registry.has('shell.navigation')) return;
     const navigation = registry.resolve(root.value.owner, 'shell.navigation')[0];
@@ -190,30 +220,22 @@ export function useNativeWindowPanels(registry: SlotRegistry, accountProps: () =
     if (!account || registry.kindOf(accountActionSlot) !== 'list') return;
     return registry.resolve(account.owner, accountActionSlot, accountProps()).find(entry => entry.id === settingsActionId);
   });
-  const windowControls = computed(() => root.value && registry.has('shell.window-controls')
-    ? registry.resolve(root.value.owner, 'shell.window-controls', { class: 'floating-window-controls' })[0] : undefined);
-  const lyrics = computed(() => root.value && registry.has('lyrics.page')
-    ? registry.resolve(root.value.owner, 'lyrics.page')[0] : undefined);
-  const LyricsBackgroundOutlet = defineComponent({
-    inheritAttrs: false,
-    props: { slotProps: { type: Object as PropType<SlotProps>, default: () => ({}) } },
-    setup(props) {
-      return () => {
-        const owner = root.value?.owner;
-        if (!owner || !registry.has(lyricsHostBackgroundSlot)) return null;
-        return cells(registry, registry.resolve(owner, lyricsHostBackgroundSlot, props.slotProps))[0] ?? null;
-      };
-    },
+  const lyrics = computed(() => {
+    void revision.value;
+    return appOwner && registry.has('lyrics.page') ? registry.resolve(appOwner, 'lyrics.page')[0] : undefined;
   });
   const plugins = computed(() => {
     if (!root.value || !registry.has('shell.content') || !registry.has('main.page', 'page.ui-plugin-manager')) return;
     const content = registry.resolve(root.value.owner, 'shell.content')[0];
     return content ? registry.resolve(content.owner, 'main.page', {}, 'page.ui-plugin-manager')[0] : undefined;
   });
-  const playlistDialogs = computed(() => root.value && registry.kindOf('shell.overlay') === 'list'
-    ? registry.resolve(root.value.owner, 'shell.overlay').filter(entry =>
-      entry.id === 'mono.playlist.add.dialog' || entry.id === 'mono.playlist.edit.dialog' || entry.id === 'mono.playlist.cover-crop.dialog')
-    : []);
+  const playlistDialogs = computed(() => {
+    void revision.value;
+    return appOwner && registry.kindOf('shell.dialogs') === 'list'
+      ? registry.resolve(appOwner, 'shell.dialogs').filter(entry =>
+        entry.id === 'mono.playlist.add.dialog' || entry.id === 'mono.playlist.edit.dialog' || entry.id === 'mono.playlist.cover-crop.dialog')
+      : [];
+  });
   const outlet = (entry: typeof settings) => defineComponent({ setup: () => () =>
     entry.value ? cells(registry, [entry.value])[0] : null });
   return {
@@ -221,9 +243,7 @@ export function useNativeWindowPanels(registry: SlotRegistry, accountProps: () =
     hasPlugins: computed(() => Boolean(plugins.value)),
     hasLyrics: computed(() => Boolean(lyrics.value)),
     hasSettingsAction: computed(() => Boolean(settingsAction.value)),
-    SettingsAction: outlet(settingsAction), SettingsPanel: outlet(settings), PluginsPanel: outlet(plugins), WindowControls: outlet(windowControls),
-    LyricsPanel: outlet(lyrics), LyricsBackgroundOutlet,
+    SettingsAction: outlet(settingsAction), PluginsPanel: outlet(plugins),
     hasPlaylistDialogs: computed(() => playlistDialogs.value.length === 3),
-    PlaylistDialogs: defineComponent({ setup: () => () => cells(registry, playlistDialogs.value) }),
   };
 }

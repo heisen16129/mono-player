@@ -3,10 +3,11 @@ import { createPageRegistry } from './pages';
 import type { Context } from '@deepseek-ai/cordis';
 import type { SlotRegistry } from '../../../packages/plugin-contracts/src/ui-slots';
 import { createSlotRegistry } from './registry';
+import { appHostSlots } from './appHostSlots';
 
 export const name = 'mono.ui-slots';
 export function apply(ctx: Context) {
-  const slots = createSlotRegistry();
+  const slots = createSlotRegistry(appHostSlots);
   const pages = createPageRegistry();
   ctx.provide('mono.pages', pages);
   ctx.effect(() => () => pages.dispose());
