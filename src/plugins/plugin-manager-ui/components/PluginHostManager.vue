@@ -2,7 +2,8 @@
 import { Ellipsis, Plus, RefreshCw, Search } from '@lucide/vue';
 import { useNotifications } from '../../notifications/composables/useNotifications';
 import { hasStandalonePluginPage } from '../utils/pluginPages';
-import { declaresHomeLayout } from '../../ui-slots/replacementAddress';
+import { declaresHomeLayout, homeLayoutAddress } from '../../ui-slots/replacementAddress';
+import { getReplacementChoices, type ReplacementChoice } from '../../content/replacementChoices';
 import { pluginPagePackages, filterPluginPagePackages } from '../utils/pluginPageCatalog';
 import { pluginManagementCall } from '../../../plugin-host/management/call';
 import { usePluginContext } from '../../remote-client/vue';
@@ -32,6 +33,27 @@ const state = getPluginManagerState(ctx);
 const snapshot = shallowRef(state.getSnapshot());
 onScopeDispose(state.subscribe(() => { snapshot.value = state.getSnapshot(); }));
 const packages = computed(() => snapshot.value.packages);
+const replacementChoices = getReplacementChoices();
+const replacementRevision = ref(0);
+onScopeDispose(replacementChoices.subscribe(() => { replacementRevision.value++; }));
+function replacementOptions(item: HostPackage) {
+  void replacementRevision.value;
+  if (item.desired !== 'enabled' || item.dataVersion !== item.manifest.dataVersion) return [];
+  return item.manifest.modules.filter(module => module.runtime === 'isolated-web').flatMap(module =>
+    (module.uiSlots ?? []).flatMap(spec => {
+      const pluginId = item.manifest.id;
+      const target = authorizedReplacementAddress(spec, item.grants);
+      if (target) return [{ target, label: spec.label, choice: { pluginId, moduleId: module.id, slotId: spec.id } }];
+      const home = replacementChoices.get(homeLayoutAddress);
+      return declaresHomeLayout(spec) && typeof home === 'object' && home.pluginId === pluginId
+        ? [{ target: homeLayoutAddress, label: '主页', choice: { pluginId, moduleId: module.id, slotId: spec.id } }]
+        : [];
+    }));
+}
+function selectReplacement(target: string, choice: ReplacementChoice) {
+  try { replacementChoices.set(target, choice); }
+  catch (error) { notify(getErrorMessage(error), 'error'); }
+}
 const installedVersions = computed(() => new Map(packages.value.map(item => [item.manifest.id, item.manifest.version])));
 const pagePackages = computed(() => pluginPagePackages(packages.value));
 const showExperimental = ref(false);
@@ -212,11 +234,13 @@ const permissionLabels: Record<string,string> = {
   'runtime.page.loopback':'连接插件声明的本机服务',
   'runtime.host-js.execute':'在 Mono 宿主中运行 JavaScript 插件',
   'library.read':'读取本地曲库歌曲信息',
+  'library.directories.remove':'移除曲库目录，并清理对应的收藏、歌单歌曲和播放队列（不删除文件）',
   'playback.read':'读取播放状态与队列',
   'playback.control':'控制播放、暂停、进度和音量',
   'playback.queue.write':'修改播放队列并切换歌曲',
   'settings.shared.read':'读取其他插件公开管理的设置',
   'settings.shared.write':'修改其他插件公开管理的设置',
+  'notifications.show':'发送 Mono 通知',
   'services.call':'调用已声明依赖的通用插件服务（全部公开方法）',
   'services.subscribe':'订阅已声明依赖的通用插件服务事件',
   'subprocess.spawn':'启动和领取此插件的本地子进程',
@@ -464,6 +488,10 @@ onScopeDispose(() => { disposed=true; });
             <button v-if="hasWallpaper(item)" :disabled="busy || item.desired !== 'enabled'" @click="selectWallpaper(item)">开启壁纸</button>
             <button v-if="hasWallpaper(item)" :disabled="busy" @click="act(async () => { await wallpaperAction(item, 'close'); })">关闭壁纸</button>
             <button v-if="hasPage(item) && !hasWallpaper(item)" :disabled="busy || item.desired !== 'enabled' || item.dataVersion !== item.manifest.dataVersion" @click="openPackage(item)">{{ settingsText('ui.open.page') }}</button>
+            <template v-for="{ target, label, choice } in replacementOptions(item)" :key="choice.moduleId + ':' + choice.slotId">
+              <button v-if="target !== homeLayoutAddress" type="button" :disabled="busy" @click="selectReplacement(target, choice)">使用此插件 · {{ label }}</button>
+              <button type="button" :disabled="busy || replacementChoices.get(target) === 'mono'" @click="selectReplacement(target, 'mono')">恢复 Mono 默认 · {{ label }}</button>
+            </template>
             <button v-if="canStartBackground(item) && (!backgroundFor(item) || backgroundFor(item)?.state === 'failed')" :disabled="busy" @click="start(item)">重试启动</button>
             <button :disabled="busy || blocksRemoval(item)" @click="selected = undefined; removing = item">{{ settingsText('ui.uninstall') }}</button>
             </div>

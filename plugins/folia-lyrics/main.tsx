@@ -26,6 +26,7 @@ import type { LyricsStyleSnapshot } from '../../packages/plugin-contracts/src/ly
 import './stage.css';
 import catalog from './styles.json';
 import { styleConfig } from './styleConfig';
+import { activeLineAt, createLyricsFeed } from './lyricsFeed';
 
 let requestedStyle = 'classic';
 let usesPortrait = requestedStyle === 'monet';
@@ -39,12 +40,12 @@ let vocalLevel: number | undefined;
 const emptyBins = new Uint8Array(0);
 
 type CanvasStorage = Awaited<ReturnType<typeof connectCanvasImages>>;
-function FoliaStage({ snapshot, config, canvasStorage }: {
-  snapshot: LyricsStyleSnapshot; config: ConfigValues; canvasStorage: CanvasStorage;
+function FoliaStage({ snapshot, config, canvasStorage, playbackPosition }: {
+  snapshot: LyricsStyleSnapshot; config: ConfigValues; canvasStorage: CanvasStorage | undefined; playbackPosition: () => number;
 }) {
   const useDefaultBackground = config.useStyleDefaultBackground === true;
-  const { title, artist, album, cover, currentTime, duration, typography, isPlaying, lyricTimeOffset } = snapshot;
-  const track = JSON.stringify([title, artist, album, duration]);
+  const { title, artist, album, cover, duration, typography, isPlaying, lyricTimeOffset } = snapshot;
+  const track = snapshot.source ?? JSON.stringify([title, artist, album]);
   const tickDrums = useDrumClock(requestedStyle, track, config);
   const canvasImages = useMemo(() => readCanvasImages(config.canvasImages), [config.canvasImages]);
   const assetIds = canvasImages.map(image => image.id).join(',');
@@ -104,15 +105,14 @@ function FoliaStage({ snapshot, config, canvasStorage }: {
   }), []);
   const spectrum = useMemo(() => motionValue(new Uint8Array(0)), []);
   const audioBands = useMemo(() => ({ ...bands, spectrum }), [bands, spectrum]);
-  const anchor = useRef(0);
+  const [activeLine, setActiveLine] = useState(-1);
+  const lastActiveLine = useRef(-1);
   const bandValues = useMemo(() => Object.values(bands), [bands]);
-  useLayoutEffect(() => {
-    anchor.current = performance.now();
-    clock.set(Math.max(0, currentTime + lyricTimeOffset));
-  }, [snapshot, clock, currentTime, lyricTimeOffset]);
+
   useAnimationFrame(() => {
-    if (isPlaying) clock.set(Math.max(0, Math.min(duration ?? Infinity, currentTime + (performance.now() - anchor.current) / 1000) + lyricTimeOffset));
-    tickDrums(Math.max(0, clock.get() - lyricTimeOffset), isPlaying);
+    const time = playbackPosition();
+    clock.set(Math.max(0, time + lyricTimeOffset));
+    tickDrums(time, isPlaying);
     spectrum.set(isPlaying ? bins : emptyBins);
     let energy = 0;
     bandValues.forEach((band, index) => {
@@ -132,6 +132,8 @@ function FoliaStage({ snapshot, config, canvasStorage }: {
     Object.values(bands).forEach(band => band.destroy());
   }, [clock, audioPower, bands, spectrum]);
 
+  // Keep renderer inputs stable when a content push only changes playback or styling.
+  const lineKey = useMemo(() => JSON.stringify(snapshot.lines), [snapshot.lines]);
   const lines = useMemo<Line[]>(() => {
     const timed = snapshot.lines.filter(line => line.time !== null);
     return timed.map((line, index) => {
@@ -143,7 +145,20 @@ function FoliaStage({ snapshot, config, canvasStorage }: {
       })) : [{ text: line.text, startTime, endTime }];
       return { startTime, endTime, fullText: line.text, translation: line.translation, romanization: line.romanization, words };
     });
-  }, [JSON.stringify(snapshot.lines), duration]);
+  }, [lineKey, duration]);
+  useLayoutEffect(() => {
+    const update = (time: number) => {
+      const index = activeLineAt(lines, time);
+      if (index !== lastActiveLine.current) {
+        lastActiveLine.current = index;
+        setActiveLine(index);
+      }
+    };
+    const time = Math.max(0, playbackPosition() + lyricTimeOffset);
+    clock.set(time);
+    update(time);
+    return clock.on('change', update);
+  }, [lines, clock, playbackPosition, lyricTimeOffset]);
 
   return <>
     {lines.length === 0 ? <div className="stage-status">暂无歌词</div> : <VisualizerRenderer
@@ -151,7 +166,7 @@ function FoliaStage({ snapshot, config, canvasStorage }: {
     background={useDefaultBackground ? undefined : backgroundConfig(snapshot.background)}
     lines={lines}
     currentTime={clock}
-    currentLineIndex={snapshot.lines.slice(0, snapshot.activeLyricIndex + 1).filter(line => line.time !== null).length - 1}
+    currentLineIndex={activeLine}
     duration={duration ?? undefined}
     seed={track}
     songTitle={title}
@@ -199,24 +214,15 @@ async function start() {
   let stopped = false;
   let stopSpectrum: (() => void) | undefined;
   let stopDetailedSpectrum: (() => void) | undefined;
-  let timer = 0;
   let config: ConfigValues = {};
-  let canvasStorage: CanvasStorage;
-  const initial = await client.request<LyricsStyleSnapshot>('lyrics.snapshot', {});
-  requestedStyle = catalog[initial.variant ?? 0]?.mode ?? 'classic';
-  usesPortrait = requestedStyle === 'monet';
-  usesCappellaAssets = requestedStyle === 'cappella';
-  usesNebbiaGroups = requestedStyle === 'nebbia';
-  tuningAdapter = getVisualizerTuning(requestedStyle);
-  const pluginConfig = styleConfig(createPluginConfig(client), requestedStyle);
+  let canvasStorage: CanvasStorage | undefined;
   let snapshot: LyricsStyleSnapshot | undefined;
-  function draw() {
-    if (!stopped && snapshot) root.render(<Suspense fallback={null}><FoliaStage snapshot={snapshot} config={config} canvasStorage={canvasStorage} /></Suspense>);
-  }
+  let initialized = false;
+  const feed = createLyricsFeed(client, value => { snapshot = value; if (initialized) draw(); });
   function stop() {
     if (stopped) return;
     stopped = true;
-    clearTimeout(timer);
+    feed.stop();
     stopSpectrum?.();
     stopDetailedSpectrum?.();
     root.unmount();
@@ -224,6 +230,25 @@ async function start() {
   }
   client.onClose?.(stop);
   window.addEventListener('pagehide', stop, { once: true });
+  const { permissions, methods } = await client.request<{ permissions: string[]; methods: string[] }>('host.describe', {});
+  if (stopped) return;
+  try { await feed.start(methods); }
+  catch (error) { if (stopped) return; throw error; }
+  const initial = snapshot;
+  if (stopped) return;
+  if (!initial) throw new Error('Missing lyrics content');
+  requestedStyle = catalog[initial.variant ?? 0]?.mode ?? 'classic';
+  usesPortrait = requestedStyle === 'monet';
+  usesCappellaAssets = requestedStyle === 'cappella';
+  usesNebbiaGroups = requestedStyle === 'nebbia';
+  tuningAdapter = getVisualizerTuning(requestedStyle);
+  const pluginConfig = styleConfig(createPluginConfig(client), requestedStyle);
+  function draw() {
+    if (!stopped && snapshot) root.render(<Suspense fallback={null}><FoliaStage snapshot={snapshot} config={config}
+      canvasStorage={canvasStorage} playbackPosition={feed.position} /></Suspense>);
+  }
+  initialized = true;
+  draw();
   if (tuningAdapter) {
     void pluginConfig.watch(next => {
       config = next.value;
@@ -231,18 +256,18 @@ async function start() {
     }).catch(console.warn);
   }
   const needsDetailedSpectrum = requestedStyle === 'monet' || usesNebbiaGroups;
-  void client.request<{ permissions: string[] }>('host.describe', {}).then(async ({ permissions }) => {
+  void (async () => {
     if (stopped) return;
     if (requestedStyle === 'tempera' || usesPortrait || usesCappellaAssets) void connectCanvasImages(client, permissions, usesPortrait, pluginConfig as Pick<ReturnType<typeof createPluginConfig>, 'get' | 'set'>).then(storage => {
       canvasStorage = storage;
       draw();
     }).catch(console.warn);
-    const canSubscribe = permissions.includes('services.subscribe');
+    const canSubscribe = !initial.preview && permissions.includes('services.subscribe');
     const canSeek = permissions.includes('services.call') && permissions.includes('playback.control');
     if (!canSubscribe && !canSeek) return;
     const playback = await client.remote.$mount({
       namespace: 'mono.playback-host-service',
-      methods: canSeek ? ['seek'] : [],
+      methods: [...(canSeek ? ['seek'] as const : []), ...(canSubscribe ? ['readState'] as const : [])],
       events: canSubscribe ? ['state', 'spectrum'] : [],
     });
     if (canSeek) seek = seconds => { void playback.seek({ seconds }).catch(console.warn); };
@@ -253,13 +278,19 @@ async function start() {
       void subscription.done.catch(() => {});
       if (stopped) await subscription.close();
     }
-    void subscribe('state', value => {
+    await subscribe('state', value => {
       const state = value as PlaybackState;
+      feed.onState(state);
       if (!state.isPlaying) {
         levels = [];
         bins = emptyBins;
         vocalLevel = undefined;
       }
+    }).catch(console.warn);
+    if (stopped) return;
+    const stateVersion = feed.stateVersion;
+    void playback.readState<PlaybackState>({}).then(state => {
+      if (feed.stateVersion === stateVersion) feed.onState(state);
     }).catch(console.warn);
     stopSpectrum = createSpectrumSubscription(playback)({ bandCount: 5 }, bands => {
       levels = bands.map(band => band.level);
@@ -270,19 +301,7 @@ async function start() {
         else bins = Uint8Array.from(bands, band => spectrumByte(band.level));
       });
     }
-  }).catch(() => {});
-  async function refresh() {
-    try {
-      snapshot = await client.request<LyricsStyleSnapshot>('lyrics.snapshot', {});
-      draw();
-    } catch (error) {
-      if (!stopped) showStatus('暂时无法读取歌词');
-      console.warn(error);
-    } finally {
-      if (!stopped) timer = window.setTimeout(refresh, 250);
-    }
-  }
-  void refresh();
+  })().catch(console.warn);
 }
 
 void start().catch(error => {

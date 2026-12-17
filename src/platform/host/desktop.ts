@@ -25,6 +25,7 @@ export function createDesktopHostClient(native = { invoke, listen }): HostClient
       throw new HostCallError(hostErrorFromResponseCode(response.code) ?? 'INTERNAL', response.message, response.data ?? undefined);
     },
     cancel: (identity, requestId) => native.invoke('plugin_host_cancel', { ...identity, requestId }),
+    listenLibraryPickerErrors: listener => native.listen<string>("mono:library-picker-error", event => listener(event.payload)),
     listenRemoteEvents: (session, listener) => native.listen<RemoteEventPush>(`mono-remote-${session}`, event => {
       if (event.payload.session === session) listener(event.payload);
     }),

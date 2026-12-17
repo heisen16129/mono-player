@@ -16,7 +16,7 @@ import { useLayoutPanel } from './plugin-host/ui/context';
 import { createBackgroundMedia } from './platform/backgroundMedia';
 import { useThemeResource } from './composables/useBackgroundResource';
 import ThemeBackground from './plugins/ui-layout/components/ThemeBackground.vue';
-import { hostDialogTarget, lyricsBackgroundTarget, themeBackgroundPresentation, windowBackgroundSource } from './plugins/ui-layout/windowBackground';
+import { hostDialogTarget, themeBackgroundPresentation, windowBackgroundSource } from './plugins/ui-layout/windowBackground';
 import { followsHomeLyricsBackground, lyricsAppearanceResolved } from './plugins/lyrics-renderers/composables/useLyricsAppearance';
 
 const builtinUI = useBuiltinUI();
@@ -30,7 +30,7 @@ watch(builtinUI.library,service=>player.setLibraryService(service),{immediate:tr
 watch(builtinUI.playlistService,service=>player.setPlaylistService(service),{immediate:true,flush:'sync'});
 watch(builtinUI.favoriteService,service=>player.setFavoriteService(service),{immediate:true,flush:'sync'});
 const isAppReady = ref(false);
-const { isLyricsDesktopTransparent, isLyricsOpen, isLyricsTransitioning } = useLyricsViewVisibility(builtinUI.lyricsPresentation);
+const { isLyricsDesktopTransparent, isLyricsOpen, isLyricsTransitioning, moveBackground, homeFadeDuration } = useLyricsViewVisibility(builtinUI.lyricsPresentation);
 const layoutState = useLayoutPanel(builtinUI.layout);
 const theme = computed(() => player.customThemes.find(theme => theme.id === player.theme));
 const packageArtwork = computed(() => theme.value?.variables['--smw-shell-package-artwork'] === '1');
@@ -44,11 +44,10 @@ const themeBackground = useThemeResource(() => theme.value?.id || '', 'backgroun
 const themeStill = useThemeResource(() => theme.value?.id || '', 'preview', () => theme.value?.preview || '', () => packageArtwork.value, () => media.value);
 const themeVideo = computed(() => packageArtwork.value ? theme.value?.variables['--smw-shell-package-video'] || '' : '');
 const hasThemeBackground = computed(() => Boolean(theme.value?.background) && !packageArtwork.value);
-const source = computed(() => windowBackgroundSource(isLyricsOpen.value, lyricsAppearanceResolved.value, followsHomeLyricsBackground.value));
-const showThemeBackground = computed(() => source.value === 'theme' || (isLyricsOpen.value && isLyricsTransitioning.value));
-const backgroundTarget = shallowRef<HTMLElement | null>(null);
+const source = computed(() => windowBackgroundSource(isLyricsOpen.value, lyricsAppearanceResolved.value));
+const showThemeBackground = computed(() => source.value === 'theme'
+  || (isLyricsOpen.value && isLyricsTransitioning.value) || (!moveBackground.value && followsHomeLyricsBackground.value));
 const dialogTarget = shallowRef<HTMLElement | null>(null);
-provide(lyricsBackgroundTarget, backgroundTarget);
 provide(hostDialogTarget, dialogTarget);
 provide(themeBackgroundPresentation, computed(() => ({
   image: themeVideo.value ? themeStill.value : themeBackground.value,
@@ -59,7 +58,7 @@ const hostClasses = computed(() => ({
   'sidebar-collapsed': layoutState.value?.sidebarCollapsed,
   'lyrics-open': isLyricsOpen.value || isLyricsTransitioning.value,
   'lyrics-use-home-background': (isLyricsOpen.value || isLyricsTransitioning.value) && followsHomeLyricsBackground.value,
-  'lyrics-closing': !isLyricsOpen.value && isLyricsTransitioning.value,
+  'lyrics-transitioning': isLyricsTransitioning.value,
   'lyrics-desktop-transparent': isLyricsDesktopTransparent.value,
   'has-theme-background': hasThemeBackground.value,
   'package-theme-background': packageArtwork.value,
@@ -119,8 +118,8 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
     </template>
     <component :is="AppSlotHost" v-if="isBuiltinUIReady && startupThemeReady"
       :key="AppShellIdentity[1]" v-slot="{ ContentLayout, DefaultLayout, HostLayerOutlet }">
-      <main class="mono-window" :class="hostClasses">
-        <div ref="backgroundTarget" class="window-background" data-mono-layer="background">
+      <main class="mono-window" :class="hostClasses" :style="homeFadeDuration === undefined ? undefined : { '--lyrics-home-fade-time': homeFadeDuration + 'ms' }">
+        <div class="window-background" data-mono-layer="background">
           <ThemeBackground v-if="showThemeBackground && !isLyricsDesktopTransparent"
             :live="isAppReady && !showStartup" />
         </div>
@@ -222,8 +221,8 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
   pointer-events: none;
 }
 
-.mono-window.lyrics-open:not(.lyrics-closing) .app-shell-content-layer > :deep(.app-shell-menu),
-.mono-window.lyrics-use-home-background:not(.lyrics-closing) .app-shell-content-layer > :deep(.app-shell-content),
+.mono-window.lyrics-open:not(.lyrics-transitioning) .app-shell-content-layer > :deep(.app-shell-menu),
+.mono-window.lyrics-use-home-background:not(.lyrics-transitioning) .app-shell-content-layer > :deep(.app-shell-content),
 .mono-window.lyrics-open:has(.web-wallpaper-editing) .app-shell-content-layer > :deep(.app-shell-content) {
   visibility: hidden;
   pointer-events: none;

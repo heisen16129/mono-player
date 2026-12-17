@@ -19,5 +19,11 @@ pub(super) fn dispatch(
         _ => mutations::dispatch(app, request, context),
     };
     context.check()?;
-    result
+    let mut snapshot = result?;
+    use crate::plugin_host::artwork::list_artwork;
+    if let Some(tracks) = snapshot.get_mut("tracks") {
+        if list_artwork::uses_originals(app) { list_artwork::use_originals(tracks); }
+        else { list_artwork::use_thumbnails(tracks); }
+    }
+    Ok(snapshot)
 }

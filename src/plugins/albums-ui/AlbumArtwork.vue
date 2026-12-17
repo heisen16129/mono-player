@@ -14,7 +14,7 @@ const { url, fail } = useArtworkResource(
 <template>
   <span class="album-artwork" aria-hidden="true">
     <img v-if="url" :src="url" alt="" loading="lazy" @error="fail" />
-    <Disc3 v-else :size="iconSize" />
+    <slot v-else name="fallback"><Disc3 :size="iconSize" /></slot>
   </span>
 </template>
 

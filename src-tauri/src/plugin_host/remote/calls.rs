@@ -1,6 +1,8 @@
 use crate::{models::plugin_host::{ErrorCode,HostError,Result},plugin_host::gateway::Binding};
 use std::{collections::BTreeMap,sync::{Arc,Mutex,Weak,atomic::{AtomicBool,Ordering}}};
 type Key=(String,String,String,String,String);
+// Match the shared isolated-page request limit; the global cap remains independent.
+const MAX_PENDING_PER_INSTANCE:usize=20;
 struct Pending{handle:String,operation_id:Option<String>,record:Arc<super::operations::Record>}
 #[derive(Default)]struct Early{entries:BTreeMap<Key,Weak<AtomicBool>>,counts:BTreeMap<String,usize>}
 impl Early{
@@ -26,7 +28,7 @@ impl Calls{
  }
  fn start_record(self:&Arc<Self>,binding:&Binding,module:&str,id:&str,handle:&str,operation_id:Option<&str>,persistent:Option<super::durable::Writer>)->Result<Ticket>{
   let mut entries=self.entries.lock().map_err(|_|unavailable())?;let key=key(binding,module,id);
-  if entries.contains_key(&key) || entries.len()>=256 || entries.keys().filter(|key|key.1==binding.instance_id).count()>=16{return Err(HostError::new(ErrorCode::Conflict,"Remote call is already pending or capacity is exhausted"));}
+  if entries.contains_key(&key) || entries.len()>=256 || entries.keys().filter(|key|key.1==binding.instance_id).count()>=MAX_PENDING_PER_INSTANCE{return Err(HostError::new(ErrorCode::Conflict,"Remote call is already pending or capacity is exhausted"));}
   let early=self.early.lock().map_err(|_|unavailable())?.remove(&key);let cancelled=Arc::new(AtomicBool::new(early));let record=if let Some(id)=operation_id{self.history.lock().map_err(|_|unavailable())?.start(binding,module,handle,id,Arc::clone(&cancelled),persistent)?}else{Arc::new(super::operations::Record::new(Arc::clone(&cancelled)))};
   entries.insert(key.clone(),Pending{handle:handle.into(),operation_id:operation_id.map(str::to_string),record:Arc::clone(&record)});Ok(Ticket{owner:Arc::downgrade(self),key,cancelled,record,operation_id:operation_id.map(str::to_string)})
  }
@@ -35,7 +37,7 @@ impl Calls{
   let entries=self.entries.lock().map_err(|_|unavailable())?;let key=key(binding,module,id);if let Some(entry)=entries.get(&key){return entry.record.cancel();}
   if !lease.upgrade().is_some_and(|lease|lease.load(Ordering::Acquire)){return Err(HostError::new(ErrorCode::PluginDisabled,"Page instance was revoked"));}
   let mut early=self.early.lock().map_err(|_|unavailable())?;if early.entries.contains_key(&key){return Ok(());}
-  // Match the port's 4096 request IDs and the host's 16 page instances.
+  // Bound outstanding early-cancellation markers independently of a page's lifetime.
   if early.entries.len()>=65_536 || early.counts.get(&binding.instance_id).copied().unwrap_or(0)>=4096{early.prune();}
   if early.entries.len()>=65_536 || early.counts.get(&binding.instance_id).copied().unwrap_or(0)>=4096{return Err(HostError::new(ErrorCode::Conflict,"Page cancellation capacity is exhausted"));}
   *early.counts.entry(binding.instance_id.clone()).or_default()+=1;early.entries.insert(key,lease);Ok(())
@@ -87,4 +89,28 @@ impl Drop for Ticket{fn drop(&mut self){self.record.finish();if let Some(owner)=
 
 
 
+
+
+
+#[cfg(test)]
+mod capacity_tests {
+    use super::*;
+
+    #[test]
+    fn one_instance_can_run_twenty_calls_and_reuse_a_released_slot() {
+        let calls = Arc::new(Calls::default());
+        let binding = Binding {
+            plugin_id: "test.plugin".into(), instance_id: "test-instance".into(), revision: "test".into(),
+        };
+        let mut running = (0..20).map(|index|
+            calls.start(&binding, "page", &format!("test-{index}"), "test-handle").unwrap()
+        ).collect::<Vec<_>>();
+        match calls.start(&binding, "page", "over-limit", "test-handle") {
+            Ok(_) => panic!("the 21st request must be rejected"),
+            Err(error) => assert_eq!(error.code, ErrorCode::Conflict),
+        }
+        drop(running.pop());
+        assert!(calls.start(&binding, "page", "replacement", "test-handle").is_ok());
+    }
+}
 

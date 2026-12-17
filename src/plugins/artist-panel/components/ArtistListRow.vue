@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { UserRound } from '@lucide/vue';
 import { ref } from 'vue';
+import AlbumArtwork from '../../albums-ui/AlbumArtwork.vue';
+import type { ArtistGroup } from '../../../types/library';
 
 defineProps<{
   name: string;
+  cover?: ArtistGroup['cover'];
   selected: boolean;
   songCountLabel: string;
 }>();
@@ -27,7 +30,9 @@ defineExpose({
     type="button"
     @click="emit('select')"
   >
-    <span class="artist-avatar"><UserRound :size="18" /></span>
+    <AlbumArtwork class="artist-avatar" :track="cover">
+      <template #fallback><UserRound :size="18" /></template>
+    </AlbumArtwork>
     <span>
       <strong>{{ name }}</strong>
       <small>{{ songCountLabel }}</small>
@@ -57,14 +62,9 @@ defineExpose({
 }
 
 .artist-avatar {
-  display: grid;
   width: 38px;
   height: 38px;
-  place-items: center;
-  border: 1px solid var(--smw-border);
-  border-radius: 50%;
   color: var(--smw-text-primary);
-  background: var(--smw-bg-input);
 }
 
 .artist-row strong,

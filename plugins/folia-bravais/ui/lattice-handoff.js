@@ -66,7 +66,9 @@ export function createLatticeHandoff(root, scene) {
       if (opening) {
         root.style.opacity = '0';
         phase(direction, 'closing');
-        const wasOpen = (scene?.querySelector('#seam')?.getBoundingClientRect().width ?? 0) > .5;
+        const sourceSeam = scene?.querySelector('#seam');
+        const bounds = sourceSeam?.getBoundingClientRect();
+        const wasOpen = (bounds?.[sourceSeam?.dataset.bravaisSeamAxis==='y'?'height':'width'] ?? 0) > .5;
         const origin = focusOrigin(scene, '.poster.is-expanded, .poster:focus-visible', center);
         seam(true);
         if (!fade && wasOpen) await wait(BRAVAIS_SEAM_TWEEN_S * 1000 + 17);

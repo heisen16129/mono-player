@@ -1,3 +1,4 @@
+import { MAX_PENDING_PAGE_REQUESTS } from './requestLimits';
 import type { RemoteEventTransport, RemoteEventPush } from '../../../packages/plugin-contracts/src/remote-event-push';
 import { HOST_API_VERSION, hostErrorFromResponseCode, type HostError, type HostRequest, type HostResponse } from '../../../packages/plugin-contracts/src';
 import type { EventAcknowledgement } from '../../../packages/plugin-contracts/src/events';
@@ -115,14 +116,16 @@ export function createPageClient(port: MessagePort): PageClient {
       if (closed) return Promise.reject(new Error('Plugin connection is closed'));
       if (options.signal?.aborted) return Promise.reject(new DOMException('Request aborted', 'AbortError'));
       if (!/^[a-z][a-zA-Z0-9.]{0,127}$/.test(method)) return Promise.reject(new TypeError('Invalid host method'));
-      if (pending.size >= 16) return Promise.reject(new HostCallError('CONFLICT','Too many pending requests'));
-      let timeout: number, wire: HostRequest;
-      const requestId = `page-${++sequence}`;
+      if (pending.size >= MAX_PENDING_PAGE_REQUESTS) return Promise.reject(new HostCallError('CONFLICT','Too many pending requests'));
+      let timeout: number, wire: HostRequest, requestId: string;
       try {
         timeout = timeoutValue(options.timeoutMs);
-        const encoded = JSON.stringify({apiVersion:HOST_API_VERSION,requestId,method,params});
-        wire = JSON.parse(encoded);
-        if (!Object.hasOwn(wire,'params')) throw new TypeError('Parameters must be JSON');
+        const encoded = JSON.stringify(params);
+        if (encoded === undefined) throw new TypeError('Parameters must be JSON');
+        const sanitized: unknown = JSON.parse(encoded);
+        // Serialize before assigning an ID: a custom toJSON can issue another request.
+        requestId = `page-${++sequence}`;
+        wire = { apiVersion: HOST_API_VERSION, requestId, method, params: sanitized };
       } catch (error) { return Promise.reject(error); }
       return new Promise<T>((resolve,reject) => {
         let timer: ReturnType<typeof setTimeout>;

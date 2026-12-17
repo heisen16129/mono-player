@@ -13,6 +13,8 @@ pub(crate) struct Binding {
 pub(crate) fn library_permissions(method:&str) -> Option<&'static [&'static str]> {
     match method {
         "library.directories.read"=>Some(&["library.directories.read"]),
+        "library.directories.remove"=>Some(&["library.read","library.directories.read","library.directories.remove"]),
+        "library.scan.pick"=>Some(&["library.read","library.directories.read"]),
         "library.directories.write"=>Some(&["library.directories.read","library.directories.write","library.read","favorites.write","playlists.write"]),
         "library.scan.state"|"library.scan.result"=>Some(&["library.scan.read"]),
         "library.scan.watch"|"library.scan.start"=>Some(&["library.scan.read","library.scan.write"]),

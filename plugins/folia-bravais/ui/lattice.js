@@ -6,28 +6,30 @@ import { createLatticeHandoff } from './lattice-handoff.js';
 import { trackCard } from './model.js';
 import { createLatticePlayer } from './lattice-player.js';
 import { mountSongLocator, revealEase } from './focus-camera.js';
-import { getMonoWallScale } from './wall-scale.js';
-import { BRAVAIS_METRICS } from './upstream/library/suites/bravais/bravaisConstants.ts';
+import { getLatticeWallScale, getLatticeExpandedFace, LATTICE_METRICS } from './lattice-metrics.js';
 
-export function mountLattice({ onArtwork, onPlay, onToggle, onSeek, openPlayer, canOpenPlayer, onLook, favoriteAction, playlistAction, loadLyrics, isCurrent }) {
+export function mountLattice({ onArtwork, onPlay, onToggle, onVisibilityChange, previous, next, canPrevious, canNext, modeAction, onSeek, openPlayer, canOpenPlayer, onOpenSettings, favoriteAction, playlistAction, loadLyrics, isCurrent }) {
   const root = document.createElement('section');
   root.id = 'mono-lattice';
   root.className = 'lattice-root lattice-queue-root has-vignette';
   root.setAttribute('aria-label', 'Lattice 播放队列封面墙');
   root.hidden = true;
   root.style.zIndex = '20';
-  root.innerHTML = '<div class="lattice-field" tabindex="0"><div class="lattice-world"></div></div><p class="mono-lattice-empty" role="status">播放队列为空</p><button type="button" class="lattice-back" aria-label="返回 Bravais" title="返回 Bravais"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" class="lattice-back mono-lattice-locate" aria-label="定位当前歌曲" title="定位当前歌曲"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg></button><button type="button" class="lattice-back mono-lattice-settings" aria-label="Lattice 设置" title="Lattice 设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>';
+  root.innerHTML = '<div class="lattice-field" tabindex="0"><div class="lattice-world"></div></div><p class="mono-lattice-empty" role="status">播放队列为空</p><button type="button" class="lattice-back" aria-label="返回 Bravais" title="返回 Bravais"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" class="lattice-back mono-lattice-locate" aria-label="定位当前歌曲" title="定位当前歌曲"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg></button>';
+  const settingsButton = document.createElement('button');
+  settingsButton.type = 'button'; settingsButton.id = 'folia-lattice-gear';
+  settingsButton.setAttribute('aria-label','Bravais 设置');
+  settingsButton.title = 'Bravais 设置';
+  settingsButton.onclick = onOpenSettings;
+  root.append(settingsButton);
   document.body.append(root);
   const field = root.querySelector('.lattice-field'), world = root.querySelector('.lattice-world');
   const back = root.querySelector('.lattice-back'), locate = root.querySelector('.mono-lattice-locate');
   const empty = root.querySelector('.mono-lattice-empty');
   const paintLocator = mountSongLocator(locate, () => focusNow(false));
-  root.querySelector('.mono-lattice-settings').onclick = onLook;
-  const chrome = createLatticePlayer({onSeek, openPlayer, canOpenPlayer, favoriteAction, playlistAction, loadLyrics});
+  const chrome = createLatticePlayer({previous, next, canPrevious, canNext, modeAction, onSeek, openPlayer, canOpenPlayer, favoriteAction, playlistAction, loadLyrics});
   let followedPath = null;
-  // Keep Lattice's tile patterns but paint every slot edge-to-edge on Bravais's pitch.
-  // This matches normal and expanded cover widths without a separate camera multiplier.
-  const metrics = { cellSize: BRAVAIS_METRICS.cellSize + BRAVAIS_METRICS.gap, gap: 0 };
+  const metrics = LATTICE_METRICS;
   const scene = document.getElementById('scene'), transport = document.getElementById('transport');
   const transportSlot = document.createComment('Bravais transport');
   const handoff = createLatticeHandoff(root, scene);
@@ -52,13 +54,13 @@ export function mountLattice({ onArtwork, onPlay, onToggle, onSeek, openPlayer, 
   }
   function play(index, toggle = true) {
     if (isCurrent(cards[index])) { if (toggle) onToggle(); }
-    else onPlay(index, cards[index]);
+    else if (cards[index]) onPlay(cards[index]);
   }
   function render() {
     frame = 0;
     const w = field.clientWidth, h = field.clientHeight;
     if (!w || !h || root.hidden) return;
-    const nextScale = getMonoWallScale(w, h);
+    const nextScale = getLatticeWallScale(w);
     if (nextScale !== scale) {
       x += (w / scale - w / nextScale) / 2;
       y += (h / scale - h / nextScale) / 2;
@@ -95,7 +97,7 @@ export function mountLattice({ onArtwork, onPlay, onToggle, onSeek, openPlayer, 
         view?.tile.remove();
         const tile = document.createElement('article');
         tile.className = 'lattice-poster'; tile.tabIndex = 0;
-        tile.innerHTML = '<img alt="" draggable="false"><span class="lattice-poster-shade"></span><span class="lattice-poster-badge is-index"></span><span class="lattice-poster-copy"><strong></strong><small></small></span><span class="lattice-poster-tint"></span>';
+        tile.innerHTML = '<img alt="" draggable="false"><span class="lattice-poster-shade"></span><span class="lattice-poster-badge is-index"></span><span class="lattice-poster-copy"><strong></strong><small></small></span><span class="lattice-poster-tint"></span><span class="lattice-poster-lights-out" aria-hidden="true"></span>';
         tile.querySelector('strong').textContent = card.title;
         tile.querySelector('small').textContent = card.subtitle;
         tile.querySelector('.lattice-poster-badge').textContent = String(item.queueIndex + 1).padStart(2, '0');
@@ -116,9 +118,10 @@ export function mountLattice({ onArtwork, onPlay, onToggle, onSeek, openPlayer, 
       tile.classList.toggle('is-played', now >= 0 && item.queueIndex < now);
       tile.classList.toggle('is-expanded', expanded);
       tile.setAttribute('role', expanded ? 'group' : 'button');
-      player.update(expanded, item.queueIndex === now, item.queueIndex);
-      tile.style.transform = 'translate3d(' + r.x + 'px,' + r.y + 'px,0)';
-      tile.style.width = r.width + 'px'; tile.style.height = r.height + 'px';
+      const face = expanded ? getLatticeExpandedFace(r) : r;
+      player.update(expanded, item.queueIndex === now, item.queueIndex, face.height);
+      tile.style.transform = 'translate3d(' + face.x + 'px,' + face.y + 'px,0)';
+      tile.style.width = face.width + 'px'; tile.style.height = face.height + 'px';
     }
     for (const [key, view] of views) if (!live.has(key)) { view.tile.remove(); views.delete(key); }
     onArtwork();
@@ -129,6 +132,7 @@ export function mountLattice({ onArtwork, onPlay, onToggle, onSeek, openPlayer, 
     cancelAnimationFrame(frame); frame = 0;
     if (transportSlot.isConnected) transportSlot.replaceWith(transport);
     if (scene) scene.inert = false;
+    onVisibilityChange?.(false);
     views.clear(); world.replaceChildren(); onArtwork();
     origin?.focus({ preventScroll: true });
   }
@@ -167,9 +171,10 @@ export function mountLattice({ onArtwork, onPlay, onToggle, onSeek, openPlayer, 
     open(button) {
       if (!root.hidden) return;
       origin = button; root.hidden = false;
+      onVisibilityChange?.(true);
       if (transport?.isConnected) { transport.before(transportSlot); root.append(transport); }
       if (scene) scene.inert = true;
-      scale = getMonoWallScale(field.clientWidth, field.clientHeight);
+      scale = getLatticeWallScale(field.clientWidth);
       root.inert = true;
       focusNow(true); cancelAnimationFrame(frame); frame = 0; render();
       void handoff.run(true, { pitch: (metrics.cellSize + metrics.gap) * scale,
@@ -178,13 +183,26 @@ export function mountLattice({ onArtwork, onPlay, onToggle, onSeek, openPlayer, 
     },
     update(snapshot) {
       if (!Array.isArray(snapshot?.tracks)) return;
-      cards = snapshot.tracks.map(track => trackCard(track));
+      const previousByPath = new Map(cards.map(card => [card.raw?.path,card]));
+      cards = snapshot.tracks.map(track => {
+        const next = trackCard(track), previous = previousByPath.get(track.path);
+        if (!previous || ['id','title','subtitle','artwork','coverVersion'].some(key => previous[key] !== next[key])) return next;
+        previous.raw = track;
+        return previous;
+      });
       if (active && !cards[active.queueIndex]) active = undefined;
       if (active === undefined || !cards.some(card => card.raw?.path === followedPath)) followedPath = null;
       schedule();
     },
+    setLightsOut(off) { root.classList.toggle('is-lights-out', off); },
+    setPosterTint(on) { root.classList.toggle('has-poster-tint', on); },
+    setAppearanceLevels(brightness,tint) {
+      root.style.setProperty('--folia-open-brightness', String(brightness));
+      root.style.setProperty('--folia-tint-level', String(tint));
+      root.toggleAttribute('data-folia-dim-lit-wall',brightness < 1);
+    },
     paintClock: chrome.paintClock,
-    refresh: schedule,
+    refresh: schedule, settingsButton,
     get visible() { return !root.hidden; },
     get artwork() { return views.values(); },
     dispose() { handoff.dispose(); finishClose(); resize.disconnect(); root.remove(); },

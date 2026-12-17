@@ -1,10 +1,12 @@
 import type { SlotDeclaration } from '../../../packages/plugin-contracts/src/ui-slots';
 import { lyricsHostBackgroundSlot } from '../lyrics-background/outlet';
+import { playerControlsSlot } from '../playback-bar/controlsOutlet';
 
 // These surfaces belong to the application session, not to a content layout.
 export const appHostSlots = {
   [lyricsHostBackgroundSlot]: { kind: 'single' },
   'lyrics.page': { kind: 'single' },
+  [playerControlsSlot]: { kind: 'single' },
   'settings.page': { kind: 'single' },
   'shell.settings-overlays': { kind: 'list' },
   'shell.dialogs': { kind: 'list' },

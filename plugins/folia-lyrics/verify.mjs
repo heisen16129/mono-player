@@ -9,7 +9,8 @@ const catalog = JSON.parse(await readFile(new URL('./styles.json', import.meta.u
 const capture = process.argv.includes('--background-thumbnails');
 const thumbnails = new URL('./background-thumbnails/', import.meta.url);
 if (capture) await mkdir(thumbnails, { recursive: true });
-const files = catalog.filter(style => (!capture || style.hasDefaultBackground)).map(style => `manifest-${style.mode}.json`);
+const only = process.argv.find(value => value.startsWith('--mode='))?.slice(7);
+const files = catalog.filter(style => (!only || only === style.mode) && (!capture || style.hasDefaultBackground)).map(style => `manifest-${style.mode}.json`);
 const app = createServer(async (req, res) => {
   if (req.url.startsWith('/?')) {
     const mode = req.url.slice(2);
@@ -22,15 +23,20 @@ const app = createServer(async (req, res) => {
 const frame = document.querySelector('iframe');
 frame.onload = () => {
   const {port1,port2} = new MessageChannel();
+  window.lyricsRequests = { subscribe: 0, snapshot: 0, describe: 0 };
   port1.onmessage = ({data}) => {
     if(!data.requestId)return;
     const lines = Array.from({length:12}, (_,i) => ({text:'此刻，听见心中的旋律 ' + i,time:i*3}));
     const snapshot = {variant:${catalog.findIndex(style => style.mode === mode)},title:'歌曲',artist:'艺术家',album:'专辑',cover:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==',currentTime:8,duration:36,isPlaying:true,activeLyricIndex:2,lyricTimeOffset:0,lines};
     const config = ${JSON.stringify(config && { ...config, [mode]: JSON.stringify({ useStyleDefaultBackground: capture || process.argv.includes('--native-background') }) }) ?? 'null'};
-    if (data.method === 'events.subscribe') window.configRequested = true;
+    const content = data.method === 'events.subscribe' && data.params.topic === 'lyrics.content.changed';
+    if (content) window.lyricsRequests.subscribe++;
+    if (data.method === 'lyrics.snapshot') window.lyricsRequests.snapshot++;
+    if (data.method === 'host.describe') window.lyricsRequests.describe++;
+    if (data.method === 'events.subscribe' && data.params.topic === 'config.changed') window.configRequested = true;
     const permissions = ['playback.read','lyrics.read','files.read','config.read','config.write','services.call','storage.files.read','storage.files.write','storage.files.delete'];
     const descriptor = { handle:'00000000-0000-4000-8000-000000000001',serviceId:'mono.file-storage-host-service',methods:Object.fromEntries(['readChunk','begin','writeChunk','commit','abort','delete'].map(name=>[name,{}])),events:{} };
-    const result = data.method === 'host.describe' ? {permissions,methods:[]} : data.method === 'services.resolve' ? descriptor : data.method === 'lyrics.snapshot' ? snapshot : data.method === 'events.subscribe' && config
+    const result = data.method === 'host.describe' ? {permissions,methods:['lyrics.content.changed']} : data.method === 'services.resolve' ? descriptor : (content || data.method === 'lyrics.snapshot') ? snapshot : data.method === 'events.subscribe' && config
       ? {value:config, revision:0, packageRevision:'fixture'} : null;
     port1.postMessage({requestId:data.requestId,code:1,message:'OK',data:result});
   };
@@ -67,6 +73,13 @@ try {
     if (mode !== 'still') {
       try { await page.waitForFunction(() => window.configRequested, undefined, { timeout: 4000 }); }
       catch { errors.push('Animation settings subscription missing'); }
+    }
+    if (process.argv.includes('--verify-requests')) {
+      await page.waitForTimeout(850);
+      const count = await page.evaluate(() => window.lyricsRequests);
+      if (!count || count.subscribe !== 1 || count.snapshot !== 0 || count.describe !== 1) {
+        errors.push('Unexpected lyrics requests: ' + JSON.stringify(count));
+      }
     }
     if (mode === 'tempera') {
       try { await root.locator('[aria-hidden="true"] > canvas').first().waitFor({state:'visible',timeout:10000}); }

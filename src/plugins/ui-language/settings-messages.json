@@ -432,6 +432,9 @@
     "en-US": "Show artwork",
     "zh-CN": "显示歌曲封面"
   },
+  "track.cover.source": { "en-US": "Artwork source", "zh-CN": "封面来源" },
+  "track.cover.thumbnail": { "en-US": "Thumbnail", "zh-CN": "缩略图" },
+  "track.cover.original": { "en-US": "Original", "zh-CN": "原图" },
   "track.context.menu": {
     "en-US": "Track context menu",
     "zh-CN": "歌曲列表右键设置"

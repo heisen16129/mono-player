@@ -27,7 +27,7 @@ These literal declarations are present in the host source. Registration does not
 | `navigation.playlists` | single | `src/plugins/navigation/index.ts` |
 | `player.actions` | list | `src/plugins/playback-bar/index.ts` |
 | `player.bar` | single | `src/plugins/ui-layout/index.ts` |
-| `player.controls` | single | `src/plugins/playback-bar/index.ts` |
+| `player.controls` | single | `src/plugins/ui-slots/appHostSlots.ts` |
 | `player.controls.extra` | list | `src/plugins/playback-bar/index.ts` |
 | `player.trailing-actions` | list | `src/plugins/playback-bar/index.ts` |
 | `settings.lyrics.cover-search` | single | `src/plugins/settings-lyrics/index.ts` |

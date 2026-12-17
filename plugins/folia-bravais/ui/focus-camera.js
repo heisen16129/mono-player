@@ -41,7 +41,7 @@ export function revealCover(camera, plan, rect, field, transport, centered = fal
   const target = input.tiltDeg || input.poster
     ? resolvePosterRevealCenter({ rect, frame: framed, posterWidth: input.openWidth, pad, bottomInset })
     : resolveRevealCenter({ rect, center: input.center, view: input.view, metrics: BRAVAIS_METRICS,
-        anchorX: plan.anchorX, seamWidth: geometry.seam.width, pad, bottomInset, centered });
+        anchorX: plan.anchorX, anchorY:plan.anchorY, seamWidth: geometry.seam.width, pad, bottomInset, centered });
   camera.moveTo(target, BRAVAIS_CAMERA_TWEEN_S * 1000, revealEase);
 }
 // Shared Folia GridLocateButton chrome: Lucide Crosshair, 520ms ring and 420ms mark.

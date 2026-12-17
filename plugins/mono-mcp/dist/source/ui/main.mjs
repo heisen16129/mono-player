@@ -902,6 +902,7 @@ void connecting.then(async (value) => {
     });
   });
   resizeObserver.observe($("panel"));
+  void client.request("page.presented", {}).catch((error) => console.warn("Plugin presentation unavailable", error));
   await action("refresh");
 }).catch((error) => {
   if (active) {

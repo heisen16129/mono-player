@@ -1,5 +1,6 @@
 import { computed, shallowRef } from 'vue';
-import type { PlaybackAdvanced, PlaybackLyricsUpdate } from '../../../../packages/plugin-contracts/src/playback-events';
+import type { PlaybackAdvanced, PlaybackCoverChanged, PlaybackLyricsUpdate } from '../../../../packages/plugin-contracts/src/playback-events';
+import { isTrackOriginalResource } from '../../../platform/resources';
 import { normalizeTrackLyrics, selectTrackLyricsVariant } from '../../lyrics-parser/utils/trackLyrics';
 import { normalizedQueueSourceKey } from '../../playback/utils/queueSource';
 import { normalizePath } from '../../../utils/path';
@@ -31,6 +32,15 @@ export function createDesktopPlaybackContent() {
     receiveLyrics(value: PlaybackLyricsUpdate) {
       if (matches(value.source)) update.value = value;
       else pending = value;
+    },
+    receiveCover(value: PlaybackCoverChanged) {
+      const event = current.value;
+      const track = event?.track;
+      if (!event || !track || !matches(value.path)) return;
+      current.value = { ...event, track: { ...track,
+        artwork: isTrackOriginalResource(track.artwork) ? track.artwork : value.artwork,
+        associatedArtwork: value.associatedArtwork, coverVersion: value.coverVersion,
+      } };
     },
   };
 }

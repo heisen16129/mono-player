@@ -17,8 +17,8 @@ onUnmounted(()=>{if(currentLyricsContext.value===published)currentLyricsContext.
  <div class="lyrics-renderer-surface" :style="surfaceStyle" @contextmenu.prevent>
   <slot name="header" />
   <div class="lyrics-renderer-content" :class="{ 'edge-to-edge': edgeToEdge }"><slot /></div>
-  <Transition name="lyrics-player-bar"><LyricsRendererPlayerBar :context="context" show-progress :auto-hidden="autoHidden" :set-hovered="setHovered" /></Transition>
-  <button v-if="autoHideEnabled" type="button" class="lyrics-player-handle"
+  <Transition name="lyrics-player-bar"><LyricsRendererPlayerBar v-if="!context.backgroundOnly" :context="context" show-progress :auto-hidden="autoHidden" :set-hovered="setHovered" /></Transition>
+  <button v-if="autoHideEnabled && !context.backgroundOnly" type="button" class="lyrics-player-handle"
     :class="{ 'is-visible': autoHidden, 'is-lit': handleLit }" :tabindex="autoHidden ? 0 : -1"
     aria-label="显示播放栏" title="显示播放栏" @pointerenter="enterHandle" @pointerleave="leaveHandle"
     @click="wake" @focus="wake">

@@ -1,0 +1,1 @@
+export const MAX_PENDING_PAGE_REQUESTS = 20;

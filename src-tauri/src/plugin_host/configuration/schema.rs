@@ -1,4 +1,4 @@
-use crate::models::plugin_host::{config::{ConfigField,ConfigSchema},HostError,Result};
+use crate::models::plugin_host::{config::{ConfigField,ConfigSchema,ConfigVisibilityValue},HostError,Result};
 use serde_json::{json,Value};
 use std::collections::HashSet;
 
@@ -20,20 +20,41 @@ pub(crate) fn validate_schema(schema:&ConfigSchema) -> Result<()> {
             || !key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') { return Err(invalid()); }
         let title = match field {
             ConfigField::Boolean {title,..} => title,
-            ConfigField::String {title,max_length,options,..} => {
+            ConfigField::String {title,max_length,secret,options,choice_cards,..} => {
                 if *max_length == 0 || *max_length > 4096 { return Err(invalid()); }
                 if let Some(options) = options {
                     let unique:HashSet<_> = options.iter().map(|option|&option.id).collect();
                     if options.is_empty() || options.len() > 32 || unique.len() != options.len()
                         || options.iter().any(|choice| choice.id.is_empty() || choice.name.trim().is_empty() || choice.name.chars().count()>128 || choice.id.chars().count() > (*max_length).min(128)) { return Err(invalid()); }
                 }
+                if let Some(cards)=choice_cards {
+                    if *secret || cards.glyph.trim().is_empty() || cards.glyph.chars().count()>4
+                        || cards.disabled_hint.as_ref().is_some_and(|s|s.trim().is_empty() || s.chars().count()>160)
+                        || !options.as_ref().is_some_and(|opts|opts.iter().all(|o|o.swatch.is_some())) {return Err(invalid());}
+                    if let Some(condition)=&cards.disabled_when {
+                        if !matches!((schema.fields.get(&condition.key), &condition.equals),
+                            (Some(ConfigField::Boolean{..}),ConfigVisibilityValue::Boolean(_))) {return Err(invalid());}
+                    }
+                }
                 title
             },
-            ConfigField::Number {title,minimum,maximum,..} => {
+            ConfigField::Number {title,minimum,maximum,range,..} => {
                 let number = |value:&serde_json::Number| value.as_f64().filter(|value|value.is_finite()).ok_or_else(invalid);
                 let minimum = minimum.as_ref().map(number).transpose()?;
                 let maximum = maximum.as_ref().map(number).transpose()?;
                 if minimum.zip(maximum).is_some_and(|(min,max)|min > max) { return Err(invalid()); }
+                if let Some(range)=range {
+                    let (min,max)=minimum.zip(maximum).filter(|(min,max)|min < max && (max-min).is_finite()).ok_or_else(invalid)?;
+                    if range.step.as_ref().map(number).transpose()?.is_some_and(|step|step<=0.0 || step>max-min) {return Err(invalid());}
+                    if let Some(condition)=&range.visible_when {
+                        match (schema.fields.get(&condition.key),&condition.equals) {
+                            (Some(ConfigField::Boolean{..}),ConfigVisibilityValue::Boolean(_))=>{},
+                            (Some(ConfigField::String{secret:false,max_length,options,..}),ConfigVisibilityValue::String(value))
+                                if value.chars().count()<=*max_length && options.as_ref().map_or(true,|items|items.iter().any(|item|item.id==*value))=>{},
+                            _=>return Err(invalid()),
+                        }
+                    }
+                }
                 title
             },
         };
@@ -81,6 +102,35 @@ mod option_tests {
     assert!(normalized["fields"]["legacy"].get("showInPluginManager").is_none());
     assert_eq!(defaults(&schema),json!({"enabled":true,"name":"","threshold":5,"legacy":"unchanged"}));
     assert!(validate_value(&schema,&json!({"enabled":false,"name":"n","threshold":9,"legacy":"old"})).is_ok());
+ }
+ #[test] fn range_presentation_validates_bounds_and_visibility() {
+    let fields=json!({"fields":{
+      "power":{"type":"boolean","title":"Power","default":true},
+      "level":{"type":"number","title":"Level","default":50,"minimum":0,"maximum":100,
+        "range":{"step":1,"unit":"percent","visibleWhen":{"key":"power","equals":true}}}
+    }});
+    let valid:ConfigSchema=serde_json::from_value(fields.clone()).unwrap();
+    assert!(validate_schema(&valid).is_ok());
+    assert_eq!(defaults(&valid),json!({"power":true,"level":50}));
+    assert!(validate_value(&valid,&json!({"power":false,"level":101})).is_err());
+    let mut invalid=fields;
+    invalid["fields"]["level"]["range"]["visibleWhen"]["key"]=json!("unknown");
+    assert!(validate_schema(&serde_json::from_value(invalid).unwrap()).is_err());
+ }
+ #[test] fn choice_cards_accept_only_host_swatches_and_boolean_dependencies() {
+    let mut input=json!({"fields":{
+      "clear":{"type":"boolean","title":"Clear","default":true},
+      "paper":{"type":"string","title":"Paper","default":"white",
+        "choiceCards":{"glyph":"X","disabledWhen":{"key":"clear","equals":true}},
+        "options":[{"id":"white","name":"White","available":true,"swatch":"white"}]}
+    }});
+    let valid:ConfigSchema=serde_json::from_value(input.clone()).unwrap();
+    assert!(validate_schema(&valid).is_ok());
+    assert_eq!(defaults(&valid),json!({"clear":true,"paper":"white"}));
+    input["fields"]["paper"]["choiceCards"]["disabledWhen"]["key"]=json!("paper");
+    assert!(validate_schema(&serde_json::from_value(input.clone()).unwrap()).is_err());
+    input["fields"]["paper"]["options"][0]["swatch"]=json!("url(https://example.com/print.png)");
+    assert!(serde_json::from_value::<ConfigSchema>(input).is_err());
  }
  #[test] fn old_enum_structure_is_rejected(){assert!(serde_json::from_value::<ConfigSchema>(json!({"fields":{"quality":{"type":"string","title":"Quality","default":"320","enum":["320"]}}})).is_err());}
 }

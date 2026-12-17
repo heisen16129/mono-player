@@ -4,7 +4,7 @@ import pluginStyle1 from './styles/player-dock.css?inline';
 import pluginStyle2 from './styles/responsive-layout.css?inline';
 import pluginStyle3 from './styles/responsive.css?inline';
 import { withArtwork } from '../../composables/useArtworkResource';
-import { createPlaybackControlsView } from './controlsView';
+import { playerControlsSlot } from './controlsOutlet';
 import { withPluginContext } from '../remote-client/vue';
 import { registerPlaybackBarState } from './state';
 import { withSpinnerIcon } from '../spinner-icon/vue';
@@ -28,19 +28,16 @@ export function apply(ctx: Context) {
   ctx.provide('mono.playback-bar.presentation', presentation);
   registerPlaybackBarState(ctx, presentation);
   ctx.effect(() => () => presentation.dispose());
-  const controls=createPlaybackControlsView();
-  ctx.provide('mono.playback-bar.controls',controls);
-  ctx.effect(()=>()=>controls.dispose());
-  ctx.effect(()=>ctx['mono.slots'].whenDeclared('player.controls',target=>target.register({
+  ctx.effect(()=>ctx['mono.slots'].whenDeclared(playerControlsSlot,target=>target.register({
     kind:'single',component:withPluginContext(withArtwork(withSpinnerIcon(PlaybackControls,ctx),ctx),ctx),
     children:{'player.favorite-actions':{kind:'list'},'player.transport-before':{kind:'list'},'player.transport-after':{kind:'list'},'player.actions':{kind:'list'},'player.secondary-actions':{kind:'list'}},
   })));
   ctx.effect(() => ctx['mono.slots'].whenDeclared('player.bar', target => target.register({
-    kind: 'single', component: ViewWithDefaultCover, bindings: { presentation, artworkResources }, children: { 'player.cover': { kind: 'single' }, 'player.controls': { kind: 'single' } },
+    kind: 'single', component: ViewWithDefaultCover, bindings: { presentation, artworkResources }, children: { 'player.cover': { kind: 'single' } },
   })));
 
 }
 
 declare module '@deepseek-ai/cordis/lib/types/context' {
-  interface Context { 'mono.playback-bar.presentation': PlaybackBarPresentation; 'mono.playback-bar.controls': ReturnType<typeof createPlaybackControlsView> }
+  interface Context { 'mono.playback-bar.presentation': PlaybackBarPresentation }
 }

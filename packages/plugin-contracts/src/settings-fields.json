@@ -54,7 +54,8 @@
     "enableTrackDurationRefresh"
   ],
   "mono.track-table": [
-    "showTrackNumbers"
+    "showTrackNumbers",
+    "trackListCoverSource"
   ],
   "mono.track-cover": [
     "showTrackCovers"

@@ -73,7 +73,7 @@ export type LibraryCoverReference = Pick<LibraryTrack, 'id' | 'artwork' | 'cover
 export interface LibraryFolder {
   path:string;title:string;count:number;totalSeconds:number;covers:LibraryCoverReference[];
 }
-export interface LibraryArtist {name:string;unknown:boolean;count:number;totalSeconds:number}
+export interface LibraryArtist {name:string;unknown:boolean;count:number;totalSeconds:number;cover?:LibraryCoverReference}
 export interface LibraryStatistics {
   albums: { name: string; count: number; cover: LibraryCoverReference }[];
   artists:LibraryArtist[];artistCount:number;artistTrackCount:number;

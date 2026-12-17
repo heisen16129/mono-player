@@ -18,7 +18,12 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
         return authorized_all(&host.lifecycle,binding,permissions,||{context.check()?;Ok(serde_json::json!(paths))});
     }
     let input:Input=serde_json::from_value(request.params.clone()).map_err(|_|HostError::invalid("Invalid directory update parameters"))?;
-    let prepared=crate::plugin_host::library_remote::library_directories::prepare(app,input.paths).map_err(HostError::invalid)?;
+    let remove = request.method == "library.directories.remove";
+    let prepared = if remove {
+        crate::plugin_host::library_remote::library_directories::prepare_remove(app,input.paths)?
+    } else {
+        crate::plugin_host::library_remote::library_directories::prepare(app,input.paths).map_err(HostError::invalid)?
+    };
     let scans=app.state::<ScanBatchState>();let _idle=scans.idle().map_err(|error|HostError::new(ErrorCode::Conflict,error))?;
     authorized_all(&host.lifecycle,binding,permissions,||context.check())?;
     let (snapshot,removed)=crate::plugin_host::library_remote::repository::library_domain::replace_directories(&app.state::<crate::plugin_host::storage::domain::Domains>(),prepared,&crate::plugin_host::storage::sqlite::Control::from_remote(context))?;
@@ -27,7 +32,7 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
     queue_update.map_err(|error|unavailable(format!("Directories committed; queue refresh failed: {error}")))?;
     authorized_all(&host.lifecycle,binding,permissions,||{
         context.check()?;
-        serde_json::to_value(snapshot).map_err(|_|unavailable("Cannot encode directories".into()))
+        if remove { Ok(Value::Null) } else { serde_json::to_value(snapshot).map_err(|_|unavailable("Cannot encode directories".into())) }
     })
 }
 

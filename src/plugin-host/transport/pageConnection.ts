@@ -1,6 +1,9 @@
+import { MAX_PENDING_PAGE_REQUESTS } from '../../plugins/connection/requestLimits';
 import type { RemoteEventPush } from '../../../packages/plugin-contracts/src/remote-event-push';
 import { HOST_API_VERSION, hostResponseCode, isHostErrorCode, type HostRequest, type HostError } from '../../../packages/plugin-contracts/src/index';
 import { createPageEvents,type PageEventSession } from './configEvents';
+
+const RECENT_LEGACY_REQUESTS = 4096;
 
 const publicMessages: Record<HostError['code'],string> = {
   CANCELLED:'Plugin request was cancelled',
@@ -29,7 +32,7 @@ function request(value: unknown): HostRequest | undefined {
       || typeof input.requestId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(input.requestId)
       || typeof input.method !== 'string' || !/^[a-z][a-zA-Z0-9.]{0,127}$/.test(input.method)) return;
   try {
-    if (new TextEncoder().encode(JSON.stringify(input)).byteLength > 64 * 1024) return;
+    //if (new TextEncoder().encode(JSON.stringify(input)).byteLength > 64 * 1024) return;
   } catch { return; }
   return input as unknown as HostRequest;
 }
@@ -44,7 +47,10 @@ export function connectPage(frame: HTMLIFrameElement, expectedUrl: string, sessi
   const target = frame.contentWindow;
   if (!target) throw new Error('Plugin page is unavailable');
   const channel = new MessageChannel();
-  const seen = new Set<string>();
+  // The bundled SDK sends page-N on this ordered port. Only custom clients
+  // with nonstandard IDs need a bounded recent replay window.
+  let lastPageSequence = 0;
+  const recentLegacy = new Set<string>();
   let closed = false;
   let pending = 0;
   let snapshotPending = false;
@@ -91,12 +97,21 @@ export function connectPage(frame: HTMLIFrameElement, expectedUrl: string, sessi
     // Repeated, idempotent geometry for the active shell uses the same bounded live lane as snapshots.
     const snapshot = (session.lyricsSnapshots && ['lyrics.snapshot', 'lyrics.background.snapshot'].includes(input.method))
       || (session.nativeAnchorUpdates && input.method === 'page.nativeSlot.place');
-    if (seen.has(input.requestId) || active.has(input.requestId)) return;
-    if (!snapshot) {
-      if (seen.size >= 4096) { dispose(); return; }
-      seen.add(input.requestId);
+    if (active.has(input.requestId)) return;
+    const match = /^page-([1-9][0-9]*)$/.exec(input.requestId);
+    const sequence = match ? Number(match[1]) : 0;
+    if (Number.isSafeInteger(sequence) && sequence > 0) {
+      if (sequence <= lastPageSequence) return;
+      lastPageSequence = sequence;
+    } else {
+      if (recentLegacy.has(input.requestId)) return;
+      recentLegacy.add(input.requestId);
+      if (recentLegacy.size > RECENT_LEGACY_REQUESTS) {
+        const oldest = recentLegacy.values().next().value;
+        if (oldest !== undefined) recentLegacy.delete(oldest);
+      }
     }
-    if (pending >= 16 || (snapshot && snapshotPending)) {
+    if (pending >= MAX_PENDING_PAGE_REQUESTS || (snapshot && snapshotPending)) {
       send({ requestId: input.requestId, code: hostResponseCode('CONFLICT'), message: 'Too many pending requests',
         data: null });
       return;

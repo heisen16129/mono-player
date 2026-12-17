@@ -31,14 +31,14 @@ export function createRemoteDesktopLyricsPlugin(): Plugin<void> {
       void language.done.catch(error => console.warn('Desktop lyrics language subscription failed', error));
       const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods: ['resize','parseLyrics'], events: ['lyricsChanged'] });
       const playback = await (ctx as RemoteContext).remote.$mount({
-        namespace: 'mono.playback-host-service', methods: ['readState', 'readPlaybackBar', 'togglePlayback', 'seek'], events: ['state', 'advanced', 'ended'],
+        namespace: 'mono.playback-host-service', methods: ['readState', 'readPlaybackBar', 'togglePlayback', 'seek'], events: ['state', 'advanced', 'ended', 'coverChanged'],
       });
       const queue = await (ctx as RemoteContext).remote.$mount({
         namespace: queueContract.serviceId, methods: ['next', 'previous'],
       });
       const events = createPlaybackEvents({
         async on(topic, listener) {
-          if (topic !== 'state' && topic !== 'advanced' && topic !== 'ended' && topic !== 'lyricsChanged') {
+          if (topic !== 'state' && topic !== 'advanced' && topic !== 'ended' && topic !== 'lyricsChanged' && topic !== 'coverChanged') {
             throw new Error('Unsupported desktop playback event');
           }
           let active = true;
@@ -57,6 +57,8 @@ export function createRemoteDesktopLyricsPlugin(): Plugin<void> {
       const content = createDesktopPlaybackContent();
       const stopAdvanced = await backend.on('advanced', content.receiveCurrent);
       ctx.effect(() => stopAdvanced);
+      const stopCover = await backend.on('coverChanged', content.receiveCover);
+      ctx.effect(() => stopCover);
       let lyricsRevision = 0;
       const stopLyrics = await backend.on('lyricsChanged', update => {
         lyricsRevision++;

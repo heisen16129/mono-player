@@ -3,10 +3,12 @@ import type {} from '../../plugin-manager-ui/events';
 import { listHostPackages } from '../../../plugin-host/package-management/packages';
 import { listHostInstances } from '../../../plugin-host/runtime-management/background';
 import type { ExternalPageCatalogHost } from './catalog';
+import { getReplacementChoices } from '../replacementChoices';
 export function externalPageCatalogHost(ctx: Context): ExternalPageCatalogHost {
   let pending: ReturnType<typeof listHostPackages> | undefined;
   ctx.effect(() => ctx.on('mono/plugins/catalog-changed', () => { pending = undefined; }));
   return {
+    choices: getReplacementChoices(),
     list: () => {
       if (pending) return pending;
       const request = listHostPackages(ctx).finally(() => {

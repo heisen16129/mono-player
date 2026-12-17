@@ -28,15 +28,19 @@ const registryUrl = await moduleUrl('./registry.ts');
 const { createSlotRegistry, applicationSlotOwner } = await import(registryUrl);
 const backgroundUrl = await moduleUrl('../lyrics-background/outlet.ts', { vue: vueUrl });
 const { LyricsHostBackgroundOutlet, lyricsHostBackgroundSlot } = await import(backgroundUrl);
-const hostSlotsUrl = await moduleUrl('./appHostSlots.ts', { '../lyrics-background/outlet': backgroundUrl });
+const controlsOutletUrl = await moduleUrl('../playback-bar/controlsOutlet.ts', { vue: vueUrl });
+const { PlaybackControlsOutlet, playerControlsSlot } = await import(controlsOutletUrl);
+const hostSlotsUrl = await moduleUrl('./appHostSlots.ts', { '../lyrics-background/outlet': backgroundUrl,
+  '../playback-bar/controlsOutlet': controlsOutletUrl });
 const { appHostSlots } = await import(hostSlotsUrl);
 const windowAnchorUrl = await moduleUrl('../content/external-pages/windowSlotAnchor.ts');
 const rendererUrl = await moduleUrl('./renderer.ts', { vue: vueUrl, './ReplacementOutlet': outletUrl,
   './replacementAddress': addresses, '../content/external-pages/windowSlotAnchor': windowAnchorUrl,
-  './registry': registryUrl, './appHostSlots': hostSlotsUrl, '../lyrics-background/outlet': backgroundUrl });
+  './registry': registryUrl, './appHostSlots': hostSlotsUrl, '../lyrics-background/outlet': backgroundUrl, '../playback-bar/controlsOutlet': controlsOutletUrl });
 const { createNotificationsService } = await import(await moduleUrl('../notifications/model.ts'));
 const { createSlotRoot, createUIRenderer, SlotOutlet, useNativeWindowPanels } = await import(rendererUrl);
-const { createExternalPageCatalog } = await import(await moduleUrl('../content/external-pages/catalog.ts', { vue: vueUrl, '../../ui-slots/replacementAddress': addresses }));
+const managerPageService = await moduleUrl('../plugin-manager-ui/services/pageService.ts');
+const { createExternalPageCatalog } = await import(await moduleUrl('../content/external-pages/catalog.ts', { vue: vueUrl, '../../ui-slots/replacementAddress': addresses, '../../plugin-manager-ui/services/pageService': managerPageService }));
 const { usePageSlotOutlet } = await import(await moduleUrl('./PageSlotOutlet.ts', {
   vue: vueUrl, './renderer': rendererUrl, './replacementAddress': addresses,
   './ReplacementOutlet': await moduleUrl('./ReplacementOutlet.ts', { vue: vueUrl }),
@@ -44,6 +48,7 @@ const { usePageSlotOutlet } = await import(await moduleUrl('./PageSlotOutlet.ts'
 const { createPackageSlotCatalog } = await import(await moduleUrl('../content/packageSlotCatalog.ts', {
   '../../plugin-host/pages/trackPage': bridge, '../ui-slots/replacementAddress': addresses,
 }));
+const { createReplacementChoices } = await import(await moduleUrl('../content/replacementChoices.ts'));
 const all = 'page.all-songs', recent = 'page.recent-played', listTarget = all + '#track-list';
 const define = key => ({ key, matches: () => true, resolve: (_context, props) => ({ key, props }) });
 const next = () => new Promise(resolve => setImmediate(resolve));
@@ -208,9 +213,14 @@ test('main page mounting keeps routing intact and lazily replaces built-in and p
   } });
   const Shell = defineComponent({ setup() {
     const Page = usePageSlotOutlet(pages, 'main.page');
-    return () => h('main', [h('aside', 'navigation'), h(Page, { entryKey: selected.value })]);
+    return () => h('main', [h('aside', 'navigation'), h(SlotOutlet, { name: 'library.shell' }, {
+      default: () => h(Page, { entryKey: selected.value }),
+    })]);
   } });
-  slotRegistry.register('root', { kind: 'single', component: Shell, children: { 'main.page': { kind: 'keyed' } } });
+  slotRegistry.register('root', { kind: 'single', component: Shell, children: { 'main.page': { kind: 'keyed' }, 'library.shell': { kind: 'single' } } });
+  slotRegistry.register('library.shell', { kind: 'single', component: defineComponent({
+    setup: (_, { slots }) => () => h('section', slots.default?.()),
+  }) });
   const downloads = outlet('downloads-original', () => { native++; });
   pages.register(define('page.downloads'));
   slotRegistry.register('main.page', { kind: 'keyed', key: 'page.downloads', component: downloads });
@@ -257,6 +267,45 @@ function appFrame(Root, { ready = ref(true), hostSlots = [], setupRoot = () => {
     } });
   } });
 }
+
+test('lyrics controls and transport actions stay available without the default dock', async () => {
+  const registry = createSlotRegistry(appHostSlots), pages = createPageRegistry();
+  const lyricsOpen = ref(false), renderer = ref('classic');
+  const Native = defineComponent({ setup: () => () => h('footer', [h(PlaybackControlsOutlet, { scene: 'dock' })]) });
+  registry.register('root', { kind: 'single', component: Native });
+  registry.register(playerControlsSlot, {
+    kind: 'single', children: { 'player.actions': { kind: 'list' } },
+    component: defineComponent({ props: ['scene'], setup: props => () => h('div', { 'data-scene': props.scene },
+      [h(SlotOutlet, { name: 'player.actions', slotProps: { scene: props.scene } })]) }),
+  });
+  registry.register('player.actions', { kind: 'list', id: 'test-action', order: 1,
+    component: defineComponent({ props: ['scene'], setup: props => () => h('button', props.scene) }) });
+  registry.register('lyrics.page', {
+    kind: 'single', component: defineComponent({ setup: () => () => lyricsOpen.value
+      ? h('section', { 'data-renderer': renderer.value }, [h(PlaybackControlsOutlet, { scene: 'lyrics' })]) : null }),
+  });
+  const mounted = node('root');
+  const app = testRenderer().createApp(appFrame(createUIRenderer(registry, pages).Root, { hostSlots: ['lyrics.page'] }));
+  const find = (pred, value = mounted) => pred(value) ? value : value.children.map(child => find(pred, child)).find(Boolean);
+  app.mount(mounted);
+  try {
+    assert.ok(find(el => el.props['data-scene'] === 'dock'));
+    assert.equal(find(el => el.props['data-scene'] === 'lyrics'), undefined);
+    const release = pages.registerReplacement({ target: homeLayoutAddress, id: 'third-party', component: { render: () => h('article', 'third-party home') } });
+    await next();
+    assert.ok(find(el => el.name === 'article'));
+    assert.equal(find(el => el.props['data-scene'] === 'dock'), undefined);
+    lyricsOpen.value = true; await nextTick();
+    assert.ok(find(el => el.name === 'button' && el.text === 'lyrics'));
+    renderer.value = 'external'; await nextTick();
+    assert.ok(find(el => el.props['data-renderer'] === 'external'));
+    assert.ok(find(el => el.name === 'button' && el.text === 'lyrics'));
+    lyricsOpen.value = false; await nextTick();
+    assert.equal(find(el => el.props['data-scene'] === 'lyrics'), undefined);
+    release(); await next();
+    assert.ok(find(el => el.name === 'button' && el.text === 'dock'));
+  } finally { app.unmount(); }
+});
 
 test('home selection swaps only content while the native root and host services stay alive', async () => {
   const registry = createSlotRegistry(), pages = createPageRegistry();
@@ -322,6 +371,55 @@ test('home selection swaps only content while the native root and host services 
 test('the ordinary page permission cannot replace the window from a manifest', () => {
   assert.equal(authorizedReplacementAddress({ slot: 'page.replacement', kind: 'keyed', view: 'page', key: homeLayoutAddress },
     [pageReplacementPermission]), undefined);
+});
+
+test('saved home, page and component choices restore independently across sessions', async () => {
+  const values = new Map();
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  const home = { manifest: { id: 'org.mono.folia-bravais', name: 'Folia', dataVersion: 1, modules: [homeModule] },
+    trust: 'untrusted', desired: 'enabled', dataVersion: 1, revision: 'r1', grants: [] };
+  const replacement = (id, slot) => ({
+    ...home, manifest: { id, name: id, dataVersion: 1, modules: [{ id: 'page', runtime: 'isolated-web',
+      uiSlots: [{ id: 'main', slot, kind: 'keyed', key: all, view: 'page' }] }] }, grants: [pageReplacementPermission],
+  });
+  const wall = replacement('wall', 'page.replacement');
+  const cards = replacement('cards', 'page.replacement.track-list');
+  function start(packages) {
+    const pages = createPageRegistry(), registry = createSlotRegistry(), choices = createReplacementChoices(storage);
+    const host = { choices, list: async () => packages, subscribe: () => () => {}, report: error => { throw error; } };
+    registry.register('root', { kind: 'single', component: {}, children: {
+      'main.page': { kind: 'keyed' }, 'plugins.shell-action': { kind: 'keyed' },
+    } });
+    pages.register(define(all));
+    const catalog = createExternalPageCatalog(registry, {}, host, { page: {}, root: {}, shellAction: {} }, undefined, pages);
+    const stop = createPackageSlotCatalog(registry, host, {}, undefined, undefined, {
+      owner: pages.replacementOwner, subscribe: pages.subscribe,
+      register: (target, item) => pages.registerReplacement({ target, id: item.manifest.id, component: {} }),
+    });
+    return { pages, choices, registry, stop() { stop(); catalog.dispose(); } };
+  }
+  let session = start([home, wall, cards]);
+  try {
+    await next();
+    const root = session.registry.resolveRoot()[0];
+    session.registry.resolve(root.owner, 'plugins.shell-action', {}, home.manifest.id)[0].bindings.useAsInterface();
+    session.choices.set(all, 'mono');
+    session.choices.set(listTarget, { pluginId: 'cards', slotId: 'main', moduleId: 'page' });
+    await next();
+    session.stop();
+
+    session = start([{ ...home, revision: 'r2' }, wall, cards]);
+    await next();
+    assert.equal(session.pages.resolveReplacement(homeLayoutAddress)?.id, home.manifest.id);
+    assert.equal(session.pages.resolveReplacement(all), undefined);
+    assert.equal(session.pages.resolveReplacement(listTarget)?.id, 'cards');
+    session.choices.set(homeLayoutAddress, 'mono');
+    session.choices.set(all, { pluginId: 'wall', slotId: 'main', moduleId: 'page' });
+    await next();
+    assert.equal(session.pages.resolveReplacement(homeLayoutAddress), undefined);
+    assert.equal(session.pages.resolveReplacement(all)?.id, 'wall');
+    assert.equal(session.pages.resolveReplacement(listTarget)?.id, 'cards');
+  } finally { session.stop(); }
 });
 
 test('plugin manager preview exposes the same explicitly selected full-window action', async () => {
@@ -450,7 +548,7 @@ test('the host notification outlet stays mounted through any whole-window replac
   try {
     assert.equal(toastMounts, 0);
     ready.value = true;
-    notifications.show('default notification', 'success');
+    notifications.showNotification({ message: 'default notification', type: 'success' });
     await nextTick();
     assert.equal(snapshot(), 'default shelldefault notification');
     for (const id of ['org.mono.folia-bravais', 'org.example.another-home']) {
@@ -462,7 +560,7 @@ test('the host notification outlet stays mounted through any whole-window replac
       assert.equal(toastMounts, 1);
       assert.equal(toastUnmounts, 0);
       assert.equal(snapshot(), id + 'default notification');
-      notifications.show('new message while replaced', 'error');
+      notifications.showNotification({ message: 'new message while replaced', type: 'error' });
       await nextTick();
       assert.equal(snapshot(), id + 'new message while replaced');
       remove();
@@ -471,7 +569,7 @@ test('the host notification outlet stays mounted through any whole-window replac
       notifications.close();
       await nextTick();
       assert.equal(snapshot(), 'default shell');
-      notifications.show('default notification', 'success');
+      notifications.showNotification({ message: 'default notification', type: 'success' });
       await nextTick();
     }
     removeToast();

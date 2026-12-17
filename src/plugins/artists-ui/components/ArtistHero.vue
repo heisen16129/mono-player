@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { UserRound } from '@lucide/vue';
+import AlbumArtwork from '../../albums-ui/AlbumArtwork.vue';
+import type { ArtistGroup } from '../../../types/library';
 
 defineProps<{
   title: string;
   trackCountLabel: string;
+  cover?: ArtistGroup['cover'];
 }>();
 </script>
 
 <template>
   <div class="collection-hero collection-hero-compact artist-hero">
-    <span class="collection-hero-cover artist-hero-icon"><UserRound :size="34" /></span>
+    <AlbumArtwork class="collection-hero-cover artist-hero-icon" :track="cover">
+      <template #fallback><UserRound :size="34" /></template>
+    </AlbumArtwork>
     <div>
       <h2>{{ title }}</h2>
       <p>{{ trackCountLabel }}</p>
@@ -22,12 +27,7 @@ defineProps<{
 @import '../../workspace-view/components/collectionHeroLayout.css';
 
 .artist-hero-icon {
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--smw-border);
-  border-radius: 50%;
   color: var(--smw-text-primary);
-  background: var(--smw-bg-input);
 }
 
 .artist-hero h2 {

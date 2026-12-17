@@ -1,4 +1,6 @@
 import { computed, onBeforeUnmount, shallowRef, watch, type ComputedRef } from 'vue';
+import { getErrorMessage } from '../../../utils/error';
+import { useNotifications } from '../../notifications/composables/useNotifications';
 import { usePluginContext } from '../../remote-client/vue';
 import type { WallpaperEngineSceneStatus } from '../types/wallpaperEngine';
 import type { LyricsBackgroundSettings } from '../../lyrics-renderers/types/background';
@@ -8,13 +10,18 @@ export const wallpaperEngineRuntime = shallowRef({
   projectId: '', sessionId: '', error: '', frameUrl: '',
 });
 const retryRevision = shallowRef(0);
-export function retryWallpaperEngineBackground() { retryRevision.value += 1; }
+let lastReportedError: { projectId: string; message: string } | undefined;
+export function retryWallpaperEngineBackground() {
+  lastReportedError = undefined;
+  retryRevision.value += 1;
+}
 
 export function useWallpaperEngineBackground(
   background: ComputedRef<LyricsBackgroundSettings>,
   isLyricsOpen: ComputedRef<boolean>,
 ) {
   const ctx = usePluginContext();
+  const { notify } = useNotifications();
   let generation = 0;
   let disposed = false;
   let healthTimer = 0;
@@ -28,6 +35,14 @@ export function useWallpaperEngineBackground(
     document.documentElement.classList.toggle('wallpaper-engine-scene-active', phase === 'active');
   }
 
+  function reportError(projectId: string, error: unknown) {
+    const message = getErrorMessage(error, 'Wallpaper Engine 背景加载失败');
+    publish('error', projectId, '', message);
+    if (lastReportedError?.projectId === projectId && lastReportedError.message === message) return;
+    lastReportedError = { projectId, message };
+    notify(message);
+  }
+
   function pollHealth(request: number, sessionId: string, projectId: string) {
     window.clearTimeout(healthTimer);
     healthTimer = window.setTimeout(async () => {
@@ -38,15 +53,15 @@ export function useWallpaperEngineBackground(
         pollHealth(request, sessionId, projectId);
       } catch (error) {
         if (request !== generation || disposed) return;
-        publish('error', projectId, '', String(error));
+        reportError(projectId, error);
         void ctx.remote['mono.wallpaper-engine-host-service'].stopWallpaperEngineScene({sessionId}, {timeoutMs:30000}).catch(console.warn);
       }
     }, 1200);
   }
 
   watch(
-    () => [isLyricsOpen.value, background.value.source, background.value.wallpaperProjectType,
-      background.value.wallpaperProjectId, retryRevision.value] as const,
+    [isLyricsOpen, () => background.value.source, () => background.value.wallpaperProjectType,
+      () => background.value.wallpaperProjectId, retryRevision],
     ([open, source, type, projectId]) => {
       const request = ++generation;
       window.clearTimeout(healthTimer);
@@ -67,12 +82,13 @@ export function useWallpaperEngineBackground(
             return;
           }
           if (!status.active) throw new Error('Wallpaper Engine 背景窗口未就绪');
+          if (lastReportedError?.projectId === projectId) lastReportedError = undefined;
           publish('active', projectId, status.sessionId, '', status.frameUrl);
           pollHealth(request, status.sessionId, projectId);
         } catch (error) {
           if (disposed || request !== generation) return;
           console.error('[Wallpaper Engine] 背景启动失败', error);
-          publish('error', projectId, '', String(error));
+          reportError(projectId, error);
         }
       });
     }, { immediate: true },
@@ -89,6 +105,5 @@ export function useWallpaperEngineBackground(
   return {
     sceneActive: computed(() => wallpaperEngineRuntime.value.phase === 'active'),
     frameUrl: computed(() => wallpaperEngineRuntime.value.frameUrl),
-    error: computed(() => wallpaperEngineRuntime.value.error),
   };
 }

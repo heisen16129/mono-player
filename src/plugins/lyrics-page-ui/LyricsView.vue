@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { LyricsHostBackgroundOutlet } from '../lyrics-background/outlet';
 import { loadSettingsGroups, readSetting } from '../../plugin-host/ui/featureSettings';
-import { computed, inject, ref, watch, onMounted, onUnmounted } from 'vue';
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import { useLyricsCover } from './composables/useLyricsCover';
 import { useLyricsPageActions } from './useActions';
 import { useLyricsHighlight } from '../lyrics-renderers/composables/useLyricsHighlight';
@@ -11,13 +11,14 @@ import { useLyricsViewLabels } from './composables/useLyricsViewLabels';
 import { useLyricsViewStyle } from './composables/useLyricsViewStyle';
 import { useLyricsRendererRuntime } from './composables/useLyricsRendererRuntime';
 import { useLyricsRendererSettings } from '../lyrics-renderers/useSettings';
-import { useWallpaperEngineBackground, retryWallpaperEngineBackground } from './composables/useWallpaperEngineBackground';
+import { useWallpaperEngineBackground } from './composables/useWallpaperEngineBackground';
 import { useWallpaperEngineWeb } from './composables/useWallpaperEngineWeb';
 import type { LyricsViewEmits, LyricsViewProps } from './types/lyricsView';
 import type { LyricLine } from '../../types/music';
 import type { LyricsRendererContext } from '../lyrics-renderers/types/lyricsRenderer';
 import LyricsEffectsOutlet from './components/LyricsEffectsOutlet.vue';
 import LyricsCollapseButton from './components/LyricsCollapseButton.vue';
+import ThemeBackground from '../ui-layout/components/ThemeBackground.vue';
 import { SlotOutlet } from '../ui-slots/renderer';
 import { trackIdentityKey } from '../track-info/utils/identity';
 import { useConfiguredBackground } from '../../composables/useBackgroundResource';
@@ -28,15 +29,13 @@ import { useLyricsSubtitleTracks } from './composables/useLyricsSubtitleTracks';
 import { followsHomeLyricsBackground, lyricsAppearanceResolved, useLyricsAppearance } from '../lyrics-renderers/composables/useLyricsAppearance';
 import { currentLyricsContext } from '../lyrics-renderers/appearanceSession';
 import { foliaMediaSource } from '../lyrics-renderers/backgrounds/settings';
-import { lyricsBackgroundTarget } from '../ui-layout/windowBackground';
 const appearance=useLyricsAppearance();
-const target = inject(lyricsBackgroundTarget, null);
-const targetElement = computed(() => target?.value ?? null);
-const hasSharedBackground = target !== null;
-const skipBackdropLeave = (_element: Element, done: () => void) => done();
-const usesLyricsBackground = computed(() => props.isOpen && lyricsAppearanceResolved.value && !followsHomeLyricsBackground.value);
-const backgroundSettingsReady = ref(false);
 const props = defineProps<LyricsViewProps>();
+const isPresenting = computed(() => props.isOpen || props.isClosing);
+const showWallLyrics = computed(() => Boolean(props.backgroundOnly && props.backdrop?.wallLyrics));
+// Keep the same background and media mounted until Surface's leave transition ends.
+const usesLyricsBackground = computed(() => (isPresenting.value || props.backgroundOnly) && lyricsAppearanceResolved.value && !followsHomeLyricsBackground.value);
+const backgroundSettingsReady = ref(false);
 
 const emit = defineEmits<LyricsViewEmits>();
 
@@ -163,7 +162,7 @@ const coverDominantColor = useArtworkDominantColor(
 const {
   activeLyricIndex,
 } = useLyricsHighlight({
-  enabled: computed(() => props.isOpen && Boolean(activeLyricsRenderer.value)),
+  enabled: computed(() => (props.isOpen || showWallLyrics.value) && Boolean(activeLyricsRenderer.value)),
   currentTime: computed(() => props.currentTime),
   isPlaying: computed(() => props.isPlaying),
   lines: loadedLyricLines,
@@ -202,7 +201,8 @@ const lyricsRendererContext = computed<LyricsRendererContext>(() => ({
   palette: props.palette,
   appearance:appearance.settings.value,
   subtitleTracks:subtitleTracks.value,
-  isOpen:props.isOpen,
+  isOpen:props.isOpen || showWallLyrics.value,
+  backgroundOnly:props.backgroundOnly,
   lines: props.lyricsStatus === 'loading' ? emptyLyricLines : loadedLyricLines.value,
   currentTime: props.currentTime,
   playbackSpeed: props.playbackSpeed,
@@ -238,58 +238,51 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
 <template>
   <section
     class="lyrics-view"
-    :class="{ 'renderer-owns-surface': rendererOwnsSurface, 'web-wallpaper-editing': webInteractive }"
+    :class="{ 'renderer-owns-surface': rendererOwnsSurface, 'web-wallpaper-editing': webInteractive,
+      'lyrics-view-background-only': backgroundOnly,
+      'lyrics-view-background-home': backgroundOnly && !usesLyricsBackground,
+      'lyrics-view-background-blur': backgroundOnly && backdrop?.blur }"
+    :inert="backgroundOnly || undefined" :aria-hidden="backgroundOnly || undefined"
     :style="{...lyricsViewStyle,...appearance.style.value,'--lyrics-font-size':`${lyricFontSize*appearance.settings.value.fontScale}px`}"
   >
-    <Teleport v-if="usesLyricsBackground && (!hasSharedBackground || targetElement)"
-      :to="targetElement || 'body'" :disabled="!hasSharedBackground">
-      <Transition appear
-        enter-active-class="lyrics-slide-enter-active"
-        enter-from-class="lyrics-slide-enter-from"
-        enter-to-class="lyrics-slide-enter-to"
-        @leave="skipBackdropLeave">
-      <div class="lyrics-background-surface"
-        :style="lyricsViewStyle"
-        :class="{
-          'has-cover-background': backgroundCoverUrl,
-          'renderer-owns-surface': rendererOwnsSurface,
-          'web-wallpaper-ready': webReady,
-          'lyrics-background-loading': holdBackground,
-          'native-wallpaper-scene': rendererBackground.source === 'wallpaper' && rendererBackground.wallpaperProjectType === 'scene',
-        }">
-        <LyricsHostBackgroundOutlet
-          :plugin="appearance.usesPluginBackground.value"
-          :background="rendererBackground"
-          :settings="appearance.settings.value"
-          :cover-url="displayCoverUrl"
-          :paused="!props.isPlaying"
-          :use-styled-background="useStyledBackground"
-          :loading="holdBackground"
-          :web-session="activeWebWallpaper"
-          :on-web-ready="webWallpaper.ready"
-          :on-web-failed="webWallpaper.fail"
-          :web-ready="webReady"
-          :interactive="webInteractive"
-        />
-      </div>
-      </Transition>
-    </Teleport>
-    <div v-if="isOpen" v-show="!webInteractive" class="lyrics-effects" inert>
+    <div v-if="isPresenting && moveBackground !== false && !usesLyricsBackground" class="lyrics-theme-background">
+      <ThemeBackground live />
+    </div>
+    <div v-else-if="usesLyricsBackground" class="lyrics-background-surface"
+      :class="{
+        'has-cover-background': backgroundCoverUrl,
+        'renderer-owns-surface': rendererOwnsSurface,
+        'web-wallpaper-ready': webReady,
+        'lyrics-background-loading': holdBackground,
+        'native-wallpaper-scene': rendererBackground.source === 'wallpaper' && rendererBackground.wallpaperProjectType === 'scene',
+      }">
+      <LyricsHostBackgroundOutlet
+        :plugin="appearance.usesPluginBackground.value"
+        :background="rendererBackground"
+        :settings="appearance.settings.value"
+        :cover-url="displayCoverUrl"
+        :paused="!props.isPlaying"
+        :use-styled-background="useStyledBackground"
+        :loading="holdBackground"
+        :web-session="activeWebWallpaper"
+        :on-web-ready="webWallpaper.ready"
+        :on-web-failed="webWallpaper.fail"
+        :web-ready="webReady"
+        :interactive="webInteractive"
+      />
+    </div>
+    <div v-if="isPresenting" v-show="!webInteractive" class="lyrics-effects" inert>
       <LyricsEffectsOutlet />
     </div>
-    <div class="lyrics-collapse-slot">
+    <div v-if="!backgroundOnly" class="lyrics-collapse-slot">
       <LyricsCollapseButton :label="closeLabel" @close="closeLyricsView" />
     </div>
-    <div v-if="wallpaperEngine.error.value" class="wallpaper-error" role="alert">
-      <span>{{ wallpaperEngine.error.value }}</span>
-      <button type="button" @click="retryWallpaperEngineBackground">重试</button>
-    </div>
-    <div v-show="!webInteractive" class="lyrics-overlay">
+    <div v-if="!backgroundOnly || showWallLyrics" v-show="!webInteractive" class="lyrics-overlay">
     <SlotOutlet name="lyrics.renderer"
       v-if="activeLyricsRenderer"
       :slot-props="{ context: lyricsRendererContext, plugin: activeLyricsRenderer, onError: handleRendererError }"
     />
-    <p v-else class="lyrics-renderer-unavailable" role="status">暂无可用的歌词渲染器</p>
+    <p v-else-if="!backgroundOnly" class="lyrics-renderer-unavailable" role="status">暂无可用的歌词渲染器</p>
     </div>
   </section>
 </template>
@@ -301,24 +294,6 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
   justify-self: center;
   color: var(--smw-text-muted);
 }
-.wallpaper-error {
-  position: absolute;
-  z-index: 100;
-  top: 56px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: calc(100% - 48px);
-  padding: 10px 14px;
-  border-radius: 6px;
-  background: var(--smw-bg-panel);
-  color: var(--smw-text-body);
-  font: var(--smw-font-caption);
-}
-.wallpaper-error button { flex-shrink: 0; cursor: pointer; }
-.wallpaper-error span { min-width: 0; overflow-wrap: anywhere; }
 .lyrics-view {
   position: relative;
   grid-row: 1;
@@ -331,6 +306,12 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
 
 .lyrics-view.renderer-owns-surface { padding: 0; }
 .lyrics-view.web-wallpaper-editing { pointer-events: none; }
+.lyrics-view.lyrics-view-background-only {
+  display:block !important; position:absolute; inset:0; z-index:0; width:100%; height:100%; pointer-events:none;
+}
+.lyrics-view.lyrics-view-background-blur :is(.lyrics-background-surface,.lyrics-overlay) { filter:blur(24px); }
+
+.lyrics-theme-background { position:absolute; inset:0; pointer-events:none; }
 
 .lyrics-background-surface {
   position: absolute;
@@ -424,7 +405,7 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
   display: none;
 }
 
-.lyrics-view > *:not(.lyrics-background-surface):not(.lyrics-effects):not(.lyrics-collapse-slot):not(.wallpaper-error):not(.lyrics-overlay) {
+.lyrics-view > *:not(.lyrics-background-surface):not(.lyrics-theme-background):not(.lyrics-effects):not(.lyrics-collapse-slot):not(.lyrics-overlay) {
   position: relative;
   z-index: 1;
 }

@@ -29,6 +29,7 @@ export interface LyricsRendererContext {
   appearance?: import('../appearance').LyricsAppearance;
   subtitleTracks?: import('../appearance').SubtitleTracks;
   isOpen:boolean;
+  backgroundOnly?:boolean;
   lines: LyricLine[];
   currentTime: number;
   playbackSpeed: number;

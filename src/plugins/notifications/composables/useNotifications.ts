@@ -7,6 +7,6 @@ export function useNotifications(provider?: ShallowRef<NotificationsService | un
   let active = true;
   onScopeDispose(() => { active = false; });
   return { notify(message: string, variant: NotificationVariant = 'error') {
-    if (active) service.value?.show(message, variant);
+    if (active) service.value?.showNotification({ message, type: variant });
   } };
 }

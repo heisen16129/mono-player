@@ -12,11 +12,16 @@ export function isThumbnailResource(source: string) {
   return /cover-thumbnails|cover%2dthumbnails|[?&]variant=thumbnail(?:&|$)/i.test(source);
 }
 
+export function isTrackOriginalResource(source: string | null | undefined) {
+  return Boolean(source && (/^(?:https?:\/\/mono-image\.localhost\/|mono-image:\/\/localhost\/)track-original\//i.test(source)
+    || (source.startsWith('/api/mono/resource/') && /[?&]variant=original(?:&|$)/.test(source))));
+}
+
 export function versionedImageSource(source: string, version?: number | null) {
-  if (!version || !/^(?:https?:\/\/mono-image\.localhost\/|mono-image:\/\/localhost\/)cover-(?:originals|thumbnails)\//i.test(source)) return source;
-  const address = new URL(source);
+  if (!version || (!isTrackOriginalResource(source) && !/^(?:https?:\/\/mono-image\.localhost\/|mono-image:\/\/localhost\/)cover-(?:originals|thumbnails)\//i.test(source))) return source;
+  const address = new URL(source, 'http://mono-image.localhost');
   address.searchParams.set('monoCoverVersion', String(version));
-  return address.href;
+  return source.startsWith('/') ? address.pathname + address.search : address.href;
 }
 
 export function requiresImageProxy(source: string, base: string) {

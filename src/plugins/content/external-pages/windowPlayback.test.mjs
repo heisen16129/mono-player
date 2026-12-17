@@ -84,3 +84,49 @@ test('two unrelated window packages use the same native lyrics, and a stale shel
   second.dispose();
   assert.deepEqual(lyrics.counters(), [2, 2]);
 });
+
+test('window playback permits only typed backdrop flags and scopes backdrop close', async () => {
+  const requests=[];
+  let live=true;
+  const action=bindWindowPlayback(()=>true,options=>requests.push(options),()=>requests.push('backdrop closed'))(
+    async()=>({permissions:['playback.control']}),()=>live);
+  const open=params=>action({method:'page.playback.open',params});
+  await open({});
+  await open({showLyrics:false,blur:true,wallLyrics:false});
+  await open({moveBackground:false});
+  await assert.rejects(open({moveBackground:0}),{code:'INVALID_ARGUMENT'});
+  await assert.rejects(open({showLyrics:false,blur:'1px'}),{code:'INVALID_ARGUMENT'});
+  await assert.rejects(open({showLyrics:true,wallLyrics:true}),{code:'INVALID_ARGUMENT'});
+  await action({method:'page.playback.background.close',params:{}});
+  live=false;
+  await assert.rejects(action({method:'page.playback.background.close',params:{}}),{code:'PLUGIN_DISABLED'});
+  assert.deepEqual(requests,[{showLyrics:true,moveBackground:undefined,blur:undefined,wallLyrics:undefined},
+    {showLyrics:false,moveBackground:undefined,blur:true,wallLyrics:false},
+    {showLyrics:true,moveBackground:false,blur:undefined,wallLyrics:undefined},'backdrop closed']);
+});
+
+
+test('only current authorized home pages can register a bounded opening transition', async () => {
+  let live=true, granted=false, registered;
+  const action = bindWindowPlayback(()=>true,()=>assert.fail('registration is not an open'), undefined, options=>{registered=options})(
+    async()=>({permissions:granted ? ['playback.control'] : []}),()=>live);
+  const register=params=>action({method:'page.playback.transition.register',params});
+  const options={kind:'home-fade',durationMs:250};
+  await assert.rejects(register(options),{code:'PERMISSION_DENIED'});
+  granted=true;
+  for(const props of [{durationMs:601},{durationMs:1.5},{kind:'arbitrary-css'},{css:'url(x)'}]) {
+    await assert.rejects(register({...options,...props}),{code:'INVALID_ARGUMENT'});
+  }
+  await register(options);
+  assert.deepEqual(registered,{open:options});
+  const close={ ...options,durationMs:200 };
+  await register({open:options,close});
+  assert.deepEqual(registered,{open:options,close});
+  await register({close});
+  assert.deepEqual(registered,{close});
+  for(const invalid of [{close:null},{open:options,close:{...close,durationMs:-1}},{close, other:true}]) {
+    await assert.rejects(register(invalid),{code:'INVALID_ARGUMENT'});
+  }
+  live=false;
+  await assert.rejects(register(options),{code:'PLUGIN_DISABLED'});
+});

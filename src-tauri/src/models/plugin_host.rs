@@ -136,6 +136,8 @@ pub(crate) struct PackageSlotContribution {
     pub icon: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub requires_background: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings_card: Option<bool>,
     pub key: Option<String>,
     pub order: Option<i32>,
     pub fields: Option<Vec<String>>,

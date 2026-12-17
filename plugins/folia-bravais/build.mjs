@@ -10,7 +10,7 @@ const stage = path.join(source, 'dist');
 const manifest = JSON.parse(await readFile(path.join(source, 'manifest.json'), 'utf8'));
 const output = process.argv[2] ? path.resolve(process.argv[2]) : path.join(source, manifest.id + '-' + manifest.version + '.mono-plugin');
 await mkdir(path.join(stage, 'ui/upstream'), { recursive: true });
-for (const file of ['manifest.json', 'README.md', 'NOTICE.md', 'LICENSE', 'ui/index.html', 'ui/style.css', 'ui/album-wall.css', 'ui/song-actions.css', 'ui/folia-home.css', 'ui/folia-transport.css', 'ui/lattice-player.css', 'ui/upstream/wall.css', 'ui/upstream/bravais.css', 'ui/upstream/bravaisCollection.css', 'ui/upstream/bravaisHome.css', 'ui/upstream/bravaisSeamLooks.css', 'ui/upstream/bravaisTileKinds.css', 'ui/upstream/bravaisPoster.css', 'ui/upstream/bravaisAlbumPoster.css']) {
+for (const file of ['manifest.json', 'README.md', 'NOTICE.md', 'LICENSE', 'ui/index.html', 'ui/style.css', 'ui/album-wall.css', 'ui/song-actions.css', 'ui/artist-poster.css', 'ui/folia-home.css', 'ui/folia-transport.css', 'ui/lattice-player.css', 'ui/source-search.css', 'ui/seam-axis.css', 'ui/upstream/search.css', 'ui/upstream/wall.css', 'ui/upstream/bravais.css', 'ui/upstream/bravaisCollection.css', 'ui/upstream/bravaisHome.css', 'ui/upstream/bravaisSeamLooks.css', 'ui/upstream/bravaisTileKinds.css', 'ui/upstream/bravaisPoster.css', 'ui/upstream/bravaisAlbumPoster.css']) {
   await copyFile(path.join(source, file), path.join(stage, file));
 }
 await build({ entryPoints: [path.join(source, 'ui/main.js')], outfile: path.join(stage, 'ui/main.js'),

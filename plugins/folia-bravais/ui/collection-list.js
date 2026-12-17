@@ -21,13 +21,16 @@ export function folderTreeRows(page, cards) {
   return [...children.values()];
 }
 
-export function mountCollectionList(panel, scroller, { onTrack, onFolder, onHover, isCurrent }) {
+export function mountCollectionList(panel, scroller, { onTrack, onFolder, onHover, onVisibility, isCurrent }) {
   const ol = scroller.firstElementChild, title = panel.querySelector('h2');
-  let tracks = [], folders = [], rows = [], mode, expanded = new Set(), from = -1, to = -1;
+  let tracks = [], folders = [], rows = [], mode, opener, expanded = new Set(), from = -1, to = -1;
   const rowHeight = 44;
-  const close = () => {
+  const close = ({ restoreFocus = false } = {}) => {
     if (panel.hidden) return false;
-    panel.hidden = true; onHover(null); return true;
+    panel.hidden = true; onHover(null); onVisibility?.(false);
+    if (restoreFocus) (opener || document.getElementById(mode === 'folders' ? 'folder-tree' : 'all-songs-list'))?.focus();
+    opener = null;
+    return true;
   };
   function flatten(tree) {
     return tree.flatMap(row => expanded.has(row.key) ? [row,...flatten([...row.children.values()])] : [row]);
@@ -82,9 +85,7 @@ export function mountCollectionList(panel, scroller, { onTrack, onFolder, onHove
       button.append(label,note); li.append(button); return li;
     }));
   }
-  panel.querySelector('#all-songs-list-close').onclick = () => {
-    if (close()) document.getElementById(mode === 'folders' ? 'folder-tree' : 'all-songs-list')?.focus();
-  };
+  panel.querySelector('#all-songs-list-close').onclick = () => close({ restoreFocus: true });
   scroller.addEventListener('scroll',paint,{passive:true});
   return {
     close, paint,
@@ -93,10 +94,11 @@ export function mountCollectionList(panel, scroller, { onTrack, onFolder, onHove
       tracks = nextTracks; folders = nextFolders;
       if (!panel.hidden) rebuild();
     },
-    open(type) {
+    open(type, origin) {
+      opener = origin;
       onHover(null); mode=type; expanded=new Set();
       title.textContent = mode === 'folders' ? '子文件夹' : '歌曲列表';
-      panel.hidden=false; scroller.scrollTop=0; rebuild(); scroller.focus();
+      panel.hidden=false; onVisibility?.(true); scroller.scrollTop=0; rebuild(); scroller.focus();
     },
   };
 }

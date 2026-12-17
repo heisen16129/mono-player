@@ -181,6 +181,8 @@ App 宿主声明并渲染这些公共插槽，不依赖默认布局的身份。�
 点击入口调用 `page.playback.open({})`。宿主要求现有的 `playback.control` 权限
 且原生歌词页可用。普通预览不提供这两个动作，插件不能传歌曲、URL 或布局参数。
 
+仅背景模式：整窗主页可以调用 page.playback.open({ showLyrics: false, blur, wallLyrics })，只露出 Mono 歌词页原来的背景。省略 showLyrics 保持完整歌词页行为；page.playback.background.close({}) 只撤销当前主页的背景请求，卸载主页也会自动撤销。
+
 宿主在整窗内容上方打开当前歌曲的原生歌词页，不重播、不改进度或队列。
 关闭歌词页回到原整窗页面；停用或切走整窗插件时，Mono 收起由这一整窗会话
 打开的歌词页。插件无需自绘歌词层；未接入这个动作的插件不会自动新增按钮。
@@ -196,3 +198,5 @@ Mono 通知由宿主的 `shell.notifications` 插槽渲染，位于整窗替换�
 时，可用 `page.playlist.available({})` 检查 Mono 原生歌单选择器。
 调用 `page.playlist.open({ trackId })` 时只传 Mono 本地曲库的歌曲 ID；
 由宿主重新读取歌单并显示原生「添加到歌单」，包括「新建歌单」。
+
+歌词页打开接口可传 moveBackground（默认 true，保持整页动画）。整窗主页需要让背景固定时，传 page.playback.open({ moveBackground: false })；本次关闭沿用同一选择，不根据主页透光状态决策。

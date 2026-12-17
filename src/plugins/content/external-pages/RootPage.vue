@@ -12,8 +12,10 @@ import { usePluginService } from '../../remote-client/useService';
 import { useLyricsViewVisibility } from '../../lyrics-page-ui/composables/useLyricsViewVisibility';
 import type {} from '../../lyrics-page-ui';
 import { hostDialogTarget } from '../../ui-layout/windowBackground';
+import { readHomeBackdropEffects } from '../../ui-layout/homeBackdrop';
 import { bindWindowSettings } from './windowSettings';
-import { bindWindowPlaylist } from './windowPlaylist';
+import { createPluginManagerPageService } from '../../plugin-manager-ui/services/pageService';
+import { bindWindowPlaylist, createWindowPlaylistService } from './windowPlaylist';
 import type {} from '../../playlist/service';
 import type {} from '../../playlist/add-dialog';
 import type {} from '../../playlist/edit-dialog';
@@ -24,7 +26,7 @@ import { preferredLocale } from '../../ui-language/locale';
 import type { TrackPageBinder } from '../../../plugin-host/pages/trackPage';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ pluginId: string; expectedRevision: string; handoff?: Promise<void> }>();
+const props = defineProps<{ pluginId: string; expectedRevision: string; pluginOwnsManagerEntry?: boolean; handoff?: Promise<void> }>();
 const emit = defineEmits<{ failed: [cause: unknown] }>();
 const ctx = usePluginContext();
 const { notify } = useNotifications();
@@ -44,7 +46,14 @@ const lyricsLifecycle = createWindowLyricsLifecycle();
 const lyricsPresentation = usePluginService('mono.lyrics-page-ui.presentation');
 const { isLyricsOpen } = useLyricsViewVisibility(lyricsPresentation);
 const dialogTarget = inject(hostDialogTarget, null);
-onScopeDispose(() => { disposed = true; lyricsLifecycle.close(); });
+const layers = usePluginService('mono.lyrics-page-ui.layers'), backdropOwner = Symbol();
+let releaseHomeTransitions: (() => void) | undefined;
+function clearOpenTransition() {
+  releaseHomeTransitions?.();
+  releaseHomeTransitions = undefined;
+}
+const clearBackdrop = () => layers.value?.closeBackground(backdropOwner);
+onScopeDispose(() => { disposed = true; clearOpenTransition(); clearBackdrop(); lyricsLifecycle.close(); });
 onMounted(async () => {
   try {
     await props.handoff;
@@ -56,14 +65,27 @@ onMounted(async () => {
 provide(activeWindowShellKey, {
   pluginId: props.pluginId,
   revision: props.expectedRevision,
-  async close() { await frame.value?.close(); lyricsLifecycle.close(); },
+  async close() { clearOpenTransition(); clearBackdrop(); await frame.value?.close(); lyricsLifecycle.close(); },
   reopen() { if (!disposed) frameAttempt.value++; },
 });
 const navigation = ctx['mono.navigation'];
 const settingsOpen = ref(navigation.getSnapshot().isSettingsOpen);
 const { hasSettings, hasSettingsAction, SettingsAction, hasPlugins, hasLyrics, PluginsPanel, hasPlaylistDialogs } = useNativeWindowPanels(ctx['mono.slots'], () => ({ activeView: settingsOpen.value ? 'settings' : 'home', locale: preferredLocale.value }));
-const bindPlayback = bindWindowPlayback(() => hasLyrics.value && Boolean(lyricsPresentation.value) && !disposed, () => {
-  lyricsLifecycle.open(lyricsPresentation.value, () => navigation.open('lyrics.page'));
+const bindPlayback = bindWindowPlayback(() => hasLyrics.value && Boolean(lyricsPresentation.value) && !disposed, options => {
+  if (!options.showLyrics) {
+    if (!layers.value) throw {code:'UNSUPPORTED'};
+    layers.value.open({...options,owner:backdropOwner});
+    return;
+  }
+  lyricsLifecycle.open(lyricsPresentation.value, () => {
+    if (layers.value) layers.value.open({moveBackground:options.moveBackground});
+    else navigation.open('lyrics.page');
+  });
+},clearBackdrop, transitions => {
+  const presentation = lyricsPresentation.value;
+  if (!presentation) throw { code:'UNSUPPORTED' };
+  clearOpenTransition();
+  releaseHomeTransitions = presentation.useHomeTransitions(transitions);
 });
 const bindAnchor = bindWindowSlotAnchor(() => hasSettings.value && hasSettingsAction.value && !disposed, anchor => {
   const iframe = frameElement.value?.querySelector('iframe');
@@ -76,19 +98,32 @@ const customSettingsEntry = ref(false);
 const bindSettings = bindWindowSettings(() => hasSettings.value && !disposed, openSettings, visible => { customSettingsEntry.value = visible; });
 const playlistOpen = ref(false);
 let unsubscribePlaylist: (() => void) | undefined;
+function watchPlaylistDialogs() {
+  const add = ctx.get('mono.playlist.add.dialog.state');
+  const edit = ctx.get('mono.playlist.edit.dialog.state');
+  if (!add || !edit || pluginsOpen.value || settingsOpen.value) throw { code: 'CONFLICT' };
+  if (playlistOpen.value) return false;
+  if (!unsubscribePlaylist) {
+    const update = () => { playlistOpen.value = Boolean(add.getSnapshot().addToPlaylistTrack || edit.getSnapshot().isPlaylistDialogOpen); };
+    const stopAdd = add.subscribe(update), stopEdit = edit.subscribe(update);
+    unsubscribePlaylist = () => { stopAdd(); stopEdit(); };
+  }
+  return true;
+}
 const findTrack = (id: number) => ctx.get('mono.library')?.state.getSnapshot().tracks.find(track => track.id === id);
-const bindPlaylist = bindWindowPlaylist({
+const playlistActions = {
   available: () => !disposed && hasPlaylistDialogs.value && Boolean(ctx.get('mono.playlist')),
   findTrack,
   async refresh() { await ctx.get('mono.playlist')?.playlists(); },
-  open(track) {
-    const playlists = ctx.get('mono.playlist'), add = ctx.get('mono.playlist.add.dialog.state');
-    if (!playlists || !add || pluginsOpen.value || settingsOpen.value) throw { code: 'CONFLICT' };
-    if (playlistOpen.value) return;
-    unsubscribePlaylist ??= add.subscribe(() => { playlistOpen.value = Boolean(add.getSnapshot().addToPlaylistTrack); });
-    playlists.openAdd(track);
+  open(track: NonNullable<ReturnType<typeof findTrack>>) {
+    if (watchPlaylistDialogs()) ctx.get('mono.playlist')?.openAdd(track);
   },
-});
+  openCreate() {
+    if (watchPlaylistDialogs()) ctx.get('mono.playlist.edit.dialog.state')?.openCreate();
+  },
+};
+const bindPlaylist = bindWindowPlaylist(playlistActions);
+const playlistPageService = createWindowPlaylistService(playlistActions);
 function clearPlaylist() {
   unsubscribePlaylist?.();
   unsubscribePlaylist = undefined;
@@ -104,9 +139,22 @@ const bindPage: TrackPageBinder = (dispatch, isCurrent) => {
   dispatch = bindPlayback(dispatch, isCurrent);
   dispatch = bindAnchor(dispatch, isCurrent);
   dispatch = bindSettings(dispatch, isCurrent);
-  return bindPlaylist(dispatch, isCurrent);
+  const next = bindPlaylist(dispatch, isCurrent);
+  return async request => {
+    if (request.method !== 'page.homeBackdrop.apply') return next(request);
+    if (disposed || !isCurrent()) throw { code:'PLUGIN_DISABLED' };
+    const effects=readHomeBackdropEffects(request.params);
+    if (!layers.value) return false;
+    if (effects.blur || effects.lyrics) layers.value.open({
+      showLyrics:false, owner:backdropOwner, blur:effects.blur, wallLyrics:effects.lyrics,
+    });
+    else clearBackdrop();
+    return true;
+  };
 };
 function clearPageEntries() {
+  clearOpenTransition();
+  clearBackdrop();
   clearPlaylist();
   settingsAnchor.value = null;
   customSettingsEntry.value = false;
@@ -116,14 +164,20 @@ onScopeDispose(navigation.subscribe(() => { settingsOpen.value = navigation.getS
 const pluginsOpen = ref(false);
 const closeButton = ref<HTMLButtonElement>();
 const pluginButton = ref<HTMLButtonElement>();
+const managerPageService = createPluginManagerPageService({
+  available: () => !disposed && Boolean(dialogTarget) && hasPlugins.value && !isLyricsOpen.value && !playlistOpen.value,
+  open: openPlugins,
+});
+const pageServices = [playlistPageService,managerPageService] as const;
 async function openPlugins() {
+  if (pluginsOpen.value) return;
   if (settingsOpen.value) navigation.update({ isSettingsOpen: false });
   pluginsOpen.value = true;
   await nextTick(); closeButton.value?.focus();
 }
 function closePlugins() {
   pluginsOpen.value = false;
-  void nextTick(() => pluginButton.value?.focus());
+  void nextTick(() => (pluginButton.value ?? frameElement.value?.querySelector('iframe'))?.focus());
 }
 function handleEscape(event: KeyboardEvent) {
   if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('.base-dialog-overlay')) {
@@ -140,7 +194,7 @@ function openSettings() {
   <main ref="shellElement" class="external-interface">
     <div ref="frameElement" class="external-frame" :inert="pluginsOpen || settingsOpen || playlistOpen || isLyricsOpen">
       <PluginPackagePage v-if="shellReady" ref="frame" :key="frameAttempt" :plugin-id="props.pluginId" :expected-revision="props.expectedRevision"
-        :bind-page="bindPage" native-anchor-updates @unready="clearPageEntries" :load-timeout-ms="12000" recover-immediately @failed="failShell" />
+        :bind-page="bindPage" :page-service="pageServices" native-anchor-updates @unready="clearPageEntries" :load-timeout-ms="12000" recover-immediately @failed="failShell" />
       <p v-else class="shell-loading" role="status">正在切换界面…</p>
     </div>
     <div v-if="anchoredSettings" class="mono-anchored-settings" :inert="pluginsOpen || settingsOpen"
@@ -148,8 +202,8 @@ function openSettings() {
       <SettingsAction />
     </div>
     <nav class="mono-shell-tools" aria-label="Mono" :inert="pluginsOpen || settingsOpen">
-      <button v-if="hasSettings && !anchoredSettings && !customSettingsEntry" type="button" aria-label="Mono 设置" title="Mono 设置" @click="openSettings"><Settings :size="17" /></button>
-      <button v-if="hasPlugins" ref="pluginButton" type="button" aria-label="Mono 插件" title="Mono 插件" @click="openPlugins"><Plug :size="17" /></button>
+      <button v-if="hasSettings && !anchoredSettings && !customSettingsEntry" class="mono-shell-settings-fallback" type="button" aria-label="Mono 设置" title="Mono 设置" @click="openSettings"><Settings :size="17" /></button>
+      <button v-if="hasPlugins && !props.pluginOwnsManagerEntry" ref="pluginButton" type="button" aria-label="Mono 插件" title="Mono 插件" @click="openPlugins"><Plug :size="17" /></button>
     </nav>
     <Teleport v-if="dialogTarget && pluginsOpen && hasPlugins" :to="dialogTarget">
     <div class="mono-shell-plugin-shade" @pointerdown.self="closePlugins">
@@ -170,9 +224,15 @@ function openSettings() {
 .mono-anchored-settings :deep(button) { display:grid; place-items:center; width:100%; height:100%; padding:0; color:#fcf6fb; background:transparent; cursor:pointer; border:1px solid transparent; border-radius:12px; }
 .mono-anchored-settings :deep(button:hover) { background:color-mix(in srgb,currentColor 10%,transparent); }
 .mono-anchored-settings :deep(button:focus-visible) { outline:2px solid var(--smw-button-primary,#9dc8ff); outline-offset:2px; }
-.mono-shell-tools { position: absolute; z-index: 12; right: 64px; bottom: 20px; display: flex; align-items: center; gap: 6px; }
+.mono-shell-tools { position: absolute; z-index: 12; right: 64px; bottom: 32px; display: flex; align-items: center; gap: 6px; }
 .mono-shell-tools button { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid #fff2; color: #fcf6fb; background: #241e25e8; cursor: pointer; }
 .mono-shell-tools button:hover { background: #453644; }
+/* Match the Lattice background without changing the gear or its geometry. */
+.mono-shell-tools .mono-shell-settings-fallback {
+  background: rgb(255 255 255 / 8%); backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 24%);
+}
+.mono-shell-tools .mono-shell-settings-fallback:hover { background: rgb(255 255 255 / 16%); }
 .mono-shell-tools button:focus-visible, .mono-shell-close:focus-visible { outline: 2px solid var(--smw-button-primary, #9dc8ff); outline-offset: 2px; }
 .mono-shell-plugin-shade { position: fixed; inset: 0; z-index: 110; display: grid; place-items: center; background: #170e1b73; }
 .mono-shell-plugins { position: relative; width: min(1060px, calc(100vw - 36px)); height: min(720px, calc(100vh - 36px)); overflow: hidden; border: 1px solid var(--smw-border); border-radius: var(--smw-overlay-radius, 16px); box-shadow: var(--smw-overlay-shadow); background: var(--smw-bg-workspace, #211c23); color: var(--smw-text-body); }

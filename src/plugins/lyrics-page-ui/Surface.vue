@@ -14,6 +14,7 @@ import { usePluginService } from '../remote-client/useService';
 import { usePresentation as useBarPresentation } from '../playback-bar/usePresentation';
 import type {} from '../playback-bar';
 import LyricsView from './LyricsView.vue';
+import type { LyricsBackgroundOptions } from './backgroundOnly';
 import { useSurfaceEnvironment } from './useSurfaceEnvironment';
 import { usePlaybackLyricsPalette } from './composables/usePlaybackLyricsPalette';
 
@@ -33,8 +34,16 @@ const stop = watch(() => props.presentation, (service, _previous, cleanup) => {
   cleanup(service.subscribe(() => { snapshot.value = service.getSnapshot(); }));
 }, { immediate: true, flush: 'sync' });
 onScopeDispose(stop);
+const layers = usePluginService('mono.lyrics-page-ui.layers');
+const backdrop = shallowRef<LyricsBackgroundOptions>();
+watch(layers,(service,_old,cleanup)=>{
+  const update=()=>{backdrop.value=service?.getSnapshot();};
+  update();
+  if(service) cleanup(service.subscribe(update));
+},{immediate:true,flush:'sync'});
+const onlyBackground = computed(() => Boolean(backdrop.value && !snapshot.value.isLyricsOpen && !snapshot.value.isLyricsTransitioning));
 const { hydrateLyricsRendererSettings } = useLyricsRendererSettings();
-const palette = usePlaybackLyricsPalette(() => snapshot.value.isLyricsOpen || snapshot.value.isLyricsTransitioning, hydrateLyricsRendererSettings);
+const palette = usePlaybackLyricsPalette(() => snapshot.value.isLyricsOpen || snapshot.value.isLyricsTransitioning || onlyBackground.value, hydrateLyricsRendererSettings);
 useLyricsRendererPreload({
   activeTrack, hasMountedLyrics: computed(() => snapshot.value.hasOpenedLyrics),
   presentation: computed(() => props.presentation), hydrateRendererSettings: hydrateLyricsRendererSettings,
@@ -43,6 +52,8 @@ useLyricsRendererPreload({
 const surfaceReady = useSurfaceEnvironment(() => props.presentation, () => snapshot.value.isLyricsOpen);
 const viewProps = computed<LyricsViewProps>(() => ({ palette: palette.value, activeTrack: activeTrack.value, currentTime: playbackTime.value, playbackSpeed: playbackSpeed.value,
   isPlaying: isAudioPlaying.value, isFavorite: player.isFavorite(activeTrack.value), isOpen: snapshot.value.isLyricsOpen,
+  isClosing: !snapshot.value.isLyricsOpen && snapshot.value.isLyricsTransitioning,
+  backgroundOnly:onlyBackground.value, backdrop:backdrop.value, moveBackground:snapshot.value.moveBackground !== false,
   isPlayerDockHidden: bar.value.manuallyHidden || readSetting('lyricsDockMode') === 'hidden', lyricFormat: lyrics.playbackLyricFormat.value, lyricsMetadata: lyrics.playbackLyricMetadata.value,
   lyricsStatus: lyrics.activeLyricsViewStatus.value, lyricsError: lyrics.lyricsViewState.value.error }));
 watch(() => [snapshot.value, activeTrack.value, surfaceReady.value], () => {
@@ -51,17 +62,39 @@ watch(() => [snapshot.value, activeTrack.value, surfaceReady.value], () => {
 }, { immediate: true, flush: 'post' });
 const transition = computed(() => {
   const service = props.presentation, id = snapshot.value.transitionId;
-  return { onAfterEnter: () => service.finishEnter(id), onAfterLeave: () => service.finishLeave(id) };
+  const state = snapshot.value;
+  const enter = state.homeTransitions?.open;
+  const leave = state.homeTransitions?.close;
+  const reduceMotion = (enter || leave) && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return {
+    duration: enter || leave ? {
+      enter: enter ? (reduceMotion ? 0 : enter.durationMs) : 460,
+      leave: leave ? (reduceMotion ? 0 : leave.durationMs) : 460,
+    } : state.moveBackground === false ? 460 : undefined,
+    ...(enter ? {
+      enterFromClass: 'lyrics-home-fade-enter-from',
+      enterActiveClass: 'lyrics-home-fade-enter-active',
+      enterToClass: 'lyrics-home-fade-enter-to',
+    } : {}),
+    ...(leave ? {
+      leaveFromClass: 'lyrics-home-fade-leave-from',
+      leaveActiveClass: 'lyrics-home-fade-leave-active',
+      leaveToClass: 'lyrics-home-fade-leave-to',
+    } : {}),
+    onAfterEnter: () => service.finishEnter(id),
+    onAfterLeave: () => service.finishLeave(id),
+  };
 });
 </script>
 
 <template>
   <Transition name="lyrics-slide" v-bind="transition">
-    <LyricsView v-if="activeTrack && snapshot.hasOpenedLyrics"
+    <LyricsView v-if="(activeTrack && snapshot.hasOpenedLyrics) || backdrop"
       v-show="snapshot.isLyricsOpen && surfaceReady"
       v-bind="{ ...$attrs, ...viewProps }"
       @close="presentation.close()"
-      :class="{ 'lyrics-view-preloaded': !snapshot.isLyricsOpen && !snapshot.isLyricsTransitioning }"
+      :class="{ 'lyrics-view-preloaded': !snapshot.isLyricsOpen && !snapshot.isLyricsTransitioning && !onlyBackground,
+        'lyrics-view-moving-background': snapshot.moveBackground !== false }"
     />
   </Transition>
 </template>

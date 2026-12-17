@@ -4,6 +4,7 @@ import { applyTrackUpdate } from '../track-info/utils/trackUpdate';
 import type { CorePlayback, PlaybackQueueSnapshot } from '../../../packages/plugin-contracts/src/playback';
 import type { Track } from '../../types/music';
 import { isSameQueueSource, queueSourceKey } from './utils/queueSource';
+import { isTrackOriginalResource } from '../../platform/resources';
 
 export interface CurrentPlaybackSnapshot { readonly track: Track | null; readonly position: number; readonly queue: PlaybackQueueSnapshot | null }
 export interface CurrentPlaybackController {
@@ -14,7 +15,11 @@ export function createCurrentPlayback(backend: Pick<CorePlayback, 'on' | 'readQu
   let active = true, revision = 0, currentRevision = 0, listRevision = 0;
   let tracks: Track[] = [];
   const patches = new Map<string, Partial<Track>>();
-  const merge = (track: Track) => { const patch = patches.get(queueSourceKey(track)); return patch ? { ...track, ...patch } : track; };
+  const merge = (track: Track) => {
+    const patch = patches.get(queueSourceKey(track));
+    if (!patch) return track;
+    return { ...track, ...patch, ...(isTrackOriginalResource(track.artwork) ? { artwork: track.artwork } : {}) };
+  };
   let queueSnapshot: PlaybackQueueSnapshot | null = null;
   let snapshot: CurrentPlaybackSnapshot = Object.freeze({ track: null, position: 0, queue: null });
   const listeners = new Set<() => void>(), stops: Array<() => void> = [];

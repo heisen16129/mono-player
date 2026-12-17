@@ -6,17 +6,18 @@
 
 ```text
 player.bar
-├─ player.cover (single)
-└─ player.controls (single)
-   ├─ player.favorite-actions (list)
-   ├─ player.transport-before (list)
-   ├─ player.transport-after (list)
-   ├─ player.actions (list)
-   └─ player.secondary-actions (list)
+└─ player.cover (single)
+
+player.controls (single, App-owned slot)
+├─ player.favorite-actions (list)
+├─ player.transport-before (list)
+├─ player.transport-after (list)
+├─ player.actions (list)
+└─ player.secondary-actions (list)
 ```
 
 - 底部播放栏传入 `scene: 'dock'`，歌词页传入 `scene: 'lyrics'`。
 - 歌词页隐藏控制栏时，通过同一插槽传入 `progressOnly: true`，只显示进度条。
-- `mono.playback-bar.controls` 只共享声明方捕获的插槽视图权限，不提供播放操作。歌词页使用该视图呈现控制区域，保持插槽权限检查。
+- `PlaybackControlsOutlet` 由默认底栏和歌词层各自挂载；替换主页不影响歌词层的播放控件。
 - 各功能插件自行注册按钮、处理点击和清理贡献；控制区域不向 App 转发业务操作。
 - 进度拖动预览由进度组件保存，提交时调用播放服务；切歌时清除预览。

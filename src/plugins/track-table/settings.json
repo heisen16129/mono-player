@@ -1,7 +1,8 @@
 {
   "namespace": "mono.track-table",
   "defaults": {
-    "showTrackNumbers": true
+    "showTrackNumbers": true,
+    "trackListCoverSource": "thumbnail"
   },
   "schema": {
     "type": "object",
@@ -9,6 +10,10 @@
     "properties": {
       "showTrackNumbers": {
         "type": "boolean"
+      },
+      "trackListCoverSource": {
+        "type": "string",
+        "enum": ["thumbnail", "original"]
       }
     }
   }

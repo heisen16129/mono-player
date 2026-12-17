@@ -11,10 +11,16 @@ fn route(path:&str)->Route{
     }
 }
 pub(crate) fn response(app:&tauri::AppHandle,label:&str,request:Request<Vec<u8>>)->Response<Vec<u8>>{
-    let allowed=label=="main" || route(request.uri().path())==Route::Cover;
+    let path = request.uri().path();
+    let allowed = if path.starts_with("/track-original/") {
+        matches!(label, "main" | "desktop-lyrics")
+    } else { label=="main" || route(path)==Route::Cover };
     response_for_carrier(app,allowed,request)
 }
 pub(crate) fn response_for_carrier(app:&tauri::AppHandle,allowed:bool,request:Request<Vec<u8>>)->Response<Vec<u8>> {
+    if request.uri().path().starts_with("/track-original/") {
+        return super::super::artwork::protocol::response_for_carrier(app, allowed, request);
+    }
     match route(request.uri().path()){
         Route::Cover=>return super::super::artwork::protocol::response_for_carrier(app,allowed,request),
         Route::Background=>return super::super::background_media::protocol::response_for_carrier(app,allowed,request),

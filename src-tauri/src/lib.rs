@@ -48,8 +48,16 @@ fn run_surface(surface:surface::Surface) {
     let windows = paths::defer_windows(context.config_mut());
     tauri::Builder::default()
         .on_window_event(plugin_host::windows::handle_event)
-        .register_uri_scheme_protocol("mono-image", |context, request| {
-            plugin_host::storage_files::image_protocol::response(context.app_handle(), context.webview_label(), request)
+        .register_asynchronous_uri_scheme_protocol("mono-image", |context, request, responder| {
+            if request.uri().path().starts_with("/track-original/") {
+                let app = context.app_handle().clone();
+                let label = context.webview_label().to_owned();
+                tauri::async_runtime::spawn_blocking(move || {
+                    responder.respond(plugin_host::storage_files::image_protocol::response(&app, &label, request));
+                });
+            } else {
+                responder.respond(plugin_host::storage_files::image_protocol::response(context.app_handle(), context.webview_label(), request));
+            }
         })
         .register_uri_scheme_protocol("mono-plugin", |context, request| {
             plugin_host::pages::response(context.app_handle(),context.webview_label(),request)

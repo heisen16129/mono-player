@@ -1,4 +1,7 @@
-:root{color-scheme:dark;--page:#171317;--ink:#f3ebed;--muted:#b6a6ad;--accent:#d6a4d6;font:14px/1.4 "Segoe UI","Microsoft YaHei",sans-serif}
+/* Do not force a scheme on the iframe canvas: a mismatch with the host
+   makes Chromium insert an opaque background even when body is transparent. */
+:where(dialog, input, select, textarea){color-scheme:dark}
+:root{--page:#171317;--ink:#f3ebed;--muted:#b6a6ad;--accent:#d6a4d6;font:14px/1.4 "Segoe UI","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:transparent;color:var(--ink)}button,input,select{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
 #scene{position:relative;width:100%;height:100dvh;overflow:hidden;--seam:120px;--pane:#251e24ef;--tile-shade:#140d19a3;background:var(--page)}
 #scene.detail{--seam:clamp(160px,29vw,300px)}
@@ -15,20 +18,20 @@
 #seam header,#tools{display:flex;justify-content:center;gap:5px}#seam button{border-radius:7px;padding:6px;min-width:29px}#seam button:hover,#seam button[aria-current=true]{background:#fffffd18}#spine{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;justify-content:center}#eyebrow{writing-mode:vertical-rl;letter-spacing:.28em;color:var(--muted);font-weight:700}h1{writing-mode:vertical-rl;margin:0;font-size:29px;max-height:38vh;text-overflow:ellipsis;overflow:hidden}#count{color:var(--muted);font-size:11px}
 #routes{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;max-width:105px}
 #routes span{display:none}.detail #routes{max-width:100%}.detail #routes span{display:inline}.detail h1{font-size:clamp(27px,4vw,54px)}
-.detail.edges .poster{border:2px solid #e8cbd437}.detail.tilt .poster{transform:rotate(-2deg) scale(.98)}
+
 #finder{position:absolute;z-index:7;left:50%;transform:translateX(-50%);top:50px}#filter{min-width:210px;padding:9px 14px;border-radius:18px;background:#211b22f5;border:1px solid #d6bcc643}
 #status{position:absolute;z-index:6;left:14px;bottom:14px;background:#241c26e9;padding:6px 11px;border-radius:7px;color:var(--muted);max-width:min(320px,42vw);pointer-events:none}#status:empty{display:none}
 #transport{position:absolute;z-index:7;bottom:17px;left:50%;transform:translateX(-50%);width:min(345px,88vw);border:1px solid #e8cbd41f;border-radius:26px;display:flex;align-items:center;gap:6px;padding:7px 10px;background:#241a22dc;backdrop-filter:blur(20px)}#transport button{padding:6px 4px;font-size:11px}#transport span{font:10px ui-monospace,monospace;color:var(--accent)}#seek{flex:1;min-width:28px;accent-color:var(--accent)}
-#floating-look{position:absolute;z-index:7;right:14px;bottom:17px;border-radius:50%;width:42px;height:42px;background:#251a25db;border:1px solid #dac4d52b;font-size:19px}
+
 dialog{border:1px solid #d7bfd331;background:#201b21;color:inherit;border-radius:18px;padding:18px;width:min(405px,90vw)}dialog::backdrop{background:#0c0710a9;backdrop-filter:blur(6px)}dialog header,dialog label{display:flex;align-items:center;justify-content:space-between;gap:16px}dialog header h2{margin:0 0 10px}dialog label{padding:13px 3px;border-top:1px solid #fff1}dialog select{background:#392f38;border:0;border-radius:5px;padding:4px}
-@media(max-width:650px){#scene{--seam:65px}#scene.detail{--seam:clamp(105px,29vw,155px)}#seam{gap:7px;padding-top:10px}#transport{bottom:12px}#floating-look{right:5px;bottom:66px;width:36px;height:36px}.copy{left:5px;bottom:5px;font-size:10px}.copy small{display:none}.poster .mark{font-size:7px;left:3px;top:3px}}
+@media(max-width:650px){#scene{--seam:65px}#scene.detail{--seam:clamp(105px,29vw,155px)}#seam{gap:7px;padding-top:10px}#transport{bottom:12px}.copy{left:5px;bottom:5px;font-size:10px}.copy small{display:none}.poster .mark{font-size:7px;left:3px;top:3px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* Bravais interior: narrow spine, vertical tab labels and a floating player pill. */
 #scene{--page:#181515;--pane:linear-gradient(104deg,#2d2527 0%,#201b1d 45%,#2a2324 100%);--tile-shade:#100b10d1}
 #scene[data-light=soft]{--pane:#272227bf;--tile-shade:#1b101b90}#scene[data-light=clear]{--pane:#211a241a;--tile-shade:#130b233b}
 #scene:not(.detail) #seam{align-content:center;gap:clamp(6px,2.7vh,22px);padding:clamp(12px,3.1vh,26px) 9px 70px}
-#seam svg,#floating-look svg{width:17px;height:17px;display:block}
+#seam svg{width:17px;height:17px;display:block}
 #seam header button{display:grid;place-items:center;min-height:27px}
 #scene:not(.detail) #spine{flex:0;gap:13px;margin:0 0 8px}
 #scene:not(.detail) #eyebrow{color:#e6d7df9e;font-size:11px;letter-spacing:.32em}
@@ -37,7 +40,6 @@ dialog{border:1px solid #d7bfd331;background:#201b21;color:inherit;border-radius
 #routes{display:flex;max-width:none;flex-direction:column;align-items:center;gap:9px}
 #routes button{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;color:#f4eaf2a0;line-height:1.2}
 #routes button[aria-current=true]{color:#9ecbff;background:none;border-radius:0}
-#routes button[aria-current=true]:before{content:"";position:absolute;left:-2px;top:4px;bottom:4px;width:1px;background:#9ecbff}
 #routes button span{display:none;font-size:11px;writing-mode:vertical-rl;text-orientation:upright}
 #routes button[aria-current=true] span{display:inline}
 #tools{flex-direction:column;align-items:center;gap:clamp(3px,1.3vh,10px);margin-top:clamp(3px,1.3vh,11px);width:85%;position:relative;padding-top:8px}
@@ -52,15 +54,39 @@ dialog{border:1px solid #d7bfd331;background:#201b21;color:inherit;border-radius
 .poster:after{background:linear-gradient(0deg,var(--tile-shade),transparent 76%)}
 .poster:hover,.poster:focus-visible{box-shadow:inset 0 0 0 1px #decde0,0 5px 24px #1109188a;border-color:#efdaea}
 .poster .copy{bottom:10px}.copy strong{font-weight:750;letter-spacing:-.025em}
-#floating-look{display:grid;place-items:center;color:#f0e7eb;background:#211c24ed}
+
 #transport{padding:10px 14px;background:#2b232bd9;width:min(310px,85vw);bottom:22px;border-color:#c4aeb42a}
 #transport button{opacity:.7}
 @media(max-height:560px){#scene:not(.detail) #seam{gap:3px;padding-top:6px}#scene:not(.detail) #spine{gap:4px;margin:0}#tools{gap:2px;margin-top:0}#routes{gap:3px}}
 
 /* Bravais camera draws two world layers; also use Folia's own face and typography rules. */
 #scene{position:relative;--bg-color:#1a1517;--text-primary:#f2e8e6;--text-accent:#9dc8ff;--bravais-seam-surface:linear-gradient(110deg,#342829,#211b1b 70%,#2e2526)}
-#scene[data-light=soft]{--bravais-seam-surface:#262123bf;--lattice-poster-tint-effective-opacity:.28}
-#scene[data-light=clear]{--bravais-seam-surface:#26192165;--lattice-poster-tint-effective-opacity:.05}
+/* Folia’s rooted wall glow stays in viewport space; only the two worlds pan. */
+#scene[data-light=solid] { background:var(--bravais-wall-surface); }
+#scene:is([data-light=soft],[data-light=clear]) { background:transparent; }
+#scene:is([data-light=soft],[data-light=clear])::after { display:none; }
+#wall-scroll .folia-wall-plate { z-index:-1; }
+#wall-scroll .folia-wall-window {
+  position:absolute; inset:0 auto auto 0; pointer-events:none; background:var(--bravais-window-glow);
+}
+#wall-scroll .poster.is-see-through { background:var(--bravais-window-glow); }
+#wall-scroll .poster.is-see-through > :is(img,.lattice-poster-tint,.lattice-poster-lights-out) { display:none; }
+#wall-scroll .poster.is-see-through::after { background:none; }
+#wall-scroll .folia-wall-flip-ghost { pointer-events:none; }
+#wall-scroll .poster.folia-wall-flip-ghost { pointer-events:none; z-index:12; }
+#scene,#mono-lattice { --lattice-poster-tint-effective-opacity: var(--folia-tint-level,.5); }
+#scene[data-light=soft]{--bravais-seam-surface:#262123bf;--lattice-poster-tint-effective-opacity:calc(var(--folia-tint-level,.5) * .56)}
+#scene[data-light=clear]{--bravais-seam-surface:#26192165;--lattice-poster-tint-effective-opacity:calc(var(--folia-tint-level,.5) * .1)}
+#scene[data-folia-dim-lit-wall] #wall-scroll,#mono-lattice[data-folia-dim-lit-wall] > .lattice-field {
+  filter:brightness(var(--folia-open-brightness,1));
+}
+/* Bravais uses flat poster nodes rather than Folia's tile wrapper. Keep the same
+   readable poster exemptions when applying the shared Lattice lights-out layer. */
+#scene.is-lights-out .bravais-tile-face:is(:hover, :focus-visible, .is-expanded, .is-light-current, .is-list-highlighted) > .lattice-poster-lights-out { opacity: 0; }
+#scene.is-lights-out .bravais-tile-face.is-light-current > .lattice-poster-tint { opacity: var(--lattice-poster-tint-effective-opacity); }
+@media (prefers-reduced-motion: reduce) {
+  .lattice-poster-lights-out { transition: none; }
+}
 #wall-scroll{overflow:clip;touch-action:none;user-select:none}
 #wall-scroll .lattice-world{pointer-events:none}#wall-scroll .poster{pointer-events:auto}
 #wall-scroll.is-panning,#wall-scroll.is-panning .poster{cursor:grabbing}
@@ -75,8 +101,8 @@ dialog{border:1px solid #d7bfd331;background:#201b21;color:inherit;border-radius
 #scene.detail.tilt .poster{scale:1}
 #scene #seam{display:block;left:0;inset-block:calc(-1 * var(--mono-seam-bleed-top,0px)) calc(-1 * var(--mono-seam-bleed-bottom,0px));overflow:hidden;padding:var(--mono-seam-bleed-top,0px) 0 var(--mono-seam-bleed-bottom,0px);transform-origin:0 var(--mono-seam-bleed-top,0px);transform:none;width:0;background:var(--bravais-seam-surface);box-shadow:none}
 #seam-content{height:100%;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.8vh,24px);padding:clamp(17px,3vh,28px) 9px 73px}
-#seam-recenter{position:absolute;z-index:9;left:8px;top:45%;width:27px;height:44px;border-radius:10px;background:#34292be8;font-size:20px}
-#seam-recenter.is-right{left:auto;right:8px}
+#seam-recenter { z-index:9; }
+@media(prefers-reduced-motion:reduce){#seam-recenter[data-side]{animation:none}}
 #scene:not(.detail) #spine{flex:0}#scene:not(.detail) #count{display:none}
 @media (max-height:590px){#seam-content{gap:6px;padding-top:9px}#tools{gap:4px}}
 
@@ -90,6 +116,11 @@ dialog{border:1px solid #d7bfd331;background:#201b21;color:inherit;border-radius
 
 /* Full-bleed tiles and local album presentation, using Folia's imported poster rules. */
 #wall-scroll .poster { border:0; box-shadow:none; }
+/* Folia bravaisTileKinds: collection sheet edges layer underneath the card.
+   Mono's tile and face are one node, so expose upstream's elevation here. */
+#scene.has-stack-edges #wall-scroll .poster.is-stack:not(:hover):not(:focus-visible) {
+  box-shadow:var(--lattice-poster-elevation, none);
+}
 #wall-scroll .poster:after { box-shadow:inset 0 0 0 1px #e5cbc93a; }
 #wall-scroll .poster.is-expanded { z-index:20; border-color: transparent; box-shadow:0 0 0 2px #e4deda,0 10px 34px #10080eb0; }
 #wall-scroll .poster.is-expanded.is-current { box-shadow:0 0 0 2px #a8c6ed,0 10px 34px #10080eb0; }
@@ -100,7 +131,27 @@ dialog{border:1px solid #d7bfd331;background:#201b21;color:inherit;border-radius
 #album-poster .bravais-album-cover { margin:0; }
 #album-poster .bravais-album-cover img:not([src]) { opacity:0; }
 #album-poster .bravais-poster-actions { gap:7px; flex-wrap:wrap; }
-#album-poster .bravais-poster-button { min-height:33px; white-space:nowrap; }
+/* Album and artist posters use the same control sizes; their palettes stay local. */
+:is(#album-poster,#artist-poster) .bravais-poster-button {
+  min-height:36px; padding:0 12px; font-size:13px; gap:6px; border-radius:7px; white-space:nowrap;
+  box-shadow:4px 4px 0 var(--bravais-local-button-shadow);
+}
+:is(#album-poster,#artist-poster) .bravais-poster-button svg {
+  flex:none; width:14px; height:14px;
+}
+:is(#album-poster,#artist-poster) :is(.bravais-album-tools,.artist-tools) .bravais-poster-button {
+  width:36px; min-width:36px; padding:0; justify-content:center;
+}
+:is(#album-poster,#artist-poster) .bravais-poster-filter {
+  min-height:30px; min-width:0; border-radius:0; padding:0 8px; font-size:11px; gap:6px; white-space:nowrap;
+}
+@media (max-width:650px) {
+  :is(#album-poster,#artist-poster) .bravais-poster-filter { padding-inline:4px; font-size:10px; }
+  :is(#album-poster,#artist-poster) .bravais-poster-button { min-height:30px; padding:0 7px; font-size:11px; }
+  :is(#album-poster,#artist-poster) :is(.bravais-album-tools,.artist-tools) .bravais-poster-button {
+    width:30px; min-width:30px; padding:0;
+  }
+}
 
 /* Keep the tilted paper bleeding past the viewport; show loaded text without waiting on upstream entrance frames. */
 #scene.album-mode #seam { overflow:visible; }
@@ -168,3 +219,12 @@ dialog{border:1px solid #d7bfd331;background:#201b21;color:inherit;border-radius
 /* During the opening tween, move the walls and clip the rail without rewrapping its text each frame. */
 #scene #seam[data-mono-seam-opening] { overflow:clip; }
 #seam[data-mono-seam-opening] > :is(#seam-content,#all-songs-panel,#all-songs-spine) { position:relative; width:var(--mono-seam-content-width); left:calc((100% - var(--mono-seam-content-width))/2); }
+
+:is(#album-tools-menu,#artist-tools-menu) { position: relative; display: flex; }
+:is(#album-more-menu,#artist-more-menu) {
+  position: absolute; z-index: 4; left: 0; bottom: calc(100% + 7px);
+  width: max-content; padding: 3px; background: #201b22f8; border: 1px solid #ffffff45;
+  color: #fff; box-shadow: 3px 3px 0 #110d14ad; text-align: start;
+}
+:is(#album-poster,#artist-poster) :is(#album-fold,#artist-fold) { padding: 5px 8px; font-size: 12px; border-radius: 0; }
+:is(#album-poster,#artist-poster) :is(#album-fold,#artist-fold):hover { background: #ffffff24; }

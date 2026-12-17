@@ -3,22 +3,19 @@
   border-top-color: rgba(255, 255, 255, 0.34);
   background: rgba(18, 32, 58, 0.08);
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3);
-}.mono-window.has-theme-background.lyrics-open .player-dock {
-  border-top-color: rgba(255, 255, 255, 0.34);
-  background: rgba(18, 32, 58, 0.08);
-}.mono-window.lyrics-open:where(:not(.lyrics-closing)) .player-dock {
+}.mono-window.lyrics-open:where(:not(.lyrics-transitioning)) .player-dock {
   z-index: 28;
-}.mono-window.lyrics-closing .player-dock {
+}.mono-window.lyrics-transitioning .player-dock {
   transform: none;
   opacity: 1;
   transition: none;
-}.mono-window.lyrics-closing .player-dock :is(
+}.mono-window.lyrics-transitioning .player-dock :is(
   .info-roll-enter-active, .info-roll-leave-active,
   .info-roll-enter-from, .info-roll-leave-to
 ) {
   transition: none;
   transform: none;
   opacity: 1;
-}.mono-window.lyrics-open:where(:not(.lyrics-closing)) .player-dock:not(.lyrics-auto-hidden) {
+}.mono-window.lyrics-open:where(:not(.lyrics-transitioning)) .player-dock:not(.lyrics-auto-hidden) {
   backdrop-filter: blur(10px);
 }

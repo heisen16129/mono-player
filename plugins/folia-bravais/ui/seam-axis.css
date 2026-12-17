@@ -1,0 +1,67 @@
+/* Folia Bravais row seam. Paper is a true strip between two moving world halves. */
+#scene #seam[data-bravais-seam-axis=y] { inset:0 0 auto; padding:0; transform-origin:center top; }
+#scene #seam[data-bravais-seam-axis=y][data-folia-row-settled] { overflow:visible; }
+#scene #seam[data-bravais-seam-axis=y][data-mono-seam-opening] > :is(#seam-content,#all-songs-panel,#all-songs-spine) {
+  position:relative; width:100%; left:0; height:var(--folia-row-layout-height);
+  top:calc((100% - var(--folia-row-layout-height)) / 2);
+}
+#scene #seam[data-bravais-seam-axis=y] > [data-folia-search-motion] {
+  width:100%; left:0; right:0; bottom:auto;
+  height:var(--folia-search-layout-width);
+  top:calc((100% - var(--folia-search-layout-width)) / 2);
+}
+#scene #seam[data-bravais-seam-axis=y] #seam-content.is-folia-home-adapter {
+  flex-direction:row; align-items:center; justify-content:space-between;
+  --folia-dock-size:clamp(28px,5vw,36px); --folia-dock-gap:clamp(3px,1vw,8px);
+  gap:var(--folia-dock-gap); height:var(--folia-row-layout-height,100%); padding:0 clamp(6px,2.4vw,24px); overflow:visible;
+}
+#scene #seam[data-bravais-seam-axis=y] .folia-home-nav {
+  min-width:0; width:auto; flex:1 1 auto; flex-direction:row; overflow-x:auto; overflow-y:hidden; height:100%;
+}
+#scene #seam[data-bravais-seam-axis=y] :is(.folia-home-nav-body,.folia-home-head,.folia-home-middle,.folia-source-tabs) {
+  flex-direction:row; align-items:center; width:auto; min-width:max-content; flex:none;
+  gap:var(--folia-dock-gap); padding:0;
+}
+#scene #seam[data-bravais-seam-axis=y] :is(.folia-home-jumps,.folia-home-section-slot) { width:auto; flex:none; padding:0; }
+#scene #seam[data-bravais-seam-axis=y] :is(#spine,#routes) { flex-direction:row; gap:4px; }
+#scene #seam[data-bravais-seam-axis=y] :is(#routes button,#routes .is-label,.folia-source-tabs button,#all-songs-spine button) { writing-mode:horizontal-tb; }
+#scene #seam[data-bravais-seam-axis=y] .folia-source-tabs button { padding:6px 9px; border-radius:10px; }
+#scene #seam[data-bravais-seam-axis=y] #routes button { display:inline-flex; flex-direction:row; gap:5px; padding:6px; border-radius:10px; }
+#scene #seam[data-bravais-seam-axis=y] #routes .is-label { border:0; padding:0; }
+#scene #seam[data-bravais-seam-axis=y] .folia-home-dock { flex:none; width:auto; }
+#scene #seam[data-bravais-seam-axis=y] .folia-home-dock #tools { grid-template-columns:none; grid-auto-flow:column; }
+#scene #seam[data-bravais-seam-axis=y] .folia-home-dock #tools [data-bravais-seam-action=more] { grid-column:auto; }
+#scene #seam[data-bravais-seam-axis=y] .folia-home-dock::before { display:none; }
+#scene #seam[data-bravais-seam-axis=y] .folia-home-library-tools { grid-auto-flow:column; grid-template-columns:none; }
+#scene #seam[data-bravais-seam-axis=y] .folia-home-menu { left:auto; right:0; transform:none; min-width:130px; }
+#scene #seam[data-bravais-seam-axis=y][data-bravais-seam-half=top] .folia-home-menu { top:calc(100% + 8px); bottom:auto; }
+#scene #seam[data-bravais-seam-axis=y] .folia-home-menu:not([hidden]) { animation:none; }
+#scene #seam[data-bravais-seam-axis=y] .all-label::before { display:none; }
+/* The complete seam and spine are horizontal layouts, not rotated poster controls. */
+#scene #seam[data-bravais-seam-axis=y] #all-songs-panel {
+  display:grid; height:var(--folia-row-layout-height,100%); grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-rows:auto minmax(44px,1fr) auto auto;
+  align-items:center; padding:12px max(12px,3vw); gap:4px clamp(6px,2vw,24px);
+}
+#scene #seam[data-bravais-seam-axis=y] #all-songs-panel > .bravais-seam-rule { display:none; }
+#scene #seam[data-bravais-seam-axis=y] #all-songs-panel > :is(.bravais-seam-title-area,.bravais-seam-status) { grid-column:1; min-width:0; }
+#scene #seam[data-bravais-seam-axis=y] #all-songs-panel .bravais-seam-title-area {
+  min-height:0; align-self:stretch; flex-direction:row; align-items:center; justify-content:flex-start;
+}
+#scene #seam[data-bravais-seam-axis=y] #all-songs-panel .bravais-seam-vtitle {
+  writing-mode:horizontal-tb; font-size:clamp(18px,4vw,36px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+#scene #seam[data-bravais-seam-axis=y] #all-songs-panel .bravais-seam-quote { font-size:18px; }
+#scene #seam[data-bravais-seam-axis=y] #all-songs-panel > .bravais-seam-actions { grid-column:2; grid-row:2; }
+#scene #seam[data-bravais-seam-axis=y] #all-songs-panel > .bravais-seam-actions:last-child { grid-row:3/5; }
+#scene #seam[data-bravais-seam-axis=y] #all-songs-spine { padding:0; }
+/* Folia puts the query and submit on the same row in the horizontal search body. */
+#scene #seam[data-bravais-seam-axis=y] #folia-source-search {
+  display:grid; grid-template-columns:minmax(0,720px) auto;
+  grid-template-rows:auto auto auto minmax(0,1fr); align-content:start;
+  gap:8px 12px; padding:12px max(12px,3vw); overflow:auto;
+}
+#scene #seam[data-bravais-seam-axis=y] #folia-source-search > :is(.bravais-seam-crumbs,.bravais-search-hint,.folia-search-history) { grid-column:1/-1; }
+#scene #seam[data-bravais-seam-axis=y] #folia-source-search > .bravais-search-form { grid-column:1; min-width:0; }
+#scene #seam[data-bravais-seam-axis=y] #folia-source-search > .bravais-form-buttons { grid-column:2; grid-row:2; }
+#scene #seam[data-bravais-seam-axis=y] #folia-source-search .bravais-search-hint { margin:0; }

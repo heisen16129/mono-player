@@ -2,6 +2,28 @@
 use std::{io::Read, path::{Path, PathBuf}};
 use tauri::{http::{Request, Response, Method}, Manager};
 
+pub(crate) fn track_original_url(id: i64) -> String {
+    #[cfg(any(target_os = "windows", target_os = "android"))]
+    let prefix = "http://mono-image.localhost";
+    #[cfg(not(any(target_os = "windows", target_os = "android")))]
+    let prefix = "mono-image://localhost";
+    format!("{prefix}/track-original/{id}")
+}
+
+fn track_original_id(path: &str) -> Option<i64> {
+    path.strip_prefix("/track-original/")?.parse::<i64>().ok().filter(|id| *id > 0)
+}
+
+pub(super) fn track_original_reference(source: &str) -> Option<i64> {
+    let url = tauri::Url::parse(source).ok()?;
+    let local = matches!((url.scheme(), url.host_str()),
+        ("mono-image", Some("localhost")) | ("http" | "https", Some("mono-image.localhost")));
+    if !local || !url.username().is_empty() || url.password().is_some() || url.port().is_some() || url.fragment().is_some() {
+        return None;
+    }
+    track_original_id(url.path())
+}
+
 fn path(root: &Path, uri: &str) -> Option<PathBuf> {
     let url = tauri::Url::parse(uri).ok()?;
     crate::plugin_host::artwork::covers::display::parts(uri)?;
@@ -23,13 +45,17 @@ fn read(files: &super::super::file_operations::ManagedDirectory, target: &Path) 
     let mut bytes = Vec::new();
     (&mut file).take(LIMIT + 1).read_to_end(&mut bytes).map_err(|_|503u16)?;
     if bytes.len() as u64 > LIMIT { return Err(413); }
-    let mime = match image::guess_format(&bytes).map_err(|_|415u16)? {
+    let mime = image_mime(&bytes)?;
+    files.check().map_err(|_|503u16)?;
+    Ok((mime, bytes))
+}
+
+fn image_mime(bytes: &[u8]) -> Result<&'static str, u16> {
+    Ok(match image::guess_format(bytes).map_err(|_|415u16)? {
         image::ImageFormat::Png => "image/png", image::ImageFormat::Jpeg => "image/jpeg",
         image::ImageFormat::WebP => "image/webp", image::ImageFormat::Gif => "image/gif",
         image::ImageFormat::Bmp => "image/bmp", _ => return Err(415),
-    };
-    files.check().map_err(|_|503u16)?;
-    Ok((mime, bytes))
+    })
 }
 
 pub(crate) fn response_for_carrier(app:&tauri::AppHandle,allowed:bool,request:Request<Vec<u8>>)->Response<Vec<u8>> {
@@ -40,7 +66,32 @@ pub(crate) fn response_for_carrier(app:&tauri::AppHandle,allowed:bool,request:Re
         let player = app.try_state::<crate::plugin_host::playback_remote::player::PlayerState>().ok_or(503u16)?;
         let cache = player.cache_dir();
         let root = crate::plugin_host::playback_remote::player::mono_cache_dir(&cache);
-        let uri = request.uri().to_string();
+        let mut uri = request.uri().to_string();
+        if let Some(id) = track_original_id(request.uri().path()) {
+            use crate::plugin_host::{library_remote::repository::library_domain, requests::Deadline, storage::{domain::Domains, sqlite::Control}};
+            {
+                let life = host.lifecycle.lock().map_err(|_|503u16)?;
+                let registry = host.remote_services.lock().map_err(|_|503u16)?;
+                let binding = registry.rust_provider_binding("mono.artwork-host-service", super::SERVICE).ok_or(503u16)?;
+                life.authorize(&binding.plugin_id, &binding.instance_id, None).map_err(|_|503u16)?;
+            }
+            let domains = app.try_state::<Domains>().ok_or(503u16)?;
+            let control = Control::new(Deadline::after(std::time::Duration::from_secs(5)));
+            let (audio, artwork) = library_domain::track_artwork_source(&domains, id, &control)
+                .map_err(|_|503u16)?.ok_or(404u16)?;
+            let custom = artwork.as_deref().and_then(super::covers::display::parts)
+                .is_some_and(|(area, _)| area == "custom-covers");
+            if !custom {
+                if let Ok(Some(cover)) = super::covers::read_cover_uncached(Path::new(&audio)) {
+                    if cover.data.len() <= 32 * 1024 * 1024 {
+                        if let Ok(mime) = image_mime(&cover.data) {
+                            return Ok((mime, cover.data));
+                        }
+                    }
+                }
+            }
+            uri = super::covers::display::url(&artwork.ok_or(404u16)?);
+        }
         let (area, _) = super::covers::display::parts(&uri).ok_or(404u16)?;
         let root = if area == "custom-covers" {
             crate::paths::data(app.path()).map_err(|_|503u16)?

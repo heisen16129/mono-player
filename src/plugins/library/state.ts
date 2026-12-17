@@ -6,10 +6,14 @@ import type { CoreLibrary } from '../../../packages/plugin-contracts/src/library
 import type { LibrarySnapshot } from './types';
 import { createSnapshotState } from '../../plugin-host/state/snapshot';
 import { artistNames } from '../../utils/artist';
+import { isTrackOriginalResource } from '../../platform/resources';
 
 export function createLibraryState(backend: CoreLibrary) {
   const patches = new Map<string, Partial<LibrarySnapshot['tracks'][number]>>();
-  const normalize = (tracks: LibrarySnapshot['tracks']) => dedupeTracksByPath(tracks.map(track => ({ ...track, artist: artistNames(track.artist), ...patches.get(queueSourceKey(track)) })));
+  const normalize = (tracks: LibrarySnapshot['tracks']) => dedupeTracksByPath(tracks.map(track => ({
+    ...track, artist: artistNames(track.artist), ...patches.get(queueSourceKey(track)),
+    ...(isTrackOriginalResource(track.artwork) ? { artwork: track.artwork } : {}),
+  })));
   const state = createSnapshotState<LibrarySnapshot>({ tracks: [], latest: [], recent: [], directories: [] }, async () => {
     const [tracks, latest, recent, directories] = await Promise.all([backend.list(), backend.latest(), backend.recent(), backend.directories()]);
     return { tracks: normalize(tracks), latest: normalize(latest), recent: normalize(recent), directories };

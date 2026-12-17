@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { transportPercent, mountFoliaTransport } from './ui/folia-transport.js';
+import { formatTransportTime, transportPercent, mountFoliaTransport } from './ui/folia-transport.js';
 
 class Node {
   constructor(id) {
@@ -34,6 +34,9 @@ document.createElement = () => new Node();
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 test('percent clamps and never shows NaN on disabled/unknown duration', () => {
+  assert.equal(formatTransportTime(136), '02:16');
+  assert.equal(formatTransportTime(undefined), '00:00');
+  assert.equal(formatTransportTime(3661), '61:01');
   assert.equal(transportPercent(5,20),25);
   assert.equal(transportPercent(50,20),100);
   assert.equal(transportPercent(-1,20),0);
@@ -65,6 +68,26 @@ test('existing Mono controls are retained; Folia hover opens, then settles quick
   await delay(130);
   assert.equal(footer.classList.contains('is-capsule-expanded'),false);
   controls.dispose();
+});
+
+test('hover reveals controls independently of seek readiness', async () => {
+  const footer = new Node('transport');
+  footer.append(...['previous','pause','next','position','seek','duration'].map(id => new Node(id)));
+  const seek = footer.querySelector('#seek');
+  const play = footer.querySelector('#pause');
+  seek.disabled = true;
+  const controls = mountFoliaTransport(footer);
+  try {
+    controls.update({ title:'Song', canPlay:true, duration:null });
+    footer.fire('pointerenter',{pointerType:'mouse'});
+    await delay(45);
+    assert.equal(footer.classList.contains('is-capsule-expanded'),true);
+    assert.equal(play.disabled,false);
+    assert.equal(seek.disabled,true);
+    controls.update({ canPlay:false, duration:null });
+    assert.equal(footer.classList.contains('is-capsule-expanded'),true);
+    assert.equal(play.disabled,true);
+  } finally { controls.dispose(); }
 });
 
 test('touch opens expanded capsule with quick controls without hover; seek paint updates percentage', () => {

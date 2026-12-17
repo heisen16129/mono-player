@@ -121,6 +121,7 @@ onUnmounted(() => {
   opacity: var(--text-opacity, 1);
   --amll-lp-font-size: var(--size);
   --amll-lp-color: var(--line-color, white);
+  --amll-lp-hover-bg-color: transparent;
 }
 
 .amll-stage :deep(.amll-lyric-player.dom) {
@@ -133,10 +134,13 @@ onUnmounted(() => {
   padding: calc(var(--line-gap) / 2) 4px;
 }
 
+.amll-stage :deep(.FmKaba_lyricLine:has(> .FmKaba_lyricMainLine)) {
+  cursor: pointer;
+}
+
 /* Keep the active lyric's glyph glow from clipping to the line box. */
 .amll-stage :deep(.FmKaba_lyricLine.FmKaba_active) {
   contain: layout style;
-  --amll-lp-hover-bg-color: transparent;
 }
 
 .amll-stage :deep(.FmKaba_lyricMainLine.FmKaba_active) {

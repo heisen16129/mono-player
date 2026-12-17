@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import type { ScopedFrontendServices } from '../../plugin-host/pages/frontendServices';
 import type { TrackPageBinder } from '../../plugin-host/pages/trackPage';
 import { usePluginContext } from '../../plugins/remote-client/vue';
-const pluginPageHost = createPluginPageHost(usePluginContext());
 import { computed, inject, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { createPageSession, type PageActivation } from '../../plugin-host/pages/session';
 import { connectPackagePage } from '../../plugin-host/transport/packageConnection';
@@ -20,8 +20,9 @@ import { createLyricsPageSession } from '../../plugin-host/pages/lyricsSession';
 import { backgroundSnapshotKey, createBackgroundCoverReader } from '../../plugin-host/pages/backgroundCover';
 
 // One frame owns one authorization; the wrapper remounts it only after cleanup.
-const props = defineProps<{pluginId:string;autoSize?:boolean;bindPage?:TrackPageBinder;nativeAnchorUpdates?:boolean;watchTrackPage?:(changed:()=>void)=>()=>void;hideLoading?: boolean; requirePresentation?: boolean; recoverImmediately?: boolean; loadTimeoutMs?: number; preview?: boolean;settings?:boolean; expectedRevision?:string;attempt:number;readLyrics?:(canReadCover:boolean)=>LyricsStyleSnapshot;resolveLyrics?:(source:string)=>Promise<LyricsVariant|null>;readBackground?:(canReadCover:boolean)=>LyricsBackgroundSnapshot}>();
+const props = defineProps<{pluginId:string;autoSize?:boolean;bindPage?:TrackPageBinder; pageService?: ScopedFrontendServices;nativeAnchorUpdates?:boolean;watchTrackPage?:(changed:()=>void)=>()=>void;hideLoading?: boolean; requirePresentation?: boolean; recoverImmediately?: boolean; loadTimeoutMs?: number; preview?: boolean;settings?:boolean; expectedRevision?:string;attempt:number;readLyrics?:(canReadCover:boolean)=>LyricsStyleSnapshot;resolveLyrics?:(source:string)=>Promise<LyricsVariant|null>;readBackground?:(canReadCover:boolean)=>LyricsBackgroundSnapshot}>();
 const emit = defineEmits<{ ready: []; unready: []; resize: [height:number]; failed: [attempt: number, retryable: boolean, cause: unknown] }>();
+const pluginPageHost = createPluginPageHost(usePluginContext(), props.pageService);
 let retryAllowed = true;
 const activation = shallowRef<PageActivation>();
 const frame = ref<HTMLIFrameElement>();

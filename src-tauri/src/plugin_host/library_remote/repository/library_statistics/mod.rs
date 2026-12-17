@@ -50,7 +50,8 @@ pub(crate) fn build(tracks:Vec<Track>,directories:&[String],query:&str,unknown_a
         let (name, index) = row;
         if artists.last().is_none_or(|group| group.name != name) {
             let unknown = artist_names(tracks[index].artist.as_deref().unwrap_or_default()).is_empty();
-            artists.push(ArtistStatistics { name, unknown, count: 0, total_seconds: 0 });
+            // ARTIST_ORDER uses the same title order and tie-breaker as the artist track list.
+            artists.push(ArtistStatistics { name, unknown, count: 0, total_seconds: 0, cover: (&tracks[index]).into() });
         }
         let group = artists.last_mut().unwrap();
         group.total_seconds += tracks[index].duration.unwrap_or_default();

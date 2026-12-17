@@ -1,4 +1,4 @@
-export const views = { home: '本地', albums: '专辑', artists: '艺人', all: '全部歌曲', latest: '最近添加', recent: '最近播放' };
+export const views = { home: '本地', albums: '专辑', artists: '艺人', playlists: '歌单', favorites: '我喜欢', all: '全部歌曲', latest: '最近添加', recent: '最近播放' };
 const lists = { all: 'list', latest: 'latest', recent: 'recent' };
 export function trackCard(track) {
   return { kind: 'track', id: track.id, title: track.title || '未命名歌曲',
@@ -14,8 +14,7 @@ export function collectionCards(stats) {
     folder.covers?.find(cover => cover.artwork)));
   const albums = (stats.albums || []).map(album => group('album', album.name, album.name, album.count, album.cover));
   const artists = (stats.artists || []).map(artist => {
-    const cover = (stats.albums || []).find(album => album.artist === artist.name)?.cover;
-    return group('artist', artist.unknown ? null : artist.name, artist.name, artist.count, cover);
+    return group('artist', artist.unknown ? null : artist.name, artist.name, artist.count, artist.cover);
   });
   folders.forEach((card, index) => { card.covers = stats.folders[index].covers?.filter(cover => cover.artwork); });
   const pool = [...(stats.albums || []).map(album => album.cover), ...folders.flatMap(card => card.covers || [])].filter(cover => cover?.artwork);

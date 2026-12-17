@@ -13,7 +13,8 @@ const emit = defineEmits<{ action: [action: Exclude<DesktopCardAction, 'drag'>];
 const frame = ref<HTMLIFrameElement>();
 const activation = shallowRef<PageActivation>();
 const error = ref('');
-const resource = useArtworkResource(() => props.track?.artwork, undefined, () => props.track?.id, () => props.canReadArtwork);
+const resource = useArtworkResource(() => props.track?.associatedArtwork ?? props.track?.artwork,
+  () => props.track?.coverVersion, () => props.track?.id, () => props.canReadArtwork);
 const session = props.createSession(props.pluginId);
 let disconnect: (() => void) | undefined;
 let closed = false;

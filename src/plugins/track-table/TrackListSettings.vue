@@ -11,6 +11,10 @@ async function setShowTrackNumbers(enabled: boolean) {
   try { await numbers.set(enabled); }
   catch (error) { player.error = error instanceof Error ? error.message : String(error); }
 }
+async function setCoverSource(source: 'thumbnail' | 'original') {
+  try { await numbers.setCoverSource(source); }
+  catch (error) { player.error = error instanceof Error ? error.message : String(error); }
+}
 const locale = computed(() => readSetting('locale'));
 </script>
 
@@ -18,7 +22,9 @@ const locale = computed(() => readSetting('locale'));
     <GeneralTrackListSettings
       :locale="locale"
       :show-track-numbers="numbers.show.value"
+      :cover-source="numbers.coverSource.value"
       @set-show-track-numbers="setShowTrackNumbers"
+      @set-cover-source="setCoverSource"
     />
 
 </template>

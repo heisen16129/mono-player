@@ -10,6 +10,11 @@ export function useLyricsViewVisibility(service: ShallowRef<LyricsPresentation |
   }, { immediate: true, flush: 'sync' });
   onScopeDispose(stop);
   return {
+    homeFadeDuration: computed(() => {
+      const state = snapshot.value;
+      return (state?.isLyricsOpen ? state.homeTransitions?.open : state?.homeTransitions?.close)?.durationMs;
+    }),
+    moveBackground: computed(() => snapshot.value?.moveBackground !== false),
     hasOpenedLyrics: computed(() => snapshot.value?.hasOpenedLyrics ?? false),
     isLyricsOpen: computed(() => snapshot.value?.isLyricsOpen ?? false),
     isLyricsTransitioning: computed(() => snapshot.value?.isLyricsTransitioning ?? false),

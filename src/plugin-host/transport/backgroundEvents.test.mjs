@@ -170,3 +170,25 @@ test('direct lyrics requests authorize with empty host.describe params, then use
   assert.deepEqual(calls, [['parse', input], ['resolve', 'track:a']]);
   assert.deepEqual(auth, ['lyrics.parse', 'lyrics.resolveCurrent', 'lyrics.parse']);
 });
+
+
+test('preview snapshots are ephemeral and scoped to a plugin revision', async () => {
+  const { setConfigPreview, watchConfigPreview, mergeConfigPreview } = await import(asUrl(compile('../config/preview.ts')));
+  const owner = Symbol(), another = Symbol(), plugin = 'fixture-slider';
+  const saved = { packageRevision: 'r1', revision: 3, valid: true, value: { level: 50 } };
+  let changes = 0;
+  const stop = watchConfigPreview(plugin,()=>changes++);
+  const stopOther = watchConfigPreview('unrelated',()=>assert.fail('preview leaked'));
+  try {
+    setConfigPreview(plugin,'r1','level',owner,73);
+    assert.equal(changes,1);
+    assert.equal(mergeConfigPreview(plugin,'r1',saved).value.level,73);
+    assert.equal(mergeConfigPreview(plugin,'r2',saved).value.level,50);
+    assert.equal(mergeConfigPreview('unrelated','r1',saved).value.level,50);
+    assert.equal(saved.value.level,50);
+    setConfigPreview(plugin,'r1','level',another);
+    assert.equal(mergeConfigPreview(plugin,'r1',saved).value.level,73);
+    setConfigPreview(plugin,'r1','level',owner);
+    assert.equal(mergeConfigPreview(plugin,'r1',saved).value.level,50);
+  } finally { stop(); stopOther(); setConfigPreview(plugin,'r1','level',owner); }
+});

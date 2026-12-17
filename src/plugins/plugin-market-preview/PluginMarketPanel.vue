@@ -163,10 +163,10 @@ async function download(entry: Entry) {
         });
       },
     });
-    notifications?.value?.show(entry.name + ': ' + t('install-complete'), 'success');
+    notifications?.value?.showNotification({ message: entry.name + ': ' + t('install-complete'), type: 'success' });
   } catch (error) {
     console.warn('[plugin-market] Package operation failed', error);
-    notifications?.value?.show(entry.name + ': ' + t(installing ? 'install-failed' : 'download-failed'), 'error');
+    notifications?.value?.showNotification({ message: entry.name + ': ' + t(installing ? 'install-failed' : 'download-failed'), type: 'error' });
     if (installing) void load();
   } finally {
     packageTasks.delete(entry.id);

@@ -866,18 +866,9 @@ fn playback_advanced_track(
         return Ok(track);
     }
 
-    let cache_root = app.state::<PlayerState>().cache_dir();
-    current_track.artwork = match crate::plugin_host::artwork::covers::cached_cover_files_in(&cache_root, Path::new(&current_track.path)) {
-        Ok(cover_files) => cover_files.map(|files| files.thumbnail_url),
-        Err(error) => {
-            eprintln!(
-                "[playback] local artwork failed source={} error={}",
-                playback_source_label(&current_track.path),
-                error
-            );
-            None
-        }
-    };
+    if current_track.id > 0 {
+        current_track.artwork = Some(crate::plugin_host::artwork::protocol::track_original_url(current_track.id));
+    }
 
     let has_lyrics = current_track
         .lyrics

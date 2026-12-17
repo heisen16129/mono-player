@@ -1,5 +1,7 @@
 export type NotificationVariant = 'success' | 'error' | 'info';
 
+export interface ShowNotification { message: string; type: NotificationVariant }
+
 export interface NotificationSnapshot {
   readonly message: string | null;
   readonly variant: NotificationVariant;
@@ -9,6 +11,6 @@ export interface NotificationSnapshot {
 export interface NotificationsService {
   getSnapshot(): NotificationSnapshot;
   subscribe(listener: () => void): () => void;
-  show(message: string, variant?: NotificationVariant): void;
+  showNotification(input: ShowNotification): void;
   close(): void;
 }

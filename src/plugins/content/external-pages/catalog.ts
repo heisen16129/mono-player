@@ -5,6 +5,8 @@ import type { PageRegistry } from '../../ui-slots/pages';
 import { declaresHomeLayout, isReplacementSlot, homeLayoutAddress } from '../../ui-slots/replacementAddress';
 import type { HostPackage } from '../../../plugin-host/package-management/packages';
 import type { HostInstance } from '../../../plugin-host/runtime-management/background';
+import type { ReplacementChoices } from '../replacementChoices';
+import { PLUGIN_MANAGER_PAGE_SERVICE } from '../../plugin-manager-ui/services/pageService';
 
 export interface ExternalPageCatalogHost {
   list(): Promise<HostPackage[]>;
@@ -12,12 +14,13 @@ export interface ExternalPageCatalogHost {
   subscribe(changed: () => void): () => void;
   subscribeInstances?(changed: () => void): () => void;
   report(error: unknown): void;
+  choices?: ReplacementChoices;
 }
 
 /** Adapts isolated packages; package code never enters the host's JS context. */
 export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutService,
   host: ExternalPageCatalogHost, components: { page: unknown; root?: Component; shellAction?: Component }, registerPage?: (key: string) => () => void, pages?: PageRegistry) {
-  const entries = new Map<string, { token: symbol; revision: string; title: string; release(): void }>();
+  const entries = new Map<string, { token: symbol; revision: string; title: string; homeSlotId?: string; activate?: (prepare?: () => Promise<void>) => void; release(): void }>();
   let selectedShell: { id: string; release: () => void } | undefined;
   function releaseShell() {
     const current = selectedShell;
@@ -49,11 +52,11 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
         if (entries.has(id)) continue;
         const panelId = `package:${id}`;
         const token = Symbol(id);
-        const canUseAsInterface = Boolean(pages && components.root && item.manifest.modules.length === 1
-          && item.manifest.modules[0].uiSlots?.some(declaresHomeLayout));
-        const useAsInterface = (prepare?: () => Promise<void>) => {
+        const homeSpec = pages && components.root && item.manifest.modules.length === 1
+          ? item.manifest.modules[0].uiSlots?.find(declaresHomeLayout) : undefined;
+        const activate = (prepare?: () => Promise<void>) => {
           const root = components.root;
-          if (!active || entries.get(id)?.token !== token || !canUseAsInterface || !root || !pages) {
+          if (!active || entries.get(id)?.token !== token || !homeSpec || !root || !pages) {
             throw new Error('插件版本或状态已变更，请刷新后重新打开。');
           }
           // Capture the handoff before unmounting the manager that owns the preview.
@@ -62,6 +65,8 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
           const visibleRoot = defineComponent({ inheritAttrs: false, setup(_, { attrs }) {
             return () => h(root, {
               pluginId: id, expectedRevision: item.revision, handoff, onFailed: attrs.onFailed,
+              pluginOwnsManagerEntry: item.manifest.permissions?.includes('services.call') &&
+                item.manifest.modules[0].requires?.some(service => service.serviceId === PLUGIN_MANAGER_PAGE_SERVICE),
             });
           } });
           releaseShell();
@@ -74,9 +79,14 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
           }
 
         };
+        const useAsInterface = (prepare?: () => Promise<void>) => {
+          if (!active || entries.get(id)?.token !== token || !homeSpec) throw new Error('插件版本或状态已变更，请刷新后重新打开。');
+          host.choices?.set(homeLayoutAddress, { pluginId: id, slotId: homeSpec.id });
+          activate(prepare);
+        };
         const bindings = Object.freeze({
           pluginId: id, expectedRevision: item.revision, title: item.manifest.name, panelId, layout,
-          ...(canUseAsInterface ? { useAsInterface } : { homeLayoutUnavailable: true }),
+          ...(homeSpec ? { useAsInterface } : { homeLayoutUnavailable: true }),
         });
         const page = slots.whenDeclared('main.page', target => {
           const release = target.register({ kind: 'keyed', key: panelId, component: components.page, bindings });
@@ -85,25 +95,35 @@ export function createExternalPageCatalog(slots: SlotRegistry, layout: LayoutSer
             return () => { unregister?.(); release(); };
           } catch (error) { release(); throw error; }
         });
-        const shellAction = canUseAsInterface && components.shellAction;
+        const shellAction = homeSpec && components.shellAction;
         const releaseAction = shellAction ? slots.whenDeclared('plugins.shell-action', target => target.register({
           kind: 'keyed', key: id, component: shellAction, bindings: { useAsInterface },
         })) : undefined;
-        entries.set(id, { token, revision: item.revision, title: item.manifest.name, release() {
+        entries.set(id, { token, revision: item.revision, title: item.manifest.name, homeSlotId: homeSpec?.id, activate: homeSpec ? activate : undefined, release() {
           if (selectedShell?.id === id) releaseShell();
           releaseAction?.();
           page();
         } });
       }
+      if (host.choices) {
+        const choice = host.choices.get(homeLayoutAddress);
+        const candidate = typeof choice === 'object' ? entries.get(choice.pluginId) : undefined;
+        if (typeof choice === 'object' && candidate?.homeSlotId === choice.slotId) {
+          if (selectedShell?.id !== choice.pluginId) candidate.activate?.();
+        } else {
+          releaseShell();
+        }
+      }
     } catch (error) { if (active && current === generation) host.report(error); }
   }
   const stop = host.subscribe(() => { void refresh(); });
+  const stopChoices = host.choices?.subscribe(() => { void refresh(); });
   void refresh();
   return {
     refresh,
     dispose() {
       if (!active) return;
-      active = false; generation++; stop();
+      active = false; generation++; stop(); stopChoices?.();
       releaseShell();
       for (const entry of entries.values()) entry.release();
       entries.clear();

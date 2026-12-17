@@ -6,6 +6,6 @@ export function listenForPlayerErrors(service: NotificationsService) {
   const player = usePlayerStore();
   return watch(() => player.error, message => {
     if (!message) return;
-    service.show(message, 'error'); player.error = null;
+    service.showNotification({ message, type: 'error' }); player.error = null;
   }, { immediate: true });
 }

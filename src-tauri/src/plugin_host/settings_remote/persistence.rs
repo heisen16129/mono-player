@@ -44,4 +44,11 @@ fn saved_values(app:&AppHandle,previous:Option<Value>,values:&Map<String,Value>)
     if let Some(domains)=app.try_state::<Domains>(){
         if let Err(error)=domains.invalidate_memory(Owner::Host,MemoryDomain::Settings){eprintln!("[settings] memory invalidation failed: {error}");}
     }
+    let cover_source = |settings: Option<&Value>| settings.is_some_and(|value| value["trackListCoverSource"] == "original");
+    if cover_source(previous.as_ref()) != cover_source(values.get(super::normalize::KEY)) {
+        crate::plugin_host::library_remote::emit(app, "changed", &Value::Null);
+        crate::plugin_host::playback_queue_service::emit(app);
+        crate::plugin_host::favorite_host_service::emit_changed(app);
+        crate::plugin_host::playlist_host_service::emit_changed(app);
+    }
 }

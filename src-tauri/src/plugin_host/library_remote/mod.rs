@@ -19,6 +19,7 @@ pub(crate) const METHODS: &[(&str, &str)] = &[
     ("listFolderTracks", "library.listFolderTracks"),
     ("search", "library.search"), ("statistics", "library.statistics"),
     ("directories", "library.directories.read"), ("setDirectories", "library.directories.write"),
+    ("removeFolders", "library.directories.remove"), ("pickAndScan", "library.scan.pick"),
     ("startScan", "library.scan.start"), ("scanResult", "library.scan.result"),
     ("cancelScan", "library.scan.cancel"), ("scanState", "library.scan.state"), ("watchFolders", "library.scan.watch"),
 ];

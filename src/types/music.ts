@@ -33,6 +33,7 @@ export interface PlayerSettings {
   audioCacheMaxMb: number;
   searchHistoryLimit: number;
   showTrackCovers: boolean;
+  trackListCoverSource: 'thumbnail' | 'original';
   enableTrackMetadataEdit: boolean;
   enableTrackCoverEdit: boolean;
   enableTrackDurationRefresh: boolean;

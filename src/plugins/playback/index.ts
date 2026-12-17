@@ -64,7 +64,7 @@ export function createPlaybackPlugin(backend:CorePlayback, behavior: PlaybackBeh
       if (!queue.currentSource) clock.stop();
     });
     ctx.effect(() => stopQueueClock);
-    const report = createPlaybackErrorReporter(message => ctx.get('mono.notifications')?.show(message, 'error'));
+    const report = createPlaybackErrorReporter(message => ctx.get('mono.notifications')?.showNotification({ message, type: 'error' }));
     const reportError = (error: unknown) => { if (active) report(error); };
     const stopErrors = await on('error', error => {
       if (!active) return;

@@ -1,20 +1,38 @@
-.lyrics-slide-enter-active,
-.lyrics-slide-leave-active {
-  position: absolute;
-  inset: 0;
-  z-index: 18;
-  width: 100%;
-  will-change: transform, opacity;
-  transition: transform 460ms cubic-bezier(0.22, 0.76, 0.22, 1);
-}.lyrics-slide-enter-from {
-  transform: translateY(calc(100% + var(--player-height))) scale(0.98);
-}.lyrics-slide-enter-to {
-  transform: translateY(0) scale(1);
-}.lyrics-slide-leave-to {
-  transform: translateY(calc(100% + var(--player-height))) scale(0.98);
-}.lyrics-slide-leave-active {
-  transition: transform 460ms cubic-bezier(0.22, 0.76, 0.22, 1);
-}.lyrics-view.lyrics-view-preloaded {
+/* For an explicitly stationary background, keep the canvas behind home and move only the foreground. */
+.mono-window .lyrics-view:not(.lyrics-view-moving-background):is(.lyrics-slide-enter-active,.lyrics-slide-leave-active) {
+  position:absolute;
+  inset:0;
+  z-index:auto;
+  width:100%;
+}
+.lyrics-view:not(.lyrics-view-moving-background):is(.lyrics-slide-enter-to,.lyrics-slide-leave-to)
+  > :is(.lyrics-overlay,.lyrics-collapse-slot,.lyrics-effects) {
+  transition:transform 460ms cubic-bezier(0.22,0.76,0.22,1);
+}
+.lyrics-view:not(.lyrics-view-moving-background):is(.lyrics-slide-enter-active,.lyrics-slide-leave-active) > .lyrics-overlay { z-index:31; }
+.lyrics-view:not(.lyrics-view-moving-background):is(.lyrics-slide-enter-active,.lyrics-slide-leave-active) > .lyrics-collapse-slot { z-index:32; }
+.lyrics-view:not(.lyrics-view-moving-background):is(.lyrics-slide-enter-active,.lyrics-slide-leave-active) > .lyrics-effects { z-index:30; }
+.lyrics-view:not(.lyrics-view-moving-background):is(.lyrics-slide-enter-from,.lyrics-slide-leave-to)
+  > :is(.lyrics-overlay,.lyrics-collapse-slot,.lyrics-effects) {
+  transform:translateY(calc(100dvh + var(--player-height)));
+}
+
+/* Existing callers keep the original full-page transition by default. */
+.lyrics-view-moving-background:is(.lyrics-slide-enter-active,.lyrics-slide-leave-active) {
+  position:absolute;
+  inset:0;
+  z-index:18;
+  width:100%;
+  transition:transform 460ms cubic-bezier(0.22,0.76,0.22,1);
+}
+.mono-window.lyrics-transitioning .lyrics-view-moving-background:is(.lyrics-slide-enter-active,.lyrics-slide-leave-active) {
+  z-index:31;
+}
+.lyrics-view-moving-background:is(.lyrics-slide-enter-from,.lyrics-slide-leave-to) {
+  transform:translateY(calc(100% + var(--player-height)));
+}
+
+.lyrics-view.lyrics-view-preloaded {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -23,4 +41,45 @@
   height: 100%;
   visibility: hidden;
   pointer-events: none;
+}
+
+/* Stationary lyrics backgrounds are behind an already-mounted external home.
+   Reveal the home only above the foreground's leading edge, without moving it. */
+.mono-window:has(> .app-shell-lyrics-layer .lyrics-view:not(.lyrics-view-moving-background):is(.lyrics-slide-enter-active,.lyrics-slide-leave-active))
+  > .app-shell-content-layer .external-interface {
+  clip-path:inset(0 0 calc(-1 * var(--player-height, 0px)) 0);
+}
+.mono-window:has(> .app-shell-lyrics-layer .lyrics-view:not(.lyrics-view-moving-background):is(.lyrics-slide-enter-to,.lyrics-slide-leave-to))
+  > .app-shell-content-layer .external-interface {
+  transition:clip-path 460ms cubic-bezier(0.22,0.76,0.22,1);
+}
+.mono-window:has(> .app-shell-lyrics-layer .lyrics-view:not(.lyrics-view-moving-background):is(.lyrics-slide-enter-to,.lyrics-slide-leave-from))
+  > .app-shell-content-layer .external-interface,
+.mono-window.lyrics-open:not(.lyrics-transitioning):has(> .app-shell-lyrics-layer .lyrics-view:not(.lyrics-view-moving-background,.lyrics-view-preloaded))
+  > .app-shell-content-layer .external-interface {
+  clip-path:inset(0 0 100% 0);
+}
+
+/* The registered reveal puts the ready lyrics under home. Only home fades, never its backdrop. */
+.mono-window .lyrics-view:is(.lyrics-home-fade-enter-active,.lyrics-home-fade-leave-active) {
+  position:absolute;
+  inset:0;
+  z-index:0;
+  width:100%;
+}
+.mono-window:has(> .app-shell-lyrics-layer .lyrics-home-fade-enter-active)
+  > .app-shell-content-layer .external-interface {
+  transition:opacity var(--lyrics-home-fade-time, 250ms) cubic-bezier(0.42,0,0.58,1);
+}
+/* Install the transition at leave-to so releasing the settled clip starts from opacity 0. */
+.mono-window:has(> .app-shell-lyrics-layer .lyrics-home-fade-leave-to)
+  > .app-shell-content-layer .external-interface {
+  transition:opacity var(--lyrics-home-fade-time, 250ms) cubic-bezier(0.42,0,0.58,1);
+  opacity:1;
+}
+.mono-window:has(> .app-shell-lyrics-layer :is(.lyrics-home-fade-enter-to,.lyrics-home-fade-leave-from))
+  > .app-shell-content-layer .external-interface { opacity:0; }
+@media (prefers-reduced-motion:reduce) {
+  .mono-window:has(> .app-shell-lyrics-layer :is(.lyrics-home-fade-enter-active,.lyrics-home-fade-leave-to))
+    > .app-shell-content-layer .external-interface { transition:none; }
 }

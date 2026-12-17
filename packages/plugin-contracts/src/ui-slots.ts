@@ -6,6 +6,7 @@ export type PackageSlotContribution = {
   label: string;
   view: 'label' | 'page' | 'config' | 'default-background' | 'page-dialog';
   icon?: 'speaker' | 'plug';
+  settingsCard?: boolean;
   requiresBackground?: boolean;
   key?: string;
   order?: number;

@@ -57,6 +57,10 @@
           "version": "1.0.0"
         },
         {
+          "serviceId": "mono.lyrics-page-ui.layers",
+          "version": "1.0.0"
+        },
+        {
           "serviceId": "mono.lyrics-page-ui.actions",
           "version": "1.0.0"
         }

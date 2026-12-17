@@ -92,6 +92,7 @@ watch(
         :key="group.name"
         :ref="(element) => setArtistRowRef(group.name, element)"
         :name="group.name"
+        :cover="group.cover"
         :selected="selectedArtist?.name === group.name"
         :song-count-label="songCount(readSetting('locale'), group.count)"
         @select="navigation.selectArtist(group.name)"

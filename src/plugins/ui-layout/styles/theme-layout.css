@@ -1,6 +1,6 @@
 
 
-.mono-window.lyrics-open:where(:not(.lyrics-closing)) .app-shell-dock:has(.player-dock.lyrics-auto-hidden) {
+.mono-window.lyrics-open:where(:not(.lyrics-transitioning)) .app-shell-dock:has(.player-dock.lyrics-auto-hidden) {
   pointer-events: none;
 }
 /* The area color belongs on the shell slot, not on every component inside it. */
@@ -28,12 +28,12 @@
   .workspace,
   .track-head
 ),
-.mono-window.shared-window-background:is(:not(.lyrics-open), .lyrics-closing) .player-dock.has-cover-background::before {
+.mono-window.shared-window-background:is(:not(.lyrics-open), .lyrics-transitioning) .player-dock.has-cover-background::before {
   background: transparent;
 }
 
-.mono-window.shared-window-background:is(:not(.lyrics-open), .lyrics-closing) .player-dock,
-.mono-window.shared-window-background:is(:not(.lyrics-open), .lyrics-closing) .player-dock.has-cover-background {
+.mono-window.shared-window-background:is(:not(.lyrics-open), .lyrics-transitioning) .player-dock,
+.mono-window.shared-window-background:is(:not(.lyrics-open), .lyrics-transitioning) .player-dock.has-cover-background {
   background: var(--smw-region-player-bg, transparent);
   border-top-color: var(--smw-window-border);
 }

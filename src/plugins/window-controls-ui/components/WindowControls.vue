@@ -145,11 +145,12 @@ onUnmounted(() => {
   place-items: center;
   padding: 0;
   border: 0;
+  border-radius: 8px;
   color: var(--smw-text-secondary);
   background: transparent;
   cursor: pointer;
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 
 .window-titlebar :deep(.window-control):focus-visible {
@@ -164,9 +165,15 @@ onUnmounted(() => {
   opacity: 1;
 }
 
-:deep(.window-control):hover {
+:deep(.window-control):is(:hover, :focus-visible, [aria-pressed="true"]) {
   color: var(--smw-text-primary);
-  background: transparent;
+  background: linear-gradient(rgb(0 0 0 / 16%), rgb(0 0 0 / 16%)),
+    color-mix(in srgb, currentColor 12%, transparent);
+}
+
+:deep(.window-control):active {
+  background: linear-gradient(rgb(0 0 0 / 24%), rgb(0 0 0 / 24%)),
+    color-mix(in srgb, currentColor 16%, transparent);
 }
 
 .window-control-maximize-icon {
@@ -175,6 +182,5 @@ onUnmounted(() => {
 
 :deep(.window-control).close:hover {
   color: #d83b3b;
-  background: transparent;
 }
 </style>

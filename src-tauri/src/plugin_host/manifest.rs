@@ -327,6 +327,9 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
                                     bytes.starts_with(&[0xff, 0xd8, 0xff]) && bytes.ends_with(&[0xff, 0xd9]))
                         })
                 })
+                || (slot.settings_card == Some(true) && (!slot.slot.starts_with("settings.")
+                    || !matches!(slot.view, PackageSlotView::Page | PackageSlotView::Config)
+                    || slot.renderer_ids.is_some()))
                 || (slot.config_key.is_some() && slot.view != PackageSlotView::DefaultBackground)
                 || (slot.view == PackageSlotView::DefaultBackground
                     && (slot.slot != "settings.lyrics.background.types.rows" || slot.kind != PackageSlotKind::List

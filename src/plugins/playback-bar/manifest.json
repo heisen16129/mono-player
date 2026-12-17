@@ -50,10 +50,6 @@
         {
           "serviceId": "mono.playback-bar.presentation",
           "version": "1.0.0"
-        },
-        {
-          "serviceId": "mono.playback-bar.controls",
-          "version": "1.0.0"
         }
       ]
     }

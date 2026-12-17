@@ -39,7 +39,7 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
         item.manifest.modules.flatMap(module => (module.uiSlots ?? []).filter(spec => !spec.requiresBackground || instances.some(instance =>
           instance.pluginId === item.manifest.id && instance.revision === item.revision
           && instance.hostOwned && instance.state === 'running')).filter(spec => tabSlot ? spec.slot === tabSlot.name : !tabSlots.has(spec.slot)).map(spec =>
-          [`${item.manifest.id}:${module.id}:${spec.id}` as string, { item, spec }] as const))));
+          [`${item.manifest.id}:${module.id}:${spec.id}` as string, { item, spec, moduleId: module.id }] as const))));
       const byTarget = new Map<string, { id: string; owner: object }[]>();
       for (const [id, { item, spec }] of wanted) {
         const target = authorizedReplacementAddress(spec, item.grants);
@@ -56,7 +56,14 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
       const eligible = new Map<string, { owner: object; target: string }>();
       for (const [target, candidates] of byTarget) {
         const current = candidates.find(candidate => active.get(candidate.id)?.owner === candidate.owner);
-        const choice = current ?? (candidates.length === 1 ? candidates[0] : undefined);
+        const preference = host.choices?.get(target);
+        const choice = preference === undefined
+          ? current ?? (candidates.length === 1 ? candidates[0] : undefined)
+          : preference === 'mono' ? undefined : candidates.find(candidate => {
+            const entry = wanted.get(candidate.id);
+            return entry?.item.manifest.id === preference.pluginId && entry.spec.id === preference.slotId
+              && (preference.moduleId === undefined || entry.moduleId === preference.moduleId);
+          });
         if (choice) eligible.set(choice.id, { owner: choice.owner, target });
       }
       for (const [id, entry] of active) {
@@ -129,6 +136,7 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
     void refresh();
   });
   const unsubscribeTargets = pageHost?.subscribe(() => { void refresh(); });
+  const unsubscribeChoices = pageHost && host.choices?.subscribe(() => { void refresh(); });
   const unsubscribeInstances = host.subscribeInstances?.(() => {
     // A pending catalog read will query the instances once the packages arrive.
     if (needsBackground) void refresh();
@@ -139,6 +147,7 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
     unsubscribe();
     unsubscribeInstances?.();
     unsubscribeTargets?.();
+    unsubscribeChoices?.();
     for (const entry of active.values()) entry.release();
     active.clear();
   };

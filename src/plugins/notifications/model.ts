@@ -19,14 +19,14 @@ export function createNotificationsService(clock: NotificationClock): Notificati
   return {
     getSnapshot: () => snapshot,
     subscribe(listener) { assertActive(); listeners.add(listener); return () => { listeners.delete(listener); }; },
-    show(message, variant = 'error') {
+    showNotification({ message, type }) {
       assertActive(); clearTimer();
       const generation = revision;
       cancel = clock.schedule(() => {
         if (!active || generation !== revision) return;
         cancel = undefined; publish(null);
       }, 3600);
-      publish(message, variant);
+      publish(message, type);
     },
     close() { assertActive(); clearTimer(); publish(null); },
     dispose() {

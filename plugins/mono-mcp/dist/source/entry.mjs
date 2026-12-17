@@ -24398,7 +24398,7 @@ var index_default = {
     const calls = createCalls(ctx, config2.requestTimeoutMs);
     ctx.effect(() => () => calls.close());
     const catalog = createCatalog(ctx, config2.requestTimeoutMs);
-    const server = await startServer(config2, catalog, calls, "1.0.7");
+    const server = await startServer(config2, catalog, calls, "1.0.9");
     status.started();
     ctx.effect(() => async () => {
       status.stopped();

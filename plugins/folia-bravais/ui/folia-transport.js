@@ -14,9 +14,8 @@ const icons = {
   shuffle: line('m18 3 3 3-3 3m0 6 3 3-3 3M3 6h3c4 0 5 12 9 12h6M3 18h3c4 0 5-12 9-12h6'),
   player: line('M15 3h6v6m0-6-7 7M9 21H3v-6m0 6 7-7'),
   locate: line('M12 2v4m0 12v4M2 12h4m12 0h4m-3 0a7 7 0 1 1-14 0 7 7 0 0 1 14 0z'),
-  settings: line('M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m4 4v6'),
   queue: line('M4 6h16M4 12h12M4 18h8m4-3 4 3-4 3z'),
-  music: line('M9 18V5l11-2v13M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zm11-2a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z'),
+  star: line('m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z'),
   like: line('M20.8 8A4.5 4.5 0 0 0 12 6.8 4.5 4.5 0 0 0 3.2 8c0 4 4.5 7.8 8.8 11 4.3-3.2 8.8-7 8.8-11z'),
   mute: line('M3 9v6h4l5 4V5L7 9zM16 9l6 6m0-6-6 6'),
   volume: line('M3 9v6h4l5 4V5L7 9zm13-1a5 5 0 0 1 0 8m2-11a9 9 0 0 1 0 14'),
@@ -26,6 +25,11 @@ const icons = {
   command: line('M9 7V6a2 2 0 1 0-2 2h10a2 2 0 1 0-2-2v12a2 2 0 1 0 2-2H7a2 2 0 1 0 2 2z'),
 };
 
+export function formatTransportTime(seconds) {
+  const value = Number(seconds);
+  const elapsed = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  return String(Math.floor(elapsed / 60)).padStart(2, '0') + ':' + String(elapsed % 60).padStart(2, '0');
+}
 export function transportPercent(position, duration) {
   const max = Number(duration);
   const value = Number(position);
@@ -48,12 +52,13 @@ function setButton(node, label, icon) {
   }
 }
 
-export function mountFoliaTransport(footer, { actions = [], report } = {}) {
+export function mountFoliaTransport(footer, { actions = [], report, openTitle } = {}) {
   const prior = footer.querySelector('#previous'), play = footer.querySelector('#pause'), next = footer.querySelector('#next');
   const position = footer.querySelector('#position'), seek = footer.querySelector('#seek'), duration = footer.querySelector('#duration');
   const main = make('div', 'folia-capsule-main');
   const titleNav = make('div', 'folia-capsule-title-nav');
-  const title = make('span', 'folia-capsule-title');
+  const title = make('button', 'folia-capsule-title');
+  title.type = 'button';
   const progress = make('div', 'folia-capsule-progress');
   const slots = make('div', 'folia-capsule-slots');
   const toolbar = make('div', 'folia-capsule-toolbar');
@@ -62,9 +67,8 @@ export function mountFoliaTransport(footer, { actions = [], report } = {}) {
   toolbarButtons.setAttribute('aria-label', '播放快捷操作');
   const rail = make('span', 'folia-capsule-rail');
   const fill = make('span', 'folia-capsule-fill');
-  const thumb = make('span', 'folia-capsule-thumb');
-  for (const elem of [fill, thumb]) elem.setAttribute('aria-hidden', 'true');
-  rail.append(fill, thumb, seek);
+  fill.setAttribute('aria-hidden', 'true');
+  rail.append(fill, seek);
   titleNav.append(prior, title, next);
   progress.append(position, rail, duration);
   main.append(play, titleNav, progress, slots);
@@ -77,8 +81,8 @@ export function mountFoliaTransport(footer, { actions = [], report } = {}) {
   setButton(next, '下一首', 'next');
 
   let expanded = false, quick = false, mouse = false, keyboard = false, touch = false, blockedFocus = false;
-  let canExpand = false, openTimer, closeTimer, dwellTimer, touchTimer;
-  let state = {}, previewDirection;
+  let openTimer, closeTimer, dwellTimer, touchTimer;
+  let state = {}, previewDirection, seeking = false;
   const descriptors = new Map(), slotNodes = new Map();
   const listeners = new AbortController();
   const listen = (node, type, callback) => node.addEventListener(type, callback, { signal: listeners.signal });
@@ -88,7 +92,7 @@ export function mountFoliaTransport(footer, { actions = [], report } = {}) {
     toolbar.inert = !quick;
   }
   function toggleExpanded(shown) {
-    expanded = Boolean(shown && canExpand);
+    expanded = Boolean(shown);
     footer.classList.toggle('is-capsule-expanded', expanded);
     footer.setAttribute('aria-expanded', String(expanded));
     play.inert = titleNav.inert = slots.inert = !expanded;
@@ -98,11 +102,13 @@ export function mountFoliaTransport(footer, { actions = [], report } = {}) {
     clearTimeout(openTimer); clearTimeout(closeTimer); clearTimeout(dwellTimer);
   }
   function beginHover() {
-    if (!canExpand || mouse) return;
+    if (mouse) return;
     mouse = true;
     clearHover();
-    openTimer = setTimeout(() => toggleExpanded(true), FOLIA_TRANSPORT_TIMINGS.hover);
-    dwellTimer = setTimeout(() => toggleQuick(true), FOLIA_TRANSPORT_TIMINGS.dwell);
+    openTimer = setTimeout(() => {
+      toggleExpanded(true);
+      if (!quick) dwellTimer = setTimeout(() => toggleQuick(true), FOLIA_TRANSPORT_TIMINGS.dwell);
+    }, FOLIA_TRANSPORT_TIMINGS.hover);
   }
   function leaveHover() {
     mouse = false;
@@ -115,7 +121,7 @@ export function mountFoliaTransport(footer, { actions = [], report } = {}) {
     if (!mouse && !keyboard) toggleExpanded(false);
   }
   function revealTouch() {
-    if (!canExpand) return;
+    if (!state.canPlay) return;
     touch = true;
     clearTimeout(touchTimer);
     toggleExpanded(true);
@@ -156,12 +162,21 @@ export function mountFoliaTransport(footer, { actions = [], report } = {}) {
     blockedFocus = false;
     toggleExpanded(false);
   });
-  listen(seek, 'input', paintProgress);
+  listen(seek, 'pointerdown', () => { if (!seek.disabled) seeking = true; });
+  listen(seek, 'input', () => { seeking = !seek.disabled; paintProgress(); });
+  for (const type of ['change','pointerup','pointercancel','blur']) listen(seek,type,() => { seeking = false; });
+  listen(title, 'click', event => {
+    if (!state.canOpenTitle || !expanded || !openTitle) return;
+    event.stopPropagation();
+    void Promise.resolve().then(openTitle).catch(error => report?.(error));
+  });
   function paintTitle() {
     const other = previewDirection === 'previous' ? state.previousTitle : previewDirection === 'next' ? state.nextTitle : '';
     const name = state.title || '未播放';
     title.textContent = other || name;
-    title.title = name;
+    title.disabled = !state.canOpenTitle || !openTitle;
+    title.title = title.disabled ? name : '打开歌词页：'+name;
+    title.setAttribute('aria-label',title.title);
     title.classList.toggle('is-preview-title', Boolean(other));
   }
   for (const [arrow, direction] of [[prior, 'previous'], [next, 'next']]) {
@@ -188,7 +203,7 @@ export function mountFoliaTransport(footer, { actions = [], report } = {}) {
         listen(node, 'click', event => {
           event.stopPropagation();
           const current = descriptors.get(id);
-          if (!current?.disabled) void Promise.resolve().then(() => current?.run()).catch(error => report?.(error));
+          if (!current?.disabled) void Promise.resolve().then(() => current?.run(node)).catch(error => report?.(error));
         });
         slotNodes.set(id, node);
       }
@@ -197,9 +212,11 @@ export function mountFoliaTransport(footer, { actions = [], report } = {}) {
       if (action.active == null) node.removeAttribute('aria-pressed');
       else node.setAttribute('aria-pressed', String(Boolean(action.active)));
       const target = action.slot ? slots : toolbarButtons;
-      if (node.parentElement !== target) target.append(node);
+      if (action.leading) { if (target.firstElementChild !== node) target.prepend(node); }
+      else if (node.parentElement !== target) target.append(node);
     }
     for (const [id, node] of slotNodes) if (!known.has(id)) { node.remove(); slotNodes.delete(id); descriptors.delete(id); }
+    footer.style.setProperty('--folia-slot-count', slots.childElementCount);
     if (expanded && (quick || touch || keyboard)) toggleQuick(true);
   }
 
@@ -212,10 +229,6 @@ export function mountFoliaTransport(footer, { actions = [], report } = {}) {
     setButton(play, state.isPlaying ? '暂停' : '继续播放', state.isPlaying ? 'pause' : 'play');
     setButton(prior, state.previousTitle ? '上一首：' + state.previousTitle : '上一首', 'previous');
     setButton(next, state.nextTitle ? '下一首：' + state.nextTitle : '下一首', 'next');
-    const oldExpand = canExpand;
-    canExpand = Boolean(state.canPlay && Number(state.duration) > 0);
-    if (!canExpand) toggleExpanded(false);
-    else if (!oldExpand && (keyboard || touch)) toggleExpanded(true);
     paintProgress();
   }
 
@@ -223,6 +236,7 @@ export function mountFoliaTransport(footer, { actions = [], report } = {}) {
   setActions(actions);
   return {
     update, setActions, paintProgress,
+    get seeking() { return seeking; },
     dispose() {
       listeners.abort();
       clearHover(); clearTimeout(touchTimer);

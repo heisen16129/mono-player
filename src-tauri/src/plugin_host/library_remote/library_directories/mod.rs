@@ -61,3 +61,50 @@ pub(crate) fn prepare(app:&AppHandle,paths:Vec<String>)->Result<PreparedDirector
 }
 
 
+
+fn remove_registered(expected: Option<Vec<String>>, paths: Vec<String>) -> crate::models::plugin_host::Result<PreparedDirectories> {
+    use crate::models::plugin_host::{ErrorCode, HostError};
+    let previous = expected.clone().unwrap_or_default();
+    let targets = paths.iter().collect::<HashSet<_>>();
+    if paths.is_empty() || paths.len() > 64 || targets.len() != paths.len() ||
+        paths.iter().any(|path| path.trim().is_empty() || path.len() > 32768 || path.contains('\0')) {
+        return Err(HostError::invalid("Expected unique imported music folders"));
+    }
+    if paths.iter().any(|path| !previous.contains(path)) {
+        return Err(HostError::new(ErrorCode::NotFound, "The requested folder is not registered"));
+    }
+    let next = previous.iter().filter(|path| !targets.contains(path)).cloned().collect();
+    Ok(PreparedDirectories { expected, previous, next })
+}
+
+pub(crate) fn prepare_remove(app: &AppHandle, paths: Vec<String>) -> crate::models::plugin_host::Result<PreparedDirectories> {
+    use crate::models::plugin_host::{ErrorCode, HostError};
+    remove_registered(stored_directories(app).map_err(|err| HostError::new(ErrorCode::ServiceUnavailable, err))?, paths)
+}
+
+/// This accepts only an already validated path from Mono's local picker.
+pub(crate) fn prepare_picked(app: &AppHandle, path: &str) -> Result<Option<PreparedDirectories>, String> {
+    let expected = stored_directories(app)?;
+    let previous = expected.clone().unwrap_or_default();
+    let key = directory_key(path);
+    if previous.iter().any(|registered| directory_key(registered) == key) { return Ok(None); }
+    if previous.len() >= 64 { return Err("Too many registered music folders".into()); }
+    let mut next = previous.clone();
+    next.push(path.to_owned());
+    Ok(Some(PreparedDirectories { expected, previous, next }))
+}
+
+#[cfg(test)]
+mod scoped_directory_tests {
+    use super::remove_registered;
+    #[test]
+    fn only_exact_registered_roots_are_removed() {
+        let existing = Some(vec!["/music".into(), "/keep".into()]);
+        assert!(remove_registered(existing.clone(), vec!["/music".into(), "/not-registered".into()]).is_err());
+        assert!(remove_registered(existing.clone(), vec!["/music/sub".into()]).is_err());
+        assert!(remove_registered(existing.clone(), vec!["/music".into(), "/music".into()]).is_err());
+        let change = remove_registered(existing.clone(), vec!["/music".into()]).unwrap();
+        assert_eq!(change.expected, existing);
+        assert_eq!(change.next, vec!["/keep".to_owned()]);
+    }
+}

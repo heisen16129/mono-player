@@ -4,3 +4,4 @@
   z-index: 18;
   width: 100%;
 }
+.mono-window:has(.lyrics-view-background-home.lyrics-view-background-blur) > .window-background { filter:blur(24px); }

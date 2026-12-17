@@ -1,32 +1,90 @@
 import { connectPageHost } from '../../../src/plugin-host/isolated-page/connect';
 import { createRemoteServices } from '../../../src/plugins/remote-client/services';
 import { views, collectionCards, filterCards, requestForPage, trackCard, queueTrack } from './model.js';
+import { createPlaylistSource, isPlaylistPage, isSavedPage, playlistCards, tracksForPlaylist, tracksForFavorites } from './saved-collections.js';
 
 const $ = id => document.getElementById(id);
 import { resolveAlbumComposition } from './upstream/library/suites/bravais/bravaisPosterComposition.ts';
 import { createBravaisCamera, nearestSongSlot, posterWindow } from './wall-camera.js';
 import { createWallReflow } from './wall-reflow.js';
+import { needsWallCull } from './wall-performance.js';
+import { BRAVAIS_CULL_EDGE_MARGIN, BRAVAIS_OVERSCAN } from './upstream/library/suites/bravais/bravaisConstants.ts';
 import { mountSongLocator, revealCover } from './focus-camera.js';
 import { createWallWave } from './wall-wave.js';
+import { createWallTransparency } from './wall-transparency.js';
 import { createAlbumWall, createAlbumCoverFlight } from './album-wall.js';
+import { albumPosterPalette, artistPosterPalette, artistPosterSamples, interleaveArtistColors, readAlbumPosterSample } from './album-poster-palette.js';
 import { createSongActions } from './song-actions.js';
 import { connectMonoSettings } from './mono-settings.js';
+import { connectWallSettings, defaultWallSettings } from './wall-settings.js';
 import { mountLattice } from './lattice.js';
 import { mountFoliaHome } from './folia-home.js';
+import { directoryRows, mountHomeDirectory } from './home-directory.js';
 import { createTransportQueue } from './transport-queue.js';
-import { mountFoliaTransport } from './folia-transport.js';
+import { createTransportVolume } from './transport-volume.js';
+import { createSourceSearch } from './source-search.js';
+import { formatTransportTime, mountFoliaTransport } from './folia-transport.js';
 import { mountArtistPoster, localArtistCards, titleWords } from './artist-poster.js';
+import { posterSafeArea } from './upstream/library/suites/bravais/bravaisFrame.ts';
 import { mountCollectionList, folderTreeRows } from './collection-list.js';
+import { paintWallSeamOrientation } from './wall-axis.js';
+import { paintSeamMaterial, paintSeamCutout } from './wall-seam-material.js';
 import { playSeamFlipOut,playSeamFlipIn,clearSeamFlipPhase } from './upstream/library/suites/bravais/bravaisSeamMotion.ts';
 const scene = $('scene'), scroll = $('wall-scroll'), filter = $('filter'), status = $('status');
+const managerEntry = document.createElement('button');
+managerEntry.id = 'folia-manager-entry'; managerEntry.type = 'button'; managerEntry.hidden = true;
+managerEntry.title = '插件管理'; managerEntry.setAttribute('aria-label','插件管理'); managerEntry.setAttribute('aria-haspopup','dialog');
+managerEntry.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 7V2m6 5V2M7 7h10v4a5 5 0 0 1-10 0z"/></svg>';
+document.body.append(managerEntry);
 const worlds = { left: $('wall-left'), right: $('wall-right') };
-const camera = createBravaisCamera(scroll, direct => { if (!direct) schedule(); else { cancelAnimationFrame(frame); render(); } });
+const camera = createBravaisCamera(scroll, direct => { if (!direct) schedule(false); else { cancelAnimationFrame(frame); render(false); } });
 const all = kind => ({ kind, title: views[kind] });
 let selected = all('home'), history = [], cards = [], visibleCards = [], renderEpoch = 0, frame = 0, loadEpoch = 0;
-let shellPlaylistAvailable = false;
-let client, library, player, queue, artwork, albumBusy = false, stopped = false, loading = true;
+let playlistService;
+let client, library, player, queue, artwork, notificationDirectory, favoritesService, notificationRequest, albumBusy = false, stopped = false, loading = true;
 let focused = null, focusChangeAt = null, pageCall, artworkPending = 0;
 const albumWall = createAlbumWall(), coverFlight = createAlbumCoverFlight();
+const posterColorRequests = new Map();
+const albumPaletteKeys = ['paper', 'ink', 'block', 'title', 'accent', 'extrude-1', 'extrude-2', 'extrude-3', 'extrude-4'];
+const artistPaletteKeys = ['ground','ground-deep','edge','shape-fill','ghost','scrap','wall-tint','extrude-1','extrude-2','extrude-3','extrude-4'];
+let posterIdentity, paintedArtist, artistSampleKeys = [], artistSampleValues = new Map();
+let lastArtistSafeArea;
+function showArtistPalette(palette) {
+  const style = $('artist-poster').style;
+  if (palette?.['wall-tint']) scene.style.setProperty('--mono-artist-wall-tint', palette['wall-tint']);
+  else scene.style.removeProperty('--mono-artist-wall-tint');
+  for (const key of artistPaletteKeys) {
+    if (palette?.[key]) style.setProperty('--bravais-poster-' + key, palette[key]);
+    else style.removeProperty('--bravais-poster-' + key);
+  }
+}
+function showAlbumPalette(palette) {
+  const style = $('album-poster').style;
+  for (const key of albumPaletteKeys) {
+    if (palette?.[key]) style.setProperty('--bravais-album-' + key, palette[key]);
+    else style.removeProperty('--bravais-album-' + key);
+  }
+}
+function updatePosterPalette(img, imageKey, kind) {
+  if (stopped || selected.kind !== kind || !img.naturalWidth) return;
+  const owner = selected;
+  let request = posterColorRequests.get(imageKey);
+  if (!request) {
+    const pixels = readAlbumPosterSample(img);
+    if (!pixels || !Object.hasOwn(artwork?.descriptor.methods ?? {}, 'palette')) return;
+    request = artwork.call('palette', { pixels }).catch(() => null);
+    if (posterColorRequests.size >= 64) posterColorRequests.delete(posterColorRequests.keys().next().value);
+    posterColorRequests.set(imageKey, request);
+  }
+  void request.then(colors => {
+    if (stopped || selected !== owner || paintedCovers.get(img)?.key !== imageKey) return;
+    if (kind === 'artist') {
+      if (!artistSampleKeys.includes(imageKey)) return;
+      artistSampleValues.set(imageKey, colors);
+      showArtistPalette(artistPosterPalette(interleaveArtistColors(artistSampleKeys.map(key => artistSampleValues.get(key)))));
+    } else showAlbumPalette(albumPosterPalette(colors));
+  });
+}
 const reflow = createWallReflow((tile, box) => albumWall.reflow(tile, box));
 let centerFocus = false;
 function focusPoster(key, centered = false) {
@@ -39,14 +97,33 @@ function focusPoster(key, centered = false) {
 }
 const retirements = [];
 const handles = [], links = [], nodes = new Map();
+const wallTransparency = createWallTransparency(worlds);
 const wallWave = createWallWave(() => [...nodes.values()].map(view => view.tile), scroll);
 let navigationEpoch = 0, navigationPending = false, shellPlaybackAvailable = false;
 const leases = new Map(), wantedCovers = new Map(), coversInFlight = new Set();
+let queueSyncPending, latestQueueSync = 0;
 let playback = { currentPath: null, isPlaying: false, position: 0, duration: 0 }, clockAt = 0, clock, trackCommandPending = false;
 let libraryDirty = false, reloadTimer, homeIndex;
-const homeTabs = new Set(['home','albums','artists']);
-const artKey = card => card.artwork ? JSON.stringify([card.artId, card.artwork, card.coverVersion]) : '';
-const isDetail = page => ['folder', 'album', 'artist', 'all'].includes(page.kind);
+const homeTabs = new Set(['home','albums','artists','playlists']);
+const playlistSource = createPlaylistSource(() => notificationDirectory.resolve('mono.playlist-host-service'), queueRefresh);
+const artKey = (card, source) => JSON.stringify([source, card.coverVersion]);
+const COVER_TTL = 5000, MAX_COVERS = 56;
+let coverExpiry, coverRetryTimer, artworkFrame = 0;
+const coverFailures = new Map(), paintedCovers = new WeakMap(), observedTiles = new WeakMap();
+const visibleArtwork = new IntersectionObserver(entries => {
+  let changed = false;
+  for (const entry of entries) {
+    const view = observedTiles.get(entry.target);
+    if (!view) continue;
+    const visible = entry.intersectionRatio > 0;
+    if (view.actualVisible !== visible) { view.actualVisible = visible; changed = true; }
+  }
+  if (changed && !stopped && !lattice.visible && !artworkFrame) {
+    artworkFrame = requestAnimationFrame(() => { artworkFrame = 0; planArtwork(); });
+  }
+}, { root: scroll });
+let mountedBounds, mountedGeometry, mountedFinite, forceFrame = false;
+const isDetail = page => ['folder', 'album', 'artist', 'all', 'playlist', 'favorites'].includes(page.kind);
 let seamFlip;
 const shownRail = () => ['all-songs-list-panel','all-songs-panel','all-songs-spine','album-poster','artist-poster','seam-content'].map($).find(panel=>!panel.hidden);
 function cancelRailFlip() {
@@ -59,7 +136,7 @@ function beginRailFlip() {
   cancelRailFlip();
   const panel=shownRail();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const job={panel,reduced, animation: panel && playSeamFlipOut(panel,'y',reduced)};
+  const job={panel,reduced, animation: panel && playSeamFlipOut(panel,scene.dataset.bravaisSeamAxis === 'y' ? 'x' : 'y',reduced)};
   seamFlip=job; return job;
 }
 async function commitRail(job, commit) {
@@ -69,7 +146,7 @@ async function commitRail(job, commit) {
   const committed=commit();
   const panel=shownRail();
   if(panel) {
-    const entering={panel,animation:playSeamFlipIn(panel,'y',job.reduced)};
+    const entering={panel,animation:playSeamFlipIn(panel,scene.dataset.bravaisSeamAxis === 'y' ? 'x' : 'y',job.reduced)};
     seamFlip=entering;
     entering.animation.finished.then(()=>{if(seamFlip===entering)cancelRailFlip();},()=>{});
   }
@@ -78,7 +155,8 @@ async function commitRail(job, commit) {
 const flipRail = commit => commitRail(beginRailFlip(),commit);
 let homeRailHidden=false, railFocusTarget;
 let collectionFolded = false, startSlot = null, posterFilter = false, folderRows = [], folderRowsSource;
-const fullRail = page => page.kind === "all" || page.kind === "folder" || (posterFilter && isPoster(page));
+const collectionRail = page => ["all","folder","playlist","favorites"].includes(page.kind);
+const fullRail = page => collectionRail(page) || ((posterFilter || collectionFolded) && isPoster(page));
 const isPoster = page => page.kind === "album" || page.kind === "artist";
 const say = (message = '') => { status.textContent = message; };
 const report = error => {
@@ -86,13 +164,47 @@ const report = error => {
     say('曲库权限未获授权。请在插件详情里检查权限后重新打开。');
   } else say(error?.message || '暂时无法连接 Mono');
 };
+function reportAction(error, label) {
+  if (stopped || error?.code === 'CANCELLED' || error?.code === 'PLUGIN_DISABLED') return;
+  const detail = typeof error?.message === 'string' ? error.message.trim() : '';
+  const message = (detail ? label + '：' + detail : label).slice(0, 400);
+  if (!notificationDirectory) { report(error); return; }
+  notificationRequest ??= acquire('mono.notifications', notificationDirectory).catch(() => null);
+  void notificationRequest.then(handle => {
+    if (stopped) return;
+    if (!handle) { report(error); return; }
+    return handle.call('showNotification', { message, type: 'error' });
+  }).catch(() => { if (!stopped) report(error); });
+}
 const format = value => { const n = Math.floor(Math.max(0, Number(value) || 0)); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
 async function openNativeLyrics() {
-  if (!client || !shellPlaybackAvailable || stopped || !playbackPath(playback.currentPath)) return;
-  try { await client.request('page.playback.open', {}); }
+  if (!client || !shellPlaybackAvailable || stopped || !playbackPath(transportSource())) return;
+  try { await client.request('page.playback.open', { moveBackground:false }).catch(error => {
+    if (error?.code !== 'INVALID_ARGUMENT') throw error;
+    return client.request('page.playback.open', {});
+  }); }
   catch (error) { if (!stopped) report(error); }
 }
-const transport = mountFoliaTransport($('transport'), { report });
+const transport = mountFoliaTransport($('transport'), { report, openTitle: openNativeLyrics });
+const sourceSearch = createSourceSearch({
+  seam:$('seam'), anchor:$('search-button'),
+  acquire:id => {
+    if (!notificationDirectory) throw Error('Mono 服务尚未连接');
+    return acquire(id,notificationDirectory);
+  },
+  play:playQueuedTrack,
+  append:track => {
+    if (!queue?.descriptor.methods.append) throw Error('播放队列未就绪');
+    return queue.call('append',{track:queueTrack({raw:track})});
+  },
+  change:active => {
+    scene.classList.toggle('is-source-search',active);
+    monoSettings?.setRailVisible(!active && !$('seam-content').hidden && !homeRailHidden && !homeDirectory.active);
+    schedule();
+  },
+  report:reportAction,
+});
+const transportVolume = createTransportVolume({ report:error => reportAction(error,'音量调节失败') });
 const paintLocator = mountSongLocator($('bravais-locate'), locateBravais);
 function locateBravais() {
   if (stopped || navigationPending) return;
@@ -109,25 +221,97 @@ function locateBravais() {
   if (slot) { say(); focusPoster(slot.key, true); }
   else say('当前歌曲不在这面封面墙上');
 }
-const lattice = mountLattice({ onArtwork: planArtwork, onPlay: (index, card) => {
-  if (transportQueue.can('playQueueIndex')) void queue.call('playQueueIndex', { index }).catch(report);
-  else void playCard(card);
-}, onToggle: () => $('pause').click(), onSeek: seconds => command('seek', {seconds}),
+const lattice = mountLattice({ onArtwork: planArtwork, onVisibilityChange: visible => { monoSettings?.setLatticeVisible(visible); schedule(); }, onPlay: card => void playQueuedTrack(queueTrack(card)), onToggle: () => $('pause').click(), onSeek: seconds => command('seek', {seconds}),
   openPlayer: openNativeLyrics,
-  canOpenPlayer: () => shellPlaybackAvailable, onLook: () => $('floating-look').click(),
+  canOpenPlayer: () => shellPlaybackAvailable, onOpenSettings: openWallPreferences,
+  previous: () => $('previous').click(), next: () => $('next').click(),
+  canPrevious: () => transportQueue.canStep('previous',transportSource()),
+  canNext: () => transportQueue.canStep('next',transportSource()),
+  modeAction: () => transportQueue.can('setPlaybackMode')
+    ? {mode:transportQueue.mode,busy:transportQueue.modeBusy,
+       run:()=>transportQueue.cycleMode(error => reportAction(error,'切换播放模式失败'), ['shuffle','repeat','fixed'])} : undefined,
   favoriteAction: card => songActions.favoriteAction(card), playlistAction: (card, button) => songActions.playlistAction(card, button),
   loadLyrics: readLatticeLyrics, isCurrent: card => Boolean(playbackPath(playback.currentPath) && playbackPath(playback.currentPath) === playbackPath(card?.raw?.path)) });
-const transportQueue = createTransportQueue({ report, changed: snapshot => { songActions.acceptQueue(snapshot); lattice.update(snapshot); } });
-let activeMetadata = null, activeMetadataPath = null, activeMetadataEpoch = 0;
-let monoSettings;
-const foliaHome = mountFoliaHome({ onLattice: button => lattice.open(button) });
+const transportQueue = createTransportQueue({ report, playTrack: playQueuedTrack, changed: snapshot => { songActions.acceptQueue(snapshot); lattice.update(snapshot); updateTransport(); } });
+let activeMetadata = null, restoredPlayback = null, activeMetadataPath, activeMetadataEpoch = 0;
+let monoSettings, wallSettings;
+let wallAppearance = defaultWallSettings, lastBackdropRequest;
+function syncHomeBackdrop(exposed) {
+  const active = !lattice.visible && exposed;
+  const blur = active && wallAppearance.backdropBlur, lyrics = active && wallAppearance.backdropLyrics;
+  const key = String(active) + String(blur) + String(lyrics);
+  if (!client || key === lastBackdropRequest) return;
+  lastBackdropRequest = key;
+  // Optional whole-window host capability; never create a replacement background.
+  void (active
+    ? client.request('page.playback.open',{showLyrics:false,blur,wallLyrics:lyrics})
+    : client.request('page.playback.background.close',{})).catch(() => {});
+}
+let lastLocalSource = 'home';
+let poseBeforeDirectory;
+const homeDirectory = mountHomeDirectory($('seam'), {
+  changed(change, query) {
+    if (change === 'open') {
+      poseBeforeDirectory = camera.snapshot();
+      sourceSearch.close();
+      $('seam-content').inert = true;
+      scene.classList.add('is-directory-batch');
+      refreshFilter(true);
+    } else if (change === 'close') {
+      $('seam-content').inert = false;
+      scene.classList.remove('is-directory-batch');
+      if (!stopped && !navigationPending) refreshFilter(true,poseBeforeDirectory);
+      poseBeforeDirectory = undefined;
+    } else if (change === 'filter' || change === 'data') {
+      if (change === 'filter') filter.value = query;
+      refreshFilter(false);
+    } else schedule();
+  },
+  async load(kind, signal) {
+    const [tracks, directories] = await Promise.all([
+      library.call('list', {}, { signal }),
+      kind === 'home' ? library.call('directories', {}, { signal }) : [],
+    ]);
+    return directoryRows(kind, tracks, directories);
+  },
+  play: tracks => collectionAction(true, false, tracks.map(trackCard), true),
+  remove: paths => library.call('removeFolders', { paths }, { timeoutMs: 30000 }),
+  async create(tracks, name, signal) {
+    if (signal.aborted) return;
+    if (!playlistService?.descriptor.methods.createPlaylist) throw new Error('Mono 未授权创建歌单');
+    const selectedTracks = tracks.map(raw => {
+      const track = queueTrack({ raw });
+      if (track && !track.sourceProviderId && !track.sourceId) {
+        // This is still a Track. The local library owns lyrics and other large metadata.
+        delete track.lyrics;
+        delete track.sourceRaw;
+      }
+      return track;
+    });
+    if (selectedTracks.some(track => !track)) throw new Error('所选歌曲中有一首没有可用的路径');
+    await playlistService.call('createPlaylist', { name, tracks:selectedTracks, cover:null }, { timeoutMs:30000, signal });
+  },
+  failed: reportAction,
+});
+const foliaHome = mountFoliaHome({
+  onImportFolder: async () => {
+    if (!library?.descriptor.methods.pickAndScan || stopped || navigationPending) return;
+    try { await library.call('pickAndScan', {}); }
+    catch (error) { reportAction(error, '无法导入文件夹'); }
+  },
+  onDirectory: button => { if (library && !navigationPending) void homeDirectory.open(selected.kind,button,filter.value); },
+  onLattice: button => lattice.open(button),
+  onSource: source => void open(all(source === 'mono' ? 'playlists' : lastLocalSource)),
+});
+lattice.settingsButton.replaceChildren($('look').querySelector('svg').cloneNode(true));
 const artistPoster = mountArtistPoster($('artist-poster'), {
-  back: () => $('back').click(), filter: () => openPosterFilter(),
-  play: () => collectionAction(true), enqueue: () => collectionAction(false), playSong: playCard,
+  back: () => $('back').click(), library: () => void open(all('home')), filter: () => openPosterFilter(),
+  play: () => collectionAction(true),
+  enqueue: () => collectionAction(false), playSong: playCard, list: origin => collectionList.open('tracks', origin),
 });
 let listHovered = null;
 const collectionList = mountCollectionList($('all-songs-list-panel'), $('all-songs-list-entries'), {
-  onTrack: playCard, onFolder: folder => open(folder), onHover(track) {
+  onTrack: playCard, onFolder: folder => open(folder), onVisibility: () => schedule(), onHover(track) {
     listHovered = track;
     for (const { tile, card } of nodes.values()) tile.classList.toggle('is-list-highlighted', Boolean(track && card.id === track.id));
   }, isCurrent: card => trackPlayback(card).current,
@@ -136,62 +320,166 @@ const songActions = createSongActions({
   open, playCard, trackPlayback, format, report, changed: syncAllSongActions,
   canEnterPlayback: () => shellPlaybackAvailable,
   enterPlayback: openNativeLyrics,
-  openNativePlaylist: trackId => client.request('page.playlist.open', { trackId }),
-  canOpenNativePlaylist: () => shellPlaylistAvailable,
+  playlistCover: (card, origin) => {
+    const image = origin?.closest('.poster,.lattice-poster')?.querySelector('img');
+    return (image?.naturalWidth && image.currentSrc) || leases.get(artKey(card, card.artwork))?.url;
+  },
+  reportPlaylist: error => reportAction(error,'无法保存到歌单'),
 });
 function syncAllSongActions() {
   for (const { tile, card } of nodes.values()) if (card.kind === 'track') songActions.sync(tile, card);
   collectionList.paint();
+  if (lattice.visible) lattice.refresh();
   updateTransport();
 }
 function closeLease(lease) { if (lease?.id) retirements.push(lease.id); }
-function applyCover(tile, url) {
-  const img = tile.querySelector('img');
-  if (img && url && img.getAttribute('src') !== url) img.src = url;
+function imageNeedsCover(img, key) {
+  const state = img && paintedCovers.get(img);
+  return Boolean(img && (!state || state.key !== key || !state.loaded || img.getAttribute('src') !== state.url));
+}
+function groupNeedsCover(group) {
+  return group.tiles.some(tile => imageNeedsCover(tile.querySelector('img'), group.key));
+}
+function armCoverRetry() {
+  clearTimeout(coverRetryTimer);
+  let next = Infinity;
+  const now = performance.now();
+  for (const [key, failure] of coverFailures) {
+    if (wantedCovers.has(key) && failure.at > now) next = Math.min(next, failure.at);
+  }
+  if (Number.isFinite(next)) coverRetryTimer = setTimeout(fillArtwork, Math.max(1, next - now));
+}
+function coverFailed(key, lease) {
+  if (stopped) return;
+  if (lease) {
+    if (leases.get(key) !== lease) return;
+    leases.delete(key); closeLease(lease);
+  }
+  if (wantedCovers.has(key)) {
+    const attempts = (coverFailures.get(key)?.attempts ?? 0) + 1;
+    coverFailures.set(key, { attempts, at: attempts >= 3 ? Infinity : performance.now() + 200 * attempts });
+  }
+  armCoverRetry();
+}
+function paintCover(group, lease) {
+  const {key} = group;
+  for (const tile of group.tiles) {
+    const img = tile.querySelector('img');
+    if (!imageNeedsCover(img, key)) continue;
+    const prior = paintedCovers.get(img);
+    if (prior?.key === key && prior.url === lease.url && img.getAttribute('src') === lease.url) continue;
+    const state = { key, url: lease.url, loaded: false };
+    paintedCovers.set(img, state);
+    img.onload = () => {
+      if (paintedCovers.get(img) !== state || img.getAttribute('src') !== state.url) return;
+      state.loaded = true;
+      if (tile.id === "album-media") updatePosterPalette(img, key, "album");
+      if (tile.id.startsWith("artist-sample-")) updatePosterPalette(img, key, "artist");
+      if (leases.get(key) === lease) coverFailures.delete(key);
+    };
+    img.onerror = () => {
+      if (paintedCovers.get(img) !== state || img.getAttribute('src') !== state.url) return;
+      img.removeAttribute('src');
+      coverFailed(key, lease); fillArtwork();
+    };
+    img.src = lease.url;
+  }
+}
+function trimCovers() {
+  clearTimeout(coverExpiry);
+  const now = performance.now();
+  const idle = [...leases].filter(([key]) => !wantedCovers.has(key)).sort((a,b) => a[1].seen - b[1].seen);
+  while (idle.length && (now - idle[0][1].seen >= COVER_TTL || leases.size >= MAX_COVERS)) {
+    const [key, lease] = idle.shift();
+    leases.delete(key); closeLease(lease);
+  }
+  if (idle.length) coverExpiry = setTimeout(() => { trimCovers(); fillArtwork(); },
+    Math.max(1, COVER_TTL - (performance.now() - idle[0][1].seen)));
 }
 function planArtwork() {
+  if (stopped) return;
+  const previous = [...wantedCovers.keys()];
   wantedCovers.clear();
-  const register = (tile, card) => {
-    const key = artKey(card);
-    if (!key || (!wantedCovers.has(key) && wantedCovers.size >= 48)) return;
-    const group = wantedCovers.get(key) || { card, tiles: [] };
+  const now = performance.now();
+  const register = (tile, card, visible = true) => {
+    if (!tile || !card.artwork || tile.classList.contains('is-see-through')) return;
+    // Keep the cover source selected by Mono. Reuse the lease; never substitute a smaller image.
+    const source = card.artwork;
+    const key = artKey(card, source);
+    // Cap only prefetch. Never exclude a visible tile due to its position in the list.
+    if (!visible && !wantedCovers.has(key) && wantedCovers.size >= 48) return;
+    const group = wantedCovers.get(key) || { key, card, source, visible, tiles: [] };
     group.tiles.push(tile); wantedCovers.set(key, group);
-    applyCover(tile, leases.get(key)?.url);
+    const leased = leases.get(key);
+    if (leased) { leased.seen = now; paintCover(group, leased); }
   };
   if (lattice.visible) {
     for (const {tile, card} of lattice.artwork) register(tile, card);
   } else {
-  if (selected.kind === 'album') register($('album-media'), selected);
-  if (selected.kind === 'artist') {
-    const portrait = selected.artwork ? selected : cards.find(card => card.artwork);
-    if (portrait) for (const id of ['artist-backdrop','artist-portrait']) register($(id), portrait);
+    if (selected.kind === 'album') register($('album-media'), selected);
+    if (selected.kind === 'artist') {
+      const samples = artistPosterSamples(cards);
+      const keys = samples.map(card => artKey(card, card.artwork));
+      if (keys.join() !== artistSampleKeys.join()) {
+        artistSampleKeys = keys;
+        artistSampleValues = new Map(keys.filter(key => artistSampleValues.has(key)).map(key => [key,artistSampleValues.get(key)]));
+        showArtistPalette(artistPosterPalette(interleaveArtistColors(keys.map(key => artistSampleValues.get(key)))));
+      }
+      const libraryArtist = homeIndex?.artists.find(card => card.key === selected.key && card.artwork);
+      const portrait = selected.artwork ? selected : libraryArtist || samples[0];
+      if (portrait) for (const id of ['artist-backdrop','artist-portrait']) register($(id), portrait);
+      samples.forEach((card,index) => register($('artist-sample-' + index), card));
+    }
+    const inView = [...nodes.values()];
+    const add = ({tile,card}, visible) => register(tile, selected.kind === 'album' ? albumWall.artworkFor(card) : card, visible);
+    const visible = view => view.actualVisible ?? view.visible;
+    for (const view of inView) if (visible(view)) add(view, true);
+    for (const view of inView) if (view.warm && !visible(view)) add(view, false);
   }
-  for (const { tile, card, visible } of nodes.values()) if (visible) register(tile, selected.kind === 'album' ? albumWall.artworkFor(card) : card);
+  for (const key of previous) {
+    const lease = leases.get(key);
+    if (lease && !wantedCovers.has(key)) lease.seen = now;
   }
-  for (const [key, lease] of leases) {
-    if (!wantedCovers.has(key)) { leases.delete(key); closeLease(lease); }
-  }
+  for (const key of coverFailures.keys()) if (!wantedCovers.has(key)) coverFailures.delete(key);
+  trimCovers();
   fillArtwork();
 }
 function fillArtwork() {
   if (!artwork || stopped) return;
-  // Both opens and closes share this budget. Leave the rest of the 16-slot port for navigation and playback.
+  // Open and close both count against the same host request budget.
   while (artworkPending < 4) {
     if (retirements.length) {
       artworkPending++;
       void artwork.call('close', { id: retirements.shift() }).catch(() => {}).finally(() => { artworkPending--; fillArtwork(); });
       continue;
     }
-    const next = [...wantedCovers].find(([key]) => !leases.has(key) && !coversInFlight.has(key));
-    if (!next) return;
-    const [key, { card }] = next;
+    const now = performance.now();
+    const next = [...wantedCovers].find(([key, group]) => !leases.has(key) && !coversInFlight.has(key)
+      && (coverFailures.get(key)?.at ?? 0) <= now && groupNeedsCover(group));
+    if (!next) { armCoverRetry(); return; }
+    if (leases.size + coversInFlight.size >= MAX_COVERS) {
+      if (!next[1].visible) return;
+      // Under pressure free a retained lease or one whose visible images have already loaded.
+      // The same mounted img keeps displaying the loaded pixels; it is not assigned a new URL.
+      const releasable = [...leases].find(([key]) => !wantedCovers.has(key)) ??
+        [...leases].find(([key]) => !groupNeedsCover(wantedCovers.get(key)));
+      if (!releasable) return;
+      const [key, lease] = releasable;
+      leases.delete(key); closeLease(lease);
+      continue;
+    }
+    const [key, { card, source }] = next;
     coversInFlight.add(key); artworkPending++;
-    const args = { artwork: card.artwork, original: false, ...(Number.isSafeInteger(card.artId) && card.artId > 0 ? { trackId: card.artId } : {}) };
+    const args = { artwork: source, original: false, ...(Number.isSafeInteger(card.artId) && card.artId > 0 ? { trackId: card.artId } : {}) };
     void artwork.call('open', args).catch(() => null).then(lease => {
       const current = wantedCovers.get(key);
-      if (!current || stopped) { if (!stopped) closeLease(lease); return; }
-      leases.set(key, lease);
-      for (const tile of current.tiles) applyCover(tile, lease?.url);
+      if (stopped) return;
+      if (!lease?.id || !lease?.url) { coverFailed(key); return; }
+      // Keep successful arrivals even if the tile passed out of view during the read.
+      const entry = { ...lease, seen: performance.now() };
+      leases.set(key, entry);
+      if (current) paintCover(current, entry);
+      trimCovers();
     }).finally(() => { coversInFlight.delete(key); artworkPending--; fillArtwork(); });
   }
 }
@@ -207,61 +495,86 @@ function trackPlayback(card) {
 }
 function sameQueue(tracks, snapshot) {
   return Array.isArray(snapshot?.tracks) && tracks.length === snapshot.tracks.length &&
-    tracks.every((track, i) => playbackPath(track.path) === playbackPath(snapshot.tracks[i]?.path));
+    tracks.every((track, i) => {
+      const queued = snapshot.tracks[i];
+      return track.id === queued?.id && (track.sourceProviderId && track.sourceId
+        ? track.sourceProviderId === queued.sourceProviderId && track.sourceId === queued.sourceId
+        : playbackPath(track.path) === playbackPath(queued.path));
+    });
+}
+async function playQueuedTrack(track) {
+  if (!track?.path || trackCommandPending || albumBusy || !player || stopped) return;
+  trackCommandPending = true;
+  try { await player.call('play', { track: queueTrack({ raw: track }) }, { timeoutMs: 30000 }); }
+  catch (error) { reportAction(error, '播放失败'); }
+  finally { trackCommandPending = false; }
+}
+// Queue replacements are serialized without holding the single-track playback controls.
+function syncCollectionQueue(tracks, epoch) {
+  const revision = ++latestQueueSync;
+  const previous = queueSyncPending;
+  const isCurrent = () => !stopped && epoch === loadEpoch && revision === latestQueueSync;
+  const pending = (async () => {
+    try {
+      if (previous) await previous;
+      if (!isCurrent() || !transportQueue.can('replaceQueue')) return;
+      const snapshot = (previous ? null : transportQueue.snapshot) ?? await queue.call('readQueue', {});
+      if (!isCurrent() || sameQueue(tracks, snapshot)) return;
+      await queue.call('replaceQueue', {
+        tracks, playbackMode: snapshot.playbackMode, crossfadePlayback: false, crossfadeDurationMs: 3000,
+      }, { timeoutMs: 30000 });
+    } catch (error) {
+      if (isCurrent()) reportAction(error, '更新播放队列失败');
+    }
+  })();
+  queueSyncPending = pending;
+  void pending.finally(() => { if (queueSyncPending === pending) queueSyncPending = undefined; });
 }
 async function playCard(card) {
   if (trackCommandPending || albumBusy || !player || stopped) return;
   trackCommandPending = true;
+  let followUp;
   try {
     const { current, playing } = trackPlayback(card);
     if (current) {
       await command(playing ? 'pause' : 'resume', playing ? { fade: false } : {});
       return;
     }
-    const path = playbackPath(card.raw?.path);
-    const tracks = visibleCards.map(queueTrack).filter(Boolean);
-    const index = path ? tracks.findIndex(track => playbackPath(track.path) === path) : -1;
-    if (index < 0) {
-      await command('playTrackById', { trackId: card.id });
-      return;
-    }
-    if (!transportQueue.can('startQueue')) {
-      say('播放队列还没就绪，请稍后再试。');
-      return;
-    }
+    const track = queueTrack(card);
+    if (!track) return;
     const epoch = loadEpoch;
-    const snapshot = await queue.call('readQueue', {});
-    if (stopped || epoch !== loadEpoch) return;
-    if (sameQueue(tracks, snapshot) && transportQueue.can('playQueueIndex')) {
-      await queue.call('playQueueIndex', { index }, { timeoutMs: 30000 });
-    } else {
-      // Commit the selected song and its collection together in the native player.
-      await queue.call('startQueue', {
-        tracks, playbackMode: snapshot.playbackMode, requestedSource: tracks[index].path, startPosition: 0,
-      }, { timeoutMs: 30000 });
-      // The host supplies an invalidation event; also refresh if it has not reached this page yet.
-      if (!stopped && !sameQueue(tracks, transportQueue.snapshot)) transportQueue.changed(null);
-    }
+    const tracks = visibleCards.map(queueTrack).filter(Boolean);
+    const fromCollection = visibleCards.includes(card) || tracks.some(item =>
+      item.id === track.id && playbackPath(item.path) === playbackPath(track.path));
+    await player.call('play', { track }, { timeoutMs: 30000 });
+    if (!stopped && epoch === loadEpoch && fromCollection && transportQueue.can('replaceQueue')) followUp = { tracks, epoch };
   } catch (error) {
-    if (!stopped) report(error);
+    reportAction(error, '播放失败');
   } finally { trackCommandPending = false; }
+  if (followUp) syncCollectionQueue(followUp.tracks, followUp.epoch);
 }
 function makePoster(card, rank, key) {
   const tile = document.createElement(card.kind === 'track' ? 'div' : 'button');
-  tile.className = 'poster lattice-poster bravais-tile-face' + (card.kind === 'track' ? '' : ' is-stack'); tile.type = 'button';
+  tile.className = 'poster lattice-poster bravais-tile-face' + (['album','folder','playlist','favorites','all'].includes(card.kind) ? ' is-stack' : ''); tile.type = 'button';
+  if (isSavedPage(card.kind)) tile.dataset.collectionKind = card.kind;
   tile.setAttribute('aria-label', card.kind === 'track' ? '展开 ' + card.title : '打开 ' + card.title);
   if (card.kind === 'track') { tile.tabIndex = 0; tile.setAttribute('role', 'button'); }
   const img = document.createElement('img'); img.alt = ''; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
   img.onerror = () => img.removeAttribute('src');
   const label = document.createElement('span'); label.className = 'mark lattice-poster-badge';
   label.textContent = card.kind === 'track' ? String(rank + 1).padStart(2, '0')
-    : (card.kind === 'album' ? '专辑' : card.kind === 'folder' ? '文件夹' : card.kind === 'artist' ? '艺人' : '歌曲') + (Number.isFinite(card.count) ? ' · ' + card.count : '');
+    : (card.kind === 'album' ? '专辑' : card.kind === 'folder' ? '文件夹' : card.kind === 'artist' ? '艺人' : card.kind === 'playlist' ? '歌单' : card.kind === 'favorites' ? '♡ 歌单' : '歌曲') + (Number.isFinite(card.count) ? ' · ' + card.count : '');
   const copy = document.createElement('span'); copy.className = 'copy lattice-poster-copy';
   const name = document.createElement('strong'); name.textContent = card.title;
   const subtitle = document.createElement('small'); subtitle.textContent = card.subtitle || '本地';
   const tint = document.createElement('span'); tint.className = 'lattice-poster-tint';
-  copy.append(name, subtitle); tile.append(img, tint, label, copy);
+  const shade = document.createElement('span'); shade.className = 'lattice-poster-shade bravais-focus-shade'; shade.ariaHidden = 'true';
+  const dim = document.createElement('span'); dim.className = 'lattice-poster-lights-out'; dim.ariaHidden = 'true';
+  copy.append(name, subtitle); tile.append(img);
+  if (card.kind === 'track') tile.append(shade);
+  tile.append(tint, label, copy, dim);
   const activate = () => {
+    if (homeDirectory.toggle(card)) return;
     if (card.kind !== 'track') {
       void open(card.kind === 'all' ? all('all') : card, { source: tile, slot: key });
       return;
@@ -281,37 +594,65 @@ function makePoster(card, rank, key) {
   }
   return tile;
 }
-function render() {
+function render(force = true) {
   frame = 0;
+  force ||= forceFrame;
+  forceFrame = false;
   if (stopped || scroll.clientWidth < 1 || scroll.clientHeight < 1) return;
 
   const plan = currentWallPlan();
-  const current = playbackPath(playback.currentPath);
-  const here = Boolean(current && cards.some(card => card.kind === 'track' && playbackPath(card.raw?.path) === current));
-  paintLocator(Boolean(current && (isDetail(selected) || here)), here);
   const seam = $('seam');
-  seam.style.transform = plan.seam; seam.style.width = plan.geometry.seam.width + 'px';
+  paintWallSeamOrientation(scene,seam,plan);
+  paintSeamCutout(scene,plan);
+  syncHomeBackdrop(plan.look !== "solid" || scene.hasAttribute("data-folia-cutout"));
+  seam.style.transform = plan.seam;
   seam.style.visibility = plan.geometry.seam.width > 27 ? 'visible' : 'hidden';
+  if (scene.classList.contains('artist-mode')) {
+    const args = { width:plan.targetWidth, height:plan.view.height, deg:plan.geometry.tilt.deg };
+    const safeKey = [args.width,args.height,args.deg].join(':');
+    if (safeKey !== lastArtistSafeArea) {
+      lastArtistSafeArea = safeKey;
+      const { scale, offsetY } = posterSafeArea(args);
+      const poster = $('artist-poster');
+      poster.style.setProperty('--bravais-poster-safe-scale',scale.toFixed(4));
+      poster.style.setProperty('--bravais-poster-safe-y', offsetY.toFixed(1) + 'px');
+    }
+  }
   seam.toggleAttribute('data-mono-seam-opening',plan.opening);
   if (plan.opening) seam.style.setProperty('--mono-seam-content-width',plan.targetWidth+'px');
   if (plan.opening) schedule();
   seam.style.setProperty('--mono-seam-bleed-top', plan.seamBleed.top + 'px');
   seam.style.setProperty('--mono-seam-bleed-bottom', plan.seamBleed.bottom + 'px');
-  $('seam-content').style.opacity = String(plan.geometry.contentOpacity);
+  if (!sourceSearch.paint(plan.view.width,plan.geometry.seam.width,plan.view.height)) {
+    $('seam-content').style.opacity = String(plan.geometry.contentOpacity);
+  }
   $('seam-recenter').hidden = plan.geometry.seam.width > 38;
-  $('seam-recenter').classList.toggle('is-right', plan.geometry.tab.side === 'right');
+  $('seam-recenter').dataset.side = plan.geometry.tab.side === 'right' ? 'right' : 'left';
   if (railFocusTarget && !plan.opening) {
     const target = $(railFocusTarget);
     if (!target.hidden && (railFocusTarget === 'seam-recenter' || plan.geometry.seam.width > 38)) target.focus({preventScroll:true});
     railFocusTarget=undefined;
   }
   worlds.left.style.transform = plan.left; worlds.right.style.transform = plan.right;
+  const geometryKey = [plan.anchorX, plan.anchorY, plan.geometry.seam.axis, plan.view.width, plan.view.height, plan.view.scale,
+    plan.geometry.tilt.deg, plan.geometry.seam.width].join(':');
+  if (!force && !plan.opening && focusChangeAt === null && geometryKey === mountedGeometry &&
+      plan.finite === mountedFinite && !needsWallCull(plan.visible, mountedBounds, BRAVAIS_CULL_EDGE_MARGIN)) return;
+  mountedBounds = plan.bounds; mountedGeometry = geometryKey; mountedFinite = plan.finite;
+  const current = playbackPath(playback.currentPath);
+  const here = Boolean(current && cards.some(card => card.kind === 'track' && playbackPath(card.raw?.path) === current));
+  paintLocator(Boolean(current && (isDetail(selected) || here)), here);
   const changeAt = focusChangeAt;
   focusChangeAt = null;
   const required = new Set();
   let revealTarget;
-  for (const cell of posterWindow(plan, visibleCards, focused, startSlot)) {
-    const key = renderEpoch + ':' + cell.key + ':' + JSON.stringify([cell.card.kind, cell.card.key ?? cell.card.id, cell.card.artwork]);
+  const plateInputs = [];
+  const cells = posterWindow(plan, visibleCards, focused, startSlot, plateInputs);
+  wallTransparency.update(plateInputs, plan.anchorX, plan.anchorY);
+  for (const cell of cells) {
+    const identity = [cell.card.kind, cell.card.key ?? cell.card.id, cell.card.artwork];
+    if (isSavedPage(selected.kind)) identity.push(cell.card.title, cell.card.subtitle, cell.card.count);
+    const key = renderEpoch + ':' + cell.key + ':' + JSON.stringify(identity);
     required.add(key);
     let view = nodes.get(key);
     const world = worlds[cell.side];
@@ -320,6 +661,8 @@ function render() {
       view = { tile: makePoster(cell.card, cell.rank, cell.key), card: cell.card, slot: cell.key };
       nodes.set(key, view);
       world.append(view.tile);
+      observedTiles.set(view.tile, view);
+      visibleArtwork.observe(view.tile);
     } else if (view.tile.parentNode !== world) {
       world.append(view.tile);
       jumpedWorld = true;
@@ -327,6 +670,27 @@ function render() {
     const expanded = cell.key === focused;
     if (expanded && changeAt !== null) revealTarget = cell;
     view.tile.classList.toggle('is-expanded', expanded);
+    const seeThrough = plan.look === 'clear' && !expanded;
+    view.tile.classList.toggle('is-see-through', seeThrough);
+    view.cell = cell;
+    view.identity = (seeThrough ? '~' : '') + JSON.stringify(identity);
+    const batch = homeDirectory.active;
+    const checked = batch && homeDirectory.selected(view.card);
+    const wasBatch = view.tile.hasAttribute('aria-pressed');
+    if (batch || wasBatch) {
+      view.tile.classList.toggle('is-directory-selected', Boolean(checked));
+      view.tile.classList.toggle('is-directory-dimmed', batch && !checked);
+    if (batch) view.tile.setAttribute('aria-pressed',String(Boolean(checked)));
+    else view.tile.removeAttribute('aria-pressed');
+    let mark = view.tile.querySelector('.bravais-tile-check');
+    if (checked && !mark) {
+      mark = document.createElement('span');
+      mark.className = 'bravais-tile-check'; mark.dataset.bravaisSelected = '';
+      mark.setAttribute('aria-hidden','true');
+      mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>';
+      view.tile.append(mark);
+    } else if (!checked) mark?.remove();
+    }
     view.tile.classList.toggle('is-list-highlighted', Boolean(listHovered && view.card.kind === 'track' && listHovered.id === view.card.id));
     if (view.card.kind === 'track') songActions.sync(view.tile, view.card, expanded);
     reflow.place(view, cell, changeAt, jumpedWorld);
@@ -335,18 +699,30 @@ function render() {
     const y = cell.y * plan.view.scale + offset.y, x = cell.x * plan.view.scale + offset.x;
     view.visible = y < plan.view.height && x < plan.view.width
       && y + cell.height * plan.view.scale > 0 && x + cell.width * plan.view.scale > 0;
+    const reserve = (BRAVAIS_OVERSCAN - BRAVAIS_CULL_EDGE_MARGIN) * plan.view.scale;
+    view.warm = y < plan.view.height + reserve && x < plan.view.width + reserve
+      && y + cell.height * plan.view.scale > -reserve && x + cell.width * plan.view.scale > -reserve;
   }
-  for (const [key, view] of nodes) if (!required.has(key)) { reflow.drop(view); view.tile.remove(); nodes.delete(key); }
+  for (const [key, view] of nodes) if (!required.has(key)) {
+    visibleArtwork.unobserve(view.tile); observedTiles.delete(view.tile);
+    reflow.drop(view); view.tile.remove(); nodes.delete(key);
+  }
   planArtwork();
-  monoSettings?.setRailVisible(!$('seam-content').hidden && !homeRailHidden);
+  monoSettings?.setRailVisible(!$('seam-content').hidden && !homeRailHidden && !homeDirectory.active && !sourceSearch.open);
   if (revealTarget) revealCover(camera, plan, revealTarget, scroll, $('transport'), centerFocus);
+  return plan;
 }
 function currentWallPlan() {
   return camera.frame(isDetail(selected), $('tilt').checked, isPoster(selected) && !posterFilter,
-    filter.value.trim() ? { count: visibleCards.length, capacity: cards.length } : null,
-    fullRail(selected) ? (collectionFolded ? 'spine' : 'full') : null, (homeRailHidden || scene.hasAttribute('data-lattice-seam-closed')) && !isDetail(selected));
+    homeDirectory.active || filter.value.trim() || (wallAppearance.homeFiniteWall && !isDetail(selected)) ? { count: visibleCards.length, capacity: cards.length } : null,
+    homeDirectory.active ? 'directory' : sourceSearch.open ? 'search' : fullRail(selected) ? (collectionFolded ? 'spine' : 'full') : null,
+    (homeRailHidden || scene.hasAttribute('data-lattice-seam-closed')) && !isDetail(selected),
+    scene.dataset.light, scene.dataset.light === 'soft' ? Number($('wall-windows').value || 3) : 0, wallAppearance.seamDirection, !$("all-songs-list-panel").hidden);
 }
-function schedule() { if (!frame && !stopped) frame = requestAnimationFrame(render); }
+function schedule(force = true) {
+  forceFrame ||= Boolean(force);
+  if (!frame && !stopped) frame = requestAnimationFrame(() => render(false));
+}
 scene.addEventListener('mono:lattice-seam', schedule);
 function refreshFilter(reset = true, pose) {
   focusChangeAt = null;
@@ -354,7 +730,9 @@ function refreshFilter(reset = true, pose) {
   if (reset) reflow.dispose();
   visibleCards = selected.kind === "artist" && filter.value.trim()
     ? [...cards.filter(card => card.kind === "track"), ...filterCards(cards.filter(card => card.kind === "album"), filter.value)]
-    : filterCards(cards, filter.value);
+    : homeDirectory.active && filter.value.trim()
+      ? cards.filter(card => homeDirectory.matches(card) ?? filterCards([card],filter.value).length > 0)
+      : filterCards(cards, filter.value);
   if (reset) {
     focused = null;
     if (pose) camera.restore(pose);
@@ -373,10 +751,16 @@ function refreshFilter(reset = true, pose) {
 }
 function updateAlbum() {
   const album = selected.kind === 'album';
-  scene.classList.toggle('album-mode', album && !posterFilter);
+  scene.classList.toggle('album-mode', album && !posterFilter && !collectionFolded);
   const artist = selected.kind === "artist";
-  scene.classList.toggle("artist-mode", artist && !posterFilter);
-  $("artist-poster").hidden = !artist || posterFilter;
+  scene.classList.toggle("artist-mode", artist && !posterFilter && !collectionFolded);
+  scene.classList.toggle("artist-wall", artist && !posterFilter);
+  $("artist-poster").hidden = !artist || posterFilter || collectionFolded;
+  if (artist && selected !== paintedArtist) {
+    paintedArtist = selected; artistSampleKeys = []; artistSampleValues.clear(); showArtistPalette(null);
+  } else if (!artist && paintedArtist) {
+    paintedArtist = undefined; artistSampleKeys = []; artistSampleValues.clear(); showArtistPalette(null);
+  }
   if (artist) artistPoster.update(selected, cards, loading, Boolean(queue && visibleCards.some(card => card.raw?.path)));
   const fullCollection = fullRail(selected);
   const folder = selected.kind === 'folder';
@@ -390,7 +774,7 @@ function updateAlbum() {
     folderRows = folder ? folderTreeRows(selected, cards) : [];
   }
   collectionList.update(visibleCards, folderRows);
-  $('album-poster').hidden = !album || posterFilter;
+  $('album-poster').hidden = !album || posterFilter || collectionFolded;
   $('poster-filter-close').hidden = !posterFilter;
   $('all-songs-panel').hidden = !fullCollection || collectionFolded;
   $('all-songs-spine').hidden = !fullCollection || !collectionFolded;
@@ -403,8 +787,22 @@ function updateAlbum() {
   $('all-songs-list').disabled = !visibleCards.length;
   if (!album) return;
   const title = $('album-title'), albumArtist = cards.find(card => card.subtitle)?.subtitle;
-  if (title.textContent !== selected.title) {
-    const words = titleWords(selected.title);
+  if (posterIdentity !== selected) {
+    posterIdentity = selected;
+    showAlbumPalette(null);
+    $('album-crumb').textContent = selected.title;
+    // Keep closing punctuation with the preceding word and opening marks with the next word.
+    const words = [];
+    let leading = '';
+    for (const token of titleWords(selected.title)) {
+      if (/^[（(［\[【《〈「『]+$/u.test(token.text)) { leading += token.text; continue; }
+      if (/^[）)］\]】》〉」』、，。！？：；]+$/u.test(token.text) && words.length) {
+        words[words.length - 1].text += token.text; continue;
+      }
+      words.push({ text: leading + token.text, hero: token.hero });
+      leading = '';
+    }
+    if (leading) words.push({ text: leading, hero: false });
     title.replaceChildren(...words.map(({text,hero}, index) => {
       const word = document.createElement('span'); word.className = 'bravais-album-word' + (hero ? ' is-hero' : '');
       word.textContent = word.dataset.text = text;
@@ -418,14 +816,15 @@ function updateAlbum() {
     const poster = $('album-poster');
     const plan = resolveAlbumComposition(selected.key);
     $('album-ghost').dataset.side = plan.ghostSide;
+    const slope = Math.abs(plan.divider.left - plan.divider.right);
+    poster.style.setProperty('--bravais-album-divider-left', (56 + Math.min(slope, 5) / 2) + 'cqh');
+    poster.style.setProperty('--bravais-album-divider-right', (56 - Math.min(slope, 5) / 2) + 'cqh');
     const wide = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
     const columns = text => [...text].reduce((sum,ch)=>sum+(wide.test(ch)?1.02:.62),0);
     poster.style.setProperty('--bravais-album-title-columns', String(Math.max(2, columns(selected.title)/3, ...selected.title.split(/\s+/).filter(word=>!wide.test(word)).map(columns))));
     poster.style.setProperty('--bravais-album-hero-x',plan.hero.x+'em');
     poster.style.setProperty('--bravais-album-hero-y',plan.hero.y+'em');
     poster.style.setProperty('--bravais-album-hero-deg',plan.hero.deg+'deg');
-    poster.style.setProperty('--bravais-album-divider-left', plan.divider.left + 'cqh');
-    poster.style.setProperty('--bravais-album-divider-right', plan.divider.right + 'cqh');
     poster.style.setProperty('--bravais-album-cover-deg', plan.coverDeg + 'deg');
     poster.style.setProperty('--bravais-album-tape-x', plan.tape.x + '%');
     poster.style.setProperty('--bravais-album-tape-deg', plan.tape.deg + 'deg');
@@ -434,19 +833,47 @@ function updateAlbum() {
   $('album-artist').textContent = albumArtist || '';
   $('album-count').textContent = `${cards.length || selected.count || 0} 首`;
   $('album-play').disabled = $('album-enqueue').disabled = !queue || !visibleCards.some(card => card.raw?.path);
+  $('album-list').disabled = !visibleCards.length;
 }
-async function collectionAction(play, shuffle = false) {
-  const tracks = visibleCards.map(queueTrack).filter(Boolean);
-  if (!queue || !tracks.length || albumBusy || trackCommandPending) return;
+async function collectionAction(play, shuffle = false, selection = visibleCards, directoryAction = false) {
+  const tracks = selection.map(queueTrack).filter(Boolean);
+  let stage = 'click';
+  const started = performance.now();
+  const trace = play ? (status, fields = {}) => console.info('[Folia startQueue]', {
+    status, elapsedMs: Math.round(performance.now() - started), tracks: tracks.length,
+    pageKind: selected.kind, shuffle, ...fields,
+  }) : null;
+  trace?.('click');
+  if (!queue || !tracks.length || albumBusy || trackCommandPending) {
+    if (directoryAction) throw new Error(!queue ? '播放队列服务不可用' : !tracks.length ? '没有可播放的歌曲' : '播放队列正在处理另一项操作');
+    trace?.('blocked', { reason: !queue ? 'service-unavailable' : !tracks.length ? 'empty' : albumBusy ? 'collection-busy' : 'playback-busy' });
+    return;
+  }
   const epoch = loadEpoch;
   albumBusy = true;
   try {
+    if (queueSyncPending) {
+      stage = 'waiting-queue-sync';
+      trace?.(stage);
+      await queueSyncPending;
+    }
+    if (stopped || epoch !== loadEpoch) { trace?.('cancelled', { stage }); return; }
     if (play) {
+      stage = 'readQueue';
+      if (!shuffle) trace(stage);
       const mode = shuffle ? 'shuffle' : (await queue.call('readQueue', {})).playbackMode;
+      if (stopped || epoch !== loadEpoch) { trace('cancelled', { stage }); return; }
       const starting = shuffle ? tracks[Math.floor(Math.random() * tracks.length)] : tracks[0];
-      if (!stopped && epoch === loadEpoch) await queue.call('startQueue', {
-        tracks, playbackMode: mode, requestedSource: starting.path, startPosition: 0,
-      }, { timeoutMs: 30000 });
+      const params = { tracks, playbackMode: mode, requestedSource: starting.path, startPosition: 0 };
+      stage = 'startQueue';
+      // Match the SDK envelope; only its sequential request ID is not known until send.
+      const messageBytesApprox = new TextEncoder().encode(JSON.stringify({
+        apiVersion: 2, requestId: 'page-000000', method: 'services.call',
+        params: { handle: queue.descriptor.handle, method: 'startQueue', params },
+      })).byteLength;
+      trace('send', { messageBytesApprox, pageLimitBytes: 65536, likelyOverPageLimit: messageBytesApprox > 65536, timeoutMs: 30000 });
+      await queue.call('startQueue', params, { timeoutMs: 30000 });
+      trace('success');
     } else {
       for (const track of tracks) {
         if (stopped || epoch !== loadEpoch) break;
@@ -454,19 +881,33 @@ async function collectionAction(play, shuffle = false) {
       }
       if (!stopped && epoch === loadEpoch) say('已加入播放队列');
     }
-  } catch (error) { if (!stopped && epoch === loadEpoch) report(error); }
+  } catch (error) {
+    const kind = error?.name === 'TimeoutError' ? 'TimeoutError' :
+      error?.name === 'AbortError' ? 'AbortError' : 'CallError';
+    const code = typeof error?.code === 'string' && /^(?:[A-Z_]+)$/.test(error.code) ? error.code : undefined;
+    trace?.('error', { stage, kind, code });
+    if (directoryAction) throw error;
+    if (!stopped && epoch === loadEpoch) report(error);
+  }
   finally { albumBusy = false; }
 }
 function markHomeTab(kind) {
+  if (['home','albums','artists'].includes(kind)) lastLocalSource = kind;
   foliaHome.sync(kind);
-  document.querySelectorAll('#seam [data-page]').forEach(button => button.setAttribute('aria-current', String(button.dataset.page === kind)));
+  document.querySelectorAll('#seam [data-page]').forEach(button => {
+    const active = button.dataset.page === kind;
+    button.setAttribute('aria-current', String(active));
+    if (button.classList.contains('bravais-seam-section')) button.classList.toggle('is-active', active);
+  });
 }
 function updateNavigation() {
   markHomeTab(selected.kind);
   scene.classList.toggle('detail', isDetail(selected));
   $('title').textContent = homeTabs.has(selected.kind) ? views.home : selected.title || views[selected.kind];
-  $('eyebrow').textContent = isDetail(selected) ? '曲库' : 'Folia';
-  $('back').hidden = !history.length;
+  const eyebrow = $('eyebrow');
+  eyebrow.hidden = !isDetail(selected);
+  eyebrow.textContent = eyebrow.hidden ? '' : '曲库';
+  $('back').hidden = homeTabs.has(selected.kind) || !history.length;
 }
 async function loadPage({ reset = true, pose, reuseHomeIndex = false } = {}) {
   if (!library) return;
@@ -480,6 +921,18 @@ async function loadPage({ reset = true, pose, reuseHomeIndex = false } = {}) {
   try {
     let next;
     if (cached) next = cached;
+    else if (isPlaylistPage(page.kind)) {
+      const items = playlistSource.load(options);
+      if (page.kind === 'playlists') {
+        const favorites = favoriteReader()
+          .then(handle => handle.call('favorites', {}, options)).catch(() => undefined);
+        next = playlistCards(...await Promise.all([items, favorites]));
+      } else next = tracksForPlaylist(await items, page.key);
+    }
+    else if (page.kind === 'favorites') {
+      const handle = await favoriteReader();
+      next = tracksForFavorites(await handle.call('favorites', {}, options));
+    }
     else if (request) {
       let tracks;
       try { tracks = await library.call(...request, options); }
@@ -516,7 +969,7 @@ function queueRefresh() {
 const categories = new Set(Object.keys(views));
 function findAlbumTile(key, slot) {
   const candidates = [...nodes.values()].filter(view => view.card.kind === 'album' && view.card.key === key);
-  return (candidates.find(view => view.slot === slot) ?? candidates.find(view => view.visible))?.tile;
+  return (candidates.find(view => view.slot === slot) ?? candidates.find(view => tileIntersectsWall(view.tile)))?.tile;
 }
 async function open(page, options = {}) {
   if (!library || (selected.kind === page.kind && selected.key === page.key)) return;
@@ -528,6 +981,7 @@ async function open(page, options = {}) {
   const wave = from.kind !== 'album' && page.kind !== 'album' &&
     (categories.has(from.kind) || categories.has(page.kind) || Boolean(back || slot));
   navigationPending = true;
+  homeDirectory.close();
   clearTimeout(reloadTimer);
   ++loadEpoch; pageCall?.abort();
   if (page.kind === 'album' && source) coverFlight.capture(source, page.key, slot);
@@ -537,14 +991,17 @@ async function open(page, options = {}) {
     if (!isCurrent()) return false;
     if (back) history.pop();
     else if (page.kind === 'home' && !tabChange) history = [];
-    else if (!tabChange) history.push({ page: from, pose: fromPose, startSlot: fromStart, query: fromQuery, posterFilter });
+    else if (!tabChange) history.push({ page: from, pose: fromPose, startSlot: fromStart, query: fromQuery, posterFilter, homeRailHidden, collectionFolded });
     collectionList.close();
-    selected = page; collectionFolded = false; homeRailHidden=false; railFocusTarget=undefined;
+    closePosterTools();
+    if (!isPlaylistPage(page.kind)) playlistSource.leave();
+    selected = page; collectionFolded = Boolean(back?.collectionFolded); homeRailHidden=Boolean(back?.homeRailHidden); railFocusTarget=undefined;
     startSlot = back ? back.startSlot : tabChange ? fromStart : targetSlot;
     posterFilter = Boolean(back?.posterFilter);
-    filter.value = back?.query ?? ''; $('all-songs-filter').value = filter.value; $('finder').hidden = true;
+    filter.value = back?.query ?? ''; $('all-songs-filter').value = filter.value; sourceSearch.close();
     updateNavigation();
-    const loaded = loadPage({ pose: back?.pose ?? (tabChange ? fromPose : undefined), reuseHomeIndex: homeTabs.has(page.kind) });
+    const pose = back?.pose ?? (tabChange ? fromPose : collectionRail(page) ? camera.planCollectionOpening(fromPose,wallAppearance.seamDirection) : undefined);
+    const loaded = loadPage({ pose, reuseHomeIndex: homeTabs.has(page.kind) });
     if (page.kind === 'album' && source) coverFlight.enter($('album-media'), page.key, isCurrent);
     if (back && from.kind === 'album') coverFlight.restore(findAlbumTile, from.key, isCurrent);
     await loaded;
@@ -568,13 +1025,12 @@ $('back').onclick = () => {
   if (back) void open(back.page, { back });
 };
 document.querySelectorAll('[data-page]').forEach(button => { button.onclick = () => void open(all(button.dataset.page)); });
-$('search-button').onclick = () => { $('finder').hidden = !$('finder').hidden; if (!$('finder').hidden) filter.focus(); };
 filter.oninput = () => { if (!navigationPending) wallWave.cancel(); refreshFilter(false); };
 scroll.addEventListener('click', event => { if (!event.target.closest?.('.poster') && focused) focusPoster(null); });
 $('home-seam-fold').onclick = event => {
   if (navigationPending) return;
   homeRailHidden=true;
-  $('finder').hidden=true;
+  sourceSearch.close();
   if ('detail' in event && event.detail===0) railFocusTarget='seam-recenter';
   schedule();
 };
@@ -586,13 +1042,19 @@ $('seam-recenter').onclick = event => {
   camera.recenter(false, isPoster(selected)); schedule();
 };
 $('album-back').onclick = $('back').onclick;
+$('album-library').onclick = () => void open(all('home'));
+function tileIntersectsWall(tile, field = scroll.getBoundingClientRect(), box = tile.getBoundingClientRect()) {
+  return box.right > field.left && box.left < field.right && box.bottom > field.top && box.top < field.bottom;
+}
 function nearestRailSlot() {
   const seam = $('seam').getBoundingClientRect(), field = scroll.getBoundingClientRect();
+  const row = scene.dataset.bravaisSeamAxis === 'y';
+  const anchor = row ? {x:field.left+field.width*.38,y:seam.bottom} : {x:seam.right,y:field.top+field.height*.38};
   let best, distance = Infinity;
-  for (const {tile,slot,visible} of nodes.values()) {
-    if (!visible) continue;
+  for (const {tile,slot} of nodes.values()) {
     const bounds = tile.getBoundingClientRect();
-    const score = Math.hypot((bounds.left+bounds.right)/2 - seam.right, (bounds.top+bounds.bottom)/2 - field.top - field.height*.38);
+    if (!tileIntersectsWall(tile, field, bounds)) continue;
+    const score = Math.hypot((bounds.left+bounds.right)/2-anchor.x,(bounds.top+bounds.bottom)/2-anchor.y);
     if (score < distance) { distance = score; best = slot; }
   }
   return best ?? null;
@@ -617,6 +1079,36 @@ $('album-filter').onclick = openPosterFilter;
 $('poster-filter-close').onclick = closePosterFilter;
 $('album-retry').onclick = () => void loadPage();
 $('album-play').onclick = () => void collectionAction(true);
+$('album-list').onclick = () => collectionList.open('tracks', $('album-list'));
+let openPosterTools;
+function closePosterTools(restoreFocus = false) {
+  if (!openPosterTools) return false;
+  const { menu, trigger } = openPosterTools;
+  openPosterTools = null;
+  menu.hidden = true;
+  trigger.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) trigger.focus();
+  return true;
+}
+for (const page of ['album', 'artist']) {
+  const wrapper = $(page + '-tools-menu'), trigger = $(page + '-more');
+  const menu = $(page + '-more-menu'), fold = $(page + '-fold');
+  trigger.onclick = () => {
+    if (openPosterTools?.menu === menu) { closePosterTools(true); return; }
+    closePosterTools();
+    openPosterTools = { wrapper, menu, trigger };
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    fold.focus();
+  };
+  wrapper.addEventListener('focusout', event => {
+    if (openPosterTools?.wrapper === wrapper && !wrapper.contains(event.relatedTarget)) closePosterTools();
+  });
+  fold.onclick = () => { closePosterTools(); setCollectionFolded(true); };
+}
+document.addEventListener('pointerdown', event => {
+  if (openPosterTools && !openPosterTools.wrapper.contains(event.target)) closePosterTools();
+}, true);
 $('album-enqueue').onclick = () => void collectionAction(false);
 $('all-songs-back').onclick = $('back').onclick;
 $('all-songs-play').onclick = () => void collectionAction(true);
@@ -648,7 +1140,7 @@ function setCollectionFolded(folded) {
     collectionList.close();
     collectionFolded = folded;
     updateAlbum(); render();
-    $(folded ? 'all-songs-expand' : 'all-songs-fold').focus();
+    $(folded ? 'all-songs-expand' : isPoster(selected) && !posterFilter ? selected.kind + '-more' : 'all-songs-fold').focus();
   });
 }
 $('all-songs-fold').onclick = () => setCollectionFolded(true);
@@ -657,30 +1149,98 @@ $('all-songs-list').onclick = () => collectionList.open('tracks');
 $('folder-tree').onclick = () => collectionList.open('folders');
 const observer = new ResizeObserver(schedule); observer.observe(scroll);
 const openBravaisSettings = () => { if (!$('settings').open) $('settings').showModal(); };
-$('floating-look').onclick = openBravaisSettings;
-$('look').onclick = () => monoSettings ? void monoSettings.open() : openBravaisSettings();
+function openWallPreferences() {
+  if (monoSettings) void monoSettings.open();
+  else openBravaisSettings();
+}
+$('look').onclick = openWallPreferences;
 $('close-settings').onclick = () => $('settings').close();
-$('light').onchange = () => { scene.dataset.light = $('light').value; };
-const style = () => { scene.classList.toggle('edges', $('edges').checked); scene.classList.toggle('tilt', $('tilt').checked); schedule(); };
-$('edges').onchange = $('tilt').onchange = style; style();
+function paintWallLevels(wallLighting, wallBrightness, posterTint, posterTintStrength) {
+  const brightness = wallLighting === 'on' ? wallBrightness / 100 : 1;
+  const tintLevel = posterTintStrength / 100;
+  scene.style.setProperty('--folia-open-brightness', String(brightness));
+  scene.style.setProperty('--folia-tint-level', String(tintLevel));
+  scene.toggleAttribute('data-folia-dim-lit-wall',brightness < 1);
+  lattice.setAppearanceLevels(brightness,tintLevel);
+  $('wall-brightness').value = String(wallBrightness);
+  $('wall-brightness-field').hidden = wallLighting !== 'on';
+  $('wall-brightness-field').querySelector('output').textContent = wallBrightness+'%';
+  $('poster-tint-strength').value = String(posterTintStrength);
+  $('poster-tint-strength-field').hidden = !posterTint;
+  $('poster-tint-strength-field').querySelector('output').textContent = posterTintStrength+'%';
+}
+function applyWallSettings(appearance) {
+  wallAppearance = appearance;
+  const { wallLight, wallWindows, wallLighting, wallBrightness, posterTint, posterTintStrength, collectionEdges, collectionTilt } = appearance;
+  paintSeamMaterial(scene, appearance);
+  const previousLook = scene.dataset.light, count = $('wall-windows').valueAsNumber;
+  const changed = previousLook !== wallLight || wallLight === 'soft' && count !== wallWindows;
+  const oldFaces = changed && nodes.size && !lattice.visible && !navigationPending ? wallTransparency.capture(nodes) : null;
+  $('light').value = scene.dataset.light = wallLight;
+  $('wall-windows').value = String(wallWindows);
+  $('wall-windows-field').hidden = wallLight !== 'soft';
+  $('wall-lighting').value = wallLighting;
+  scene.classList.toggle('is-lights-out', wallLighting === 'off');
+  lattice.setLightsOut(wallLighting === 'off');
+  $('poster-tint').checked = posterTint;
+  scene.classList.toggle('has-poster-tint', posterTint);
+  lattice.setPosterTint(posterTint);
+  paintWallLevels(wallLighting,wallBrightness,posterTint,posterTintStrength);
+  $('edges').checked = collectionEdges;
+  $('tilt').checked = collectionTilt;
+  scene.classList.toggle('has-stack-edges', collectionEdges);
+  scene.classList.toggle('tilt', collectionTilt);
+  if (oldFaces) {
+    cancelAnimationFrame(frame);
+    const plan = render(true);
+    if (plan) wallTransparency.flip(oldFaces,wallTransparency.faces(nodes),plan);
+  } else schedule();
+}
+function changeWallSetting(key, value) {
+  applyWallSettings({ ...wallAppearance, [key]: value });
+  wallSettings?.set(key, value);
+}
+$('light').onchange = () => changeWallSetting('wallLight', $('light').value);
+$('wall-windows').onchange = () => changeWallSetting('wallWindows', $('wall-windows').valueAsNumber);
+$('wall-lighting').onchange = () => changeWallSetting('wallLighting', $('wall-lighting').value);
+$('poster-tint').onchange = () => changeWallSetting('posterTint', $('poster-tint').checked);
+for (const [id,key] of [['wall-brightness','wallBrightness'],['poster-tint-strength','posterTintStrength']]) {
+  const control = $(id);
+  control.oninput = () => paintWallLevels($('wall-lighting').value,$('wall-brightness').valueAsNumber,
+    $('poster-tint').checked,$('poster-tint-strength').valueAsNumber);
+  control.onchange = () => changeWallSetting(key,control.valueAsNumber);
+}
+$('edges').onchange = () => changeWallSetting('collectionEdges', $('edges').checked);
+$('tilt').onchange = () => changeWallSetting('collectionTilt', $('tilt').checked);
+applyWallSettings(defaultWallSettings);
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && homeDirectory.close(true)) { event.preventDefault(); return; }
+  if (event.key === 'Escape' && closePosterTools(true)) { event.preventDefault(); return; }
   if (event.key === 'Escape' && songActions.closeMenu(true)) { event.preventDefault(); return; }
-  if (event.key === 'Escape' && collectionList.close()) { $(selected.kind === 'folder' ? 'folder-tree' : 'all-songs-list').focus(); }
-  else if (event.key === 'Escape' && !$('finder').hidden) { $('finder').hidden = true; (selected.kind === 'album' ? $('album-filter') : $('search-button')).focus(); }
+  if (event.key === 'Escape' && collectionList.close({ restoreFocus: true })) { event.preventDefault(); }
+  else if (event.key === 'Escape' && sourceSearch.open) { sourceSearch.close(); $('search-button').focus(); }
+  else if (event.key === '/' && !event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey &&
+    !event.target.closest?.('input,textarea,[contenteditable]') && !document.querySelector('dialog[open]') &&
+    !$('seam-content').hidden && !homeRailHidden && !homeDirectory.active && $('mono-lattice').hidden) {
+    event.preventDefault(); sourceSearch.show();
+  }
   else if (event.key === 'Escape' && focused) { focusPoster(null); }
 });
+const transportSource = () => playback.currentPath || restoredPlayback?.source;
 function currentCard() {
-  const path = playbackPath(playback.currentPath);
+  const path = playbackPath(transportSource());
   if (!path) return null;
   return cards.find(card => card.kind === 'track' && playbackPath(card.raw?.path) === path)
     ?? (activeMetadata ? trackCard(activeMetadata) : null);
 }
 function updateTransport() {
-  const card = currentCard(), path = playback.currentPath;
+  const card = currentCard(), path = transportSource();
   const fallback = typeof path === 'string' ? path.split(/[\\/]/).at(-1)?.replace(/\.[a-z0-9]+$/i, '') : '';
   transport.update({ title: card?.title || fallback || '', isPlaying: playback.isPlaying,
-    canPlay: Boolean(player && (path || playback.duration)), canPrevious: Boolean(queue), canNext: Boolean(queue),
-    duration: playback.duration, previousTitle: "", nextTitle: "", ...transportQueue.neighbors(path) });
+    canPlay: Boolean(player && path),
+    canPrevious: transportQueue.canStep('previous',path), canNext: transportQueue.canStep('next',path),
+    canOpenTitle: Boolean(shellPlaybackAvailable && path),
+    previousTitle: "", nextTitle: "", ...transportQueue.neighbors(path) });
   const actions = [];
   if (transportQueue.can('setPlaybackMode')) {
     const mode = transportQueue.mode;
@@ -694,21 +1254,23 @@ function updateTransport() {
   const like = songActions.favoriteAction(card);
   if (like) actions.push({ id: 'favorite', label: like.selected ? '从喜欢中移除' : '添加到喜欢', icon: 'like', active: like.selected, run: like.run });
   const playlist = songActions.playlistAction(card, $('transport'));
-  if (playlist) actions.push({ id: 'playlist', label: '收藏到歌单', icon: 'music', run: playlist });
-  if (shellPlaybackAvailable && path) actions.push({ id: 'player', label: '打开 Mono 歌词播放页', icon: 'lyrics', slot: true, run: openNativeLyrics });
-  actions.push({ id: 'settings', label: 'Bravais 设置', icon: 'settings', run: () => $('floating-look').click() });
+  if (playlist) actions.push({ id: 'playlist', label: '收藏到歌单', icon: 'star', run: playlist });
+  if (transportVolume.available) actions.unshift({ id:'volume', label:'音量', icon:'volume', leading:true, run: transportVolume.open });
   transport.setActions(actions);
 }
 function refreshActiveMetadata() {
   const path = playbackPath(playback.currentPath);
   if (path === activeMetadataPath) return;
-  activeMetadataPath = path; activeMetadata = null;
+  activeMetadataPath = path; activeMetadata = null; restoredPlayback = null;
   const epoch = ++activeMetadataEpoch;
-  if (!path || !Object.hasOwn(player?.descriptor?.methods ?? {}, 'readCurrent')) return;
+  if (!Object.hasOwn(player?.descriptor?.methods ?? {}, 'readCurrent')) return;
   void player.call('readCurrent', {}).then(value => {
-    if (stopped || epoch !== activeMetadataEpoch || !value?.track) return;
-    activeMetadata = { ...value.track, path: value.track.path || playback.currentPath };
+    if (stopped || epoch !== activeMetadataEpoch || !value?.source
+      || (path && playbackPath(value.source) !== path && playbackPath(value.track?.path) !== path)) return;
+    if (!path) restoredPlayback = value;
+    if (value.track) activeMetadata = { ...value.track, path: value.track.path || value.source };
     updateTransport();
+    paintClock();
   }).catch(() => {});
 }
 let localLyrics;
@@ -724,19 +1286,28 @@ async function readLatticeLyrics(card) {
   const variant = bundle?.lyrics?.find(line => line.format === bundle.defaultFormat) ?? bundle?.lyrics?.[0];
   return variant?.content ? service.call('parseLyrics', {content: variant.content, format: variant.format}) : [];
 }
+let pendingSeek;
 function paintClock() {
-  const duration = Number(playback.duration) || 0;
-  const position = Math.min(duration || Infinity, (Number(playback.position) || 0) + (playback.isPlaying ? (performance.now() - clockAt) * (Number(playback.speed) || 1) / 1000 : 0));
-  $('position').textContent = format(position);
-  $('duration').textContent = format(duration);
-  $('seek').max = String(duration || 1); $('seek').disabled = !duration || !player;
-  if (document.activeElement !== $('seek')) $('seek').value = String(Math.min(duration, position));
+  const loaded = Boolean(playbackPath(playback.currentPath));
+  const total = Number(loaded ? playback.duration : restoredPlayback?.track?.duration);
+  const duration = Number.isFinite(total) && total > 0 ? total : 0;
+  const anchor = loaded ? playback.position : restoredPlayback?.position;
+  const playing = loaded && playback.isPlaying;
+  const position = Math.min(duration || Infinity, (Number(anchor) || 0) + (playing ? (performance.now() - clockAt) * (Number(playback.speed) || 1) / 1000 : 0));
+  const seek = $('seek'), source = playbackPath(transportSource());
+  seek.max = String(duration || 1);
+  seek.disabled = !source || !duration || !Object.hasOwn(player?.descriptor?.methods ?? {}, 'seek');
+  const queued = pendingSeek?.source === source ? pendingSeek.seconds : undefined;
+  const shown = !seek.disabled && transport.seeking ? Number(seek.value) : (queued ?? position);
+  $('position').textContent = formatTransportTime(shown);
+  $('duration').textContent = formatTransportTime(duration);
+  if (!transport.seeking) seek.value = String(Math.min(duration, shown));
   transport.paintProgress();
-  lattice.paintClock({position, duration, playing: playback.isPlaying});
+  lattice.paintClock({position: loaded ? position : 0, duration: loaded ? duration : 0, playing});
 }
 function updatePlayback(state) {
   const priorPath = playback.currentPath;
-  playback = state || playback; clockAt = performance.now(); lattice.refresh();
+  playback = state || playback; transportVolume.observe(state); clockAt = performance.now(); lattice.refresh();
   if (priorPath !== playback.currentPath) schedule();
   refreshActiveMetadata();
   syncAllSongActions();
@@ -747,10 +1318,57 @@ async function command(method, args = {}) {
   try { await player.call(method, args); } catch (error) { if (!stopped) report(error); }
 }
 $('refresh').onclick = () => { homeIndex = null; void loadPage({ reset: false }); };
-$('previous').onclick = () => void queue?.call('previous', {}).catch(report);
-$('next').onclick = () => void queue?.call('next', {}).catch(report);
+let steppingQueue = false, queuedDirection;
+async function stepQueue(method) {
+  if (stopped || !transportQueue.canStep(method,transportSource())) return;
+  // Keep at most the latest click while Mono is switching tracks.
+  if (steppingQueue) { queuedDirection = method; return; }
+  steppingQueue = true;
+  try { await queue.call(method, {}, {timeoutMs:30000}); }
+  catch (error) {
+    if (stopped) return;
+    const label = method === 'previous' ? '无法切到上一首' : '无法切到下一首';
+    if (error?.code === 'SERVICE_UNAVAILABLE') {
+      void transportQueue.refresh();
+      reportAction(Error('Mono 未能切歌，请检查队列里的文件或音源是否可用。'),label);
+    } else reportAction(error,label);
+  } finally {
+    steppingQueue = false;
+    const nextStep = queuedDirection;
+    queuedDirection = undefined;
+    if (!stopped && nextStep) void stepQueue(nextStep);
+  }
+}
+$('previous').onclick = () => void stepQueue('previous');
+$('next').onclick = () => void stepQueue('next');
 $('pause').onclick = () => void (playback.isPlaying ? command('pause', { fade: false }) : command('resume'));
-$('seek').onchange = () => void command('seek', { seconds: Number($('seek').value) });
+$('seek').onchange = async () => {
+  const seek = $('seek'), source = playbackPath(transportSource()), seconds = Number(seek.value);
+  if (stopped || seek.disabled || !source || !Number.isFinite(seconds)) return;
+  const request = pendingSeek = { source, seconds };
+  const previous = playback;
+  paintClock();
+  try {
+    await player.call('seek', { seconds });
+    if (pendingSeek !== request || playbackPath(transportSource()) !== source) return;
+    if (!playbackPath(playback.currentPath) && restoredPlayback) {
+      restoredPlayback = { ...restoredPlayback, position:seconds };
+    } else if (previous === playback) {
+      playback = { ...playback, position:seconds }; clockAt = performance.now();
+    }
+  } catch (error) {
+    if (!stopped && pendingSeek === request) reportAction(error,'无法调整播放进度');
+  } finally {
+    if (pendingSeek === request) { pendingSeek = undefined; if (!stopped) paintClock(); }
+  }
+};
+function favoriteReader() {
+  favoritesService ??= acquire('mono.favorite-host-service', notificationDirectory).catch(error => {
+    favoritesService = undefined;
+    throw error;
+  });
+  return favoritesService;
+}
 async function acquire(service, directory) {
   const handle = await directory.resolve(service);
   if (stopped) { await handle.close().catch(() => {}); throw Error('页面已关闭'); }
@@ -762,8 +1380,10 @@ async function subscribe(handle, event, listener) {
   links.push(link);
 }
 window.addEventListener('pagehide', () => {
-  stopped = true; lattice.dispose(); monoSettings?.dispose(); cancelRailFlip(); observer.disconnect(); camera.dispose(); foliaHome.dispose(); transport.dispose(); transportQueue.dispose(); songActions.dispose(); wallWave.cancel(); coverFlight.dispose(); reflow.dispose(); cancelAnimationFrame(frame); clearInterval(clock); clearTimeout(reloadTimer);
+  stopped = true; homeDirectory.close(); playlistSource.leave(); lattice.dispose(); monoSettings?.dispose(); wallSettings?.dispose(); cancelRailFlip(); observer.disconnect(); camera.dispose(); foliaHome.dispose(); transport.dispose(); sourceSearch.dispose(); wallTransparency.dispose(); transportVolume.dispose(); transportQueue.dispose(); songActions.dispose(); wallWave.cancel(); coverFlight.dispose(); reflow.dispose(); cancelAnimationFrame(frame); clearInterval(clock); clearTimeout(reloadTimer);
   pageCall?.abort();
+  clearTimeout(coverExpiry); clearTimeout(coverRetryTimer);
+  cancelAnimationFrame(artworkFrame); visibleArtwork.disconnect();
   retirements.length = 0; leases.clear();
   for (const link of links) void link.close().catch(() => {});
   for (const handle of handles) void handle.close().catch(() => {});
@@ -774,29 +1394,59 @@ async function start() {
   try {
     client = await connectPageHost();
     if (stopped) { client.close(); return; }
-    monoSettings = connectMonoSettings($('look'), client, openBravaisSettings, report);
+    // Folia 0.7.25 App.tsx fades the mounted Home above the visualizer in both directions.
+    const homeFade = { kind:'home-fade', durationMs:250 };
+    void client.request('page.playback.transition.register', { open:homeFade, close:homeFade })
+      .catch(error => {
+        if (error?.code === 'INVALID_ARGUMENT') return client.request('page.playback.transition.register', homeFade);
+      }).catch(() => {});
+    monoSettings = connectMonoSettings($('look'), client, openBravaisSettings, report, lattice.settingsButton);
+    wallSettings = connectWallSettings(client, applyWallSettings, error => reportAction(error, '保存设置失败'));
     schedule();
     const directory = createRemoteServices(client);
+    notificationDirectory = directory;
+    void acquire('mono.plugin-manager.web.service',directory).then(handle => {
+      if (stopped || !handle.descriptor.methods.open) return;
+      managerEntry.onclick = async () => {
+        if (stopped || managerEntry.disabled) return;
+        managerEntry.disabled = true;
+        try { await handle.call('open',{}); }
+        catch (error) { reportAction(error,'无法打开插件管理'); }
+        finally { managerEntry.disabled = false; }
+      };
+      managerEntry.hidden = false;
+    }).catch(() => {});
     library = await acquire('mono.library-host-service', directory);
-    void subscribe(library, 'changed', () => { homeIndex = null; queueRefresh(); }).catch(() => {});
+    void subscribe(library, 'changed', () => {
+      homeIndex = null; queueRefresh();
+      if (homeDirectory.waitingForRemoval) {
+        void library.call('directories', {}).then(roots => homeDirectory.refreshRemoved(roots)).catch(() => {});
+      }
+    }).catch(() => {});
     void subscribe(library, 'recentChanged', () => { if (selected.kind === 'recent') queueRefresh(); }).catch(() => {});
+    foliaHome.setImportAvailable(Boolean(library.descriptor.methods.pickAndScan));
+    homeDirectory.setRemovalAvailable(Boolean(library.descriptor.methods.removeFolders));
     void client.request('page.playback.available', {}).then(available => {
       shellPlaybackAvailable = available === true; syncAllSongActions();
+    }).catch(() => {});
+    void acquire('mono.audio-output-host-service', directory).then(handle => {
+      if (!stopped) { transportVolume.attach(handle); updateTransport(); }
     }).catch(() => {});
     void acquire('mono.playback-queue-host-service', directory).then(handle => {
       queue = handle; songActions.setQueue(handle, { read: false }); transportQueue.setQueue(handle); updateAlbum(); updateTransport();
       void subscribe(handle, 'queue', value => transportQueue.changed(value)).catch(() => {});
     }).catch(() => {});
-    void acquire('mono.favorite-host-service', directory).then(handle => {
+    void favoriteReader().then(handle => {
       songActions.setFavorite(handle);
-      void subscribe(handle, 'favoritesChanged', () => songActions.refreshFavorites()).catch(() => {});
+      void subscribe(handle, 'favoritesChanged', () => {
+        void songActions.refreshFavorites();
+        if (selected.kind === 'favorites' || selected.kind === 'playlists') queueRefresh();
+      }).catch(() => {});
     }).catch(() => {});
-    void client.request('page.playlist.available', {}).catch(() => false).then(available => {
+    void acquire('mono.playlist-host-service', directory).then(handle => {
       if (stopped) return;
-      shellPlaylistAvailable = available === true;
-      if (shellPlaylistAvailable) syncAllSongActions();
-      else void acquire('mono.playlist-host-service', directory).then(handle => songActions.setPlaylist(handle)).catch(() => {});
-    });
+      playlistService = handle; songActions.setPlaylist(handle);
+    }).catch(() => {});
     void acquire('mono.artwork-host-service', directory).then(handle => { artwork = handle; planArtwork(); }).catch(() => {});
     void acquire('mono.playback-host-service', directory).then(async handle => {
       player = handle;

@@ -126,7 +126,7 @@ export type {MusicProvider,ProviderTrack,ProviderSearchRequest,ProviderSearchPag
 export type {LyricsProvider,ProviderLyricsVariant,ProviderLyricsBundle} from './provider-lyrics';
 
 export type {ProviderCoverRequest,ProviderCoverImage} from './provider-covers';
-export type {NotificationsService,NotificationSnapshot,NotificationVariant} from './notifications';
+export type {NotificationsService,NotificationSnapshot,NotificationVariant,ShowNotification} from './notifications';
 export type {PlaybackBarContext,PlaybackBarSnapshot,PlaybackBarPresentation} from './playback-bar';
 export type {ContextMenusService,ContextMenusSnapshot,TrackMenu,PlaylistMenu} from './context-menus';
 export type {PlaylistDialogTarget,PlaylistDialogsSnapshot,PlaylistDialogsService,PlaylistCoverSelection,PlaylistCoverCropSave} from './playlist-dialogs';

@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import { readSetting } from '../../plugin-host/ui/featureSettings';
-import { usePluginContext } from '../remote-client/vue';
-import type {} from './index';
-import { computed, onScopeDispose } from 'vue';
-import { SlotOutlet, useSlotOutlet } from '../ui-slots/renderer';
+import { computed } from 'vue';
+import { PlaybackControlsOutlet } from './controlsOutlet';
 import { usePlaybackClock } from '../playback/useClock';
 import { useDockBackground } from '../track-cover/useDockBackground';
 import { formatDuration } from '../../utils/format';
 import type { PlayerDockProps, PlayerDockEmits } from './types/playerDock';
 import NowPlayingInfo from './components/NowPlayingInfo.vue';
 const props=defineProps<PlayerDockProps>(),emit=defineEmits<PlayerDockEmits>();
-onScopeDispose(usePluginContext()['mono.playback-bar.controls'].attach(useSlotOutlet()));
 const {playbackTime}=usePlaybackClock();
 const {coverUrl,dockStyle,hasThemeBackground}=useDockBackground({activeTrack:computed(()=>props.activeTrack)});
 const nowPlayingInfoProps=computed(()=>({activeTrack:props.activeTrack,locale:readSetting('locale'),lyricsOpen:props.lyricsOpen,
@@ -30,7 +27,7 @@ const nowPlayingInfoProps=computed(()=>({activeTrack:props.activeTrack,locale:re
       v-bind="nowPlayingInfoProps"
     />
 
-    <SlotOutlet name="player.controls" :slot-props="{ scene: 'dock' }" />
+    <PlaybackControlsOutlet scene="dock" />
   </footer>
 </template>
 
@@ -51,11 +48,8 @@ const nowPlayingInfoProps=computed(()=>({activeTrack:props.activeTrack,locale:re
   border-top: 1px solid var(--smw-window-border);
   background: var(--smw-player-bg);
   transition:
-    transform 260ms cubic-bezier(0.22, 0.76, 0.22, 1),
-    opacity 180ms ease,
     border-color 180ms ease,
     background-color 180ms ease;
-  will-change: transform, opacity;
 }
 
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LyricsRendererContext } from '../types/lyricsRenderer';
-import { usePlaybackControlsView } from '../../playback-bar/useControlsView';
+import { PlaybackControlsOutlet } from '../../playback-bar/controlsOutlet';
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
   context: LyricsRendererContext;
@@ -8,14 +8,9 @@ const props = defineProps<{
   autoHidden?: boolean;
   setHovered?: (hovered: boolean) => void;
 }>();
-const controlsView=usePlaybackControlsView();
 </script>
 
 <template>
-  <component
-    v-if="controlsView"
-    :is="controlsView"
-    name="player.controls"
-    :slot-props="{ scene: 'lyrics', showProgress: props.showProgress !== false, autoHidden, setHovered }"
-  />
+  <PlaybackControlsOutlet scene="lyrics" :show-progress="props.showProgress !== false"
+    :auto-hidden="autoHidden" :set-hovered="setHovered" />
 </template>

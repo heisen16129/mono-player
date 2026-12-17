@@ -16,10 +16,11 @@ export interface PageHost {
   ready(pluginId: string, instanceId: string): Promise<void>;
   stop(pluginId: string, instanceId: string): Promise<void>;
   stopped(pluginId: string, instanceId: string): Promise<void>;
-  request(activation: PageActivation, request: HostRequest): Promise<unknown>;
+  request(activation: PageActivation, request: HostRequest, isLive?: () => boolean): Promise<unknown>;
   cancel?(activation:PageActivation,requestId:string):Promise<void>;
   listenRemoteEvents?(activation:PageActivation,listener:(frame:RemoteEventPush)=>void):Promise<()=>void>;
   listenConfig?(pluginId:string,changed:() => void):Promise<() => void>;
+  configEventValue?(activation:PageActivation,value:unknown):unknown;
 }
 
 /** One native authorization per mounted page; a closed session cannot restart. */
@@ -85,6 +86,9 @@ export function createPageSession(pluginId: string, host: PageHost) {
       if(closed){remove();throw disabled();}
       const dispose=()=>{listeners.delete(dispose);remove();};listeners.add(dispose);return dispose;
     },
+    configEventValue(value:unknown) {
+      return !closed && activation && host.configEventValue ? host.configEventValue(activation,value) : value;
+    },
     async watchConfig(changed:() => void) {
       if (closed || !activation) throw disabled();
       if (!host.listenConfig) throw {code:'UNSUPPORTED',message:'Configuration events are unavailable'};
@@ -105,7 +109,8 @@ export function createPageSession(pluginId: string, host: PageHost) {
     },
     async dispatch(request: HostRequest) {
       if (closed || !activation) throw disabled();
-      const result = await host.request(activation,request);
+      const current = activation;
+      const result = await host.request(current, request, () => !closed && activation === current);
       if (closed) throw disabled();
       return result;
     },

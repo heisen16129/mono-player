@@ -27,8 +27,10 @@ fn rewrite_files(page:&mut Page,value:&mut Value,is_file:&impl Fn(&str)->bool)->
             Value::String(source)=>{
                 let Ok(url)=tauri::Url::parse(source) else{return Ok(());};
                 if url.host_str()==Some("mono-image.localhost") || url.scheme()=="mono-image" || is_file(source) {
-                    let thumbnail=url.path().contains("cover-thumbnails");
-                    let id=capability(page,source)?;*source=format!("/api/mono/resource/{}/{id}{}",page.owner,if thumbnail{"?variant=thumbnail"}else{""});
+                    let variant = if url.path().starts_with("/track-original/") { "?variant=original" }
+                        else if url.path().contains("cover-thumbnails") { "?variant=thumbnail" }
+                        else { "" };
+                    let id=capability(page,source)?;*source=format!("/api/mono/resource/{}/{id}{variant}",page.owner);
                 } else if url.host_str()==Some("mono-plugin.localhost") || url.scheme()=="mono-plugin" {
                     let path=url.path().trim_start_matches('/');
                     let instance=path.split('/').next().unwrap_or("");

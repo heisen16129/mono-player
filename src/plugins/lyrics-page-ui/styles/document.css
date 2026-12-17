@@ -17,3 +17,12 @@ html.lyrics-desktop-transparent body,
 html.lyrics-desktop-transparent #app {
   background: transparent !important;
 }
+
+/* A native scene sits below the window, not inside the lyrics DOM. Keep the
+   current home content mounted and remove only the covering theme plate. */
+html.wallpaper-engine-scene-active .mono-window:has(.lyrics-view-background-only .native-wallpaper-scene:not(.lyrics-background-loading)) {
+  background:transparent !important;
+}
+html.wallpaper-engine-scene-active .mono-window:has(.lyrics-view-background-only .native-wallpaper-scene:not(.lyrics-background-loading)) > .window-background {
+  visibility:hidden;
+}

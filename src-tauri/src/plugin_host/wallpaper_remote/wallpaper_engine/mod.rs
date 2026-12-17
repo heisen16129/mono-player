@@ -324,7 +324,7 @@ fn registry_steam_roots() -> Vec<PathBuf> {
     queries
         .iter()
         .filter_map(|(key, value)| {
-            let output = Command::new("reg.exe")
+            let output = wallpaper_command("reg.exe")
                 .args(["query", key, "/v", value])
                 .output()
                 .ok()?;
@@ -445,17 +445,20 @@ fn discover_engine_executable() -> Option<PathBuf> {
     })
 }
 
-fn run_engine_control(executable: &Path, arguments: &[&str]) -> Result<(), String> {
+fn wallpaper_command(executable: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut command = Command::new(executable);
-    command
-        .args(arguments)
-        .current_dir(executable.parent().unwrap());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x08000000);
     }
     command
+}
+
+fn run_engine_control(executable: &Path, arguments: &[&str]) -> Result<(), String> {
+    wallpaper_command(executable)
+        .args(arguments)
+        .current_dir(executable.parent().unwrap())
         .spawn()
         .map(|_| ())
         .map_err(|error| format!("Wallpaper Engine 控制命令失败：{error}"))

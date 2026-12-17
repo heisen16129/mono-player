@@ -1,6 +1,7 @@
 // Adapts Folia BravaisFocusCardBody and BravaisTileQuickActions to Mono's isolated page.
 // Unavailable native capabilities are omitted instead of rendering inactive quick actions.
 import { queueTrack } from './model.js';
+import { showPlaylistPicker } from './playlist-picker.js';
 
 const icon = path => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
 const icons = {
@@ -34,20 +35,40 @@ const pathKey = path => {
 const has = (handle, method) => !!handle && Object.hasOwn(handle.descriptor?.methods ?? {}, method);
 const sameTrack = (a, b) => !!a && !!b && ((a.id != null && a.id === b.id) || (pathKey(a.path) && pathKey(a.path) === pathKey(b.path)));
 
-export function createSongActions({ open, playCard, trackPlayback, format, report, enterPlayback, canEnterPlayback, openNativePlaylist, canOpenNativePlaylist, changed }) {
+export function createSongActions({ open, playCard, trackPlayback, format, report, enterPlayback, canEnterPlayback, playlistCover, reportPlaylist = report, changed }) {
   const tileState = new WeakMap();
   const busy = new Set();
   let queue, favorite, playlist, queueVersion = 0, favoriteVersion = 0;
-  let queuePaths = new Set(), favorites = [], picker, queueRefreshTimer, menuOpen;
+  let queuePaths = new Set(), favorites = [], picker, lastPlaylist, queueRefreshTimer, menuOpen;
+  function withinMenu(target) {
+    return menuOpen?.wrap.contains(target) || menuOpen?.menu.contains(target);
+  }
   function outsideMenu(event) {
-    if (!menuOpen?.wrap.contains(event.target)) closeMenu();
+    if (!withinMenu(event.target)) closeMenu();
+  }
+  function followMenu(state) {
+    if (menuOpen !== state) return;
+    const { more, menu, wrap } = state;
+    if (!more.isConnected || wrap.hidden) { closeMenu(); return; }
+    const anchor = more.getBoundingClientRect();
+    const width = menu.offsetWidth, height = menu.offsetHeight;
+    const edge = 8, gap = 6;
+    const left = Math.round(Math.max(edge, Math.min(anchor.right-width, innerWidth-width-edge)));
+    const top = Math.round(Math.max(edge, anchor.bottom+gap+height <= innerHeight-edge
+      ? anchor.bottom+gap : anchor.top-gap-height));
+    if (left !== state.left) { menu.style.left = left+'px'; state.left = left; }
+    if (top !== state.top) { menu.style.top = top+'px'; state.top = top; }
+    state.frame = requestAnimationFrame(() => followMenu(state));
   }
   function closeMenu(restoreFocus = false) {
     if (!menuOpen) return false;
-    const { menu, more } = menuOpen;
+    const { menu, more, wrap, frame } = menuOpen;
     menuOpen = undefined;
+    cancelAnimationFrame(frame);
     document.removeEventListener('pointerdown', outsideMenu, true);
     menu.hidden = true;
+    menu.classList.remove('is-screen-menu');
+    wrap.append(menu);
     more.setAttribute('aria-expanded', 'false');
     if (restoreFocus && more.isConnected) more.focus({ preventScroll: true });
     return true;
@@ -108,68 +129,47 @@ export function createSongActions({ open, playCard, trackPlayback, format, repor
     finally { busy.delete(key); changed?.(); }
   }
   function canChoosePlaylist(card) {
-    return Boolean(card?.raw?.path) && (
-      (canOpenNativePlaylist?.() && Number.isSafeInteger(card.id) && card.id > 0) ||
-      (has(playlist, 'playlists') && has(playlist, 'editPlaylistTracks'))
-    );
+    return Boolean(card?.raw?.path) && (has(favorite,'addFavorite') ||
+      (has(playlist,'playlists') && (has(playlist,'editPlaylistTracks') || has(playlist,'createPlaylist'))));
   }
-  async function choosePlaylist(card, origin) {
-    if (canOpenNativePlaylist?.() && Number.isSafeInteger(card.id) && card.id > 0) {
-      if (busy.has('native-playlist')) return;
-      busy.add('native-playlist');
-      try { await openNativePlaylist(card.id); }
-      catch (error) { report?.(error); }
-      finally { busy.delete('native-playlist'); }
-      return;
-    }
+  function choosePlaylist(card, origin) {
     const track = queueTrack(card);
-    if (!track || !has(playlist, 'editPlaylistTracks') || !has(playlist, 'playlists')) return;
-    picker?.close();
-    const dialog = document.createElement('dialog');
-    dialog.className = 'bravais-song-playlists';
-    dialog.setAttribute('aria-label', '收藏到歌单');
-    picker = dialog;
-    const title = document.createElement('h2');
-    title.textContent = '收藏到歌单';
-    const done = button('playlist-close', '关闭', icons.close, () => dialog.close());
-    const list = document.createElement('div');
-    list.setAttribute('role', 'group');
-    list.textContent = '正在读取歌单…';
-    dialog.append(title, done, list);
-    document.body.append(dialog);
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      if (picker === dialog) picker = undefined;
-      if (origin.isConnected) origin.focus({ preventScroll: true });
-    }, { once: true });
-    dialog.showModal();
-    try {
-      const result = await playlist.call('playlists', {});
-      if (!dialog.open) return;
-      if (!Array.isArray(result)) throw new Error('Mono 返回的歌单列表无效');
-      const entries = result;
-      list.replaceChildren();
-      for (const item of entries) {
-        if (typeof item.id !== 'string' || !item.id) continue;
-        const row = document.createElement('button');
-        const present = item.trackIds?.includes(card.id) || item.tracks?.some(track => sameTrack(track, card.raw));
-        row.type = 'button';
-        row.textContent = (present ? '✓ ' : '') + (item.name || '未命名歌单');
-        row.disabled = Boolean(present);
-        row.onclick = async () => {
-          for (const control of list.querySelectorAll('button')) control.disabled = true;
-          try {
-            await playlist.call('editPlaylistTracks', { id: item.id, tracks: [track], add: true });
-            if (dialog.open) dialog.close();
-          } catch (error) {
-            if (dialog.open) list.textContent = '未能加入歌单，请关闭后重试。';
-            report?.(error);
+    if (!track || !canChoosePlaylist(card) || picker?.open) return;
+    const saved = playlist, liked = favorite;
+    picker = showPlaylistPicker({
+      card, origin, cover:playlistCover?.(card,origin), tried:lastPlaylist,
+      async load() {
+        const list = has(saved,'playlists') ? await saved.call('playlists', {}) : [];
+        if (!Array.isArray(list)) throw new Error('Mono 返回的歌单列表无效');
+        const rows = list.filter(item => typeof item.id === 'string' && item.id).map(item => ({
+          id:item.id, name:item.name || '未命名歌单',
+          count:item.statistics?.count ?? item.trackIds?.length ?? item.tracks?.length ?? 0,
+          unavailable:!has(saved,'editPlaylistTracks'),
+          note:(item.trackIds?.includes(card.id) || item.tracks?.some(track => sameTrack(track,card.raw))) ? '已在歌单中' : '',
+        }));
+        if (has(liked,'addFavorite')) rows.unshift({
+          id:'@liked', name:'我喜欢的音乐', count:favorites.length, liked:true,
+          note:favorites.some(item => sameTrack(item.track,card.raw)) ? '已喜欢' : '',
+        });
+        return rows;
+      },
+      async select(row) {
+        if (row.liked) {
+          if (!favorites.some(item => sameTrack(item.track,card.raw))) {
+            const updated = await liked.call('addFavorite',{track}, {timeoutMs:30000});
+            favoriteVersion++; applyFavorites(updated);
           }
-        };
-        list.append(row);
-      }
-      if (!list.childElementCount) list.textContent = '还没有歌单。';
-    } catch (error) { if (dialog.open) list.textContent = '未能读取歌单。'; report?.(error); }
+        } else if (row.note !== '已在歌单中') {
+          await saved.call('editPlaylistTracks',{ id:row.id, tracks:[track], add:true }, {timeoutMs:30000});
+        }
+        lastPlaylist = row.id;
+      },
+      create: has(saved,'createPlaylist') ? async name => {
+        await saved.call('createPlaylist',{name,tracks:[track],cover:null},{timeoutMs:30000});
+      } : undefined,
+      onClose(dialog) { if (picker === dialog) picker = undefined; },
+      onError: reportPlaylist ?? (() => {}),
+    });
   }
   function makeLinks(card) {
     const links = document.createElement('span');
@@ -231,7 +231,10 @@ export function createSongActions({ open, playCard, trackPlayback, format, repor
       if (alreadyOpen) return;
       menuOpen = { wrap, menu, more };
       document.addEventListener('pointerdown', outsideMenu, true);
+      menu.classList.add('is-screen-menu');
+      document.body.append(menu);
       menu.hidden = false;
+      followMenu(menuOpen);
       more.setAttribute('aria-expanded', 'true');
       menu.querySelector('button:not([hidden]):not(:disabled)')?.focus({ preventScroll: true });
     }, 'bravais-chrome-button bravais-focus-more-toggle');
@@ -245,10 +248,10 @@ export function createSongActions({ open, playCard, trackPlayback, format, repor
     const like = entry('favorite', '添加到喜欢', () => void toggleFavorite(card));
     menu.append(like, next);
     wrap.append(more, menu);
-    wrap.onfocusout = event => {
-      if (menuOpen?.menu === menu && !wrap.contains(event.relatedTarget)) closeMenu();
+    wrap.onfocusout = menu.onfocusout = event => {
+      if (menuOpen?.menu === menu && !withinMenu(event.relatedTarget)) closeMenu();
     };
-    wrap.onclick = event => event.stopPropagation();
+    wrap.onclick = menu.onclick = event => event.stopPropagation();
     actions.append(play, enter, queueButton);
     copy.append(links, actions);
     tile.append(quick, wrap);
@@ -264,6 +267,7 @@ export function createSongActions({ open, playCard, trackPlayback, format, repor
     const favoriteItem = favorites.find(item => sameTrack(item.track, card.raw));
     const playback = playing ? 'pause' : current ? 'resume' : 'play';
     tile.classList.toggle('is-current', current && expanded);
+    tile.classList.toggle('is-light-current', current);
     ui.actions.hidden = !expanded;
     ui.subtitle.hidden = !!(expanded && ui.links.childElementCount);
     ui.links.hidden = !expanded || !ui.links.childElementCount;
@@ -312,7 +316,7 @@ export function createSongActions({ open, playCard, trackPlayback, format, repor
       if (!card?.raw?.path) return;
       const selected = favorites.some(item => sameTrack(item.track, card.raw));
       if (!has(favorite, selected ? 'removeFavorite' : 'addFavorite')) return;
-      return { selected, run: () => { void toggleFavorite(card); } };
+      return { selected, busy: busy.has('favorite:' + pathKey(card.raw.path)), run: () => { void toggleFavorite(card); } };
     },
     playlistAction(card, origin) {
       if (canChoosePlaylist(card)) {

@@ -47,14 +47,14 @@ const renderer = vue.createRenderer({
   setText() {}, setElementText() {},
 });
 const find = (node, predicate) => predicate(node) ? node : node.children.map(child => find(child, predicate)).find(Boolean);
-for (const [view, unit] of [['preview', preview], ['player', actual]]) {
+for (const [view, unit] of [['preview', preview], ['player', actual], ['wall lyrics', actual]]) {
   test(view + ' updates cover and lyric fading without remounting lyrics', async () => {
     const root = make('root');
     const config = vue.ref({});
     const source = () => ({ cover: 'album', activeLyricIndex: 0, currentTime: 0, lyricTimeOffset: 0, lines: [{ text: 'demo', time: 0 }] });
     const app = renderer.createApp({ render: () => vue.h(unit, view === 'preview'
       ? { config: config.value, readPreview: source }
-      : { context: { config: config.value, isOpen: true, background: { windowOpacity: 1 }, lines: [{ text: 'demo', time: 0 }],
+      : { context: { config: config.value, isOpen: true, backgroundOnly: view === 'wall lyrics', background: { windowOpacity: 1 }, lines: [{ text: 'demo', time: 0 }],
         isPlayerDockHidden: false, isLyricSyncOpen: false, isLoading: false, emptyMessage: '', label: 'lyrics', loadingText: '' } }) });
     app.mount(root);
     const cover = () => find(root, node => Object.hasOwn(node.attrs, 'data-cover'));

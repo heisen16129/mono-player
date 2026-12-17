@@ -6,6 +6,7 @@ import ReplacementOutlet from './ReplacementOutlet';
 import { accountActionSlot, settingsActionId } from '../content/external-pages/windowSlotAnchor';
 import { homeLayoutAddress } from './replacementAddress';
 import { lyricsHostBackgroundOutletKey } from '../lyrics-background/outlet';
+import { playerControlsOutletKey } from '../playback-bar/controlsOutlet';
 import { applicationSlotOwner } from './registry';
 import { appHostSlots } from './appHostSlots';
 import type { PageRegistry } from './pages';
@@ -80,18 +81,25 @@ export function useSlotOutlet() {
 
 /** The selected keyed contribution supplies both availability and recovery identity. */
 export function useKeyedSlotEntry(name: string, entryKey: string | (() => string | null | undefined)) {
+  return useKeyedSlotEntryResolver(name)(entryKey);
+}
+
+/** Capture the declaring owner before the lookup moves into another slot cell. */
+export function useKeyedSlotEntryResolver(name: string) {
   const context = inject(contextKey);
   if (!context) throw new Error('Slot selection requires an owning contribution');
-  const revision = ref(0);
-  let previous: SlotEntry | undefined;
-  onUnmounted(context.registry.subscribe(() => { revision.value++; }));
-  return computed(() => {
-    void revision.value;
-    const key = typeof entryKey === 'function' ? entryKey() : entryKey;
-    const entry = key != null && context.registry.has(name, key) ? context.registry.resolve(context.owner, name, {}, key)[0] : undefined;
-    if (entry?.owner !== previous?.owner) previous = entry;
-    return previous;
-  });
+  return (entryKey: string | (() => string | null | undefined)) => {
+    const revision = ref(0);
+    let previous: SlotEntry | undefined;
+    onUnmounted(context.registry.subscribe(() => { revision.value++; }));
+    return computed(() => {
+      void revision.value;
+      const key = typeof entryKey === 'function' ? entryKey() : entryKey;
+      const entry = key != null && context.registry.has(name, key) ? context.registry.resolve(context.owner, name, {}, key)[0] : undefined;
+      if (entry?.owner !== previous?.owner) previous = entry;
+      return previous;
+    });
+  };
 }
 
 export interface UIRenderer {
@@ -145,6 +153,7 @@ export function createUIRenderer(registry: SlotRegistry, pages?: PageRegistry): 
     const root = computed(() => { void revision.value; return registry.resolveRoot()[0]; });
     // Local layout outlets still use the default layout owner. Public layers never use it.
     provide(lyricsHostBackgroundOutletKey, HostLayerOutlet);
+    provide(playerControlsOutletKey, HostLayerOutlet);
     provide(contextKey, { registry, get owner() {
       const entry = root.value;
       if (!entry) throw new Error('The Mono layout has not declared its host slots');

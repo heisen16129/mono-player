@@ -7,3 +7,5 @@
 封面展开、切换与收起的重排基于 Folia 的 wallReflowMotion.ts、bravaisReflowMotion.ts 与 useBravaisReflowDriver.ts。Mono 适配使用同一单位块的弹簧参数与采样方式，在同一帧更新选中封面和邻居的实际矩形，保留键盘交互与减少动态效果支持。
 
 1.0.7 的镜头让位、有限筛选和换分类波浪动效使用 Folia 的 revealRect.ts、bravaisPosterReveal.ts、bravaisFiniteWall.ts 和 bravaisWallWave.ts；Mono 独立适配曲库、单曲操作、专辑拼贴与封面飞入/飞回，保留原许可。
+
+信息条的八种纸面预设取自 Folia 的 src/utils/libraryWallSeamStyle.ts（AGPL-3.0），墙面和设置预览共用这些预设。墙后画面使用 Mono 的封面和歌词服务。

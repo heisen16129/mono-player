@@ -3,6 +3,7 @@ import { HOST_API_VERSION,type HostRequest } from '../../../packages/plugin-cont
 export interface PageEventSession {
   dispatch(request:HostRequest):Promise<unknown>;
   watchConfig?(changed:() => void):Promise<() => void>;
+  configEventValue?(value:unknown):unknown;
   watchBackground?(changed:() => void):() => void;
   watchAppearance?(changed:() => void):() => void;
   watchLyrics?(changed:() => void):() => void;
@@ -20,7 +21,7 @@ export function createPageEvents(session:PageEventSession,send:(value:unknown) =
   const read = (topic: Topic) => session.dispatch({
     apiVersion: HOST_API_VERSION, requestId: 'page-event-' + (++reads),
     method: topic === 'library.page.changed' ? 'library.page.state' : topic === 'config.changed' ? 'config.get' : topic === 'lyrics.background.changed' ? 'lyrics.background.snapshot' : topic === 'page.theme.changed' ? 'page.theme.snapshot' : topic === 'lyrics.content.changed' ? 'lyrics.snapshot' : 'lyrics.appearance.snapshot', params: {},
-  });
+  }).then(value => topic === 'config.changed' && session.configEventValue ? session.configEventValue(value) : value);
   const stopTopic = (topic:Topic) => { const previous = subscriptions.get(topic); subscriptions.delete(topic); previous?.remove?.(); };
   const stop = () => { for (const topic of subscriptions.keys()) stopTopic(topic); };
   async function flush(subscription:Subscription) {

@@ -80,7 +80,7 @@ const actionState = computed(() => trackListRef.value?.getActionState?.() ?? { c
           @update:model-value="player.query = $event"
         />
 
-        <ArtistHero :title="artistHeroTitle" :track-count-label="artistHeroTrackCount">
+        <ArtistHero :title="artistHeroTitle" :track-count-label="artistHeroTrackCount" :cover="selectedArtist?.cover">
           <template #actions>
             <CollectionHeroActions
               :tracks="tracks"

@@ -8,6 +8,7 @@ pub(crate) struct ScanJob {
     id:String,binding:Binding,owner:Weak<AtomicBool>,provider:Weak<AtomicBool>,cancel:Arc<AtomicBool>,expires:Instant,
     status:&'static str,error:Option<String>,
     scan_revision: Option<u64>,
+    permissions: &'static [&'static str],
 }
 impl ScanJob {
     fn cancel_owned(&self,binding:&Binding,id:&str)->Result<bool>{
@@ -37,30 +38,66 @@ fn prepare(app:&AppHandle,paths:Vec<String>)->Result<Vec<(String,PathBuf)>> {
         Ok((path,canonical))
     }).collect()
 }
+const SCAN_PERMISSIONS: &[&str] = &["library.scan.read","library.scan.write"];
+
 pub(crate) fn start(app:&AppHandle,context:&crate::plugin_host::remote::native::CallContext<'_>,paths:Vec<String>)->Result<serde_json::Value> {
-    let binding=&context.access.consumer_binding;
+    let host = app.state::<HostState>();
+    authorized_all(&host.lifecycle,&context.access.consumer_binding,SCAN_PERMISSIONS,||context.check())?;
+    let paths = prepare(app,paths)?;
+    start_job(app,context.access,SCAN_PERMISSIONS,paths,None,&||context.check())
+}
+
+/// Only the native picker callback can supply this directory; it never comes from RPC input.
+pub(crate) fn start_picked(app: &AppHandle, access: &crate::plugin_host::remote::access::Access, path: String) -> Result<()> {
+    let permissions = crate::plugin_host::gateway::library_permissions("library.scan.pick").expect("configured picker permissions");
+    let host = app.state::<HostState>();
+    authorized_all(&host.lifecycle,&access.consumer_binding,permissions,||access.check())?;
+    let normalized = crate::plugin_host::library_remote::library_directories::normalize(vec![path]).map_err(HostError::invalid)?;
+    let path = normalized.into_iter().next().ok_or_else(||HostError::invalid("Selected folder is empty"))?;
+    let canonical = crate::plugin_host::storage_files::local::canonicalize(&path)
+        .map_err(|_|HostError::invalid("Selected folder is unavailable"))?;
+    if !crate::plugin_host::storage_files::local::is_dir(&canonical){return Err(HostError::invalid("Selected path is not a directory"));}
+    start_job(app,access,permissions,vec![(path.clone(),canonical)],Some(&path),&||access.check()).map(|_|())
+}
+
+fn start_job(app: &AppHandle, access: &crate::plugin_host::remote::access::Access, permissions: &'static [&'static str],
+    paths: Vec<(String, PathBuf)>, picked: Option<&str>, check: &dyn Fn() -> Result<()>) -> Result<serde_json::Value> {
+    let binding=&access.consumer_binding;
     let host=app.state::<HostState>();
-    authorized_all(&host.lifecycle,binding,&["library.scan.read","library.scan.write"],||context.check())?;
-    let paths=prepare(app,paths)?;
     let state=app.state::<ScanBatchState>();
+    let mut directory_added=false;
     let job={
         let mut progress=state.progress.lock().map_err(|_|unavailable())?;
         let mut current=state.job.lock().map_err(|_|unavailable())?;
         if progress.running {return Err(HostError::new(ErrorCode::Conflict,"A music scan is already running"));}
-        {
+        if let Some(path) = picked {
+            if let Some(prepared) = crate::plugin_host::library_remote::library_directories::prepare_picked(app,path).map_err(failure)? {
+                authorized_all(&host.lifecycle,binding,permissions,check)?;
+                let guard = access.clone();
+                let control = crate::plugin_host::storage::sqlite::Control::checked(
+                    crate::plugin_host::requests::Deadline::after(Duration::from_secs(15)), move || guard.check());
+                crate::plugin_host::library_remote::repository::library_domain::replace_directories(
+                    &app.state::<crate::plugin_host::storage::domain::Domains>(),prepared,&control)?;
+                directory_added=true;
+            }
+        } else {
             let directories=crate::plugin_host::library_remote::library_directories::read_paths(app).map_err(failure)?;
             for (path,_) in &paths {
                 let key=crate::plugin_host::library_remote::repository::track_mapping::normalized_track_path(path).trim_end_matches('/').to_owned();
                 if !directories.iter().any(|directory|crate::plugin_host::library_remote::repository::track_mapping::normalized_track_path(directory).trim_end_matches('/')==key){return Err(HostError::invalid("Scan directory registration changed"));}
             }
         }
-        authorized_instance(&host.lifecycle,binding,&["library.scan.read","library.scan.write"],|instance|{
-            context.check()?;
-            let job=ScanJob{id:uuid::Uuid::new_v4().to_string(),binding:binding.clone(),owner:instance.lease(),provider:context.access.provider_lease(),cancel:Arc::new(AtomicBool::new(false)),expires:Instant::now()+Duration::from_secs(2*60*60),status:"running",error:None,scan_revision:None};
+        authorized_instance(&host.lifecycle,binding,permissions,|instance|{
+            check()?;
+            let job=ScanJob{id:uuid::Uuid::new_v4().to_string(),binding:binding.clone(),owner:instance.lease(),provider:access.provider_lease(),cancel:Arc::new(AtomicBool::new(false)),expires:Instant::now()+Duration::from_secs(2*60*60),status:"running",error:None,scan_revision:None,permissions};
             *progress=ScanBatchProgress{running:true,total_folders:paths.len(),..Default::default()};
             *current=Some(job.clone());Ok(job)
         })?
     };
+    if directory_added {
+        let _ = crate::plugin_host::service_events::emit_library(app,"changed");
+        let _ = crate::plugin_host::service_events::emit_library(app,"foldersChanged");
+    }
     let started = Instant::now();
     super::super::super::runtime_log::write("info", "library-scan", format_args!("[library-scan] Started scan {} ({} folders)", job.id, paths.len()));
     batch::publish(app,true);
@@ -106,7 +143,7 @@ fn run(app:&AppHandle,job:&ScanJob,paths:Vec<(String,PathBuf)>)->Result<()> {
             if tracks.len()>=100_000{return Err("Scan directory exceeds 100000 tracks".into());}
             let resolved=crate::plugin_host::storage_files::local::canonicalize(&track.track.path).map_err(|error|error.to_string())?;
             if !resolved.starts_with(&canonical){return Err("Scanned file escaped its directory".into());}
-            authorized_all(&host.lifecycle,&job.binding,&["library.scan.read","library.scan.write"],||job.check()).map_err(|error|error.message)?;
+            authorized_all(&host.lifecycle,&job.binding,job.permissions,||job.check()).map_err(|error|error.message)?;
             job.check().map_err(|error|error.message)?;
             tracks.push(track);
             batch::track_scanned(app);Ok(())
@@ -114,7 +151,7 @@ fn run(app:&AppHandle,job:&ScanJob,paths:Vec<(String,PathBuf)>)->Result<()> {
         let scanned = tracks.len();
         // A disconnected drive must not turn an empty enumeration into removals.
         std::fs::read_dir(&canonical).map_err(|_|failure("Scan directory became unavailable; library unchanged".into()))?;
-        authorized_all(&host.lifecycle,&job.binding,&["library.scan.read","library.scan.write"],||job.check())?;
+        authorized_all(&host.lifecycle,&job.binding,job.permissions,||job.check())?;
         let changes = crate::plugin_host::library_remote::repository::library_domain::commit_scan(
             &db, crate::models::sqlite_domain::ScanCommit {
                 root: Path::new(&path).to_owned(), scan_id: job.id.clone(), tracks,

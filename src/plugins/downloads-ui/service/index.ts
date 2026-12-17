@@ -25,7 +25,7 @@ export async function registerDownloadState(ctx: Context, backend: CoreDownloads
       throw error;
     }
   };
-  const state = createDownloadState(backend, (message, variant) => ctx.get('mono.notifications')?.show(message, variant));
+  const state = createDownloadState(backend, (message, variant) => ctx.get('mono.notifications')?.showNotification({ message, type: variant ?? 'error' }));
   ctx.effect(() => () => state.dispose());
   await state.initialize();
   const mutate = async <T>(operation: () => Promise<T>) => { const result = await run(operation); await run(() => state.refreshIfOpen()); return result; };

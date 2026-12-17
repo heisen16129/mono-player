@@ -29,6 +29,7 @@ pub(crate) struct ArtistStatistics {
     pub(crate) name: String,
     pub(crate) count: usize,
     pub(crate) total_seconds: u64,
+    pub(crate) cover: CoverReference,
 }
 
 #[derive(Debug, Serialize)]
