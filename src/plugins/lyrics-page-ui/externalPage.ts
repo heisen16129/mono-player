@@ -1,7 +1,7 @@
-import type { TrackPageBinder } from '../../../plugin-host/pages/trackPage';
-import type { LyricsHomeTransition, LyricsHomeTransitions, LyricsPresentation } from '../../../../packages/plugin-contracts/src/lyrics-presentation';
+import type { TrackPageBinder } from '../../plugin-host/pages/trackPage';
+import type { LyricsHomeTransition, LyricsHomeTransitions, LyricsPresentation } from '../../../packages/plugin-contracts/src/lyrics-presentation';
 
-export interface WindowPlaybackOpenOptions { showLyrics:boolean; moveBackground?:boolean; blur?:boolean; wallLyrics?:boolean }
+export interface WindowLyricsOpenOptions { showLyrics:boolean; moveBackground?:boolean; blur?:boolean; wallLyrics?:boolean }
 function readHomeFade(value: unknown): LyricsHomeTransition {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw { code:'INVALID_ARGUMENT' };
   const names = Object.keys(value);
@@ -11,27 +11,23 @@ function readHomeFade(value: unknown): LyricsHomeTransition {
   return { kind, durationMs };
 }
 /** Only the explicitly activated window replacement can reach this native UI action. */
-export function bindWindowPlayback(available: () => boolean, open: (options:WindowPlaybackOpenOptions) => void, closeBackdrop?:()=>void, setTransitions?:(transitions:LyricsHomeTransitions)=>void): TrackPageBinder {
+export function bindWindowLyrics(available: () => boolean, open: (options:WindowLyricsOpenOptions) => void, closeBackdrop?:()=>void, setTransitions?:(transitions:LyricsHomeTransitions)=>void): TrackPageBinder {
   return (dispatch, isCurrent) => async request => {
-    const query = request.method === 'page.playback.available';
-    const closing = request.method === 'page.playback.background.close';
-    const registering = request.method === 'page.playback.transition.register';
-    if (!query && !closing && !registering && request.method !== 'page.playback.open') return dispatch(request);
+    const query = request.method === 'page.lyrics.available';
+    const closing = request.method === 'page.lyrics.background.close';
+    const registering = request.method === 'page.lyrics.transition.register';
+    if (!query && !closing && !registering && request.method !== 'page.lyrics.open') return dispatch(request);
     if (!request.params || typeof request.params !== 'object' || Array.isArray(request.params)) throw { code: 'INVALID_ARGUMENT' };
-    const opts = request.params as Partial<WindowPlaybackOpenOptions>;
+    const opts = request.params as Partial<WindowLyricsOpenOptions>;
     const names=Object.keys(opts);
     let transitions: LyricsHomeTransitions | undefined;
     if (registering) {
-      if (names.length && names.every(name => name === 'open' || name === 'close')) {
-        const payload = request.params as Record<string, unknown>;
-        transitions = {
-          ...(names.includes('open') ? { open:readHomeFade(payload.open) } : {}),
-          ...(names.includes('close') ? { close:readHomeFade(payload.close) } : {}),
-        };
-      } else {
-        // The first version of the API accepted a flat opening descriptor.
-        transitions = { open:readHomeFade(request.params) };
-      }
+      if (!names.length || names.some(name => name !== 'open' && name !== 'close')) throw { code:'INVALID_ARGUMENT' };
+      const payload = request.params as Record<string, unknown>;
+      transitions = {
+        ...(names.includes('open') ? { open:readHomeFade(payload.open) } : {}),
+        ...(names.includes('close') ? { close:readHomeFade(payload.close) } : {}),
+      };
     } else if (query || closing) {
       if(names.length) throw {code:'INVALID_ARGUMENT'};
     } else if (names.some(name=>!['showLyrics','moveBackground','blur','wallLyrics'].includes(name))

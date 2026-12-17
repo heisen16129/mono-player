@@ -3,25 +3,29 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ts from 'typescript';
 
-const source = await readFile(new URL('./windowPlayback.ts', import.meta.url), 'utf8');
+const source = await readFile(new URL('./externalPage.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } });
-const { bindWindowPlayback, createWindowLyricsLifecycle } = await import('data:text/javascript,' + encodeURIComponent(outputText));
+const { bindWindowLyrics, createWindowLyricsLifecycle } = await import('data:text/javascript,' + encodeURIComponent(outputText));
 
-test('window playback entry opens only with the native grant and an active shell', async () => {
+test('window lyrics entry opens only with the native grant and an active shell', async () => {
   let live = true, available = true, granted = false, opened = 0;
-  const action = bindWindowPlayback(() => available, () => opened++)(async request => {
+  const action = bindWindowLyrics(() => available, () => opened++)(async request => {
     assert.deepEqual(request.params, {});
     return request.method === 'host.describe' ? { permissions: granted ? ['playback.control'] : [] } : 12;
   }, () => live);
   assert.equal(await action({ method: 'other', params: {} }), 12);
-  assert.equal(await action({ method: 'page.playback.available', params: {} }), false);
-  await assert.rejects(action({ method: 'page.playback.open', params: {} }), { code: 'PERMISSION_DENIED' });
+  // The old namespace is not interpreted by this entry point.
+  assert.equal(await action({ method: 'page.playback.open', params: {} }), 12);
+  assert.equal(await action({ method: 'page.playback.transition.register', params: {} }), 12);
+  assert.equal(opened, 0);
+  assert.equal(await action({ method: 'page.lyrics.available', params: {} }), false);
+  await assert.rejects(action({ method: 'page.lyrics.open', params: {} }), { code: 'PERMISSION_DENIED' });
   granted = true;
-  assert.equal(await action({ method: 'page.playback.available', params: {} }), true);
-  await assert.rejects(action({ method: 'page.playback.open', params: { url: 'anything' } }), { code: 'INVALID_ARGUMENT' });
-  await action({ method: 'page.playback.open', params: {} });
+  assert.equal(await action({ method: 'page.lyrics.available', params: {} }), true);
+  await assert.rejects(action({ method: 'page.lyrics.open', params: { url: 'anything' } }), { code: 'INVALID_ARGUMENT' });
+  await action({ method: 'page.lyrics.open', params: {} });
   live = false;
-  await assert.rejects(action({ method: 'page.playback.open', params: {} }), { code: 'PLUGIN_DISABLED' });
+  await assert.rejects(action({ method: 'page.lyrics.open', params: {} }), { code: 'PLUGIN_DISABLED' });
   assert.equal(opened, 1);
 });
 function lyricsService(initiallyOpen = false) {
@@ -62,15 +66,15 @@ test('two unrelated window packages use the same native lyrics, and a stale shel
   function replacement(id, allowed) {
     let current = true;
     const owner = createWindowLyricsLifecycle();
-    const action = bindWindowPlayback(() => true, () => owner.open(lyrics, () => lyrics.begin()))(
+    const action = bindWindowLyrics(() => true, () => owner.open(lyrics, () => lyrics.begin()))(
       async () => ({ id, permissions: allowed ? ['playback.control'] : [] }), () => current);
     return { action, dispose() { current = false; owner.close(); } };
   }
   const first = replacement('org.example.third-party-one', true);
   const second = replacement('org.example.third-party-two', true);
   const preview = replacement('org.example.preview-without-grant', false);
-  const open = { method: 'page.playback.open', params: {} };
-  const available = { method: 'page.playback.available', params: {} };
+  const open = { method: 'page.lyrics.open', params: {} };
+  const available = { method: 'page.lyrics.available', params: {} };
   await first.action(open);
   assert.equal(lyrics.getSnapshot().isLyricsOpen, true);
   first.dispose();
@@ -85,21 +89,21 @@ test('two unrelated window packages use the same native lyrics, and a stale shel
   assert.deepEqual(lyrics.counters(), [2, 2]);
 });
 
-test('window playback permits only typed backdrop flags and scopes backdrop close', async () => {
+test('window lyrics permits only typed backdrop flags and scopes backdrop close', async () => {
   const requests=[];
   let live=true;
-  const action=bindWindowPlayback(()=>true,options=>requests.push(options),()=>requests.push('backdrop closed'))(
+  const action=bindWindowLyrics(()=>true,options=>requests.push(options),()=>requests.push('backdrop closed'))(
     async()=>({permissions:['playback.control']}),()=>live);
-  const open=params=>action({method:'page.playback.open',params});
+  const open=params=>action({method:'page.lyrics.open',params});
   await open({});
   await open({showLyrics:false,blur:true,wallLyrics:false});
   await open({moveBackground:false});
   await assert.rejects(open({moveBackground:0}),{code:'INVALID_ARGUMENT'});
   await assert.rejects(open({showLyrics:false,blur:'1px'}),{code:'INVALID_ARGUMENT'});
   await assert.rejects(open({showLyrics:true,wallLyrics:true}),{code:'INVALID_ARGUMENT'});
-  await action({method:'page.playback.background.close',params:{}});
+  await action({method:'page.lyrics.background.close',params:{}});
   live=false;
-  await assert.rejects(action({method:'page.playback.background.close',params:{}}),{code:'PLUGIN_DISABLED'});
+  await assert.rejects(action({method:'page.lyrics.background.close',params:{}}),{code:'PLUGIN_DISABLED'});
   assert.deepEqual(requests,[{showLyrics:true,moveBackground:undefined,blur:undefined,wallLyrics:undefined},
     {showLyrics:false,moveBackground:undefined,blur:true,wallLyrics:false},
     {showLyrics:true,moveBackground:false,blur:undefined,wallLyrics:undefined},'backdrop closed']);
@@ -108,16 +112,17 @@ test('window playback permits only typed backdrop flags and scopes backdrop clos
 
 test('only current authorized home pages can register a bounded opening transition', async () => {
   let live=true, granted=false, registered;
-  const action = bindWindowPlayback(()=>true,()=>assert.fail('registration is not an open'), undefined, options=>{registered=options})(
+  const action = bindWindowLyrics(()=>true,()=>assert.fail('registration is not an open'), undefined, options=>{registered=options})(
     async()=>({permissions:granted ? ['playback.control'] : []}),()=>live);
-  const register=params=>action({method:'page.playback.transition.register',params});
+  const register=params=>action({method:'page.lyrics.transition.register',params});
   const options={kind:'home-fade',durationMs:250};
-  await assert.rejects(register(options),{code:'PERMISSION_DENIED'});
+  await assert.rejects(register({open:options}),{code:'PERMISSION_DENIED'});
   granted=true;
   for(const props of [{durationMs:601},{durationMs:1.5},{kind:'arbitrary-css'},{css:'url(x)'}]) {
-    await assert.rejects(register({...options,...props}),{code:'INVALID_ARGUMENT'});
+    await assert.rejects(register({open:{...options,...props}}),{code:'INVALID_ARGUMENT'});
   }
-  await register(options);
+  await assert.rejects(register(options),{code:'INVALID_ARGUMENT'});
+  await register({open:options});
   assert.deepEqual(registered,{open:options});
   const close={ ...options,durationMs:200 };
   await register({open:options,close});
@@ -128,5 +133,5 @@ test('only current authorized home pages can register a bounded opening transiti
     await assert.rejects(register(invalid),{code:'INVALID_ARGUMENT'});
   }
   live=false;
-  await assert.rejects(register(options),{code:'PLUGIN_DISABLED'});
+  await assert.rejects(register({open:options}),{code:'PLUGIN_DISABLED'});
 });

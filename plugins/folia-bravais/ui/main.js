@@ -99,7 +99,7 @@ const retirements = [];
 const handles = [], links = [], nodes = new Map();
 const wallTransparency = createWallTransparency(worlds);
 const wallWave = createWallWave(() => [...nodes.values()].map(view => view.tile), scroll);
-let navigationEpoch = 0, navigationPending = false, shellPlaybackAvailable = false;
+let navigationEpoch = 0, navigationPending = false, shellLyricsAvailable = false;
 const leases = new Map(), wantedCovers = new Map(), coversInFlight = new Set();
 let queueSyncPending, latestQueueSync = 0;
 let playback = { currentPath: null, isPlaying: false, position: 0, duration: 0 }, clockAt = 0, clock, trackCommandPending = false;
@@ -178,11 +178,8 @@ function reportAction(error, label) {
 }
 const format = value => { const n = Math.floor(Math.max(0, Number(value) || 0)); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
 async function openNativeLyrics() {
-  if (!client || !shellPlaybackAvailable || stopped || !playbackPath(transportSource())) return;
-  try { await client.request('page.playback.open', { moveBackground:false }).catch(error => {
-    if (error?.code !== 'INVALID_ARGUMENT') throw error;
-    return client.request('page.playback.open', {});
-  }); }
+  if (!client || !shellLyricsAvailable || stopped || !playbackPath(transportSource())) return;
+  try { await client.request('page.lyrics.open', { moveBackground:false }); }
   catch (error) { if (!stopped) report(error); }
 }
 const transport = mountFoliaTransport($('transport'), { report, openTitle: openNativeLyrics });
@@ -223,7 +220,7 @@ function locateBravais() {
 }
 const lattice = mountLattice({ onArtwork: planArtwork, onVisibilityChange: visible => { monoSettings?.setLatticeVisible(visible); schedule(); }, onPlay: card => void playQueuedTrack(queueTrack(card)), onToggle: () => $('pause').click(), onSeek: seconds => command('seek', {seconds}),
   openPlayer: openNativeLyrics,
-  canOpenPlayer: () => shellPlaybackAvailable, onOpenSettings: openWallPreferences,
+  canOpenPlayer: () => shellLyricsAvailable, onOpenSettings: openWallPreferences,
   previous: () => $('previous').click(), next: () => $('next').click(),
   canPrevious: () => transportQueue.canStep('previous',transportSource()),
   canNext: () => transportQueue.canStep('next',transportSource()),
@@ -244,8 +241,8 @@ function syncHomeBackdrop(exposed) {
   lastBackdropRequest = key;
   // Optional whole-window host capability; never create a replacement background.
   void (active
-    ? client.request('page.playback.open',{showLyrics:false,blur,wallLyrics:lyrics})
-    : client.request('page.playback.background.close',{})).catch(() => {});
+    ? client.request('page.lyrics.open',{showLyrics:false,blur,wallLyrics:lyrics})
+    : client.request('page.lyrics.background.close',{})).catch(() => {});
 }
 let lastLocalSource = 'home';
 let poseBeforeDirectory;
@@ -318,7 +315,7 @@ const collectionList = mountCollectionList($('all-songs-list-panel'), $('all-son
 });
 const songActions = createSongActions({
   open, playCard, trackPlayback, format, report, changed: syncAllSongActions,
-  canEnterPlayback: () => shellPlaybackAvailable,
+  canEnterPlayback: () => shellLyricsAvailable,
   enterPlayback: openNativeLyrics,
   playlistCover: (card, origin) => {
     const image = origin?.closest('.poster,.lattice-poster')?.querySelector('img');
@@ -1239,7 +1236,7 @@ function updateTransport() {
   transport.update({ title: card?.title || fallback || '', isPlaying: playback.isPlaying,
     canPlay: Boolean(player && path),
     canPrevious: transportQueue.canStep('previous',path), canNext: transportQueue.canStep('next',path),
-    canOpenTitle: Boolean(shellPlaybackAvailable && path),
+    canOpenTitle: Boolean(shellLyricsAvailable && path),
     previousTitle: "", nextTitle: "", ...transportQueue.neighbors(path) });
   const actions = [];
   if (transportQueue.can('setPlaybackMode')) {
@@ -1396,10 +1393,7 @@ async function start() {
     if (stopped) { client.close(); return; }
     // Folia 0.7.25 App.tsx fades the mounted Home above the visualizer in both directions.
     const homeFade = { kind:'home-fade', durationMs:250 };
-    void client.request('page.playback.transition.register', { open:homeFade, close:homeFade })
-      .catch(error => {
-        if (error?.code === 'INVALID_ARGUMENT') return client.request('page.playback.transition.register', homeFade);
-      }).catch(() => {});
+    void client.request('page.lyrics.transition.register', { open:homeFade, close:homeFade }).catch(() => {});
     monoSettings = connectMonoSettings($('look'), client, openBravaisSettings, report, lattice.settingsButton);
     wallSettings = connectWallSettings(client, applyWallSettings, error => reportAction(error, '保存设置失败'));
     schedule();
@@ -1426,8 +1420,8 @@ async function start() {
     void subscribe(library, 'recentChanged', () => { if (selected.kind === 'recent') queueRefresh(); }).catch(() => {});
     foliaHome.setImportAvailable(Boolean(library.descriptor.methods.pickAndScan));
     homeDirectory.setRemovalAvailable(Boolean(library.descriptor.methods.removeFolders));
-    void client.request('page.playback.available', {}).then(available => {
-      shellPlaybackAvailable = available === true; syncAllSongActions();
+    void client.request('page.lyrics.available', {}).then(available => {
+      shellLyricsAvailable = available === true; syncAllSongActions();
     }).catch(() => {});
     void acquire('mono.audio-output-host-service', directory).then(handle => {
       if (!stopped) { transportVolume.attach(handle); updateTransport(); }

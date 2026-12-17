@@ -86,11 +86,11 @@ function data(request) {
     wallConfig = { ...wallConfig, revision: wallConfig.revision + 1, value: request.params.value };
     return wallConfig;
   }
-  if (request.method === 'page.playback.background.close') {
+  if (request.method === 'page.lyrics.background.close') {
     check(Object.keys(request.params).length===0,'closing the backdrop should only clear this instance');
     calls.push(['homeBackdrop',{visible:false,blur:false,lyrics:false}]); return null;
   }
-  if (request.method === 'page.playback.open' && request.params.showLyrics===false) {
+  if (request.method === 'page.lyrics.open' && request.params.showLyrics===false) {
     const {blur,wallLyrics}=request.params;
     check(typeof blur==='boolean' && typeof wallLyrics==='boolean','background-only open must use flags');
     calls.push(['homeBackdrop',{visible:true,blur,lyrics:wallLyrics}]); return null;
@@ -108,14 +108,14 @@ function data(request) {
   }
   if (request.method.startsWith('page.playlist.')) throw Error('Folia must use the backend playlist service');
   if (request.method.startsWith('page.library.importFolder')) throw Error('Folia called the retired scan bridge');
-  if (request.method === 'page.playback.transition.register') {
+  if (request.method === 'page.lyrics.transition.register') {
     for (const direction of ['open','close']) {
       check(request.params[direction]?.kind === 'home-fade' && request.params[direction].durationMs === 250, 'Folia should register its 250ms home fade for '+direction);
     }
     return null;
   }
-  if (request.method === 'page.playback.available') return true;
-  if (request.method === 'page.playback.open') {
+  if (request.method === 'page.lyrics.available') return true;
+  if (request.method === 'page.lyrics.open') {
     check(Object.keys(request.params).join(',') === 'moveBackground' && request.params.moveBackground === false, 'Folia native lyrics must explicitly keep the background fixed without selecting or seeking a song');
     calls.push(['openPlayback']); return null;
   }

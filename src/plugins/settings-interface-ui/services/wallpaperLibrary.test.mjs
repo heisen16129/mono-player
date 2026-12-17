@@ -21,6 +21,8 @@ const namespace = 'mono.wallpaper-engine-host-service';
 const noop = () => {};
 const identity = value => value;
 const mocks = {
+  '../storage-files/vue': { withFileStorage: identity },
+  'vue': { defineComponent: identity, h: noop, ref: value => ({ value }) },
   '../base-dialog/vue': { withBaseDialog: identity },
   '../remote-client/vue': { withPluginContext: identity },
   '../../composables/useArtworkResource': { withArtwork: identity },

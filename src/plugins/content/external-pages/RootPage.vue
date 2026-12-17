@@ -7,12 +7,11 @@ import { usePluginContext } from '../../remote-client/vue';
 import { useNotifications } from '../../notifications/composables/useNotifications';
 import { getErrorMessage } from '../../../utils/error';
 import { activeWindowShellKey } from './activeWindowShell';
-import { bindWindowPlayback, createWindowLyricsLifecycle } from './windowPlayback';
+import { bindWindowLyrics, createWindowLyricsLifecycle } from '../../lyrics-page-ui/externalPage';
 import { usePluginService } from '../../remote-client/useService';
 import { useLyricsViewVisibility } from '../../lyrics-page-ui/composables/useLyricsViewVisibility';
 import type {} from '../../lyrics-page-ui';
 import { hostDialogTarget } from '../../ui-layout/windowBackground';
-import { readHomeBackdropEffects } from '../../ui-layout/homeBackdrop';
 import { bindWindowSettings } from './windowSettings';
 import { createPluginManagerPageService } from '../../plugin-manager-ui/services/pageService';
 import { bindWindowPlaylist, createWindowPlaylistService } from './windowPlaylist';
@@ -71,7 +70,7 @@ provide(activeWindowShellKey, {
 const navigation = ctx['mono.navigation'];
 const settingsOpen = ref(navigation.getSnapshot().isSettingsOpen);
 const { hasSettings, hasSettingsAction, SettingsAction, hasPlugins, hasLyrics, PluginsPanel, hasPlaylistDialogs } = useNativeWindowPanels(ctx['mono.slots'], () => ({ activeView: settingsOpen.value ? 'settings' : 'home', locale: preferredLocale.value }));
-const bindPlayback = bindWindowPlayback(() => hasLyrics.value && Boolean(lyricsPresentation.value) && !disposed, options => {
+const bindLyrics = bindWindowLyrics(() => hasLyrics.value && Boolean(lyricsPresentation.value) && !disposed, options => {
   if (!options.showLyrics) {
     if (!layers.value) throw {code:'UNSUPPORTED'};
     layers.value.open({...options,owner:backdropOwner});
@@ -136,21 +135,10 @@ function clearPlaylist() {
 }
 onScopeDispose(clearPlaylist);
 const bindPage: TrackPageBinder = (dispatch, isCurrent) => {
-  dispatch = bindPlayback(dispatch, isCurrent);
+  dispatch = bindLyrics(dispatch, isCurrent);
   dispatch = bindAnchor(dispatch, isCurrent);
   dispatch = bindSettings(dispatch, isCurrent);
-  const next = bindPlaylist(dispatch, isCurrent);
-  return async request => {
-    if (request.method !== 'page.homeBackdrop.apply') return next(request);
-    if (disposed || !isCurrent()) throw { code:'PLUGIN_DISABLED' };
-    const effects=readHomeBackdropEffects(request.params);
-    if (!layers.value) return false;
-    if (effects.blur || effects.lyrics) layers.value.open({
-      showLyrics:false, owner:backdropOwner, blur:effects.blur, wallLyrics:effects.lyrics,
-    });
-    else clearBackdrop();
-    return true;
-  };
+  return bindPlaylist(dispatch, isCurrent);
 };
 function clearPageEntries() {
   clearOpenTransition();

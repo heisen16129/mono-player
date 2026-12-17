@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePluginContext } from '../remote-client/vue';
 const ctx = usePluginContext();
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+import { computed, onMounted, onBeforeUnmount, reactive, ref } from 'vue';
 import type { PackageSlotContribution } from '../../../packages/plugin-contracts/src/ui-slots';
 import type { ConfigField, ConfigSnapshot, ConfigValue } from '../../../packages/plugin-contracts/src/config';
 import type { HostPackage } from '../../plugin-host/package-management/packages';
@@ -9,6 +9,7 @@ import { getHostPluginConfig, saveHostPluginConfig } from '../../plugin-host/con
 import { setConfigPreview } from '../../plugin-host/config/preview';
 import RendererSlotConfig from './RendererSlotConfig.vue';
 import PackageSettingsFields from './PackageSettingsFields.vue';
+import { createPackageSettingsQueue } from './packageSettingsQueue';
 import SettingsFoldCard from '../ui-settings/components/SettingsFoldCard.vue';
 import PluginPackagePage from '../../components/plugins/PluginPackagePage.vue';
 
@@ -23,7 +24,8 @@ const backgroundImage = computed(() => {
 });
 const snapshot = ref<ConfigSnapshot>();
 const error = ref('');
-const saving = ref(false);
+const queueSave = createPackageSettingsQueue();
+const fieldErrors = reactive(new Map<string, string>());
 const fields = computed(() => Object.entries(props.item.manifest.configSchema?.fields ?? {})
   .filter(([key, field]) => props.spec.fields?.includes(key) && !(field.type === 'string' && field.secret)));
 const orderedFields = computed(() => {
@@ -33,12 +35,12 @@ const orderedFields = computed(() => {
     return field ? [[key, field] as [string, ConfigField]] : [];
   });
 });
-const pendingSelection = ref<{ key: string; value: ConfigValue }>();
+const pendingSelections = reactive(new Map<string, ConfigValue>());
 const values = computed(() => ({
   ...snapshot.value?.value,
-  ...(pendingSelection.value ? { [pendingSelection.value.key]: pendingSelection.value.value } : {}),
+  ...Object.fromEntries(pendingSelections),
 }));
-const configDisabled = computed(() => !snapshot.value || saving.value || !props.item.grants.includes('config.write'));
+const configDisabled = computed(() => !snapshot.value || !props.item.grants.includes('config.write'));
 onMounted(async () => {
   if (props.spec.view !== 'config' || props.spec.rendererIds) return;
   try { snapshot.value = await getHostPluginConfig(ctx, props.item); }
@@ -54,7 +56,7 @@ onBeforeUnmount(() => { for (const key of previewKeys) clearPreview(key); });
 function preview(key: string, value?: number) {
   if (value === undefined) { clearPreview(key); return; }
   const field = orderedFields.value.find(([id])=>id===key)?.[1];
-  if (configDisabled.value || field?.type !== 'number' || !field.range ||
+  if (configDisabled.value || pendingSelections.has(key) || field?.type !== 'number' || !field.range ||
     !Number.isFinite(value) || value < (field.minimum ?? -Infinity) || value > (field.maximum ?? Infinity)) return;
   const when = field.range.visibleWhen;
   if (when && values.value[when.key] !== when.equals) return;
@@ -62,15 +64,17 @@ function preview(key: string, value?: number) {
   setConfigPreview(props.item.manifest.id,props.item.revision,key,previewOwner,value);
 }
 async function save(key: string, value: ConfigValue) {
-  if (configDisabled.value) return;
-  pendingSelection.value = { key, value };
-  saving.value = true;
-  error.value = '';
+  if (configDisabled.value || pendingSelections.has(key)) return;
+  const item = props.item;
+  pendingSelections.set(key, value);
+  fieldErrors.delete(key);
   try {
-    const current = await getHostPluginConfig(ctx, props.item);
-    snapshot.value = await saveHostPluginConfig(ctx, props.item, current, { ...current.value, [key]: value });
-  } catch { error.value = '无法保存插件设置'; }
-  finally { saving.value = false; pendingSelection.value = undefined; clearPreview(key); }
+    snapshot.value = await queueSave({
+      read: () => getHostPluginConfig(ctx, item),
+      write: (current, next) => saveHostPluginConfig(ctx, item, current, next),
+    }, key, value);
+  } catch { fieldErrors.set(key, '此设置保存失败，已恢复原值'); }
+  finally { pendingSelections.delete(key); clearPreview(key); }
 }
 </script>
 
@@ -91,19 +95,21 @@ async function save(key: string, value: ConfigValue) {
     <span v-else-if="spec.view === 'label'">{{ spec.label }}</span>
     <PackageSettingsFields v-else-if="(spec.slot === 'settings.tab' || useSettingsCard) && spec.view === 'config'"
       :label="spec.label" :fields="orderedFields" :values="values" :disabled="configDisabled"
+      :pending="pendingSelections" :field-errors="fieldErrors"
       :error="error" @change="save" @preview="preview" />
     <section v-else :aria-label="spec.label">
       <h3>{{ spec.label }}</h3>
-      <fieldset :disabled="!snapshot || saving || !item.grants.includes('config.write')">
+      <fieldset :disabled="configDisabled">
         <label v-for="[key, field] in fields" :key="key">
           {{ field.title }}
-          <input v-if="field.type === 'boolean'" type="checkbox" :checked="Boolean(snapshot?.value[key] ?? field.default)" @change="save(key, ($event.target as HTMLInputElement).checked)">
-          <select v-else-if="field.type === 'string' && field.options" :value="snapshot?.value[key] ?? field.default" @change="save(key, ($event.target as HTMLSelectElement).value)">
+          <input v-if="field.type === 'boolean'" type="checkbox" :checked="Boolean(values[key] ?? field.default)" :disabled="pendingSelections.has(key)" @change="save(key, ($event.target as HTMLInputElement).checked)">
+          <select v-else-if="field.type === 'string' && field.options" :value="values[key] ?? field.default" :disabled="pendingSelections.has(key)" @change="save(key, ($event.target as HTMLSelectElement).value)">
             <option v-for="option in field.options" :key="option.id" :value="option.id" :disabled="!option.available">{{ option.name }}</option>
           </select>
           <input v-else-if="field.type === 'number'" type="number" :min="field.minimum" :max="field.maximum" step="any"
-            :value="snapshot?.value[key] ?? field.default" @change="save(key, ($event.target as HTMLInputElement).valueAsNumber)">
-          <input v-else :value="snapshot?.value[key] ?? field.default" :maxlength="field.maxLength" @change="save(key, ($event.target as HTMLInputElement).value)">
+            :value="values[key] ?? field.default" :disabled="pendingSelections.has(key)" @change="save(key, ($event.target as HTMLInputElement).valueAsNumber)">
+          <input v-else :value="values[key] ?? field.default" :maxlength="field.maxLength" :disabled="pendingSelections.has(key)" @change="save(key, ($event.target as HTMLInputElement).value)">
+          <span v-if="fieldErrors.has(key)" role="status">{{ fieldErrors.get(key) }}</span>
         </label>
       </fieldset>
       <p v-if="error" role="status">{{ error }}</p>

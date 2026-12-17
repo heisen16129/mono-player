@@ -10,6 +10,8 @@ const props = defineProps<{
   fields: readonly [string, ConfigField][];
   values: Partial<ConfigValues>;
   disabled: boolean;
+  pending?: ReadonlyMap<string, ConfigValue>;
+  fieldErrors?: ReadonlyMap<string, string>;
   error?: string;
 }>();
 const emit = defineEmits<{ change: [key: string, value: ConfigValue]; preview: [key: string, value?: number] }>();
@@ -59,7 +61,7 @@ function setNumber(key: string, event: Event) {
         <div v-if="row.cards && row.options?.length" class="package-choice-cards" :class="{ 'is-disabled': row.cardsDisabled }">
           <label v-for="option in row.options" :key="String(option.value)" class="package-choice-card">
             <input type="radio" :name="id + '-' + row.key" :checked="row.value === option.value"
-              :disabled="disabled || row.cardsDisabled || option.disabled" @change="emit('change', row.key, option.value)">
+              :disabled="disabled || pending?.has(row.key) || row.cardsDisabled || option.disabled" @change="emit('change', row.key, option.value)">
             <span aria-hidden="true" class="package-choice-picture"
               :style="{ background: option.swatch?.surface, color: option.swatch?.ink ?? undefined }">{{ row.cards.glyph }}</span>
             <span>{{ option.label }}</span>
@@ -68,13 +70,13 @@ function setNumber(key: string, event: Event) {
         <div v-else-if="row.options?.length" class="option-list">
           <label v-for="option in row.options" :key="String(option.value)" class="option-row">
             <input type="radio" :name="id + '-' + row.key" :checked="row.value === option.value"
-              :disabled="disabled || option.disabled" @change="emit('change', row.key, option.value)">
+              :disabled="disabled || pending?.has(row.key) || option.disabled" @change="emit('change', row.key, option.value)">
             {{ option.label }}
           </label>
         </div>
         <div v-else-if="row.field.type === 'number' && row.field.range" class="package-config-range">
           <input type="range" :aria-labelledby="id + '-' + row.key" :min="row.field.minimum" :max="row.field.maximum"
-            :step="row.field.range.step ?? 'any'" :value="row.value" :disabled="disabled"
+            :step="row.field.range.step ?? 'any'" :value="row.value" :disabled="disabled || pending?.has(row.key)"
             :aria-valuetext="row.field.range.unit === 'percent' ? String(row.value) + '%' : undefined"
             @input="previewNumber(row.key,$event)" @change="setNumber(row.key,$event)"
             @pointercancel="resetPreview(row.key)" @blur="resetPreview(row.key)">
@@ -82,10 +84,11 @@ function setNumber(key: string, event: Event) {
         </div>
         <input v-else-if="row.field.type === 'number'" class="package-config-input" type="number" step="any"
           :aria-labelledby="id + '-' + row.key" :min="row.field.minimum" :max="row.field.maximum"
-          :value="row.value" :disabled="disabled" @change="setNumber(row.key, $event)">
+          :value="row.value" :disabled="disabled || pending?.has(row.key)" @change="setNumber(row.key, $event)">
         <input v-else-if="row.field.type === 'string'" class="package-config-input"
           :aria-labelledby="id + '-' + row.key" :maxlength="row.field.maxLength" :value="row.value"
-          :disabled="disabled" @change="emit('change', row.key, ($event.target as HTMLInputElement).value)">
+          :disabled="disabled || pending?.has(row.key)" @change="emit('change', row.key, ($event.target as HTMLInputElement).value)">
+        <p v-if="fieldErrors?.has(row.key)" role="status" class="package-config-error">{{ fieldErrors.get(row.key) }}</p>
       </template>
     </div>
     <p v-if="error" role="status" class="package-config-error">{{ error }}</p>
