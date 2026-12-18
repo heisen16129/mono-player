@@ -7,7 +7,6 @@ dist/
 # Rust build output
 target/
 src-tauri/target/
-plugins/*/target/
 
 # Tauri bundles and generated installers
 src-tauri/bundle/
@@ -52,27 +51,16 @@ tmp_*
 target-codex*/
 src-tauri/target-codex*/
 
-# Keep plugin wasm release artifacts available for distribution.
-!plugins/*/dist/
-!plugins/*/dist/*.wasm
 
 # Python bytecode caches
 __pycache__/
 *.pyc
 
-# Plugin distribution files; runtime executables remain local build dependencies.
-!plugin/*/dist/
-plugin/*/dist/*
-!plugin/*/dist/*.wasm
-!plugin/*/dist/service.mjs
-!plugin/*/ui/dist/
-!plugin/*/ui/dist/**
-!plugin/dist/
-plugin/dist/*
-!plugin/dist/catalog.json
-!plugin/dist/packages.json
 !packages/plugin-sdk/dist/
 !packages/plugin-sdk/dist/*.mjs
 
 # Generated from the native command registry by build.rs.
 /src-tauri/permissions/app-commands.toml
+
+/plugin/
+/plugins/
