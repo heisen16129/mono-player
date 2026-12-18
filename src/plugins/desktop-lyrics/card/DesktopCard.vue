@@ -2,7 +2,7 @@
 import { onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import type { Track, LyricLine } from '../../../types/music';
 // @ts-expect-error The bundled card renderer is shipped as JavaScript.
-import renderer from '../../../../plugin/playback-card/ui/renderer.mjs';
+import renderer from './renderer.mjs';
 
 const props = defineProps<{ styleId: string; track: Track | null; lines: LyricLine[]; currentTime: number; isPlaying: boolean }>();
 const emit = defineEmits<{ action: [action: 'previous' | 'next' | 'toggle-play' | 'close' | { type: 'seek'; time: number }]; drag: [event: PointerEvent]; style: [value: string] }>();

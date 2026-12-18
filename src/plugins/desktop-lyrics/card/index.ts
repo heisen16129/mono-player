@@ -4,7 +4,7 @@ import { defineComponent, h } from 'vue';
 import { createCardSessions } from './sessions';
 import { createPluginPageHost } from '../../../plugin-host/pages/host';
 import type { Context, Plugin } from '@deepseek-ai/cordis';
-import * as manifest from '../../../../plugin/playback-card/plugin.json';
+import * as manifest from './manifest.json';
 import DesktopCard from './DesktopCard.vue';
 import type { DesktopStyles } from '../styles';
 import { createCardCatalog } from './catalog';

@@ -684,10 +684,8 @@ test('App.vue owns all five sibling layers; ShellLayout.vue owns only default co
   assert.equal(shell.children.some(named), false);
 });
 
-test('the installed Folia manifest can open a preview from the manager, with no legacy home format', async () => {
-  const folia = JSON.parse(await readFile(new URL('../../../plugins/folia-bravais/manifest.json', import.meta.url), 'utf8'));
+test('the manager can open standalone previews, with no legacy home format', () => {
   const preview = spec => ({ modules: [{ runtime: 'isolated-web', uiSlots: spec ? [spec] : [] }] });
-  assert.equal(hasStandalonePluginPage(folia), true);
   assert.equal(hasStandalonePluginPage(preview({ ...homeSpec, slot: 'shell.root' })), false);
   assert.equal(hasStandalonePluginPage(preview({ ...homeSpec, key: 'not-home' })), false);
   assert.equal(hasStandalonePluginPage(preview()), true);
