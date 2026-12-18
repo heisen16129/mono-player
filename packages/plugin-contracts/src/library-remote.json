@@ -2,6 +2,15 @@
   "serviceId": "mono.library-host-service",
   "version": "1.0.0",
   "methods": {
+    "deleteLocalTrack": {
+      "input": {
+        "type": "object",
+        "properties": {"trackId": {"type": "integer", "minimum": 1}},
+        "required": ["trackId"],
+        "additionalProperties": false
+      },
+      "output": {"type": "null"}
+    },
     "overview": {
       "input": { "type": "object", "properties": {}, "additionalProperties": false },
       "output": { "type": "object" }

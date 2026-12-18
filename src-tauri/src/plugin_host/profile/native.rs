@@ -16,6 +16,8 @@ const SOURCES: &[&[u8]] = &[
     include_bytes!("../audio_effects_service/manifest.json"),
     include_bytes!("../audio_effects_host/manifest.json"),
     include_bytes!("../plugin_manager_service/manifest.json"),
+    include_bytes!("../plugin_actions/manifest.json"),
+    include_bytes!("../page_dialog_service/manifest.json"),
     include_bytes!("../ui_language_service/manifest.json"),
     include_bytes!("../runtime_log/manifest.json"),
 
@@ -85,7 +87,10 @@ pub(crate) fn mount_for_carrier(app:&tauri::AppHandle,state:&HostState,db:&impl 
             "mono.audio-effects-host-service" => {host::audio_effects_host::mount(app,db,life,registry)?;},
             "mono.audio-effects-control-host-service" => {host::audio_effects_service::mount(app,db,life,registry)?;},
             "mono.audio-output-host-service" => {host::audio_output_service::mount(app,db,life,registry)?;},
-            "mono.plugin-manager-host-service" => {host::plugin_manager_service::mount(app,db,life,registry)?;},
+            // UI reloads retain package background processes and their card-action subscriptions.
+            "mono.plugin-manager-host-service" => {host::plugin_manager_service::ensure(app,db,life,registry)?;},
+            host::plugin_actions::SERVICE => { host::plugin_actions::ensure(app, db, life, registry)?; },
+            host::page_dialog_service::SERVICE => { host::page_dialog_service::ensure(app, db, life, registry)?; },
             "mono.ui-language-host-service" => {host::ui_language_service::mount(app,db,life,registry)?;},
             host::runtime_log::SERVICE => {optional(host::runtime_log::mount(app,state,db,life,registry))?;},
             "mono.ui-theme-host-service" => {host::ui_theme_service::mount(app,db,life,registry)?;},

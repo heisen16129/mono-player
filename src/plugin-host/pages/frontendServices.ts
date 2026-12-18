@@ -4,7 +4,7 @@ import type { HostPackage } from '../package-management/packages';
 import type { PageActivation } from './session';
 import { createRemoteId } from '../../plugins/remote-client/id';
 
-type Caller = Readonly<{ pluginId: string; title: string }>;
+type Caller = Readonly<{ pluginId: string; title: string; revision?: string }>;
 type Method = RemoteServiceDescriptor['methods'][string] & { invoke(value: unknown, caller: Caller, isLive: () => boolean): unknown };
 export interface FrontendService {
   serviceId: string;
@@ -97,7 +97,7 @@ export function createFrontendServiceTransport(
         if (!compatible(local.version, required.version)) throw failure('UNSUPPORTED');
         if (provider(local.serviceId) !== local) throw failure('SERVICE_UNAVAILABLE');
         const id = createRemoteId();
-        state.handles.set(id, { service: local, caller: { pluginId: pkg.manifest.id, title: pkg.manifest.name } });
+        state.handles.set(id, { service: local, caller: { pluginId: pkg.manifest.id, title: pkg.manifest.name, revision: pkg.revision } });
         return {
           handle: id, serviceId: local.serviceId, version: local.version,
           provider: { pluginId: local.serviceId, instanceId: '', revision: '', moduleId: 'frontend', runtime: 'trusted-web' },

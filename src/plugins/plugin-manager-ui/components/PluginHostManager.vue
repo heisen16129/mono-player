@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { Ellipsis, Plus, RefreshCw, Search } from '@lucide/vue';
 import { useNotifications } from '../../notifications/composables/useNotifications';
-import { hasStandalonePluginPage } from '../utils/pluginPages';
+import { useScrollingState } from '../../../composables/useScrollingState';
+import { hasStandalonePluginPage, standalonePluginPage } from '../utils/pluginPages';
+import { createPluginManagerPageService } from '../services/pageService';
+import { getPluginManagerPreview, resolvePackagePreview, type OpenPackageRequest } from '../services/preview';
 import { declaresHomeLayout, homeLayoutAddress } from '../../ui-slots/replacementAddress';
-import { getReplacementChoices, type ReplacementChoice } from '../../content/replacementChoices';
+import { getReplacementChoices, replacementPluginId, type ReplacementChoice } from '../../content/replacementChoices';
+import { INTERFACE_SWITCH_SERVICE } from '../../content/external-pages/interfaceSwitch';
 import { pluginPagePackages, filterPluginPagePackages } from '../utils/pluginPageCatalog';
 import { pluginManagementCall } from '../../../plugin-host/management/call';
 import { usePluginContext } from '../../remote-client/vue';
@@ -19,6 +23,7 @@ import { authorizedReplacementAddress, legacyPageReplacementPermission, pageRepl
 import { authorizeHostPackage, disableHostPackage, installHostPackage, listHostPackages, uninstallHostPackage, type HostPackage } from '../../../plugin-host/package-management/packages';
 import PluginPackagePage from '../../../components/plugins/PluginPackagePage.vue';
 import PluginDetails from './PluginDetails.vue';
+import PluginBackBar from './PluginBackBar.vue';
 import PluginEnableSwitch from './PluginEnableSwitch.vue';
 import PluginCardIcon from './PluginCardIcon.vue';
 import PluginPageTab from './PluginPageTab.vue';
@@ -36,6 +41,10 @@ const packages = computed(() => snapshot.value.packages);
 const replacementChoices = getReplacementChoices();
 const replacementRevision = ref(0);
 onScopeDispose(replacementChoices.subscribe(() => { replacementRevision.value++; }));
+const activeHomePluginId = computed(() => {
+  void replacementRevision.value;
+  return replacementPluginId(replacementChoices.get(homeLayoutAddress));
+});
 function replacementOptions(item: HostPackage) {
   void replacementRevision.value;
   if (item.desired !== 'enabled' || item.dataVersion !== item.manifest.dataVersion) return [];
@@ -43,16 +52,18 @@ function replacementOptions(item: HostPackage) {
     (module.uiSlots ?? []).flatMap(spec => {
       const pluginId = item.manifest.id;
       const target = authorizedReplacementAddress(spec, item.grants);
-      if (target) return [{ target, label: spec.label, choice: { pluginId, moduleId: module.id, slotId: spec.id } }];
-      const home = replacementChoices.get(homeLayoutAddress);
-      return declaresHomeLayout(spec) && typeof home === 'object' && home.pluginId === pluginId
-        ? [{ target: homeLayoutAddress, label: '主页', choice: { pluginId, moduleId: module.id, slotId: spec.id } }]
-        : [];
+      return target ? [{ target, label: spec.label, choice: { pluginId, moduleId: module.id, slotId: spec.id } }] : [];
     }));
 }
 function selectReplacement(target: string, choice: ReplacementChoice) {
   try { replacementChoices.set(target, choice); }
   catch (error) { notify(getErrorMessage(error), 'error'); }
+}
+async function restoreDefaultHome(pluginId: string) {
+  if (activeHomePluginId.value !== pluginId) return;
+  await act(async () => {
+    await ctx['mono.remote-client'].call(INTERFACE_SWITCH_SERVICE, 'restoreDefaultInterface', { expectedPluginId: pluginId });
+  }, '恢复 Mono 默认主页失败');
 }
 const installedVersions = computed(() => new Map(packages.value.map(item => [item.manifest.id, item.manifest.version])));
 const pagePackages = computed(() => pluginPagePackages(packages.value));
@@ -119,6 +130,8 @@ function refreshActiveTab() {
   else ++tabRefreshToken.value;
 }
 const manager = ref<HTMLElement>();
+const { isScrolling: installedScrolling, showScrolling: showInstalledScrolling } = useScrollingState();
+const { isScrolling: marketScrolling, showScrolling: showMarketScrolling } = useScrollingState();
 const pluginList = ref<HTMLElement>();
 const detailId = ref('');
 const detailTab = ref<'info' | 'settings'>('info');
@@ -163,6 +176,7 @@ function closeActionsOnSelect(event: MouseEvent) {
 }
 
 function closeActionsOnScroll(event: Event) {
+  showInstalledScrolling();
   (event.currentTarget as HTMLElement).querySelector<HTMLElement>('.plugin-actions:popover-open')?.hidePopover();
 }
 
@@ -195,7 +209,6 @@ const previewIsCurrent = computed(() => {
   return item?.desired === 'enabled' && item.revision === openedRevision.value;
 });
 
-const shellSwitchError = ref('');
 const previewClosures = new Map<string, Promise<void>>();
 
 const wallpaper = shallowRef<HostPackage>();
@@ -235,6 +248,7 @@ const permissionLabels: Record<string,string> = {
   'runtime.host-js.execute':'在 Mono 宿主中运行 JavaScript 插件',
   'library.read':'读取本地曲库歌曲信息',
   'library.directories.remove':'移除曲库目录，并清理对应的收藏、歌单歌曲和播放队列（不删除文件）',
+  'library.tracks.delete':'永久删除本地歌曲及其专属歌词、封面，并清理曲库记录',
   'playback.read':'读取播放状态与队列',
   'playback.control':'控制播放、暂停、进度和音量',
   'playback.queue.write':'修改播放队列并切换歌曲',
@@ -345,16 +359,56 @@ async function authorize() {
 }
 function openPackage(item: HostPackage) {
   if (previewClosures.has(item.manifest.id)) {
-    notify('Mono 还在关闭上次的插件预览，请稍后再打开。', 'error');
-    return;
+    throw { code: 'CONFLICT', message: 'Mono 还在关闭上次的插件预览，请稍后再打开。' };
   }
 
+  detailId.value = '';
   savedScrollTop = pluginList.value?.scrollTop ?? 0;
   openedRevision.value = item.revision;
   opened.value = item.manifest.id;
-  shellSwitchError.value = '';
   void nextTick(() => { if (manager.value) manager.value.scrollTop = 0; });
 }
+async function openRequestedPackage(request: OpenPackageRequest) {
+  if (disposed) throw { code: 'SERVICE_UNAVAILABLE' };
+  if (!snapshot.value.loaded) await state.refresh();
+  if (disposed) throw { code: 'SERVICE_UNAVAILABLE' };
+  const item = resolvePackagePreview(packages.value, request);
+  if (busy.value) throw { code: 'CONFLICT' };
+  if (opened.value === item.manifest.id && openedRevision.value === item.revision) return;
+  if (opened.value) await closePage();
+  const current = packages.value.find(entry => entry.manifest.id === item.manifest.id);
+  if (disposed || current?.revision !== item.revision || current.desired !== 'enabled' || busy.value) throw { code: 'CONFLICT' };
+  openPackage(item);
+}
+
+const detachPreview = getPluginManagerPreview(ctx)?.attach(openRequestedPackage);
+onScopeDispose(() => detachPreview?.());
+
+const cardPageService = createPluginManagerPageService({
+  available: () => !disposed,
+  open: () => {},
+  openPackage: openRequestedPackage,
+});
+async function invokePreviewService(item: HostPackage, pageId: string) {
+  try {
+    await cardPageService.methods.openPackage.invoke({ pageId }, {
+      pluginId: item.manifest.id, title: item.manifest.name, revision: item.revision,
+    }, () => !disposed);
+  } catch (error) { notify(getErrorMessage(error), 'error'); }
+}
+function openLegacyDetailsPage(item: HostPackage) {
+  const page = standalonePluginPage(item.manifest);
+  if (page) void invokePreviewService(item, page.id);
+}
+
+async function runRegisteredAction(item: HostPackage, invoke: () => Promise<void>) {
+  try {
+    const closing = previewClosures.get(item.manifest.id);
+    if (closing) await waitForPreviewClose(closing);
+    await invoke();
+  } catch (error) { notify(getErrorMessage(error), 'error'); }
+}
+
 function closePreview(id: string, preview: InstanceType<typeof PluginPackagePage>, keepPreview: boolean) {
   const existing = previewClosures.get(id);
   if (existing) return existing;
@@ -364,16 +418,6 @@ function closePreview(id: string, preview: InstanceType<typeof PluginPackagePage
   previewClosures.set(id, cleanup);
   return cleanup;
 }
-function prepareShell() {
-  const preview = page.value, id = opened.value;
-  if (!id || !previewIsCurrent.value) throw new Error('插件版本或状态已变更，请重新打开。');
-  if (!preview) return Promise.resolve();
-  return waitForPreviewClose(closePreview(id, preview, false));
-}
-function reportShellSwitch(error: unknown) {
-  console.warn('[Mono] 插件整窗切换失败', error);
-  if (!disposed && opened.value) shellSwitchError.value = '切换界面失败：' + getErrorMessage(error);
-}
 async function closePage() {
   const id = opened.value, preview = page.value, scrollTop = savedScrollTop;
   const cleanup = preview && id ? closePreview(id, preview, false) : undefined;
@@ -381,7 +425,6 @@ async function closePage() {
   opened.value = '';
   openedRevision.value = '';
 
-  shellSwitchError.value = '';
   await nextTick();
   if (pluginList.value && !opened.value) pluginList.value.scrollTop = scrollTop;
   if (cleanup) void cleanup.then(() => refresh()).catch(error => {
@@ -395,29 +438,32 @@ watch(previewIsCurrent, current => {
   }
 });
 const hasPage = (item: HostPackage) => hasStandalonePluginPage(item.manifest);
+const hasSidebarPage = (item: HostPackage) => standalonePluginPage(item.manifest)?.uiSlots?.some(
+  slot => slot.slot === 'mono.navigation-menu' && slot.kind === 'list' && slot.view === 'page',
+) === true;
 const hasManagerSettings = (item: HostPackage) => Object.keys(pluginManagerFields(item.manifest.configSchema)).length > 0;
 onScopeDispose(() => { disposed=true; });
 </script>
 
 <template>
-  <section ref="manager" class="plugin-host-manager content-page" :class="{ 'list-view': !opened && !detail, 'detail-view': !!detail || tabDetailOpen }">
-    <header v-if="!detail && !tabDetailOpen">
+  <section ref="manager" class="plugin-host-manager content-page" :class="{ 'list-view': !opened && !detail, 'detail-view': !!detail || tabDetailOpen, 'package-view': !!opened }">
+    <header v-if="!opened && !detail && !tabDetailOpen">
       <h1>{{ settingsText('ui.plugins') }}</h1>
       <button v-if="selectedTab === 'installed'" class="install-button" type="button" :disabled="busy || !!opened" @click="install"><Plus :size="16" aria-hidden="true" />{{ settingsText('ui.install.package') }}</button>
     </header>
     <template v-if="opened">
-        <div class="package-page-actions">
-          <button :disabled="busy" @click="closePage">{{ settingsText('ui.close.plugin.page') }}</button>
-          <SlotOutlet name="plugins.shell-action" :entry-key="opened" :slot-props="{ prepare: prepareShell, report: reportShellSwitch, disabled: !previewIsCurrent || busy, reason: !previewIsCurrent ? '插件状态已变更' : undefined }" />
-        </div>
-      <p v-if="shellSwitchError" role="alert">{{ shellSwitchError }}</p>
-            <PluginPackagePage :key="opened + ':' + openedRevision" ref="page" :plugin-id="opened" :expected-revision="openedRevision"
-         :require-presentation="!previewUsesHomeLifecycle" :load-timeout-ms="12000" class="package-content" />
+      <PluginBackBar :label="settingsText('ui.plugins.detail.back')" @back="closePage" />
+      <div class="package-page-scroll">
+        <PluginPackagePage :key="opened + ':' + openedRevision" ref="page" :plugin-id="opened" :expected-revision="openedRevision"
+          :require-presentation="!previewUsesHomeLifecycle" :load-timeout-ms="12000" class="package-content" />
+      </div>
     </template>
     <PluginDetails v-else-if="detail" :key="detail.manifest.id + ':' + detail.revision + ':' + detailTab"
       :item="detail" :initial-tab="detailTab" :permission-labels="permissionLabels"
       :toggleable="canManage(detail)" :toggle-disabled="!canToggle(detail)"
-      @toggle="toggle(detail)" @back="closeDetails" @saved="notify(settingsText('ui.plugins.settings.saved'), 'success')" />
+      :can-open-page="canManage(detail) && hasPage(detail) && !hasSidebarPage(detail)"
+      :open-page-disabled="busy || detail.desired !== 'enabled' || detail.dataVersion !== detail.manifest.dataVersion"
+      @open-page="openLegacyDetailsPage(detail)" @toggle="toggle(detail)" @back="closeDetails" @saved="notify(settingsText('ui.plugins.settings.saved'), 'success')" />
     <template v-else>
       <div v-show="!tabDetailOpen" class="plugin-list-toolbar">
         <nav class="plugin-tabs" role="tablist" :aria-label="settingsText('ui.plugins')" @keydown="tabKeydown">
@@ -437,7 +483,8 @@ onScopeDispose(() => { disposed=true; });
           <input v-model="toolbarQuery" type="search" :placeholder="settingsText(tabSearchKey)" :aria-label="settingsText(tabSearchKey)" />
         </label>
       </div>
-      <div v-show="selectedTab === 'installed'" id="plugins-panel-installed" ref="pluginList" class="plugin-list-scroll"
+      <div v-show="selectedTab === 'installed'" id="plugins-panel-installed" ref="pluginList" class="plugin-list-scroll transient-scrollbar"
+        :class="{ 'is-scrolling': installedScrolling }"
         role="tabpanel" tabindex="0" aria-labelledby="plugins-tab-installed" @scroll.passive="closeActionsOnScroll">
         <p v-if="snapshot.error" role="alert">{{ getErrorMessage(snapshot.error) }}</p>
         <p v-else-if="!snapshot.loaded || (!pagePackages.length && snapshot.loading)" role="status">{{ settingsText('loading.plugins') }}</p>
@@ -484,12 +531,19 @@ onScopeDispose(() => { disposed=true; });
             </div>
             <div v-if="canManage(item)" :id="actionPanelId(item)" popover class="plugin-actions mono-menu-surface"
               role="group" :aria-label="settingsText('ui.plugins.more') + ': ' + item.manifest.name" @click.stop="closeActionsOnSelect">
+            <SlotOutlet name="plugins.card-actions" :entry-key="item.manifest.id"
+              :slot-props="{
+                revision: item.revision,
+                disabled: busy || item.desired !== 'enabled' || item.dataVersion !== item.manifest.dataVersion,
+                runAction: (invoke: () => Promise<void>) => runRegisteredAction(item, invoke),
+              }" />
             <button v-if="hasManagerSettings(item)" :disabled="busy" @click="openDetails(item, 'settings')">{{ settingsText('ui.settings') }}</button>
             <button v-if="hasWallpaper(item)" :disabled="busy || item.desired !== 'enabled'" @click="selectWallpaper(item)">开启壁纸</button>
             <button v-if="hasWallpaper(item)" :disabled="busy" @click="act(async () => { await wallpaperAction(item, 'close'); })">关闭壁纸</button>
-            <button v-if="hasPage(item) && !hasWallpaper(item)" :disabled="busy || item.desired !== 'enabled' || item.dataVersion !== item.manifest.dataVersion" @click="openPackage(item)">{{ settingsText('ui.open.page') }}</button>
+            <button v-if="activeHomePluginId === item.manifest.id" type="button" :disabled="busy"
+              @click="restoreDefaultHome(item.manifest.id)">恢复 Mono 默认 · 主页</button>
             <template v-for="{ target, label, choice } in replacementOptions(item)" :key="choice.moduleId + ':' + choice.slotId">
-              <button v-if="target !== homeLayoutAddress" type="button" :disabled="busy" @click="selectReplacement(target, choice)">使用此插件 · {{ label }}</button>
+              <button type="button" :disabled="busy" @click="selectReplacement(target, choice)">使用此插件 · {{ label }}</button>
               <button type="button" :disabled="busy || replacementChoices.get(target) === 'mono'" @click="selectReplacement(target, 'mono')">恢复 Mono 默认 · {{ label }}</button>
             </template>
             <button v-if="canStartBackground(item) && (!backgroundFor(item) || backgroundFor(item)?.state === 'failed')" :disabled="busy" @click="start(item)">重试启动</button>
@@ -499,7 +553,8 @@ onScopeDispose(() => { disposed=true; });
         </div>
       </div>
       <section v-if="selectedTab !== 'installed'" :id="'plugins-panel-' + selectedTab"
-        :class="tabDetailOpen ? 'tab-detail' : 'plugin-list-scroll'"
+        :class="[tabDetailOpen ? 'tab-detail' : 'plugin-list-scroll transient-scrollbar', { 'is-scrolling': !tabDetailOpen && marketScrolling }]"
+        @scroll.passive="showMarketScrolling"
         :role="tabDetailOpen ? undefined : 'tabpanel'" :tabindex="tabDetailOpen ? undefined : 0"
         :aria-labelledby="tabDetailOpen ? undefined : 'plugins-tab-' + selectedTab">
         <SlotOutlet name="plugins.tab" :entry-key="selectedTab" :slot-props="{ query: toolbarQuery, refreshToken: tabRefreshToken, setDetailMode: setTabDetailMode, setRefreshing: setTabRefreshing, installedVersions, completeInstall }" />
@@ -567,7 +622,10 @@ onScopeDispose(() => { disposed=true; });
 </template>
 
 <style scoped>
-.plugin-host-manager { height: 100%; overflow: auto; padding-block: 24px; display: flex; flex-direction: column; gap: 16px; }
+.plugin-host-manager {
+  height: 100%; overflow: auto; padding-block: 24px; display: flex; flex-direction: column; gap: 16px;
+}
+.plugin-host-manager.package-view { overflow: hidden; gap: 18px; }
 /* Clip cards at the list viewport, without placing a solid overlay over the workspace background. */
 .plugin-host-manager.list-view,
 .plugin-host-manager.detail-view { overflow: hidden; padding-block-end: 0; }
@@ -578,6 +636,10 @@ onScopeDispose(() => { disposed=true; });
   padding-block-end: 24px;
 }
 .tab-detail { min-height: 0; flex: 1 1 0; display: flex; flex-direction: column; }
+.plugin-list-scroll.is-scrolling { scrollbar-color: var(--smw-scrollbar-thumb) transparent; }
+.plugin-list-scroll::-webkit-scrollbar-track { background: transparent; }
+.plugin-list-scroll::-webkit-scrollbar-button { display: none; }
+.plugin-list-scroll.is-scrolling::-webkit-scrollbar-thumb { background: linear-gradient(var(--smw-scrollbar-thumb), var(--smw-scrollbar-thumb)) padding-box; }
 .plugin-list-scroll:focus-visible { outline: 2px solid var(--smw-button-primary); outline-offset: -2px; }
 header, .plugin-list-toolbar { flex: none; display: flex; align-items: center; gap: 10px; }
 header h1 { flex: 1; margin: 0; }
@@ -678,6 +740,9 @@ button:not(.plugin-actions button):disabled { opacity: .45; }
 .permission-actions span { font: var(--smw-font-body); opacity:.75; }
 label { display: block; margin: 12px 0; }
 input { margin-right: 8px; }
-.package-page-actions { display: flex; justify-content: space-between; gap: 8px; }
+.package-page-scroll {
+  display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; min-width: 0;
+  overflow: auto;
+}
 .package-content { flex: 1; min-height: 300px; }
 </style>

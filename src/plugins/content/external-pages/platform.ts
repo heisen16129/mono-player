@@ -5,7 +5,8 @@ import type {} from '../../../plugin-host/runtime-management/instances';
 import type { ExternalPageCatalogHost } from './catalog';
 import { getReplacementChoices } from '../replacementChoices';
 export function externalPageCatalogHost(ctx: Context): ExternalPageCatalogHost {
-  const instances = ctx['mono.runtime-instances'];
+  // Desktop lyrics shares this catalog but has no app-session instance service.
+  const instances = ctx.get('mono.runtime-instances');
   let pending: ReturnType<typeof listHostPackages> | undefined;
   ctx.effect(() => ctx.on('mono/plugins/catalog-changed', () => { pending = undefined; }));
   return {

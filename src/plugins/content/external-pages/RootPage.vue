@@ -14,6 +14,7 @@ import type {} from '../../lyrics-page-ui';
 import { hostDialogTarget } from '../../ui-layout/windowBackground';
 import { bindWindowSettings } from './windowSettings';
 import { createPluginManagerPageService } from '../../plugin-manager-ui/services/pageService';
+import { getPluginManagerPreview } from '../../plugin-manager-ui/services/preview';
 import { bindWindowPlaylist, createWindowPlaylistService } from './windowPlaylist';
 import type {} from '../../playlist/service';
 import type {} from '../../playlist/add-dialog';
@@ -155,6 +156,11 @@ const pluginButton = ref<HTMLButtonElement>();
 const managerPageService = createPluginManagerPageService({
   available: () => !disposed && Boolean(dialogTarget) && hasPlugins.value && !isLyricsOpen.value && !playlistOpen.value,
   open: openPlugins,
+  openPackage: request => {
+    const preview = getPluginManagerPreview(ctx);
+    if (!preview) throw { code: 'SERVICE_UNAVAILABLE' };
+    return preview.open(request, openPlugins);
+  },
 });
 const pageServices = [playlistPageService,managerPageService] as const;
 async function openPlugins() {

@@ -4,6 +4,7 @@ use serde_json::{Value,json};
 use tauri::Manager;
 const ID:&str="mono.plugin-manager-host-service";
 mod operations;
+mod open_package;
 mod availability;
 mod readme;
 mod marketplace;
@@ -24,7 +25,7 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,li
  }
  let policies:Policies=[(ID.into(),entries.keys().map(|name|(name.clone(),vec!["services.call".into()])).collect())].into();
  let methods:Methods=[(ID.into(),entries)].into();
- let events:Policies=[(ID.into(),["changed","catalogChanged","profileChanged","configChanged"].into_iter().map(|name|(name.into(),vec!["services.subscribe".into()])).collect::<std::collections::BTreeMap<_,_>>().into())].into();
+ let events:Policies=[(ID.into(),["changed","catalogChanged","profileChanged","configChanged",open_package::OPEN].into_iter().map(|name|(name.into(),vec!["services.subscribe".into()])).collect::<std::collections::BTreeMap<_,_>>().into())].into();
  super::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&json!([spec]),&policies,&events,methods)
 }
 pub(crate) fn changed(app:&tauri::AppHandle){
@@ -36,8 +37,15 @@ pub(crate) fn changed(app:&tauri::AppHandle){
 }
 
 pub(crate) fn ensure(app:&tauri::AppHandle,db:&impl super::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{
- if let Some(binding)=registry.rust_provider_binding(ID,ID){if life.authorize(&binding.plugin_id,&binding.instance_id,None).is_ok(){return Ok(binding);}}
- mount(app,db,life,registry)
+ ensure_with(life, registry, |life, registry| mount(app,db,life,registry))
+}
+
+fn ensure_with(life: &mut Lifecycle, registry: &mut Registry,
+ mount: impl FnOnce(&mut Lifecycle, &mut Registry) -> Result<Binding>) -> Result<Binding> {
+ if let Some(binding) = registry.rust_provider_binding(ID, ID) {
+  if life.authorize(&binding.plugin_id, &binding.instance_id, None).is_ok() { return Ok(binding); }
+ }
+ mount(life, registry)
 }
 
 

@@ -30,6 +30,10 @@ export function createReplacementChoices(storage?: Pick<Storage, 'getItem' | 'se
 
 export type ReplacementChoices = ReturnType<typeof createReplacementChoices>;
 
+export function replacementPluginId(choice: ReplacementChoice | undefined) {
+  return typeof choice === 'object' ? choice.pluginId : undefined;
+}
+
 let choices: ReplacementChoices | undefined;
 export function getReplacementChoices() {
   return choices ??= createReplacementChoices(globalThis.localStorage);

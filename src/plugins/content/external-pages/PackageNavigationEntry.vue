@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef } from 'vue';
-import { Plug } from '@lucide/vue';
+import { AudioLines, Plug } from '@lucide/vue';
 import { usePluginContext } from '../../remote-client/vue';
 import SidebarMainNavLink from '../../navigation-menu/SidebarMainNavLink.vue';
 
-const props = defineProps<{ pluginId: string; label: string; collapsed?: boolean; iconWebp?: string }>();
+const props = defineProps<{ pluginId: string; label: string; collapsed?: boolean; iconWebp?: string; iconGlyph?: string }>();
 const icon = computed(() => props.iconWebp ? 'data:image/webp;base64,' + props.iconWebp : '');
 const failedIcon = ref('');
 const layout = usePluginContext()['mono.layout'];
@@ -17,7 +17,8 @@ onScopeDispose(layout.subscribe(() => { snapshot.value = layout.getSnapshot(); }
     :is-active="snapshot.panelId === `package:${pluginId}`" :title="label"
     @navigate="layout.selectPanel(`package:${pluginId}`)">
     <template #icon>
-      <img v-if="icon && icon !== failedIcon" class="package-icon" :src="icon" alt="" @error="failedIcon = icon">
+      <AudioLines v-if="iconGlyph === 'audio-lines'" :size="22" aria-hidden="true" />
+      <img v-else-if="iconGlyph !== 'plug' && icon && icon !== failedIcon" class="package-icon" :src="icon" alt="" @error="failedIcon = icon">
       <Plug v-else :size="22" aria-hidden="true" />
     </template>
   </SidebarMainNavLink>

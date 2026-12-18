@@ -111,7 +111,7 @@ pub(crate) fn local_lyrics_cache_key(path:&str,title:Option<&str>,artist:Option<
     Ok(serde_json::json!(versions))
 }
 
-fn find_lyric_files(
+pub(crate) fn find_lyric_files(
     scope: &TaskFiles,
     parent: &Path,
     stem: &str,

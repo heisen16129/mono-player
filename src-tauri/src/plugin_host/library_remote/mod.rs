@@ -17,6 +17,7 @@ pub(crate) const METHODS: &[(&str, &str)] = &[
     ("listArtistTracks", "library.listArtistTracks"),
     ("listAlbumTracks", "library.listAlbumTracks"),
     ("listFolderTracks", "library.listFolderTracks"),
+    ("deleteLocalTrack", "library.tracks.deleteLocal"),
     ("overview", "library.overview"), ("folderSummaries", "library.folderSummaries"),
     ("search", "library.search"), ("statistics", "library.statistics"),
     ("directories", "library.directories.read"), ("setDirectories", "library.directories.write"),

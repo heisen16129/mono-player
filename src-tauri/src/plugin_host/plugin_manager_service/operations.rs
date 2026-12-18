@@ -10,6 +10,9 @@ fn text(params:&Value,key:&str)->Result<String>{params[key].as_str().map(str::to
 pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallContext<'_>)->Result<Value>{
  context.check()?;
  let state=app.state::<HostState>();
+ if matches!(method,"openPackage") {
+  return super::open_package::call(&state,&params,context);
+ }
  if method=="isAvailable" {
   let result=super::availability::read(app,&state,&text(&params,"pluginId")?)?;
   context.check()?;return Ok(json!(result));

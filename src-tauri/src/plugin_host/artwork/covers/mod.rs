@@ -413,6 +413,8 @@ pub(crate) fn cover_cache_key(audio_path: &Path) -> String {
     format!("{:016x}", hasher.finish())
 }
 
+pub(crate) const SIDECAR_EXTENSIONS: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
+
 fn read_local_cover_image(audio_path: &Path) -> Result<Option<CoverImage>, String> {
     let Some(parent) = audio_path.parent() else {
         return Ok(None);
@@ -421,7 +423,7 @@ fn read_local_cover_image(audio_path: &Path) -> Result<Option<CoverImage>, Strin
     let mut candidates = Vec::new();
 
     if let Some(stem) = audio_path.file_stem().and_then(|value| value.to_str()) {
-        for extension in ["jpg", "jpeg", "png", "webp"] {
+        for extension in SIDECAR_EXTENSIONS {
             candidates.push(parent.join(format!("{stem}.{extension}")));
         }
     }

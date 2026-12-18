@@ -29,6 +29,7 @@ pub(crate) struct HostState {
     
     pub domains:Option<super::storage::domain::Domains>,
     pub pages:Mutex<super::pages::PageRegistry>,
+    pub plugin_actions:super::plugin_actions::ActionRegistry,
     pub trusted_ui:Mutex<super::trusted_ui::Registry>,
     pub deferred_pending:super::requests::Pending,
     pub library_remote_backend:Option<super::remote::builtin::Backend>,
@@ -72,7 +73,7 @@ impl HostState {
             media_cache,
             lifecycle,
             catalog,
-            domains:Some(domains),pages:Mutex::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
+            domains:Some(domains),pages:Mutex::default(),plugin_actions:Default::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
 library_remote_backend:None,playback_remote_backend:None,downloads_remote_backend:None,sleep_timer_remote_backend:None,sources_remote_backend:None,track_info_remote_backend:None,local_lyrics_remote_backend:None,desktop_remote_backend:None,        })
     }
     pub fn unavailable()->Self{
@@ -81,7 +82,7 @@ library_remote_backend:None,playback_remote_backend:None,downloads_remote_backen
         let subprocess=Arc::new(super::subprocess::service::Service::default());
         super::runtime_maintenance::start_subprocess(&subprocess);
         let node_runtime=Arc::new(super::node_runtime::service::Service::new(lifecycle.clone(),&remote_services,None,subprocess.clone()));
-        Self{third_party_startup:Default::default(),subprocess,profile_watch:Mutex::default(),packages_root:None,lifecycle,node_runtime,active_profile:Mutex::default(),remote_services,remote_calls:Arc::default(),resource_references:Mutex::default(),reporting:Mutex::default(),file_targets:Mutex::default(),file_resources:Mutex::default(),file_selections:Arc::default(),media_cache:Arc::default(),catalog:Arc::default(),domains:None,pages:Mutex::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
+        Self{third_party_startup:Default::default(),subprocess,profile_watch:Mutex::default(),packages_root:None,lifecycle,node_runtime,active_profile:Mutex::default(),remote_services,remote_calls:Arc::default(),resource_references:Mutex::default(),reporting:Mutex::default(),file_targets:Mutex::default(),file_resources:Mutex::default(),file_selections:Arc::default(),media_cache:Arc::default(),catalog:Arc::default(),domains:None,pages:Mutex::default(),plugin_actions:Default::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
 library_remote_backend:None,playback_remote_backend:None,downloads_remote_backend:None,sleep_timer_remote_backend:None,sources_remote_backend:None,track_info_remote_backend:None,local_lyrics_remote_backend:None,desktop_remote_backend:None,        }
     }
 }
@@ -192,6 +193,7 @@ pub(crate) fn bootstrap_entries(app: &tauri::AppHandle, state: &HostState, scope
     if matches!(scope,builtins::BuiltinScope::Application) {
         let mut registry=state.remote_services.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Service registry is unavailable"))?;
         super::profile::native::mount_for_carrier(app, state, storage, &mut lifecycle, &mut registry, profile.as_ref().expect("application profile was validated"), owner.is_some())?;
+        super::interface_switch_service::ensure(app, storage, &mut lifecycle, &mut registry)?;
         if owner.is_none() { state.pages.lock().map_err(|_| HostError::new(ErrorCode::Internal,"Page resources are unavailable"))?.reset_application_pages(&mut lifecycle,"main")?;
         state.trusted_ui.lock().map_err(|_| HostError::new(ErrorCode::Internal,"UI resources are unavailable"))?.reset(&mut lifecycle)?; }
     }

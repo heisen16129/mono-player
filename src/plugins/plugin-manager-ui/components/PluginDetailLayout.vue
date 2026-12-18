@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ArrowLeft } from '@lucide/vue';
-import { onMounted, ref, useId, watch } from 'vue';
+import { ref, useId, watch } from 'vue';
+import PluginBackBar from './PluginBackBar.vue';
 import { settingsText } from '../../ui-language/settingsText';
 import PluginCardIcon from './PluginCardIcon.vue';
 
@@ -12,17 +12,13 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ back: []; select: [id: string] }>();
 const titleId = useId();
-const back = ref<HTMLButtonElement>();
 const detailScroll = ref<HTMLElement>();
 watch(() => props.activeTab, () => { if (detailScroll.value) detailScroll.value.scrollTop = 0; }, { flush: 'post' });
-onMounted(() => back.value?.focus({ preventScroll: true }));
 </script>
 
 <template>
   <section class="plugin-detail" :aria-labelledby="titleId">
-    <button ref="back" class="back-button" type="button" @click="emit('back')">
-      <ArrowLeft :size="17" aria-hidden="true" />{{ backLabel }}
-    </button>
+    <PluginBackBar :label="backLabel" @back="emit('back')" />
     <header class="plugin-detail-header">
       <PluginCardIcon :manifest="plugin" />
       <div class="plugin-detail-title">
@@ -55,13 +51,12 @@ onMounted(() => back.value?.focus({ preventScroll: true }));
   padding-block-end: 24px;
 }
 .plugin-detail-scroll:focus-visible { outline: 2px solid var(--smw-button-primary); outline-offset: -2px; }
-.back-button, .plugin-detail-nav button {
+.plugin-detail-nav button {
   display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border: 0;
   border-radius: 6px; color: var(--smw-text-primary); background: transparent;
   font: var(--smw-font-control); cursor: pointer;
 }
-.back-button { justify-self: start; }
-.back-button:hover, .plugin-detail-nav button:hover { background: var(--smw-bg-selected); }
+.plugin-detail-nav button:hover { background: var(--smw-bg-selected); }
 button:focus-visible { outline: 2px solid var(--smw-button-primary); outline-offset: 2px; }
 .plugin-detail-header { display: flex; align-items: center; gap: 14px; padding: 0 4px; }
 .plugin-detail-title { flex: 1; min-width: 0; }

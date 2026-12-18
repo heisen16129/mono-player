@@ -14,7 +14,7 @@ interface PageReplacementHost {
 
 const tabSlots = new Set(['settings.tab', 'settings.lyrics.style.tab']);
 
-export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPageCatalogHost, component: unknown, tabSlot?: { name: string; tabs: SettingsTabsService }, navigation?: { layout: LayoutService; pageDialog?: unknown; menuEntry?: unknown }, pageHost?: PageReplacementHost) {
+export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPageCatalogHost, component: unknown, tabSlot?: { name: string; tabs: SettingsTabsService }, navigation?: { layout: LayoutService; menuEntry?: unknown }, pageHost?: PageReplacementHost) {
   const active = new Map<string, { fingerprint: string; owner?: object; release: () => void }>();
   let generation = 0;
   let disposed = false;
@@ -82,12 +82,10 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
           continue;
         }
         if (spec.slot === 'startup.page' || spec.slot === homeLayoutAddress) continue;
-        if (spec.view === 'page-dialog' && !navigation?.pageDialog) continue;
+        if (spec.view === 'page-dialog') continue;
         const menuEntry = spec.slot === 'mono.navigation-menu' && spec.view === 'page';
         if (menuEntry && !navigation?.menuEntry) continue;
-        const base = menuEntry ? { component: navigation!.menuEntry, bindings: { pluginId: item.manifest.id, label: spec.label, iconWebp: item.manifest.iconWebp } } : spec.view === 'page-dialog' ? { component: navigation!.pageDialog, inheritSlotProps: false, bindings: {
-          pluginId: item.manifest.id, expectedRevision: item.revision, label: spec.label, icon: spec.icon,
-        } } : { component, bindings: { item, spec } };
+        const base = menuEntry ? { component: navigation!.menuEntry, bindings: { pluginId: item.manifest.id, label: spec.label, iconWebp: item.manifest.iconWebp, iconGlyph: spec.icon } } : { component, bindings: { item, spec } };
         let contribution: SlotContribution;
         switch (spec.kind) {
           case 'single': contribution = { ...base, kind: 'single', priority: -1 }; break;

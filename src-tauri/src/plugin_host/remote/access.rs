@@ -37,6 +37,24 @@ pub(crate) fn authorize_runtime(
  if service=="mono.subprocess" && result.is_err(){eprintln!("[subprocess] authorization-denied owner={} instance={} method={}",consumer.plugin_id,consumer.instance_id,method);}
  result
 }
+/// The trusted slot host may invoke only an already registered private callback.
+/// Provider identity, exposed service and method are checked by Registry before calling.
+pub(crate) fn authorize_action_handler(lifecycle: &Lifecycle, parent: &Access, owner: &Binding,
+ module: &str, service: &str, method: &str) -> Result<Access> {
+ parent.check()?;
+ if !matches!((parent.consumer_binding.plugin_id.as_str(),parent.service.as_str(),parent.method.as_str()),
+    ("mono.content","mono.plugin-actions-host-service","invokeAction")) { return Err(denied()); }
+ let provider = lifecycle.authorize(&owner.plugin_id,&owner.instance_id,Some(EXECUTE))?;
+ if provider.revision != owner.revision || !provider.host_owned || provider.state != RuntimeState::Running { return Err(denied()); }
+ Ok(Access {
+    consumer: parent.consumer_lease(), provider: provider.lease(), gateway: lifecycle.gateway_lease(),
+    resource: None, compiled_playback: false, compiled_download: false,
+    consumer_binding: parent.consumer_binding.clone(), consumer_module: parent.consumer_module.clone(),
+    permissions: Vec::new(), binding: owner.clone(), provider_module: module.into(),
+    service: service.into(), method: method.into(), runtime: ProviderRuntime::Node,
+ })
+}
+
 enum Requirements{Declared,SourceBroker,CompiledPlayback,CompiledDownload}
 pub(crate) fn authorize_playback(db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,provider:&Binding,module:&str,service:&str,method:&str,runtime:ProviderRuntime)->Result<Access>{
  use sha2::{Digest,Sha256};

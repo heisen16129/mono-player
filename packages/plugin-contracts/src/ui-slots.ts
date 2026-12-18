@@ -5,7 +5,7 @@ export type PackageSlotContribution = {
   kind: SlotKind;
   label: string;
   view: 'label' | 'page' | 'config' | 'default-background' | 'page-dialog';
-  icon?: 'speaker' | 'plug';
+  icon?: 'speaker' | 'plug' | 'audio-lines';
   settingsCard?: boolean;
   requiresBackground?: boolean;
   key?: string;

@@ -338,7 +338,11 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
                                 && module.lyrics_styles.iter().any(|style| &style.id == id && style.private_fields.contains(key)))))))
                 || (slot.view == PackageSlotView::Config && (slot.fields.as_ref().is_none_or(Vec::is_empty)
                     || !manifest.permissions.iter().any(|p| p == "config.read")))
-                || slot.icon.as_deref().is_some_and(|icon| !matches!(icon, "speaker" | "plug") || slot.view != PackageSlotView::PageDialog)
+                || slot.icon.as_deref().is_some_and(|icon| {
+                    !((slot.view == PackageSlotView::PageDialog && matches!(icon, "speaker" | "plug"))
+                      || (slot.slot == "mono.navigation-menu" && slot.kind == PackageSlotKind::List
+                          && slot.view == PackageSlotView::Page && matches!(icon, "audio-lines" | "plug")))
+                })
                 || (slot.requires_background == Some(true) && !manifest.modules.iter().any(|module| module.runtime == Runtime::Node))
                 || (slot.slot == "startup.page" && (slot.kind != PackageSlotKind::Single
                     || slot.view != PackageSlotView::Page || slot.requires_background == Some(true)))

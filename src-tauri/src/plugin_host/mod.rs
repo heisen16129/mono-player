@@ -79,6 +79,9 @@ pub(crate) mod ui_language_service;
 
 
 pub(crate) mod plugin_manager_service;
+mod interface_switch_service;
+mod page_dialog_service;
+mod plugin_actions;
 
 pub(crate) mod audio_output_service;
 pub(crate) mod host_js;

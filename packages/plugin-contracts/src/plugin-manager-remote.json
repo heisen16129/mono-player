@@ -2,6 +2,25 @@
   "serviceId": "mono.plugin-manager-host-service",
   "version": "1.0.0",
   "methods": {
+    "openPackage": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "pageId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
     "isAvailable": {
       "input": {
         "type": "object",
@@ -427,6 +446,32 @@
     }
   },
   "events": {
+    "openPackageRequested": {
+      "type": "object",
+      "properties": {
+        "pluginId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "pageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "pluginId",
+        "revision",
+        "pageId"
+      ],
+      "additionalProperties": false
+    },
     "catalogChanged": {
       "type": "null"
     },

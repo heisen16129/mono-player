@@ -15,6 +15,19 @@ fn denied()->HostError{HostError::new(ErrorCode::PermissionDenied,"Remote servic
 fn same(left:&Binding,right:&Binding)->bool{left.plugin_id==right.plugin_id && left.instance_id==right.instance_id && left.revision==right.revision}
 fn live(lease:&Weak<AtomicBool>)->bool{lease.upgrade().is_some_and(|lease|lease.load(Ordering::Acquire))}
 impl Registry{
+ pub(crate) fn action_handler_available(&self, owner:&Binding, callback:&crate::plugin_host::plugin_actions::Callback)->bool {
+  self.providers.get(&callback.service).is_some_and(|p|p.runtime==ProviderRuntime::Node && same(&p.binding,owner)
+   && live(&p.lease) && p.module==callback.module && p.methods.get(&callback.method).is_some_and(|method| method["output"]==json!({"type":"null"})))
+ }
+ pub(crate) fn capture_action_handler(&self,life:&Lifecycle,parent:&Access,owner:&Binding,
+   callback:&crate::plugin_host::plugin_actions::Callback,params:&Value)->Result<Access>{
+  if !self.action_handler_available(owner,callback) {return Err(denied());}
+  let provider=self.providers.get(&callback.service).ok_or_else(denied)?;
+  if !super::schema::Schema::parse(&provider.methods[&callback.method]["input"]).is_some_and(|schema|schema.accepts(params)){
+   return Err(HostError::invalid("Plugin action handler input is incompatible"));
+  }
+  access::authorize_action_handler(life,parent,owner,&callback.module,&callback.service,&callback.method)
+ }
  pub(crate) fn is_host_js_binding(&self,binding:&Binding)->bool{self.providers.values().any(|provider|provider.runtime==ProviderRuntime::HostJs && same(&provider.binding,binding))}
  pub(crate) fn publish_rust(&mut self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,binding:&Binding,module:&str,services:&Value,policies:&Policies,event_policies:&Policies,implementations:super::native::Methods)->Result<()>{
   self.publish_native(db,lifecycle,binding,module,services,policies,event_policies,implementations,ProviderRuntime::Rust)
@@ -156,6 +169,8 @@ impl Registry{
  pub(crate) fn resolve(&mut self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,module:&str,service:&str)->Result<Value>{
   lifecycle.require_gateway()?;
   self.prune();let provider=self.providers.get(service).ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Remote service is unavailable"))?;
+  // Reserved for authenticated slot clicks; there is no ordinary RPC import.
+  if provider.runtime==ProviderRuntime::Node && service==format!("{}.ui-actions",provider.binding.plugin_id) {return Err(denied());}
   let mut methods=BTreeMap::new();let mut metadata=serde_json::Map::new();let mut failure=None;
   for (method,permissions) in &provider.policy{
    let permissions:Vec<_>=permissions.iter().map(String::as_str).collect();

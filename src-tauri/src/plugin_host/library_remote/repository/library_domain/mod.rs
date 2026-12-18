@@ -4,6 +4,7 @@ use crate::models::sqlite_domain::{TrackIdentity,TrackChange};
 mod scan;
 pub(crate) use scan::{commit_scan};
 mod directories;
+pub(crate) mod delete_track;
 pub(crate) use directories::replace_directories;
 mod queries;
 pub(crate) use queries::{folder_summaries,group_tracks,overview,search,statistics,GroupQuery};

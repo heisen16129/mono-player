@@ -17,7 +17,8 @@ async function moduleUrl(relative, dependencies = {}) {
     (match, key) => dependencies[key] ? 'from ' + JSON.stringify(dependencies[key]) : match));
 }
 const addresses = await moduleUrl('./replacementAddress.ts');
-const { hasStandalonePluginPage } = await import(await moduleUrl('../plugin-manager-ui/utils/pluginPages.ts', { '../../ui-slots/replacementAddress': addresses }));
+const pluginPages = await moduleUrl('../plugin-manager-ui/utils/pluginPages.ts', { '../../ui-slots/replacementAddress': addresses });
+const { hasStandalonePluginPage } = await import(pluginPages);
 const { createPageRegistry } = await import(await moduleUrl('./pages.ts', { './replacementAddress': addresses }));
 const bridge = await moduleUrl('../../plugin-host/pages/trackPage.ts');
 const { trackPagePermissions } = await import(bridge);
@@ -40,7 +41,7 @@ const rendererUrl = await moduleUrl('./renderer.ts', { vue: vueUrl, './Replaceme
 const { createNotificationsService } = await import(await moduleUrl('../notifications/model.ts'));
 const { createSlotRoot, createUIRenderer, SlotOutlet, useNativeWindowPanels } = await import(rendererUrl);
 const managerPageService = await moduleUrl('../plugin-manager-ui/services/pageService.ts');
-const { createExternalPageCatalog } = await import(await moduleUrl('../content/external-pages/catalog.ts', { vue: vueUrl, '../../ui-slots/replacementAddress': addresses, '../../plugin-manager-ui/services/pageService': managerPageService }));
+const { createExternalPageCatalog } = await import(await moduleUrl('../content/external-pages/catalog.ts', { vue: vueUrl, '../../ui-slots/replacementAddress': addresses, '../../plugin-manager-ui/services/pageService': managerPageService, '../../plugin-manager-ui/utils/pluginPages': pluginPages }));
 const { usePageSlotOutlet } = await import(await moduleUrl('./PageSlotOutlet.ts', {
   vue: vueUrl, './renderer': rendererUrl, './replacementAddress': addresses,
   './ReplacementOutlet': await moduleUrl('./ReplacementOutlet.ts', { vue: vueUrl }),
@@ -680,8 +681,19 @@ test('App.vue owns all five sibling layers; ShellLayout.vue owns only default co
   assert.deepEqual(host.children.map(named).filter(Boolean), ['background', 'content', 'lyrics', 'dialogs', 'notifications']);
   const content = host.children.find(node => named(node) === 'content');
   assert.ok(content.children.some(node => node.props?.some(p => p.exp?.content === 'ContentLayout')));
-  assert.deepEqual(shell.children.filter(node => node.tag).map(node => node.tag), ['aside', 'section', 'section']);
+  assert.deepEqual(shell.children.filter(node => node.tag).map(node => [
+    node.tag, node.props.find(prop => prop.name === 'class')?.value?.content,
+  ]), [['aside', 'app-shell-menu'], ['section', 'app-shell-content'], ['section', 'app-shell-dock']]);
   assert.equal(shell.children.some(named), false);
+});
+
+test('plugin previews and details use the same back bar above scrolling content', async () => {
+  const read = name => readFile(new URL('../plugin-manager-ui/components/' + name + '.vue', import.meta.url), 'utf8');
+  const [manager, detail, back] = await Promise.all(['PluginHostManager', 'PluginDetailLayout', 'PluginBackBar'].map(read));
+  assert.match(manager, /<PluginBackBar[^>]*@back="closePage"[^>]*\/>\s*<div class="package-page-scroll">/);
+  assert.match(detail, /<PluginBackBar[^>]*\/>\s*<header class="plugin-detail-header">/);
+  assert.match(back, /<button[^>]*type="button"[^>]*@click="emit\('back'\)">/);
+  assert.doesNotMatch(manager, /package-page-close|desktopCloseLayer|plugin-title-gutter/);
 });
 
 test('the manager can open standalone previews, with no legacy home format', () => {
@@ -749,4 +761,50 @@ test('playlist dialogs paint add, create, then crop regardless of registration o
     }
     assert.deepEqual(registry.resolve(applicationSlotOwner(registry), 'shell.dialogs').map(({ id }) => id), names);
   } finally { registry.dispose(); }
+});
+
+
+test('independent switch service can activate a plugin with one page and a runtime menu module', async () => {
+  const registry = createSlotRegistry(), pages = createPageRegistry();
+  registry.register('root', { kind:'single', component:{}, children:{
+    'main.page':{kind:'keyed'}, 'plugins.shell-action':{kind:'keyed'},
+  } });
+  const id='org.test.runtime-home';
+  const item={ manifest:{ id, name:'Runtime Home', dataVersion:1,
+    modules:[homeModule,{id:'card-menu',runtime:'node'}] },
+    trust:'untrusted',desired:'enabled',dataVersion:1,revision:'r2' };
+  const choices=createReplacementChoices();
+  const catalog=createExternalPageCatalog(registry, {}, {
+    list:async()=>[item],choices,subscribe:()=>()=>{},report:error=>{throw error;},
+  },{page:{},root:{}},undefined,pages);
+  try {
+    await next();
+    assert.equal(registry.resolve(registry.resolveRoot()[0].owner,'plugins.shell-action',{},id).length,0);
+    await assert.rejects(catalog.switchInterface({pluginId:id,revision:'r1',slotId:homeSpec.id}));
+    await assert.rejects(catalog.switchInterface({pluginId:id,revision:'r2',slotId:'wrong'}));
+    assert.equal(choices.get(homeLayoutAddress),undefined);
+    await catalog.switchInterface({pluginId:id,revision:'r2',slotId:homeSpec.id});
+    assert.deepEqual(choices.get(homeLayoutAddress),{pluginId:id,slotId:homeSpec.id});
+    assert.equal(pages.resolveReplacement(homeLayoutAddress)?.id,id);
+  } finally { catalog.dispose(); }
+});
+
+
+test('restore default ignores stale cards and does not depend on the selected plugin runtime', async () => {
+  const registry = createSlotRegistry(), pages = createPageRegistry(), choices = createReplacementChoices();
+  const catalog = createExternalPageCatalog(registry, {}, {
+    list: async () => [], choices, subscribe: () => () => {}, report: error => { throw error; },
+  }, { page: {}, root: {} }, undefined, pages);
+  try {
+    await next();
+    assert.equal(catalog.restoreDefaultInterface('old-home'), false);
+    choices.set(homeLayoutAddress, { pluginId: 'current-home', slotId: 'home' });
+    choices.set(listTarget, { pluginId: 'track-list-plugin', slotId: 'track-list' });
+    assert.equal(catalog.restoreDefaultInterface('old-home'), false);
+    assert.equal(choices.get(homeLayoutAddress).pluginId, 'current-home');
+    assert.equal(catalog.restoreDefaultInterface('current-home'), true);
+    assert.equal(choices.get(homeLayoutAddress), 'mono');
+    assert.equal(choices.get(listTarget).pluginId, 'track-list-plugin');
+    assert.equal(catalog.restoreDefaultInterface('current-home'), false);
+  } finally { catalog.dispose(); }
 });

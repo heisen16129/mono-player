@@ -8,8 +8,8 @@ import { settingsText } from '../../ui-language/settingsText';
 import PluginDetailLayout from './PluginDetailLayout.vue';
 
 type Tab = 'info' | 'settings' | 'permissions' | 'version';
-const props = defineProps<{ item: HostPackage; initialTab: Tab; permissionLabels: Record<string, string>; toggleable: boolean; toggleDisabled: boolean }>();
-const emit = defineEmits<{ back: []; saved: []; toggle: [] }>();
+const props = defineProps<{ item: HostPackage; initialTab: Tab; permissionLabels: Record<string, string>; toggleable: boolean; toggleDisabled: boolean; canOpenPage?: boolean; openPageDisabled?: boolean }>();
+const emit = defineEmits<{ back: []; saved: []; toggle: []; openPage: [] }>();
 const enabled = computed(() => props.item.desired === 'enabled');
 const stateLabel = computed(() => settingsText(enabled.value ? 'ui.enabled' : 'ui.disabled'));
 const actionLabel = computed(() => settingsText(enabled.value ? 'ui.disable' : 'ui.enable'));
@@ -51,6 +51,8 @@ function chooseTab(id: string) {
   <PluginDetailLayout :plugin="item.manifest" :tabs="labeledTabs" :active-tab="effectiveTab"
     :back-label="settingsText('ui.plugins.detail.back')" @back="emit('back')" @select="chooseTab">
     <template #action>
+      <button v-if="canOpenPage" type="button" class="plugin-detail-status" :disabled="openPageDisabled"
+        @click="emit('openPage')">{{ settingsText('ui.open.page') }}</button>
       <button v-if="toggleable" type="button" class="plugin-detail-status" :disabled="toggleDisabled"
         :aria-label="stateLabel + ': ' + actionLabel" :title="actionLabel" @click="emit('toggle')">{{ stateLabel }}</button>
       <span v-else class="plugin-detail-status">{{ stateLabel }}</span>
