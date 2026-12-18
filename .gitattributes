@@ -1,3 +1,4 @@
 src/plugin-host/runtimes/node/LICENSE text eol=lf
 plugins/gdstudio-standard/** text eol=lf
 plugins/**/*.mono-plugin binary
+src/plugins/node-runtime/resources/LICENSE text eol=lf
