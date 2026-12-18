@@ -50,7 +50,7 @@ test('existing Mono controls are retained; Folia hover opens, then settles quick
   const nodes = ids.map(id => new Node(id));
   footer.append(...nodes);
   let quick = 0;
-  const controls = mountFoliaTransport(footer, { actions: [{ id:'queue', label:'Queue', icon:'queue', run:()=>quick++ }] });
+  const controls = mountFoliaTransport(footer, { actions: [{ id:'favorite', label:'Favorite', icon:'like', run:()=>quick++ }] });
   for (let n=0;n<ids.length;n++) assert.equal(footer.querySelector('#'+ids[n]),nodes[n]);
   controls.update({ title:'Playing', isPlaying:true, canPlay:true, duration:5 });
   assert.equal(footer.querySelector('#pause').dataset.foliaIcon,'pause');

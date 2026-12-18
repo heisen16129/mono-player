@@ -22,7 +22,7 @@ export async function apply(ctx: Context) {
     resolve: (_context, params) => ({ key: 'page.ui-plugin-manager', props: { ...params } }),
   }));
 
-  bindRuntimeEvents(ctx);
+  bindRuntimeEvents(ctx, ctx['mono.runtime-instances']);
   getPluginManagerState(ctx);
   ctx.effect(() => ctx['mono.slots'].whenDeclared('mono.navigation-menu', target =>
     target.register({ kind: 'list', id: name, order: 20, component: NavigationEntry, bindings: { onOpenPlugins: () => openPluginPage(ctx, { activeView: 'plugins' }, 'all') } })));

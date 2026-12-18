@@ -18,10 +18,12 @@ import { bindPagePresentation, createFirstViewGate } from '../../plugin-host/pag
 import { bindPageTheme } from '../../plugin-host/pages/theme';
 import { createLyricsPageSession } from '../../plugin-host/pages/lyricsSession';
 import { backgroundSnapshotKey, createBackgroundCoverReader } from '../../plugin-host/pages/backgroundCover';
+import { lyricsPageStartupReady } from '../../plugin-host/startup/state';
 
 // One frame owns one authorization; the wrapper remounts it only after cleanup.
 const props = defineProps<{pluginId:string;autoSize?:boolean;bindPage?:TrackPageBinder; pageService?: ScopedFrontendServices;nativeAnchorUpdates?:boolean;watchTrackPage?:(changed:()=>void)=>()=>void;hideLoading?: boolean; requirePresentation?: boolean; recoverImmediately?: boolean; loadTimeoutMs?: number; preview?: boolean;settings?:boolean; expectedRevision?:string;attempt:number;readLyrics?:(canReadCover:boolean)=>LyricsStyleSnapshot;resolveLyrics?:(source:string)=>Promise<LyricsVariant|null>;readBackground?:(canReadCover:boolean)=>LyricsBackgroundSnapshot}>();
 const emit = defineEmits<{ ready: []; unready: []; resize: [height:number]; failed: [attempt: number, retryable: boolean, cause: unknown] }>();
+const startupReady = inject(lyricsPageStartupReady, undefined);
 const pluginPageHost = createPluginPageHost(usePluginContext(), props.pageService);
 let retryAllowed = true;
 const activation = shallowRef<PageActivation>();
@@ -83,7 +85,8 @@ const fail = async (cause: unknown) => {
   }
   if (!props.recoverImmediately) emit('failed', props.attempt, retryAllowed, cause);
 };
-onMounted(async () => {
+async function start() {
+  if (closing.value) return;
   if (!props.hideLoading) loadingTimer = setTimeout(() => { showLoading.value = true; }, 180);
   const timeout = props.loadTimeoutMs ?? (props.requirePresentation ? 15_000 : undefined);
   if (timeout) startupTimer = setTimeout(() => {
@@ -98,6 +101,14 @@ onMounted(async () => {
     }
     activation.value = current;
   } catch (cause) { await fail(cause); }
+}
+onMounted(() => {
+  const isLyricsPage = !props.preview && !props.settings && (props.readLyrics || props.readBackground);
+  if (isLyricsPage && startupReady && !startupReady.value) {
+    watch(startupReady, start, { once: true, flush: 'post' });
+  } else {
+    void start();
+  }
 });
 const prepareBackgroundCover = createBackgroundCoverReader();
 async function loaded() {

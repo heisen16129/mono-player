@@ -31,7 +31,7 @@ const player = usePlayerStore();
 const locale = computed(() => readSetting('locale'));
 const activePlaylistCover = computed(() => {
   if (!props.isPlaylistView || !props.activePlaylistId) return null;
-  return player.playlists.find((playlist) => playlist.id === props.activePlaylistId)?.cover ?? null;
+  return props.playlistCover ?? null;
 });
 const {
   collectionDate,

@@ -229,12 +229,12 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
         }
         Command::Repeat { mode } => {
             let value = match mode.as_str() {
-                "off" => "order", "one" => "fixed", "all" => "repeat", _ => return Err("Expected off, one or all".into()),
+                "one" => "fixed", "all" => "repeat", _ => return Err("Expected one or all".into()),
             };
             call_queue(app, "setPlaybackMode", json!({"playbackMode":value}))
         }
         Command::Shuffle { enabled } => {
-            let mode = if enabled { "shuffle" } else { "order" };
+            let mode = if enabled { "shuffle" } else { "repeat" };
             call_queue(app, "setPlaybackMode", json!({"playbackMode":mode}))
         }
         Command::PlaybackStop => playback(app, "stop", json!({"fade":false})),

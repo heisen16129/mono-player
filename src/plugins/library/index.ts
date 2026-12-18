@@ -42,7 +42,7 @@ export function createLibraryPlugin(backend:CoreLibrary):Plugin<void> {
           throw error;
         }
       };
-      const read = (method:'list'|'latest') => run(async () => {
+      const read = (method:'list'|'latest'|'recent') => run(async () => {
         const tracks = await backend[method]();
         return tracks.map(track => ({...track,artist:artistNames(track.artist)}));
       });
@@ -68,8 +68,10 @@ export function createLibraryPlugin(backend:CoreLibrary):Plugin<void> {
         runScan:(paths,current,started)=>runLibraryScan(scan,paths,()=>active && current(),started),
         watchFolders:enabled=>run(()=>backend.watchFolders(enabled)),
         scanState:()=>run(()=>backend.scanState()),
+        overview: () => run(() => backend.overview()),
+        folderSummaries: directories => run(() => backend.folderSummaries(directories)),
         list:() => read('list'),latest:() => read('latest'),
-        recent:() => run(() => backend.recent()),
+        recent:() => read('recent'),
         listArtistTracks: (name, query) => run(() => backend.listArtistTracks(name, query)),
         listAlbumTracks: (name, query) => run(() => backend.listAlbumTracks(name, query)),
         listFolderTracks: (path, query) => run(() => backend.listFolderTracks(path, query)),

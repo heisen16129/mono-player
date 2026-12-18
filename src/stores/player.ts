@@ -14,7 +14,6 @@ import { getErrorMessage } from '../utils/error';
 import { createPlayerFavoriteActions } from '../plugins/favorite-service/store/favoriteActions';
 import { createPlayerPlaylistActions } from '../plugins/playlist/service/store/playlistActions';
 import { createPlayerPlaybackState } from '../plugins/playback/store/playbackState';
-import { createRecentPlayedActions } from '../plugins/library/store/recentPlayed';
 import { createPlayerThemeController } from '../plugins/theme-ui/store/theme';
 
 export const usePlayerStore = defineStore('player', () => {
@@ -48,8 +47,7 @@ export const usePlayerStore = defineStore('player', () => {
   }
   const readLibraryTracks = () => requireLibrary().list();
   const tracks = shallowRef<Track[]>([]);
-  const latestAddedTracks = shallowRef<Track[]>([]);
-  bindLibraryProjection(libraryService, tracks, latestAddedTracks);
+  bindLibraryProjection(libraryService, tracks);
   const { currentTrack, queue, currentSource } = createPlayerPlaybackState(playbackService);
   const customThemes = shallowRef<CustomTheme[]>([]);
   const theme=ref<AppTheme>('blueWhite');
@@ -64,10 +62,9 @@ export const usePlayerStore = defineStore('player', () => {
     error,favoriteService,
   });
 
-  const { recentPlayedTracks, reloadRecentlyPlayed } = createRecentPlayedActions(libraryService);
 
-  const { libraryListStatistics, libraryListTotals, filteredTracks, filteredLatestAddedTracks, filteredRecentPlayedTracks } = useLibrarySearch({
-    tracks, latestAddedTracks, recentPlayedTracks, query,
+  const { libraryListStatistics, filteredTracks } = useLibrarySearch({
+    tracks, query,
   });
 
   async function loadStartupTheme(isCurrent: () => boolean) {
@@ -87,8 +84,8 @@ export const usePlayerStore = defineStore('player', () => {
   } = createPlayerPlaylistActions({ error,playlistService });
 
   const { prepareStartupView, loadLibrary, isLibraryScanning, cancelLibraryScan, scanLibrary, scanLibraries, setMusicDirs } = createLibraryOperations({
-    libraryService, playbackService, currentTrack, tracks, latestAddedTracks, filteredTracks,
-    libraryStatistics, loading, error, refreshLibraryStatistics,
+    libraryService, playbackService, currentTrack, tracks, filteredTracks,
+    loading, error, refreshLibraryStatistics,
   });
 
   return {
@@ -100,22 +97,16 @@ export const usePlayerStore = defineStore('player', () => {
     favoriteStatistics,
     favoriteTracks,
     libraryListStatistics,
-    libraryListTotals,
     filteredTracks,
-    filteredLatestAddedTracks,
-    filteredRecentPlayedTracks,
     loading,
     query,
     queue,
     customThemes,
     theme,
     tracks,
-    latestAddedTracks,
     libraryStatistics,
     loadStartupTheme,
     reloadFavorites,
-    recentPlayedTracks,
-    reloadRecentlyPlayed,
     playlists,
     reloadPlaylists,
     loadLibrary,

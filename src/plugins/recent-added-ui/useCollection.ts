@@ -1,11 +1,11 @@
 import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed } from 'vue';
-import { usePlayerStore } from '../../stores/player';
+import { useRecentCollection } from '../library/composables/useRecentCollection';
 import { t } from '../ui-language/i18n';
 import type { WorkspaceCollectionData } from '../workspace-view/page';
 export function useCollection() {
-  const player = usePlayerStore();
+  const { tracks, statistics, error } = useRecentCollection('latest');
   return computed<WorkspaceCollectionData>(() => ({ activeCollection: 'all', activePlaylistId: null, libraryFilter: 'recentAdded',
-    libraryTitle: t(readSetting('locale'), 'recentAdded'), tracks: player.filteredLatestAddedTracks, statistics: player.libraryListStatistics.latestAddedTracks,
+    libraryTitle: t(readSetting('locale'), 'recentAdded'), tracks: tracks.value, statistics: statistics.value, error: error.value,
   }));
 }

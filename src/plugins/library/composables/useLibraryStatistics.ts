@@ -21,7 +21,7 @@ export function useLibraryStatistics({ library,tracks, error }: {
     if (!service) return;
     console.info('[library-statistics] request', { requestRevision, cause: cause ?? 'explicit refresh' });
     try {
-      const next = await service.statistics({directories:[...readSetting('musicDirs')],query:'',unknownArtist:t(readSetting('locale'),'unknownArtist')});
+      const next = await service.statistics({directories:[],query:'',unknownArtist:t(readSetting('locale'),'unknownArtist')});
       if (requestRevision === revision && library.value === service) groups.value = next;
     } catch (err) {
       if (requestRevision === revision && library.value === service) error.value = getErrorMessage(err);
@@ -29,7 +29,7 @@ export function useLibraryStatistics({ library,tracks, error }: {
   }
 
   watch(
-    () => [library.value,tracks.value, readSetting('musicDirs'), readSetting('locale')] as const,
+    () => [library.value,tracks.value, readSetting('locale')] as const,
     (current, previous) => {
       const requestRevision = ++revision;
       clearTimeout(timer);
@@ -38,8 +38,7 @@ export function useLibraryStatistics({ library,tracks, error }: {
         initial: previous === undefined,
         libraryChanged: current[0] !== previous?.[0],
         tracksReplaced: current[1] !== previous?.[1],
-        directoriesReplaced: current[2] !== previous?.[2],
-        localeChanged: current[3] !== previous?.[3],
+        localeChanged: current[2] !== previous?.[2],
       };
       timer = setTimeout(() => refreshLibraryStatistics(requestRevision, cause), 100);
     },

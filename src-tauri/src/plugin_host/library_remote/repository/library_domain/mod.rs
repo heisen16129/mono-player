@@ -6,7 +6,7 @@ pub(crate) use scan::{commit_scan};
 mod directories;
 pub(crate) use directories::replace_directories;
 mod queries;
-pub(crate) use queries::{group_tracks,search,statistics,GroupQuery};
+pub(crate) use queries::{folder_summaries,group_tracks,overview,search,statistics,GroupQuery};
 
 pub(crate) enum List { All,Latest,Recent }
 struct ReadTracks;

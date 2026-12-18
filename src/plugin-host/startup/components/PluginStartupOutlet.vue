@@ -2,12 +2,12 @@
 import StartupPackageFrame from './StartupPackageFrame.vue';
 
 defineProps<{ shellReady: boolean; playPackage: boolean }>();
-const emit = defineEmits<{ presentationFinished: [] }>();
+const emit = defineEmits<{ presentationFinished: [cleanup: Promise<void>] }>();
 </script>
 
 <template>
   <div class="startup-host-overlay">
-    <StartupPackageFrame v-if="playPackage" :shell-ready="shellReady" @finished="emit('presentationFinished')" />
+    <StartupPackageFrame v-if="playPackage" :shell-ready="shellReady" @finished="emit('presentationFinished', $event)" />
   </div>
 </template>
 

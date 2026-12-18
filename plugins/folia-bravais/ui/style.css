@@ -60,7 +60,9 @@ dialog{border:1px solid #d7bfd331;background:#201b21;color:inherit;border-radius
 @media(max-height:560px){#scene:not(.detail) #seam{gap:3px;padding-top:6px}#scene:not(.detail) #spine{gap:4px;margin:0}#tools{gap:2px;margin-top:0}#routes{gap:3px}}
 
 /* Bravais camera draws two world layers; also use Folia's own face and typography rules. */
-#scene{position:relative;--bg-color:#1a1517;--text-primary:#f2e8e6;--text-accent:#9dc8ff;--bravais-seam-surface:linear-gradient(110deg,#342829,#211b1b 70%,#2e2526)}
+#scene{position:relative;--bg-color:#1a1517;--text-primary:#f2e8e6;--text-accent:#9dc8ff}
+/* Transparent seams use the upstream surface even on a solid wall. */
+#scene:not(.has-clear-seam){--bravais-seam-surface:linear-gradient(110deg,#342829,#211b1b 70%,#2e2526)}
 /* Folia’s rooted wall glow stays in viewport space; only the two worlds pan. */
 #scene[data-light=solid] { background:var(--bravais-wall-surface); }
 #scene:is([data-light=soft],[data-light=clear]) { background:transparent; }
@@ -75,8 +77,10 @@ dialog{border:1px solid #d7bfd331;background:#201b21;color:inherit;border-radius
 #wall-scroll .folia-wall-flip-ghost { pointer-events:none; }
 #wall-scroll .poster.folia-wall-flip-ghost { pointer-events:none; z-index:12; }
 #scene,#mono-lattice { --lattice-poster-tint-effective-opacity: var(--folia-tint-level,.5); }
-#scene[data-light=soft]{--bravais-seam-surface:#262123bf;--lattice-poster-tint-effective-opacity:calc(var(--folia-tint-level,.5) * .56)}
-#scene[data-light=clear]{--bravais-seam-surface:#26192165;--lattice-poster-tint-effective-opacity:calc(var(--folia-tint-level,.5) * .1)}
+#scene:not(.has-clear-seam)[data-light=soft]{--bravais-seam-surface:#262123bf}
+#scene[data-light=soft]{--lattice-poster-tint-effective-opacity:calc(var(--folia-tint-level,.5) * .56)}
+#scene:not(.has-clear-seam)[data-light=clear]{--bravais-seam-surface:#26192165}
+#scene[data-light=clear]{--lattice-poster-tint-effective-opacity:calc(var(--folia-tint-level,.5) * .1)}
 #scene[data-folia-dim-lit-wall] #wall-scroll,#mono-lattice[data-folia-dim-lit-wall] > .lattice-field {
   filter:brightness(var(--folia-open-brightness,1));
 }
@@ -208,13 +212,6 @@ dialog{border:1px solid #d7bfd331;background:#201b21;color:inherit;border-radius
 #artist-poster img:not([src]) { visibility:hidden; }
 #all-songs-panel [hidden],#all-songs-list-panel[hidden],#artist-poster[hidden] { display:none; }
 
-#transport-queue-panel { width:min(480px,86vw); max-height:76vh; margin:auto auto 90px; padding:16px; background:#261f23; color:#f7f1ed; border:1px solid #ffffff28; border-radius:14px; }
-#transport-queue-panel::backdrop { background:#0d080a80; }
-#transport-queue-panel header,#transport-queue-panel footer { display:flex; justify-content:space-between; align-items:center; }
-#transport-queue-panel h2 { margin:0; font-size:17px; }
-#transport-queue-panel ol { max-height:46vh; overflow:auto; padding-inline-start:28px; }
-#transport-queue-panel ol button { width:100%; padding:7px 4px; text-align:left; }
-#transport-queue-panel button:hover { background:#ffffff15; }
 
 /* During the opening tween, move the walls and clip the rail without rewrapping its text each frame. */
 #scene #seam[data-mono-seam-opening] { overflow:clip; }

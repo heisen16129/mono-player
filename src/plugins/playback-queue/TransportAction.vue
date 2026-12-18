@@ -3,6 +3,7 @@ import { SkipBack, SkipForward } from '@lucide/vue';
 import type { PlaybackQueueService } from '../../../packages/plugin-contracts/src/playback-queue';
 import type { Track } from '../../types/music';
 import { useNotifications } from '../notifications/composables/useNotifications';
+import { normalizePlaybackErrorMessage } from '../playback/utils/playback';
 const props = defineProps<{ service: PlaybackQueueService; action: 'previous' | 'next'; track: Track | null }>();
 
 const { notify } = useNotifications();
@@ -15,7 +16,7 @@ async function run() {
   }
   try {
     await props.service[props.action]();
-  } catch (error) { notify(String(error)); }
+  } catch (error) { notify(normalizePlaybackErrorMessage(error)); }
 }
 </script>
 <template>

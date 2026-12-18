@@ -617,6 +617,21 @@ frame.onload = async () => {
     capsuleTitle.click();
     await until(() => calls.filter(([name]) => name === 'openPlayback').length === beforeQuickLyrics + 1,
       'song title did not open the existing Mono lyrics page');
+    const modeTool = () => q('#transport .folia-capsule-slots [data-capsule-action="mode"]');
+    const savedCapsuleMode = queueMode, beforeCapsuleCycle = calls.length;
+    queueMode = 'repeat';
+    publishQueue(true);
+    await until(() => modeTool()?.dataset.foliaIcon === 'repeat', 'capsule did not reflect list repeat');
+    for (const [mode, icon] of [['fixed','repeatOne'], ['shuffle','shuffle'], ['repeat','repeat']]) {
+      modeTool().click();
+      await until(() => queueMode === mode && modeTool()?.dataset.foliaIcon === icon,
+        'capsule did not set and display ' + mode);
+    }
+    check(calls.slice(beforeCapsuleCycle).filter(([name]) => name === 'setPlaybackMode')
+      .map(([, args]) => args.playbackMode).join() === 'fixed,shuffle,repeat',
+      'capsule must cycle only through list repeat, single repeat and shuffle');
+    queueMode = savedCapsuleMode;
+    publishQueue(true);
     const volumeTool = q('#transport .folia-capsule-toolbar [data-capsule-action="volume"]');
     check(volumeTool && volumeTool.parentElement.firstElementChild === volumeTool, 'volume not at the start of the quick bar');
     check(!calls.some(([name]) => name === 'getState'), 'volume read before opening its controls');
@@ -645,12 +660,8 @@ frame.onload = async () => {
     await until(() => outputMuted && volumePanel.querySelector('[data-mute]').getAttribute('aria-pressed') === 'true', 'mute did not use the same audio backend');
     volumePanel.querySelector('[data-close]').click();
     await until(() => !q('.folia-volume-popup'), 'volume chooser teardown did not finish');
-    const queueTool = q('#transport .folia-capsule-toolbar [data-capsule-action="queue"]');
-    check(queueTool, 'queue belongs in the quick bar');
-    queueTool.click();
-    await until(() => q('#transport-queue-panel').open, 'the playback bar must retain the normal queue');
-    check(q('#mono-lattice').hidden, 'the playback bar queue unexpectedly opened Lattice');
-    q('#transport-queue-panel header button').click();
+    check(!q('#transport [data-capsule-action="queue"]') && !q('#transport-queue-panel') && q('#mono-lattice').hidden,
+      'quick tools must not render the plain queue; Lattice must remain separate');
     if (capsule.contains(frame.contentDocument.activeElement)) frame.contentDocument.activeElement.blur();
     pointer('pointerleave');
     await until(() => Math.abs(capsuleWidth() - initialCapsule) < 2, 'player capsule did not collapse again');
@@ -872,15 +883,6 @@ frame.onload = async () => {
     const latestRead = calls.filter(([name]) => name === 'readQueue').length;
     publishQueue();
     await until(() => calls.filter(([name]) => name === 'readQueue').length > latestRead, 'shuffled queue was not read');
-    const beforeQueueClick = calls.length;
-    const queueButton = () => q('#transport .folia-capsule-toolbar [data-capsule-action="queue"]');
-    await until(() => queueButton(), 'playback queue action was missing');
-    queueButton().click();
-    await until(() => q('#transport-queue-panel').open && q('#transport-queue-panel ol button'), 'queue panel did not open');
-    q('#transport-queue-panel ol button').click();
-    await until(() => calls.slice(beforeQueueClick).some(([name, args]) => name === 'play' && args.track.id === 91), 'queue panel clicked a shuffled index instead of a track');
-    check(!calls.slice(beforeQueueClick).some(([name]) => ['replaceQueue','startQueue','playQueueIndex'].includes(name)) &&
-      queued.size === 2 && queueMode === 'shuffle', 'queue panel changed the existing queue');
     queued.delete(staleTrack.path);
     publishQueue();
     q('#all-songs-back').click();
@@ -904,7 +906,7 @@ frame.onload = async () => {
         'Lattice gear did not ask Mono to open native settings');
       check(!q('#settings').open, 'Lattice opened a second settings panel');
     }
-    check(!q('#transport-queue-panel').open && q('#mono-lattice .lattice-poster strong').textContent === 'Test Song' &&
+    check(!q('#transport-queue-panel') && q('#mono-lattice .lattice-poster strong').textContent === 'Test Song' &&
       ![...frame.contentDocument.querySelectorAll('#mono-lattice .lattice-poster strong')].some(title => title.textContent === staleTrack.title),
       'Lattice did not display the updated native queue or retained the old playlist');
     check(q('#mono-lattice #transport') === capsule && win.getComputedStyle(capsule).visibility === 'hidden',

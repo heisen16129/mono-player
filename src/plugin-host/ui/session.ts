@@ -22,6 +22,7 @@ import type { HostRequest } from '../../../packages/plugin-contracts/src';
 import type { LocalLyricsSource, LyricsParser } from '../../../packages/plugin-contracts/src/lyrics';
 import type { LibraryPanelService } from '../../../packages/plugin-contracts/src/ui-layout';
 import { createSettingsLoading } from './settingsLoading';
+import { createRuntimeInstances } from '../runtime-management/instances';
 
 let builtinModules = applicationPlugins;
 const codeListeners = new Set<() => void>();
@@ -50,6 +51,7 @@ export function createApplicationSession(bridge: LifecycleBridge & {
   const entries: ApplicationEntries = { activations: [], mounted: new Set() };
   const settingsLoading = createSettingsLoading();
   runtime.context.provide('mono.settings-loading', settingsLoading);
+  runtime.context.provide('mono.runtime-instances', createRuntimeInstances());
   let reconciling: Promise<{ handled: boolean; snapshot?: unknown }> | undefined;
   const observers=new Set<()=>void>();
   let disposed = false;

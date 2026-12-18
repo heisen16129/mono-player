@@ -2,6 +2,7 @@
 import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { SlotOutlet } from '../ui-slots/renderer';
 import { songCount, t } from '../ui-language/i18n';
+import { usePageSnapshot } from '../../plugin-host/state/usePageSnapshot';
 import { computed } from 'vue';
 import { usePlayerStore } from '../../stores/player';
 import { useNavigationState } from '../navigation/useState';
@@ -13,7 +14,19 @@ const locale = computed(() => readSetting('locale'));
 const { activeFolderPath, activeView } = useNavigationState();
 const downloadsActive = computed(() => activeView.value === 'downloads');
 const tones = ['desk', 'night', 'mist', 'road'] as const;
-const localFolders = computed(() => player.libraryStatistics.folders.map((folder, index) => ({ ...folder, tone: tones[index % tones.length] })));
+const library = () => {
+  const service = player.getLibraryService();
+  if (!service) throw new Error('Core library service is unavailable');
+  return service;
+};
+const { data: folders } = usePageSnapshot(
+  async () => {
+    const service = library();
+    return service.folderSummaries(service.state.getSnapshot().directories);
+  },
+  async changed => library().state.subscribe(changed),
+);
+const localFolders = computed(() => (folders.value ?? []).map((folder, index) => ({ ...folder, tone: tones[index % tones.length] })));
 </script>
 <template>
   <div class="folders">

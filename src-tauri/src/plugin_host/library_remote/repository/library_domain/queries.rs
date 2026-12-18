@@ -104,3 +104,27 @@ impl Adapter for Statistics {
 }
 pub(crate) fn search(engine:&Domains,query:String,control:&Control)->Result<LibrarySearchResult>{engine.run::<Search>(Owner::Library,query,control)}
 pub(crate) fn statistics(engine:&Domains,input:LibraryStatisticsQuery,control:&Control)->Result<LibraryStatistics>{engine.run::<Statistics>(Owner::Library,input,control)}
+
+struct Overview;
+impl DomainOperation for Overview {
+    type Input = ();
+    type Output = (usize, usize, usize);
+    const DECLARATION: &'static OperationDeclaration = &OperationDeclaration {
+        name: "library.overview", domains: &[DomainId::Library], reads: &[TableId::Tracks], writes: &[], mode: OperationMode::ReadOnly,
+    };
+    fn validate(_: &()) -> Result<()> { Ok(()) }
+}
+impl Adapter for Overview {
+    fn execute(session: &Session<'_>, _: ()) -> Result<Self::Output> {
+        use super::super::library_queries::{LATEST, RECENT};
+        let sql = format!("SELECT (SELECT COUNT(*) FROM tracks), (SELECT COUNT(*) FROM ({LATEST})), (SELECT COUNT(*) FROM ({RECENT}))");
+        session.optional(&sql, [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .map(|value| value.unwrap_or_default())
+    }
+}
+pub(crate) fn overview(engine: &Domains, control: &Control) -> Result<(usize, usize, usize)> {
+    engine.run::<Overview>(Owner::Library, (), control)
+}
+pub(crate) fn folder_summaries(engine: &Domains, directories: &[String], control: &Control) -> Result<Vec<crate::plugin_host::library_remote::models::collections::FolderStatistics>> {
+    Ok(super::super::library_statistics::folder_summaries(&super::read(engine, List::All, control)?, directories))
+}

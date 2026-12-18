@@ -51,7 +51,7 @@ export function createPlaybackPlugin(backend:CorePlayback, behavior: PlaybackBeh
         return pending;
       };
     };
-    const current = createCurrentPlayback({ on, readQueue: () => run(() => backend.readQueue()) });
+    const current = createCurrentPlayback({ on });
     ctx.effect(() => () => current.dispose());
     await current.initialize();
     const stopPreparing = await on('advanced', () => clearPreparingPlayback());
@@ -60,10 +60,6 @@ export function createPlaybackPlugin(backend:CorePlayback, behavior: PlaybackBeh
     const clock = createPlaybackClock({ on, readState: () => run(() => backend.readState()) });
     ctx.effect(() => () => clock.dispose());
     await clock.initialize();
-    const stopQueueClock = await on('queue', queue => {
-      if (!queue.currentSource) clock.stop();
-    });
-    ctx.effect(() => stopQueueClock);
     const report = createPlaybackErrorReporter(message => ctx.get('mono.notifications')?.showNotification({ message, type: 'error' }));
     const reportError = (error: unknown) => { if (active) report(error); };
     const stopErrors = await on('error', error => {
@@ -92,6 +88,10 @@ export function createPlaybackPlugin(backend:CorePlayback, behavior: PlaybackBeh
     };
     ctx.provide('mono.playback',{
       initializeStartup,
+      receiveQueueSnapshot(snapshot) {
+        current.receiveQueue(snapshot);
+        if (!snapshot.currentSource) clock.stop();
+      },
       current: current.controller, clock: clock.controller, reportError,
       openDesktopWindow:()=>run(()=>backend.openDesktopWindow()),
       closeDesktopWindow:()=>run(()=>backend.closeDesktopWindow()),

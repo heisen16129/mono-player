@@ -333,7 +333,7 @@ mod tests {
         let mut backend = PlayerBackend::default();
         let queued_path = r"D:\music\queued.flac";
         let queued_track = serde_json::from_value(json!({"id":2,"path":queued_path,"title":"Queued"})).unwrap();
-        set_queue_backend(&mut backend, vec![queued_track], None, "order".into(), false, false, 3000);
+        set_queue_backend(&mut backend, vec![queued_track], None, "repeat".into(), false, false, 3000);
         let path = r"D:\music\song.flac";
         let track = serde_json::from_value(json!({"id":1,"path":path,"title":"Song"})).unwrap();
         let prepared = select_in(&mut backend, Operation::Play { track }).unwrap();
@@ -354,7 +354,7 @@ mod tests {
             serde_json::from_value(json!({"id":1,"path":first,"title":"A"})).unwrap(),
             serde_json::from_value(json!({"id":2,"path":second,"title":"B"})).unwrap(),
         ];
-        set_queue_backend(&mut queue, tracks, None, "order".into(), false, false, 3000);
+        set_queue_backend(&mut queue, tracks, None, "repeat".into(), false, false, 3000);
         assert!(queue.current_source.is_none());
         assert_eq!(queue.queue_sources, [first, second]);
 

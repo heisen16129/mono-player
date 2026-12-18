@@ -27,7 +27,10 @@ export interface LibraryTrack {
 }
 export type LibraryEventTopic = 'changed' | 'recentChanged' | 'foldersChanged';
 export interface FolderWatchSnapshot {roots:{path:string;watching:boolean;error:string|null}[];changed:string[]}
+export interface LibraryOverview { allCount: number; recentAddedCount: number; recentPlayedCount: number }
 export interface CoreLibrary {
+  overview(): Promise<LibraryOverview>;
+  folderSummaries(directories: string[]): Promise<LibraryFolder[]>;
   watchFolders(enabled:boolean):Promise<FolderWatchSnapshot>;
   directories():Promise<string[]>;
   setDirectories(paths:string[]):Promise<LibraryDirectorySnapshot>;

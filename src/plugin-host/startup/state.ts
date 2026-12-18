@@ -1,3 +1,7 @@
+import type { InjectionKey, Ref } from 'vue';
+
+export const lyricsPageStartupReady: InjectionKey<Readonly<Ref<boolean>>> = Symbol('lyricsPageStartupReady');
+
 export interface StartupSnapshot {
   stage: string;
   elapsedMs: number;

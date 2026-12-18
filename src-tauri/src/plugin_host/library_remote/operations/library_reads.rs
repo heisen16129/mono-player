@@ -4,8 +4,21 @@ use serde_json::Value;
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Query {query:String}
-pub(crate) fn accepts(method:&str)->bool{matches!(method,"library.list"|"library.listArtistTracks"|"library.listAlbumTracks"|"library.listFolderTracks"|"library.latest"|"library.recent"|"library.search"|"library.statistics")}
+pub(crate) fn accepts(method:&str)->bool{matches!(method,"library.list"|"library.listArtistTracks"|"library.listAlbumTracks"|"library.listFolderTracks"|"library.latest"|"library.recent"|"library.search"|"library.statistics"|"library.overview"|"library.folderSummaries")}
 pub(crate) fn read(engine:&Domains,request:&Request,control:&Control)->Result<Value>{
+    match request.method.as_str() {
+        "library.overview" => {
+            let (all, latest, recent) = library_domain::overview(engine, control)?;
+            return Ok(serde_json::json!({ "allCount": all, "recentAddedCount": latest, "recentPlayedCount": recent }));
+        }
+        "library.folderSummaries" => {
+            let directories: Vec<String> = serde_json::from_value(request.params["directories"].clone())
+                .map_err(|_| HostError::invalid("Invalid folder summary directories"))?;
+            return serde_json::to_value(library_domain::folder_summaries(engine, &directories, control)?)
+                .map_err(|error| HostError::new(ErrorCode::Internal, error.to_string()));
+        }
+        _ => {}
+    }
     use crate::models::{storage_memory::MemorySlot,sqlite_domain::Owner};
     let slot=match request.method.as_str(){
         "library.list"=>MemorySlot::Tracks,"library.latest"=>MemorySlot::Latest,"library.recent"=>MemorySlot::Recent,

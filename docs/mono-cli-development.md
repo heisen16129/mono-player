@@ -82,7 +82,7 @@ src/plugin-host/boot/profiles/
 | `mono-cli pause` / `mono-cli resume` | 暂停或继续 |
 | `mono-cli next` / `mono-cli prev` | 切歌 |
 | `mono-cli seek 1:30` / `mono-cli volume 65` | 调整进度或音量 |
-| `mono-cli repeat <off\|one\|all>` / `mono-cli shuffle <on\|off>` | 设置播放模式 |
+| `mono-cli repeat <one\|all>` / `mono-cli shuffle <on\|off>` | 设置播放模式 |
 
 歌曲 ID、歌单 ID 由宿主返回。列表位置从 1 开始。`play --playlist` 和 `play --album` 重建队列并从指定位置开始播放。同名歌曲用 ID 区分。
 

@@ -59,7 +59,7 @@ mono-cli queue play POSITION | move FROM TO | remove POSITION | clear
 mono-cli favorites list | add ID | remove ID
 mono-cli library folders | add-folder PATH | scan | scan-status JOB_ID
 mono-cli library history [--limit N]
-mono-cli repeat off|one|all
+mono-cli repeat one|all
 mono-cli shuffle on|off
 mono-cli seek SECONDS | volume PERCENT
 mono-cli downloads add --result ID [--quality QUALITY] [--dir PATH]
@@ -217,8 +217,6 @@ fn print_playback(playback: &Value, artist: Option<&str>) {
             "repeat" => "列表循环",
             "shuffle" => "随机播放",
             "fixed" => "单曲循环",
-            "order" => "顺序播放",
-            "once" => "单曲播放",
             _ => mode,
         };
         println!("播放模式  {label}");
@@ -358,7 +356,7 @@ fn parse(args: &[&str]) -> Result<Command> {
         ["library", "add-folder", path] => Command::LibraryAddFolder { path: absolute_path(path)? },
         ["library", "history"] => Command::LibraryHistory { limit: 20 },
         ["library", "history", "--limit", limit] => Command::LibraryHistory { limit: limit.parse()? },
-        ["repeat", mode @ ("off" | "one" | "all")] => Command::Repeat { mode: mode.to_string() },
+        ["repeat", mode @ ("one" | "all")] => Command::Repeat { mode: mode.to_string() },
         ["shuffle", mode @ ("on" | "off")] => Command::Shuffle { enabled: *mode == "on" },
         ["play", "--playlist", id] => Command::PlayPlaylist { id: id.to_string(), from: 1 },
         ["play", "--playlist", id, "--from", from] => Command::PlayPlaylist { id: id.to_string(), from: from.parse()? },

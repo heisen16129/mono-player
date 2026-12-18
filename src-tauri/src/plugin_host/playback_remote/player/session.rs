@@ -176,9 +176,12 @@ fn normalize(mut session: PlaybackSession) -> PlaybackSession {
     if crate::models::plugin_host::time::MediaSeconds::try_from(session.current_time).is_err() {
         session.current_time = 0.0;
     }
+    if session.playback_mode == "once" {
+        session.playback_mode = "fixed".into();
+    }
     if !matches!(
         session.playback_mode.as_str(),
-        "shuffle" | "fixed" | "repeat" | "order" | "once"
+        "shuffle" | "fixed" | "repeat"
     ) {
         session.playback_mode = "repeat".into();
     }

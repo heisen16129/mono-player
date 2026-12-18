@@ -5,6 +5,8 @@ import type { Track } from '../../../types/music';
 import type { MenuService } from '../context-menu/model';
 
 export interface PlaylistService extends BackendPlaylistService {
+  playlistSummaries(): Promise<LibraryPlaylist[]>;
+  playlist(id: string): Promise<LibraryPlaylist | null>;
   readonly state: SnapshotState<LibraryPlaylist[]>;
   readonly menu: MenuService;
   openAdd(track: Track): void;

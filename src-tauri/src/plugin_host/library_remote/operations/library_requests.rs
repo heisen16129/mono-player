@@ -25,6 +25,10 @@ pub(crate) fn dispatch_remote(app:&tauri::AppHandle,request:&Request,context:&cr
                         if let Some(cover) = group.get_mut("cover") { list_artwork::use_original(cover); }
                     }
                 }
+            } else if request.method == "library.folderSummaries" {
+                for folder in value.as_array_mut().into_iter().flatten() {
+                    if let Some(covers) = folder.get_mut("covers") { list_artwork::use_originals(covers); }
+                }
             } else if request.method == "library.search" {
                 for key in ["tracks", "latestAddedTracks", "recentPlayedTracks"] {
                     if let Some(tracks) = value.get_mut(key) { list_artwork::use_originals(tracks); }
@@ -40,6 +44,18 @@ pub(crate) fn dispatch_remote(app:&tauri::AppHandle,request:&Request,context:&cr
     authorized_all(&host.lifecycle,&context.access.consumer_binding,permissions,||context.check())?;
     let engine=app.state::<crate::plugin_host::storage::domain::Domains>();
     let control=crate::plugin_host::storage::sqlite::Control::from_remote(context);
+    if matches!(request.method.as_str(), "library.playlist" | "library.playlistSummaries") {
+        let id = if request.method == "library.playlist" {
+            Some(request.params["id"].as_str().ok_or_else(|| HostError::invalid("Playlist ID is required"))?.to_owned())
+        } else { None };
+        let mut value = crate::plugin_host::library_remote::repository::collections_domain::read_playlist(&engine, id, &control)?;
+        if let Some(tracks) = value.get_mut("tracks") {
+            use crate::plugin_host::artwork::list_artwork;
+            if list_artwork::uses_originals(app) { list_artwork::use_originals(tracks); }
+        }
+        context.check()?;
+        return Ok(value);
+    }
     let (mut value,event)=if matches!(request.method.as_str(),"library.favorites"|"library.playlists") {
         if !request.params.as_object().is_some_and(|params|params.is_empty()){return Err(HostError::invalid("Core library reads accept an empty object"));}
         (crate::plugin_host::library_remote::repository::collections_domain::read(&engine,request.method=="library.favorites",&control).map_err(collection_error)?,None)

@@ -42,7 +42,7 @@ export interface PlaybackCacheCleanup {removedFiles:number;removedBytes:number;r
 export interface PlaybackCacheStatus {
   files:number;bytes:number;path:string;directories:{name:string;path:string;files:number;bytes:number}[];
 }
-export type PlaybackMode = 'shuffle' | 'repeat' | 'fixed' | 'order' | 'once';
+export type PlaybackMode = 'shuffle' | 'repeat' | 'fixed';
 export interface PlaybackSession {
   currentTrack:LibraryTrack | null;queueTracks:LibraryTrack[];currentTime:number;playbackMode:PlaybackMode;
   queueSources?: string[];

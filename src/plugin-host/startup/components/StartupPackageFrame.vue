@@ -7,7 +7,7 @@ import { connectPackagePage } from '../../transport/packageConnection';
 import { startupState } from '../state';
 
 const props = defineProps<{ shellReady: boolean }>();
-const emit = defineEmits<{ finished: [] }>();
+const emit = defineEmits<{ finished: [cleanup: Promise<void>] }>();
 const LOOKUP_GRACE_MS = 1200;
 const FRAME_GRACE_MS = 3000;
 const MIN_VISIBLE_MS = 900;
@@ -25,7 +25,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let exitTimer: ReturnType<typeof setTimeout> | undefined;
 
 function close() {
-  if (closed) return;
+  if (closed) return session.close();
   closed = true;
   clearTimeout(timer);
   clearTimeout(exitTimer);
@@ -34,13 +34,12 @@ function close() {
   activation.value = undefined;
   disconnect?.();
   disconnect = undefined;
-  void session.close().catch(() => console.warn('Startup page cleanup failed'));
+  return session.close();
 }
 
 function finish() {
   if (closed) return;
-  close();
-  emit('finished');
+  emit('finished', close());
 }
 
 function scheduleFinish() {
@@ -148,7 +147,9 @@ async function loaded() {
   }
 }
 
-onScopeDispose(close);
+onScopeDispose(() => {
+  if (!closed) void close().catch(error => console.warn('Startup page cleanup failed', error));
+});
 </script>
 
 <template>

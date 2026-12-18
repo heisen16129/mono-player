@@ -106,6 +106,12 @@ onUnmounted(() => {
   opacity: 1;
 }
 
+/* Keep the titlebar blur out of the way of button hover feedback. */
+.floating-window-controls:has(.window-control:hover)::before {
+  opacity: 0;
+  transition: none;
+}
+
 :global(.mono-window.lyrics-open .floating-window-controls) {
   --smw-text-secondary: rgba(255, 255, 255, 0.68);
   --smw-text-primary: rgba(255, 255, 255, 0.96);

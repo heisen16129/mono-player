@@ -3,7 +3,6 @@ import { libraryDirectories } from './projection';
 import { nextTick, watch, type Ref } from 'vue';
 import type { LibraryService } from '../types';
 import type { PlaybackService } from '../../playback/types';
-import type { LibraryStatistics } from '../../../types/library';
 import type { Track } from '../../../types/music';
 import { getErrorMessage } from '../../../utils/error';
 import { resolveLocale } from '../../ui-language/i18n';
@@ -16,17 +15,15 @@ interface LibraryOperationsOptions {
   playbackService: Ref<PlaybackService | undefined>;
   currentTrack: Ref<Track | null>;
   tracks: Ref<Track[]>;
-  latestAddedTracks: Ref<Track[]>;
   filteredTracks: Ref<Track[]>;
-  libraryStatistics: Ref<LibraryStatistics>;
   loading: Ref<boolean>;
   error: Ref<string | null>;
   refreshLibraryStatistics: () => Promise<unknown>;
 }
 
 export function createLibraryOperations(options: LibraryOperationsOptions) {
-  const { libraryService, playbackService, currentTrack, tracks, latestAddedTracks, filteredTracks,
-    libraryStatistics, loading, error, refreshLibraryStatistics } = options;
+  const { libraryService, playbackService, currentTrack, tracks, filteredTracks,
+    loading, error, refreshLibraryStatistics } = options;
   function requireLibrary() {
     if (!libraryService.value) throw new Error('Core library service is unavailable');
     return libraryService.value;
@@ -36,7 +33,6 @@ export function createLibraryOperations(options: LibraryOperationsOptions) {
     await refreshLibraryStatistics();
     await preloadStartupCovers([
       ...filteredTracks.value.slice(0, 24),
-      ...libraryStatistics.value.folders.flatMap(folder => folder.covers),
       ...(currentTrack.value ? [currentTrack.value] : []),
     ]);
   }
@@ -132,7 +128,6 @@ export function createLibraryOperations(options: LibraryOperationsOptions) {
       if(!current())return;
       libraryDirectories.value = result.musicDirs;
       tracks.value = result.tracks;
-      latestAddedTracks.value = result.latestAddedTracks;
       await refreshLibraryStatistics();
     } catch (err) {
       if(current())error.value = getErrorMessage(err);

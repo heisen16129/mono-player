@@ -21,19 +21,6 @@ export async function registerFavoriteService(ctx: Context) {
   };
   const state = createSnapshotState<Awaited<ReturnType<FavoriteService['favorites']>>>({ items: [], statistics: { count: 0, totalSeconds: 0 } }, () => run(() => remote.favorites({})));
   ctx.effect(() => () => state.dispose());
-  const refresh = () => { void state.controller.refresh().catch(error => { if (active) console.warn('[favorite-service]', error); }); };
-  const changes = await remote.$subscribe('favoritesChanged', refresh);
-  if (!active) { await changes.close(); throw new Error('Favorite service has stopped'); }
-  ctx.effect(() => () => { void changes.close().catch(() => {}); });
-  void changes.done.catch(error => { if (active) console.warn('[favorite-service] subscription failed', error); });
-  await state.controller.refresh();
-  ctx.inject(['mono.library'], child => {
-    child.effect(() => {
-      let listening = true, stop: (() => void) | undefined;
-      void child['mono.library'].on('changed', refresh).then(release => { if (listening) stop = release; else release(); }).catch(error => { if (listening) console.warn('[favorite-service] library subscription failed', error); });
-      return () => { listening = false; stop?.(); };
-    });
-  });
   ctx.provide('mono.favorite', {
     state: state.controller,
     favorites: () => state.controller.refresh(),

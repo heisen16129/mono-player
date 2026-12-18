@@ -6,6 +6,7 @@ import type { WorkspaceViewProps } from './types/workspace';
 
 export type WorkspaceCollectionData = Pick<WorkspaceViewProps, 'activeCollection' | 'activePlaylistId' | 'libraryFilter' | 'libraryTitle' | 'tracks' | 'folderCollection'> & {
   error?: string | null;
+  playlistCover?: string | null;
   statistics: { count: number; totalSeconds: number };
 };
 export function withWorkspacePage(component: Component, useCollection: () => ComputedRef<WorkspaceCollectionData>, workspacePageKey: string, coverEntry = 'default') {

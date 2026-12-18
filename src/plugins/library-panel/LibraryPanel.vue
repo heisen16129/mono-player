@@ -3,6 +3,7 @@ import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { SlotOutlet } from '../ui-slots/renderer';
 import { t } from '../ui-language/i18n';
 import { usePlayerStore } from '../../stores/player';
+import { usePageSnapshot } from '../../plugin-host/state/usePageSnapshot';
 import { computed } from 'vue';
 import { useNavigationState } from '../navigation/useState';
 import { usePluginService } from '../remote-client/useService';
@@ -13,7 +14,25 @@ const player = usePlayerStore();
 const { activeCollection, activeFolderPath, activeLibraryFilter, activeView } = useNavigationState();
 const downloadsActive = computed(() => activeView.value === 'downloads');
 const { isOnlineSearchOpen: activeOnlineSearch } = useSearchState(usePluginService('mono.discover-ui.search'));
-const recentAddedCount = computed(() => player.libraryListTotals.latestAddedTracks.count);
+const library = () => {
+  const service = player.getLibraryService();
+  if (!service) throw new Error('Core library service is unavailable');
+  return service;
+};
+const { data: overview } = usePageSnapshot(
+  async () => library().overview(),
+  async changed => {
+    const service = library();
+    const stopLibrary = service.state.subscribe(changed);
+    try {
+      const stopRecent = await service.on('recentChanged', changed);
+      return () => { stopLibrary(); stopRecent(); };
+    } catch (error) {
+      stopLibrary();
+      throw error;
+    }
+  },
+);
 
 </script>
 
@@ -31,9 +50,9 @@ const recentAddedCount = computed(() => player.libraryListTotals.latestAddedTrac
     <div class="quick-list">
       <SlotOutlet name="library.navigation-actions" :slot-props="{
         locale: readSetting('locale'),
-        allCount: player.libraryListTotals.tracks.count,
-        recentAddedCount,
-        recentPlayedCount: player.libraryListTotals.recentPlayedTracks.count,
+        allCount: overview?.allCount ?? 0,
+        recentAddedCount: overview?.recentAddedCount ?? 0,
+        recentPlayedCount: overview?.recentPlayedCount ?? 0,
         allSelected: !downloadsActive && !activeOnlineSearch && activeCollection === 'all' && activeLibraryFilter === 'all' && !activeFolderPath,
         recentAddedSelected: !downloadsActive && activeLibraryFilter === 'recentAdded',
         recentPlayedSelected: !downloadsActive && activeLibraryFilter === 'recentPlayed',

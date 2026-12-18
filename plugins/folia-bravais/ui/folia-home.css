@@ -149,9 +149,9 @@
   background:var(--folia-info-paper);
   isolation:isolate;
 }
-#scene.has-poster-tint:not(.is-lights-out,[data-light=clear],.album-mode,.artist-mode,.is-source-search)
+#scene.has-poster-tint:not(.has-clear-seam,.is-lights-out,[data-light=clear],.album-mode,.artist-mode,.is-source-search)
   #seam:not(:hover,:has(:focus-visible),:has(.folia-home-menu:not([hidden]),#folia-home-directory [data-create-form]:not([hidden]))),
-#scene.has-poster-tint:not(.is-lights-out,[data-light=clear]) #seam-recenter:not(:hover,:focus-visible) {
+#scene.has-poster-tint:not(.has-clear-seam,.is-lights-out,[data-light=clear]) #seam-recenter:not(:hover,:focus-visible) {
   --folia-info-tint:var(--lattice-poster-tint-effective-opacity);
 }
 #scene:not(.album-mode,.artist-mode) #seam::before,

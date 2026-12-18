@@ -82,7 +82,7 @@ mod tests {
         let mut backend = PlayerBackend::default();
         let source = "https://example.test/track.mp3";
         let track = serde_json::from_value(serde_json::json!({"id":1,"path":source,"title":"Track"})).unwrap();
-        set_queue_backend(&mut backend, vec![track], Some(source), "order".into(), false, false, 3000);
+        set_queue_backend(&mut backend, vec![track], Some(source), "repeat".into(), false, false, 3000);
         backend.current_source = Some(source.into());
         backend.session_initialized = true;
         backend.session_source = Some(source.into());

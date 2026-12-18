@@ -15,7 +15,5 @@ export function playbackModeLabel(mode: PlaybackMode | null, locale: string) {
   const english = locale === 'en-US';
   if (mode === 'shuffle') return english ? 'Shuffle' : '随机播放';
   if (mode === 'repeat') return english ? 'Repeat' : '循环播放';
-  if (mode === 'order') return english ? 'In order' : '顺序播放';
-  if (mode === 'once') return english ? 'Play once' : '播放一次';
   return english ? 'Single track' : '单曲循环';
 }

@@ -144,7 +144,7 @@ test('online row playback sends the selected track and only replaces a different
 test('play all respects each current playback mode and reads changes on the next click', async t => {
   const f = fixture(t);
   f.tracks.value = [track(1), track(2)];
-  for (const mode of ['shuffle', 'repeat', 'fixed', 'order', 'once']) {
+  for (const mode of ['shuffle', 'repeat', 'fixed']) {
     f.mode.value = mode;
     await f.actions.playAll();
     assert.equal(f.played.at(-1).playbackMode, mode);

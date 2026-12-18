@@ -20,6 +20,7 @@ const METHODS: &[(&str, &str)] = &[
     ("remove", "playback.queue.remove"),
     ("setPlaybackMode", "playback.queue.mode"),
     ("restoreQueue", "playback.queue.restore"),
+    ("play", "playback.play"),
     ("playQueueIndex", "playback.index"),
     ("startQueue", "playback.start"),
     ("next", "playback.next"),
@@ -33,7 +34,7 @@ pub(crate) fn mount(app: &tauri::AppHandle, db: &impl Catalog, life: &mut Lifecy
     let methods: Policies = [(SERVICE.into(), METHODS.iter().map(|(name, _)| {
         let mut permissions = vec!["services.call".into(), "playback.read".into()];
         if !matches!(*name, "readQueue" | "next" | "previous") { permissions.push("playback.queue.write".into()); }
-        if matches!(*name, "startQueue" | "playQueueIndex" | "next" | "previous") { permissions.push("playback.control".into()); }
+        if matches!(*name, "play" | "startQueue" | "playQueueIndex" | "next" | "previous") { permissions.push("playback.control".into()); }
         ((*name).into(), permissions)
     }).collect())].into();
     let events: Policies = [(SERVICE.into(), [("queue".into(), vec!["services.subscribe".into(), "playback.read".into()])].into())].into();

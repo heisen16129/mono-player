@@ -57,6 +57,18 @@ pub(crate) fn build(tracks:Vec<Track>,directories:&[String],query:&str,unknown_a
         group.total_seconds += tracks[index].duration.unwrap_or_default();
         group.count += 1;
     }
+    let folders = folder_summaries(&tracks, directories);
+    Ok(LibraryStatistics {
+        albums: group_albums(&tracks),
+        artist_count: artists.len(),
+        artist_track_count: artists.iter().map(|group| group.count).sum(),
+        artists,
+        folder_track_count: folders.iter().map(|folder| folder.count).sum(),
+        folders,
+    })
+}
+
+pub(super) fn folder_summaries(tracks: &[Track], directories: &[String]) -> Vec<FolderStatistics> {
     let mut folders = Vec::new();
     for path in directories {
         let prefix = format!("{}/", normalized_path(path));
@@ -88,12 +100,5 @@ pub(crate) fn build(tracks:Vec<Track>,directories:&[String],query:&str,unknown_a
             covers,
         });
     }
-    Ok(LibraryStatistics {
-        albums: group_albums(&tracks),
-        artist_count: artists.len(),
-        artist_track_count: artists.iter().map(|group| group.count).sum(),
-        artists,
-        folder_track_count: folders.iter().map(|folder| folder.count).sum(),
-        folders,
-    })
+    folders
 }

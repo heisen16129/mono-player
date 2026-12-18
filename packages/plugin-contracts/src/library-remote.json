@@ -2,6 +2,19 @@
   "serviceId": "mono.library-host-service",
   "version": "1.0.0",
   "methods": {
+    "overview": {
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "output": { "type": "object" }
+    },
+    "folderSummaries": {
+      "input": {
+        "type": "object",
+        "properties": { "directories": { "type": "array", "items": { "type": "string" } } },
+        "required": ["directories"],
+        "additionalProperties": false
+      },
+      "output": { "type": "array" }
+    },
     "list": {
       "input": {
         "type": "object",

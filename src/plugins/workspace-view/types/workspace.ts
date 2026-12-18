@@ -5,6 +5,7 @@ export interface WorkspaceViewProps {
   workspacePageKey?: string;
   folderCollection?: boolean;
   coverEntry?: string;
+  playlistCover?: string | null;
   activeCollection: LibraryCollection;
   activePlaylistId: string | null;
   activeTrack: Track | null;

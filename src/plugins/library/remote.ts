@@ -4,7 +4,7 @@ import type { CoreLibrary, LibraryDirectorySnapshot, LibraryScanProgress } from 
 import * as contract from '../../../packages/plugin-contracts/src/library-remote.json';
 import { createLibraryPlugin } from './index';
 
-const methods = ["list", "listArtistTracks", "listAlbumTracks", "listFolderTracks", "latest", "recent", "search", "statistics", "directories", "setDirectories", "startScan", "scanResult", "cancelScan", "scanState", "watchFolders"] as const satisfies readonly (keyof typeof contract.methods)[];
+const methods = ["overview", "folderSummaries", "list", "listArtistTracks", "listAlbumTracks", "listFolderTracks", "latest", "recent", "search", "statistics", "directories", "setDirectories", "startScan", "scanResult", "cancelScan", "scanState", "watchFolders"] as const satisfies readonly (keyof typeof contract.methods)[];
 type DataMethod = typeof methods[number];
 type LocalBackend = Omit<CoreLibrary, DataMethod | 'on' | 'onScanProgress'>;
 
@@ -33,6 +33,7 @@ export function createRemoteLibraryPlugin(backend: LocalBackend): Plugin<void> {
         setDirectories: async paths => JSON.parse(await remote.setDirectories<string>({ paths })) as LibraryDirectorySnapshot,
         startScan: paths => remote.startScan({ paths }), scanResult: jobId => remote.scanResult({ jobId }),
         cancelScan: jobId => remote.cancelScan({ jobId }), scanState: () => remote.scanState({}),
+        overview: () => remote.overview({}), folderSummaries: directories => remote.folderSummaries({ directories }),
         list: () => remote.list({}), latest: () => remote.latest({}), recent: () => remote.recent({}),
         listArtistTracks: (name, query) => remote.listArtistTracks({ name, query }),
         listAlbumTracks: (name, query) => remote.listAlbumTracks({ name, query }),

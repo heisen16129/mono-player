@@ -7,7 +7,7 @@ export interface PlaybackModeController {
   set(mode: string): Promise<void>;
   toggle(): Promise<void>;
 }
-const modes = new Set<string>(['shuffle', 'repeat', 'fixed', 'order', 'once']);
+const modes = new Set<string>(['shuffle', 'repeat', 'fixed']);
 function checked(value: string): PlaybackMode {
   if (!modes.has(value)) throw new Error(`Invalid playback mode: ${value}`);
   return value as PlaybackMode;
@@ -15,7 +15,7 @@ function checked(value: string): PlaybackMode {
 export function createPlaybackMode(backend: Pick<CorePlayback, 'readQueue'> & {
   setPlaybackMode(mode: PlaybackMode): Promise<void>;
   on(topic: 'queue', listener: (snapshot: PlaybackQueueSnapshot) => void): Promise<() => void>;
-}) {
+}, receiveQueue: (snapshot: PlaybackQueueSnapshot) => void) {
   let active = true, value: PlaybackMode | null = null, revision = 0;
   let stop: (() => void) | undefined, initial: Promise<void> | undefined;
   let pending: Promise<void> = Promise.resolve(), writing = false, buffered: PlaybackMode | undefined;
@@ -36,13 +36,20 @@ export function createPlaybackMode(backend: Pick<CorePlayback, 'readQueue'> & {
   function initialize() {
     live();
     return initial ??= (async () => {
-      const unlisten = await backend.on('queue', snapshot => receive(snapshot.playbackMode));
+      const unlisten = await backend.on('queue', snapshot => {
+        if (!active) return;
+        receive(snapshot.playbackMode);
+        receiveQueue(snapshot);
+      });
       if (!active) { unlisten(); live(); }
       stop = unlisten;
       const request = revision;
       const snapshot = await backend.readQueue();
       live();
-      if (request === revision) publish(checked(snapshot.playbackMode));
+      if (request === revision) {
+        publish(checked(snapshot.playbackMode));
+        receiveQueue(snapshot);
+      }
     })();
   }
   function enqueue(select: (current: PlaybackMode) => string) {

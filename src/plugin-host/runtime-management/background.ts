@@ -2,7 +2,6 @@ import type { Context } from '@deepseek-ai/cordis';
 import { pluginManagementCall } from '../management/call';
 import type {HostPackage} from '../package-management/packages';
 export interface HostInstance{pluginId:string;instanceId:string;revision:string;state:string;hostOwned:boolean}
-export const listHostInstances=(ctx:Pick<Context, 'get'>):Promise<HostInstance[]>=>pluginManagementCall(ctx,'listInstances',{});
 export const startBackground=(ctx:Pick<Context, 'get'>,item:HostPackage):Promise<Pick<HostInstance,'pluginId'|'instanceId'|'revision'>>=>pluginManagementCall(ctx,'startBackground',{pluginId:item.manifest.id,revision:item.revision});
 export const stopBackground=(ctx:Pick<Context, 'get'>,instance:HostInstance):Promise<boolean>=>pluginManagementCall(ctx,'stopBackground',{pluginId:instance.pluginId,instanceId:instance.instanceId,revision:instance.revision});
 export function canStartBackground(item:HostPackage){

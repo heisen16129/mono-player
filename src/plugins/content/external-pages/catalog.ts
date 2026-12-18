@@ -10,7 +10,7 @@ import { PLUGIN_MANAGER_PAGE_SERVICE } from '../../plugin-manager-ui/services/pa
 
 export interface ExternalPageCatalogHost {
   list(): Promise<HostPackage[]>;
-  listInstances?(): Promise<HostInstance[]>;
+  getInstances?(): readonly HostInstance[];
   subscribe(changed: () => void): () => void;
   subscribeInstances?(changed: () => void): () => void;
   report(error: unknown): void;

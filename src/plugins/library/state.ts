@@ -14,9 +14,9 @@ export function createLibraryState(backend: CoreLibrary) {
     ...track, artist: artistNames(track.artist), ...patches.get(queueSourceKey(track)),
     ...(isTrackOriginalResource(track.artwork) ? { artwork: track.artwork } : {}),
   })));
-  const state = createSnapshotState<LibrarySnapshot>({ tracks: [], latest: [], recent: [], directories: [] }, async () => {
-    const [tracks, latest, recent, directories] = await Promise.all([backend.list(), backend.latest(), backend.recent(), backend.directories()]);
-    return { tracks: normalize(tracks), latest: normalize(latest), recent: normalize(recent), directories };
+  const state = createSnapshotState<LibrarySnapshot>({ tracks: [], directories: [] }, async () => {
+    const [tracks, directories] = await Promise.all([backend.list(), backend.directories()]);
+    return { tracks: normalize(tracks), directories };
   });
   let active = true;
   const stops: Array<() => void> = [];
@@ -47,25 +47,19 @@ export function createLibraryState(backend: CoreLibrary) {
         };
         if (update.track) remember(update.track);
         const patch = (tracks: LibrarySnapshot['tracks']) => tracks.map(remember);
-        const next = { ...snapshot, tracks: patch(snapshot.tracks), latest: patch(snapshot.latest), recent: patch(snapshot.recent) };
+        const next = { ...snapshot, tracks: patch(snapshot.tracks) };
         console.info('[library-statistics] track patch', { source, trackId: update.track?.id ?? update.id,
           fields: Object.keys(update.patch), changedTracks: next.tracks.filter((track, index) => track !== snapshot.tracks[index]).length });
         return next;
       }).catch(error => { if (active) console.warn('[Library] track update failed', error); });
     },
     async initialize() {
-      for (const topic of ['changed', 'recentChanged'] as const) {
-        const stop = await backend.on(topic, topic === 'changed' ? payload => {
-          console.info('[library-statistics] library event', { topic });
-          const pending = payload ? waitForRefresh(payload.scanRevision) : state.controller.refresh();
-          void pending.catch(error => { if (active) console.warn('[Library]', error); });
-        } : () => {
-          console.info('[library-statistics] library event', { topic });
-          void state.update(async () => ({ ...state.controller.getSnapshot(), recent: normalize(await backend.recent()) })).catch(error => { if (active) console.warn('[Library] recent tracks failed', error); });
-        });
-        if (!active) { stop(); return; }
-        stops.push(stop);
-      }
+      const stop = await backend.on('changed', payload => {
+        const pending = payload ? waitForRefresh(payload.scanRevision) : state.controller.refresh();
+        void pending.catch(error => { if (active) console.warn('[Library]', error); });
+      });
+      if (!active) { stop(); return; }
+      stops.push(stop);
       await state.controller.refresh();
     },
     dispose() { active = false; patches.clear(); state.dispose(); for (const stop of stops.splice(0)) stop(); },

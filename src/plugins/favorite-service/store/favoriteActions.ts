@@ -48,6 +48,8 @@ export function createPlayerFavoriteActions({ error,favoriteService }: PlayerFav
     if (!active || !service) return Promise.resolve(undefined);
     const operation = pending.then(async () => {
       if (!active || favoriteService.value !== service) return undefined;
+      await service.state.refresh();
+      if (!active || favoriteService.value !== service) return undefined;
       const existing = byIdentity.value.get(favoriteIdentity(track));
       const next = desired ?? !existing;
       if (next === Boolean(existing)) return next;

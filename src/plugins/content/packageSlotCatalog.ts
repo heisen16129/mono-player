@@ -32,8 +32,7 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
       if (disposed || request !== generation) return;
       needsBackground = packages.some(item => item.desired === 'enabled' &&
         item.manifest.modules.some(module => module.uiSlots?.some(spec => spec.requiresBackground)));
-      const instances = needsBackground && host.listInstances ? await host.listInstances().catch(error => { host.report(error); return []; }) : [];
-      if (disposed || request !== generation) return;
+      const instances = needsBackground ? host.getInstances?.() ?? [] : [];
       const wanted = new Map(packages.filter(item => item.trust !== 'builtin' && item.desired === 'enabled'
         && item.dataVersion === item.manifest.dataVersion).flatMap(item =>
         item.manifest.modules.flatMap(module => (module.uiSlots ?? []).filter(spec => !spec.requiresBackground || instances.some(instance =>
@@ -138,7 +137,6 @@ export function createPackageSlotCatalog(slots: SlotRegistry, host: ExternalPage
   const unsubscribeTargets = pageHost?.subscribe(() => { void refresh(); });
   const unsubscribeChoices = pageHost && host.choices?.subscribe(() => { void refresh(); });
   const unsubscribeInstances = host.subscribeInstances?.(() => {
-    // A pending catalog read will query the instances once the packages arrive.
     if (needsBackground) void refresh();
   });
   void refresh();

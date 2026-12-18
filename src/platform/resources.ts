@@ -9,7 +9,8 @@ export function imageDisplaySource(source: string | null | undefined) {
 }
 
 export function isThumbnailResource(source: string) {
-  return /cover-thumbnails|cover%2dthumbnails|[?&]variant=thumbnail(?:&|$)/i.test(source);
+  return !isTrackOriginalResource(source) &&
+    /cover-thumbnails|cover%2dthumbnails|[?&]variant=thumbnail(?:&|$)/i.test(source);
 }
 
 export function isTrackOriginalResource(source: string | null | undefined) {

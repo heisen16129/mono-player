@@ -226,10 +226,10 @@ const lattice = mountLattice({ onArtwork: planArtwork, onVisibilityChange: visib
   canNext: () => transportQueue.canStep('next',transportSource()),
   modeAction: () => transportQueue.can('setPlaybackMode')
     ? {mode:transportQueue.mode,busy:transportQueue.modeBusy,
-       run:()=>transportQueue.cycleMode(error => reportAction(error,'切换播放模式失败'), ['shuffle','repeat','fixed'])} : undefined,
+       run:()=>transportQueue.cycleMode(error => reportAction(error,'切换播放模式失败'))} : undefined,
   favoriteAction: card => songActions.favoriteAction(card), playlistAction: (card, button) => songActions.playlistAction(card, button),
   loadLyrics: readLatticeLyrics, isCurrent: card => Boolean(playbackPath(playback.currentPath) && playbackPath(playback.currentPath) === playbackPath(card?.raw?.path)) });
-const transportQueue = createTransportQueue({ report, playTrack: playQueuedTrack, changed: snapshot => { songActions.acceptQueue(snapshot); lattice.update(snapshot); updateTransport(); } });
+const transportQueue = createTransportQueue({ report, changed: snapshot => { songActions.acceptQueue(snapshot); lattice.update(snapshot); updateTransport(); } });
 let activeMetadata = null, restoredPlayback = null, activeMetadataPath, activeMetadataEpoch = 0;
 let monoSettings, wallSettings;
 let wallAppearance = defaultWallSettings, lastBackdropRequest;
@@ -1241,12 +1241,9 @@ function updateTransport() {
   const actions = [];
   if (transportQueue.can('setPlaybackMode')) {
     const mode = transportQueue.mode;
-    const label = { shuffle: '随机播放', repeat: '循环播放', fixed: '单曲循环', once: '单次播放', order: '顺序播放' }[mode] || '切换播放模式';
+    const label = { shuffle: '随机播放', repeat: '列表循环', fixed: '单曲循环', once: '单次播放', order: '顺序播放' }[mode] || '切换播放模式';
     actions.push({ id: 'mode', label, icon: mode === 'shuffle' ? 'shuffle' : mode === 'fixed' ? 'repeatOne' : 'repeat',
       run: () => transportQueue.cycleMode(), slot: true });
-  }
-  if (transportQueue.can('readQueue')) {
-    actions.push({ id: 'queue', label: '播放队列', icon: 'queue', run: () => transportQueue.open() });
   }
   const like = songActions.favoriteAction(card);
   if (like) actions.push({ id: 'favorite', label: like.selected ? '从喜欢中移除' : '添加到喜欢', icon: 'like', active: like.selected, run: like.run });

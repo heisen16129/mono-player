@@ -21,12 +21,28 @@ pub(crate) fn favorites(session:&Session<'_>)->Result<Vec<Favorite>>{
     }).collect()
 }
 pub(crate) fn playlists(session:&Session<'_>)->Result<Vec<UserPlaylist>>{
+    read_playlists(session, None)
+}
+
+pub(super) fn playlist(session: &Session<'_>, id: &str) -> Result<Option<UserPlaylist>> {
+    Ok(read_playlists(session, Some(id))?.into_iter().next())
+}
+
+pub(super) fn playlist_summaries(session: &Session<'_>) -> Result<Vec<UserPlaylist>> {
+    playlist_records(session, None, HashMap::new())
+}
+
+fn read_playlists(session: &Session<'_>, id: Option<&str>) -> Result<Vec<UserPlaylist>> {
     let library=library(session)?;let mut items=HashMap::<String,Vec<Track>>::new();
-    for(id,key,snapshot)in session.query("SELECT playlist_id,identity_key,snapshot_json FROM playlist_tracks ORDER BY position,id",[],|row|Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?)))?{
+    for(id,key,snapshot)in session.query("SELECT playlist_id,identity_key,snapshot_json FROM playlist_tracks WHERE ?1 IS NULL OR playlist_id=?1 ORDER BY position,id",[id],|row|Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?)))?{
         let track=match library.get(&key){Some(track)=>track.clone(),None=>serde_json::from_str(&snapshot).map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Invalid stored track snapshot"))?};
         items.entry(id).or_default().push(track);
     }
-    session.query("SELECT id,name,cover,created_at FROM playlists ORDER BY created_at,rowid",[],|row|{
+    playlist_records(session, id, items)
+}
+
+fn playlist_records(session: &Session<'_>, id: Option<&str>, mut items: HashMap<String, Vec<Track>>) -> Result<Vec<UserPlaylist>> {
+    session.query("SELECT id,name,cover,created_at FROM playlists WHERE ?1 IS NULL OR id=?1 ORDER BY created_at,rowid",[id],|row|{
         let id:String=row.get(0)?;let tracks=items.remove(&id).unwrap_or_default();
         Ok(UserPlaylist{statistics:TrackStatistics::from_tracks(&tracks),id,name:row.get(1)?,cover:row.get(2)?,created_at:row.get(3)?,track_ids:tracks.iter().map(|track|track.id).collect(),tracks})
     })

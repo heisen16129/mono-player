@@ -10,6 +10,8 @@ pub(crate) const SERVICE: &str = "mono.playlist-host-service";
 const MANIFEST: &[u8] = include_bytes!("manifest.json");
 const METHODS: &[(&str, &str)] = &[
     ("playlists", "library.playlists"),
+    ("playlistSummaries", "library.playlistSummaries"),
+    ("playlist", "library.playlist"),
     ("createPlaylist", "library.playlists.create"),
     ("renamePlaylist", "library.playlists.rename"),
     ("updatePlaylistCover", "library.playlists.cover"),

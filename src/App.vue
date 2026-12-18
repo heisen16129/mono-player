@@ -2,6 +2,7 @@
 import { computed, provide, ref, shallowRef, watch } from 'vue';
 import { SlotOutlet } from './plugins/ui-slots/renderer';
 import PluginStartupOutlet from './plugin-host/startup/components/PluginStartupOutlet.vue';
+import { lyricsPageStartupReady } from './plugin-host/startup/state';
 import { useBuiltinUI } from './composables/useBuiltinUI';
 import PluginUIRecovery from './plugin-host/ui/components/PluginUIRecovery.vue';
 import PluginSurfaceBoundary from './plugin-host/ui/components/PluginSurfaceBoundary.vue';
@@ -76,8 +77,19 @@ watch(startupThemeReady, ready => {
 const isBuiltinUIReady = builtinUI.ready;
 const hasBuiltinUIFailed = builtinUI.failed;
 const startupPresentationFinished = ref(false);
+const startupPageStopped = ref(false);
 const shellReady = computed(() => isAppReady.value && isBuiltinUIReady.value);
 const showStartup = computed(() => !shellReady.value || !startupPresentationFinished.value);
+provide(lyricsPageStartupReady, computed(() => !showStartup.value && startupPageStopped.value));
+async function finishStartupPresentation(cleanup: Promise<void>) {
+  startupPresentationFinished.value = true;
+  try {
+    await cleanup;
+    startupPageStopped.value = true;
+  } catch (error) {
+    console.warn('Startup page cleanup failed', error);
+  }
+}
 const AppSlotHost = builtinUI.shell;
 const AppShellIdentity = builtinUI.shellIdentity;
 const AppMainContent = builtinUI.contentSurface;
@@ -109,7 +121,7 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
     v-else-if="showStartup && startupThemeReady"
     :shell-ready="shellReady"
     :play-package="!startupPresentationFinished"
-    @presentation-finished="startupPresentationFinished = true"
+    @presentation-finished="finishStartupPresentation"
   />
   <PluginSurfaceBoundary :reset-key="AppShellIdentity">
     <template #fallback>

@@ -25,7 +25,7 @@ export const inject = ['mono.slots', 'mono.playback', 'mono.remote-client'];
 export async function apply(ctx: Context) {
   const playback = (ctx as RemoteContext).remote;
   const remote = await playback.$mount({
-    namespace: 'mono.playback-queue-host-service', methods: ['readQueue', 'setPlaybackMode', 'next', 'previous'], events: ['queue'],
+    namespace: 'mono.playback-queue-host-service', methods: ['readQueue', 'play', 'setPlaybackMode', 'next', 'previous'], events: ['queue'],
   });
   const readQueue = () => remote.readQueue<PlaybackQueueSnapshot>({});
   const mode = createPlaybackMode({
@@ -44,7 +44,7 @@ export async function apply(ctx: Context) {
     },
     readQueue,
     setPlaybackMode: async playbackMode => { await remote.setPlaybackMode({ playbackMode }); },
-  });
+  }, snapshot => ctx['mono.playback'].receiveQueueSnapshot(snapshot));
   ctx.effect(() => () => mode.dispose());
   await mode.initialize();
   ctx.effect(() => ctx['mono.slots'].whenDeclared('track.menu.actions', target => target.register({
@@ -65,9 +65,8 @@ export async function apply(ctx: Context) {
     });
   };
   const service = createPlaybackQueueService(() => elements.locate(), reportQueueError, async track => {
-    const playback = ctx['mono.playback'];
     if (!isRemoteTrack(track)) {
-      await playback.play({ track });
+      await remote.play({ track }, { timeoutMs: 30000 });
       return;
     }
     const queue = await readQueue();

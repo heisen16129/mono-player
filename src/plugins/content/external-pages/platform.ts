@@ -1,10 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type {} from '../../plugin-manager-ui/events';
 import { listHostPackages } from '../../../plugin-host/package-management/packages';
-import { listHostInstances } from '../../../plugin-host/runtime-management/background';
+import type {} from '../../../plugin-host/runtime-management/instances';
 import type { ExternalPageCatalogHost } from './catalog';
 import { getReplacementChoices } from '../replacementChoices';
 export function externalPageCatalogHost(ctx: Context): ExternalPageCatalogHost {
+  const instances = ctx['mono.runtime-instances'];
   let pending: ReturnType<typeof listHostPackages> | undefined;
   ctx.effect(() => ctx.on('mono/plugins/catalog-changed', () => { pending = undefined; }));
   return {
@@ -16,9 +17,9 @@ export function externalPageCatalogHost(ctx: Context): ExternalPageCatalogHost {
       });
       return pending = request;
     },
-    listInstances: () => listHostInstances(ctx),
+    getInstances: instances?.getSnapshot,
     subscribe: changed => ctx.on('mono/plugins/catalog-changed', changed),
-    subscribeInstances: changed => ctx.on('mono/plugins/runtime-changed', changed),
+    subscribeInstances: instances?.subscribe,
     report: () => console.warn('External plugin pages could not be refreshed'),
   };
 }

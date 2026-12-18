@@ -179,7 +179,7 @@ pub(super) fn set_playback_mode_backend(backend: &mut PlayerBackend, playback_mo
 
 fn normalize_playback_mode(playback_mode: String) -> String {
     match playback_mode.as_str() {
-        "shuffle" | "fixed" | "order" | "once" => playback_mode,
+        "shuffle" | "fixed" => playback_mode,
         _ => "repeat".to_string(),
     }
 }
@@ -620,8 +620,6 @@ fn calculate_next_queue_index(backend: &PlayerBackend) -> Option<usize> {
     let current_index = current_queue_index(backend).unwrap_or(0);
     match backend.playback_mode.as_str() {
         "fixed" => Some(current_index),
-        "once" => None,
-        "order" => ((current_index+1)..backend.queue_sources.len()).find(|i|queue_source_exists_for_backend(backend,&backend.queue_sources[*i])),
         _ => next_valid_queue_index(backend, current_index),
     }
 }
@@ -638,8 +636,6 @@ fn calculate_previous_queue_index(backend: &PlayerBackend) -> Option<usize> {
     let current_index = current_queue_index(backend).unwrap_or(0);
     match backend.playback_mode.as_str() {
         "fixed" => Some(current_index),
-        "once" => None,
-        "order" => (0..current_index).rev().find(|i|queue_source_exists_for_backend(backend,&backend.queue_sources[*i])),
         _ => previous_valid_queue_index(backend, current_index),
     }
 }

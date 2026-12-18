@@ -47,3 +47,25 @@ pub(crate) fn read(engine:&Domains,favorite:bool,control:&Control)->Result<Value
     engine.cached(Owner::Library,if favorite{MemorySlot::Favorites}else{MemorySlot::Playlists},Value::Null,control,||engine.run::<Read>(Owner::Library,favorite,control))
 }
 pub(crate) fn mutate(engine:&Domains,input:CollectionMutation,control:&Control)->Result<(Value,&'static str)>{engine.run::<Mutate>(Owner::Library,input,control)}
+
+struct ReadPlaylist;
+impl DomainOperation for ReadPlaylist {
+    type Input = Option<String>;
+    type Output = Value;
+    const DECLARATION: &'static OperationDeclaration = &OperationDeclaration {
+        name: "collections.readPlaylist", domains: &[D::Library, D::Playlists],
+        reads: &[T::Tracks, T::Playlists, T::PlaylistTracks], writes: &[], mode: OperationMode::ReadOnly,
+    };
+    fn validate(_: &Self::Input) -> Result<()> { Ok(()) }
+}
+impl Adapter for ReadPlaylist {
+    fn execute(session: &Session<'_>, id: Self::Input) -> Result<Value> {
+        match id {
+            Some(id) => serde_json::to_value(read::playlist(session, &id)?),
+            None => serde_json::to_value(read::playlist_summaries(session)?),
+        }.map_err(|_| HostError::new(ErrorCode::Internal, "Cannot encode playlists"))
+    }
+}
+pub(crate) fn read_playlist(engine: &Domains, id: Option<String>, control: &Control) -> Result<Value> {
+    engine.run::<ReadPlaylist>(Owner::Library, id, control)
+}
