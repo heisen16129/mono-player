@@ -103,14 +103,20 @@ export function useLyricsRendererSettings(context?: () => RemoteContext) {
   }
 
   watch(activeRenderer, (next, previous) => {
-    const id = activeRendererId.value;
-    if (previous?.id === id && next?.id !== id && next) {
-      selectLyricsRenderer(next.id);
-    } else if (next?.id === id && next.packageConfig && next !== previous) {
-      void loadRendererConfig(id).catch(console.warn);
+    // Registration may disappear between plugin revisions. A fallback only
+    // changes what renders; it must never save a different user selection.
+    if (next && next !== previous && (next.packageConfig || !rendererConfigs.value[next.id])) {
+      void loadRendererConfig(next.id).catch(console.warn);
     }
   });
 
+  watch(activeRenderer, (plugin, _, onCleanup) => {
+    if (!plugin?.packageConfig?.subscribe) return;
+    onCleanup(plugin.packageConfig.subscribe(config => {
+      if (!active || getLyricsRenderer(plugin.id) !== plugin) return;
+      rendererConfigs.value = { ...rendererConfigs.value, [plugin.id]: normalizeConfig(config) };
+    }));
+  }, { immediate: true });
   return {
     activeRenderer,
     activeRendererConfig,

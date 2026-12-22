@@ -1,14 +1,14 @@
-import type { GatewayHandle, GatewayService } from '../../../../packages/plugin-contracts/src/gateway';
+import type { GatewaySubscription, GatewayService } from '../../../../packages/plugin-contracts/src/gateway';
 import type { SlotRegistry } from '../../../../packages/plugin-contracts/src/ui-slots';
-import { computed } from 'vue';
+import { shallowReactive, shallowRef } from 'vue';
 import type { ExternalPageCatalogHost } from './catalog';
-import type { createPackagePageDialogService } from './pageDialogService';
 
 export const PLUGIN_ACTIONS_REMOTE = 'mono.plugin-actions-host-service';
-export const PAGE_DIALOG_REMOTE = 'mono.page-dialog-host-service';
 
-type Action = { slot: string; pluginId: string; revision: string; id: string; label: string; icon?: string; order: number };
+type Action = { slot: string; pluginId: string; revision: string; id: string; label: string; methodLabel?: string; methodLabelEn?: string; icon?: string; order: number };
 export type BoundAction = Action & { invoke(): Promise<void> };
+export const registeredPluginActions = shallowReactive(new Map<string, BoundAction & { pluginName: string }>());
+export const externalPluginIcons = shallowRef<ReadonlyMap<string, string>>(new Map());
 type Mounted = { action: Action; owner: symbol };
 const entryKey = (slot: string, pluginId: string, id: string) => JSON.stringify([slot, pluginId, id]);
 const isObject = (data: unknown): data is Record<string, unknown> => !!data && typeof data === 'object';
@@ -18,12 +18,13 @@ function isAction(data: unknown): data is Action {
 }
 
 export function bindRuntimeActions(slots: SlotRegistry, gateway: GatewayService, host: ExternalPageCatalogHost,
-  dialog: ReturnType<typeof createPackagePageDialogService>, components: { button: unknown; menu: unknown }) {
+  components: { button: unknown; menu: unknown }) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   let retry: ReturnType<typeof setTimeout> | undefined;
-  let connection: GatewayHandle | undefined;
+  let connection: GatewaySubscription | undefined;
   let epoch = 0;
+  let publishedIcons: ReadonlyMap<string, string> | undefined;
   const registrations = new Map<string, { fingerprint: string; release(): void }>();
   const mounted = new Map<string, Mounted>();
 
@@ -38,8 +39,14 @@ export function bindRuntimeActions(slots: SlotRegistry, gateway: GatewayService,
     if (!handle) return;
     const version = ++epoch;
     try {
-      const response = await handle.call('listActions', {}, { signal });
+      const [response, packages] = await Promise.all([gateway.call(PLUGIN_ACTIONS_REMOTE, 'listActions', {}, { signal }), host.list()]);
+      const names = new Map(packages.map(item => [item.manifest.id, item.manifest.name]));
       if (signal.aborted || version !== epoch || handle !== connection || !Array.isArray(response)) return;
+      const icons = new Map<string, string>();
+      for (const { trust, manifest } of packages) {
+        if (trust !== 'builtin' && manifest.iconWebp) icons.set(manifest.id, manifest.iconWebp);
+      }
+      externalPluginIcons.value = publishedIcons = icons;
       const wanted = new Map<string, Action[]>();
       for (const action of response.filter(isAction)) {
         const group = wanted.get(action.slot) ?? [];
@@ -62,17 +69,18 @@ export function bindRuntimeActions(slots: SlotRegistry, gateway: GatewayService,
               const key = entryKey(slot, action.pluginId, action.id);
               const owner = Symbol(key);
               mounted.set(key, { action, owner });
-              cleanup.push(() => { mounted.delete(key); void dialog.closePageDialog(owner); });
+              cleanup.push(() => mounted.delete(key));
               const invoke = async () => {
                 if (signal.aborted || connection !== handle || mounted.get(key)?.owner !== owner) return;
-                await handle.call('invokeAction', {
+                await gateway.call(PLUGIN_ACTIONS_REMOTE, 'invokeAction', {
                   slot, pluginId: action.pluginId, revision: action.revision, actionId: action.id,
                 }, { signal });
               };
+              registeredPluginActions.set(key, { ...action, invoke, pluginName: names.get(action.pluginId) ?? action.pluginId });
+              cleanup.push(() => registeredPluginActions.delete(key));
               if (kind === 'list') cleanup.push(target.register({
                 kind, id: `runtime:${key}`, order: action.order, inheritSlotProps: false, component: components.button,
-                bindings: { label: action.label, icon: action.icon, invoke,
-                  expanded: computed(() => dialog.active.value?.owner === owner), closing: dialog.closing },
+                bindings: { label: action.label, icon: action.icon, invoke },
               }));
               else {
                 const group = byPackage.get(action.pluginId) ?? [];
@@ -99,36 +107,14 @@ export function bindRuntimeActions(slots: SlotRegistry, gateway: GatewayService,
     } catch (error) { if (!signal.aborted && version === epoch) host.report(error); }
   }
 
-  async function open(data: unknown) {
-    if (signal.aborted || !isObject(data)) return;
-    const { slot, pluginId, revision, actionId, pageId } = data;
-    if (typeof slot !== 'string' || typeof pluginId !== 'string' || typeof revision !== 'string'
-      || typeof actionId !== 'string' || typeof pageId !== 'string') return;
-    const key = entryKey(slot, pluginId, actionId);
-    const entry = mounted.get(key);
-    if (!entry || entry.action.revision !== revision) return;
-    try {
-      const installed = (await host.list()).find(item => item.manifest.id === pluginId && item.revision === revision
-        && item.desired === 'enabled' && item.dataVersion === item.manifest.dataVersion);
-      const pages = installed?.manifest.modules.filter(module => module.runtime === 'isolated-web');
-      if (signal.aborted || mounted.get(key) !== entry || pages?.length !== 1 || pages[0].id !== pageId) return;
-      dialog.openPageDialog({ owner: entry.owner, pluginId, expectedRevision: revision, label: entry.action.label });
-    } catch (error) { if (!signal.aborted) host.report(error); }
-  }
-
   async function connect() {
-    const handles: GatewayHandle[] = [];
+    let changed: GatewaySubscription | undefined;
     try {
-      const actions = await gateway.resolve(PLUGIN_ACTIONS_REMOTE, { signal });
-      handles.push(actions);
-      const pages = await gateway.resolve(PAGE_DIALOG_REMOTE, { signal });
-      handles.push(pages);
-      const changed = await actions.subscribe('actionsChanged', () => { void load(); }, { signal });
-      const requested = await pages.subscribe('pageDialogRequested', open, { signal });
+      changed = await gateway.subscribe(PLUGIN_ACTIONS_REMOTE, 'actionsChanged', () => { void load(); }, { signal });
       if (signal.aborted) return;
-      connection = actions;
+      connection = changed;
       await load();
-      await Promise.race([changed.done, requested.done, new Promise<void>(resolve => {
+      await Promise.race([changed.done, new Promise<void>(resolve => {
         if (signal.aborted) resolve();
         else signal.addEventListener('abort', () => resolve(), { once: true });
       })]);
@@ -137,7 +123,7 @@ export function bindRuntimeActions(slots: SlotRegistry, gateway: GatewayService,
       connection = undefined;
       ++epoch;
       for (const slot of registrations.keys()) forget(slot);
-      await Promise.allSettled(handles.map(handle => handle.close()));
+      await changed?.close().catch(() => {});
       if (!signal.aborted) retry = setTimeout(() => { void connect(); }, 1000);
     }
   }
@@ -150,6 +136,7 @@ export function bindRuntimeActions(slots: SlotRegistry, gateway: GatewayService,
     clearTimeout(retry);
     unsubscribe();
     unsubscribeInstances?.();
+    if (externalPluginIcons.value === publishedIcons) externalPluginIcons.value = new Map();
     for (const slot of registrations.keys()) forget(slot);
   };
 }

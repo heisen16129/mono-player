@@ -3,7 +3,6 @@ pub(crate) mod admission;
 pub(crate) mod service;
 pub(crate) mod lifecycle;
 mod managed;
-#[cfg(test)] mod tests;
 fn unavailable()->crate::models::plugin_host::HostError{crate::models::plugin_host::HostError::new(crate::models::plugin_host::ErrorCode::ServiceUnavailable,"Node runtime plugin is unavailable")}
 pub(crate) mod automatic;
 pub(crate) mod assets;

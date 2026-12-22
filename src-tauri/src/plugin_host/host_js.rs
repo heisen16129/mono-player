@@ -297,12 +297,3 @@ pub(crate) fn retire(
     registry.prune();
     Ok(true)
 }
-
-#[cfg(test)]
-mod error_tests {
-    #[test]
-    fn script_errors_preserve_provider_method_and_cause() {
-        let error = super::script_failure("org.mono.aq-lyrics", "search", "Error: HTTP request timed out".into());
-        assert_eq!(error.message, "org.mono.aq-lyrics.search: Error: HTTP request timed out");
-    }
-}

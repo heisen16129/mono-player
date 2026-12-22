@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import type { Context } from '@deepseek-ai/cordis';
 import { defineAsyncComponent, ref } from 'vue';
 import type {} from '../ui-slots';
@@ -5,10 +7,10 @@ import { withPluginContext } from '../remote-client/vue';
 import { connectPluginPageTab } from '../plugin-manager-ui/contribution';
 import MarketCardControl from './MarketCardControl.vue';
 import { bindMarketActivation } from './activation';
-import manifest from './manifest.json';
+const manifest = monoClientPackage.mono.plugin;
 
 export const name = manifest.id;
-export const inject = ['mono.slots', 'mono.remote-client'];
+export const inject = clientInject(monoClientPackage);
 const Market = defineAsyncComponent(() => import('./PluginMarketPanel.vue'));
 export function apply(ctx: Context) {
   const slots = ctx['mono.slots'];

@@ -99,6 +99,10 @@ fn restore(app: &tauri::AppHandle, owner: Option<(&str, &str)>) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn builtin_active() -> bool {
+    active_plugin().as_deref() == Some(BUILTIN)
+}
+
 pub(crate) fn builtin_wallpaper(window: WebviewWindow, enabled: Option<bool>) -> Result<Value> {
     main_window(&window)?;
     if !cfg!(windows) { return Ok(json!({"supported":false,"active":false})); }
@@ -113,7 +117,7 @@ pub(crate) fn builtin_wallpaper(window: WebviewWindow, enabled: Option<bool>) ->
         };
         change_wallpaper(window.clone(), BUILTIN.into(), revision, if enabled { "open" } else { "close" }.into(), None)?;
     }
-    Ok(json!({"supported":true,"active":active_plugin().as_deref() == Some(BUILTIN)}))
+    Ok(json!({"supported":true,"active":builtin_active()}))
 }
 
 

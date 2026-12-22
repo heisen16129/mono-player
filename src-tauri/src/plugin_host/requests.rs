@@ -154,7 +154,7 @@ fn prepare(
     let raw = serde_json::to_vec(&request).map_err(|_| HostError::invalid("Invalid request"))?;
     let mut remote=None;
     let value = gateway::dispatch_with(&lifecycle, &binding, &raw, |request| {
-        if matches!(request.method.as_str(),"services.resources.read"|"services.resources.prepare"|"services.resources.release"|"services.resolve"|"services.call"|"services.release"|"services.events.subscribe"|"services.events.activate"|"services.events.ack"|"services.events.unsubscribe"|"services.operations.status"){
+        if matches!(request.method.as_str(),"services.catalog"|"services.resources.read"|"services.resources.prepare"|"services.resources.release"|"services.resolve"|"services.call"|"services.release"|"services.events.subscribe"|"services.events.activate"|"services.events.ack"|"services.events.unsubscribe"|"services.operations.status"){
             let storage=state.domains.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Plugin storage requires recovery"))?;
             if request.method=="services.events.subscribe" {let module=super::remote::requests::consumer_module(state,storage,&lifecycle,&binding)?;
             state.remote_services.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Event registry unavailable"))?.bind_event_sink(&binding,&module,caller.event_sink(&binding.instance_id));}

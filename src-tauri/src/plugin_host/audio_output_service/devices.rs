@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AudioOutputDevice {
-    id: String,
+    pub(super) id: String,
     name: String,
     is_default: bool,
 }

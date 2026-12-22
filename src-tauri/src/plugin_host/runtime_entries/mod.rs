@@ -34,13 +34,13 @@ pub(crate) struct RuntimeEntry {
 }
 
 pub(crate) fn snapshot(mut packages: Vec<Package>, instances: Vec<Instance>, profile: &Profile) -> Result<Vec<RuntimeEntry>> {
-    use builtins::BuiltinScope::{Application, Desktop, Startup, Tray};
+    use builtins::BuiltinScope::{Application, Desktop, Tray};
 
     let builtin_entries: Vec<_> = builtins::entry_catalog(Application)?
         .into_iter().chain(super::profile::native::catalog()?).collect();
     let mut builtin_ids: std::collections::HashSet<_> =
         builtin_entries.iter().map(|(manifest, _)| manifest.id.clone()).collect();
-    for scope in [Startup, Tray, Desktop] {
+    for scope in [Tray, Desktop] {
         builtin_ids.extend(builtins::entry_catalog(scope)?.into_iter().map(|(manifest, _)| manifest.id));
     }
     packages.retain(|package| package.trust != Trust::Builtin || builtin_ids.contains(&package.manifest.id));

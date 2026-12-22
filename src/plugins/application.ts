@@ -1,9 +1,12 @@
+import monoClientPackage from './desktop-lyrics/package.json';
+import { clientInject } from '../../packages/plugin-contracts/src/client-dependencies.mjs';
 import * as lyricsHostBackground from './lyrics-background';
 import * as appUpdate from './app-update';
 import * as playlistService from './playlist';
 import * as downloadsManager from './downloads-ui';
 import * as baseContextMenu from './base-context-menu';
 import * as baseDialog from './base-dialog';
+import * as colorPicker from './color-picker';
 import * as windowControls from './window-controls-ui';
 import * as imageCropper from './image-cropper';
 import * as searchInput from './search-input';
@@ -66,6 +69,7 @@ import * as uiLayout from './ui-layout';
 import * as uiTheme from './theme-ui';
 import * as appearanceUI from './appearance-ui';
 import * as startupStyleUI from './startup-style-ui';
+import * as startupUI from './startup-ui';
 import * as uiLanguage from './ui-language';
 import * as uiSlots from './ui-slots';
 import * as lyricsRenderers from './lyrics-renderers';
@@ -97,6 +101,7 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.empty-state': emptyState,
   'mono.base-context-menu': baseContextMenu,
   'mono.base.dialog': baseDialog,
+  'mono.color-picker': colorPicker,
   'mono.image-crop.dialog': imageCropper,
   'mono.search-input': searchInput,
   'mono.folder-cover': folderCover,
@@ -130,6 +135,7 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.theme-ui': uiTheme,
   'mono.appearance-ui': appearanceUI,
   'mono.startup-style-ui': startupStyleUI,
+  'mono.startup-ui': startupUI,
   'mono.ui-language': uiLanguage,
   'mono.navigation-brand': navigationBrand,
   'mono.navigation-menu': navigationMenu,
@@ -148,7 +154,7 @@ export const applicationPlugins: Readonly<Record<string, Plugin<void>>> = {
   'mono.app-update': appUpdate,
   'mono.lyrics-background': lyricsHostBackground,
   'mono.settings-lyrics-ui': settingsLyrics,
-  'mono.desktop-lyrics': { name: 'mono.desktop-lyrics', inject: ['mono.slots', 'mono.application.context'], apply: registerDesktopLyricsSettings },
+  'mono.desktop-lyrics': { name: 'mono.desktop-lyrics', inject: clientInject(monoClientPackage), apply: registerDesktopLyricsSettings },
   'mono.settings-plugins-ui': settingsPlugins,
   'mono.settings-system-ui': settingsSystem,
   'mono.runtime-log': runtimeLog,

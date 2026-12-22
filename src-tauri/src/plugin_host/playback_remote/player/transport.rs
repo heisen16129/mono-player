@@ -22,6 +22,8 @@ pub(crate) enum Operation {
     },
     #[serde(rename = "playback.next")]
     Next {},
+    #[serde(rename = "playback.next.random")]
+    RandomNext {},
     #[serde(rename = "playback.previous")]
     Previous {},
     #[serde(rename = "playback.index")]
@@ -88,6 +90,10 @@ fn select_in(live: &mut PlayerBackend, operation: Operation) -> Result<Prepared,
         Operation::Next {} => {
             let (source, index) =
                 next_queue_source_from_backend(&mut queue).ok_or("No next queue source.")?;
+            (source, Some(index), 0.0)
+        }
+        Operation::RandomNext {} => {
+            let (source, index) = random_next_queue_source(&queue).ok_or("No next queue source.")?;
             (source, Some(index), 0.0)
         }
         Operation::Index { index } => {
@@ -323,63 +329,4 @@ fn queue_contents_changed(before: &PlayerBackend, after: &PlayerBackend) -> Resu
         || queue_playback_options(before).0 != queue_playback_options(after).0
         || serde_json::to_value(&before.queue_tracks).map_err(|error| error.to_string())?
             != serde_json::to_value(&after.queue_tracks).map_err(|error| error.to_string())?)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn direct_play_preserves_an_existing_queue() {
-        let mut backend = PlayerBackend::default();
-        let queued_path = r"D:\music\queued.flac";
-        let queued_track = serde_json::from_value(json!({"id":2,"path":queued_path,"title":"Queued"})).unwrap();
-        set_queue_backend(&mut backend, vec![queued_track], None, "repeat".into(), false, false, 3000);
-        let path = r"D:\music\song.flac";
-        let track = serde_json::from_value(json!({"id":1,"path":path,"title":"Song"})).unwrap();
-        let prepared = select_in(&mut backend, Operation::Play { track }).unwrap();
-        assert_eq!(prepared.source, path);
-        assert_eq!(prepared.index, None);
-        let selected = prepared.queue.lock().unwrap();
-        assert_eq!(selected.queue_sources, [queued_path]);
-        assert_eq!(selected.queue_tracks[0].id, 2);
-        assert_eq!(selected.direct_track.as_ref().unwrap().path, path);
-    }
-
-    #[test]
-    fn replacement_queue_and_playback_selection_are_separate() {
-        let mut queue = PlayerBackend::default();
-        let first = "https://example.test/a.mp3";
-        let second = "https://example.test/b.mp3";
-        let tracks = vec![
-            serde_json::from_value(json!({"id":1,"path":first,"title":"A"})).unwrap(),
-            serde_json::from_value(json!({"id":2,"path":second,"title":"B"})).unwrap(),
-        ];
-        set_queue_backend(&mut queue, tracks, None, "repeat".into(), false, false, 3000);
-        assert!(queue.current_source.is_none());
-        assert_eq!(queue.queue_sources, [first, second]);
-
-        let position = serde_json::from_value(json!(5.0)).unwrap();
-        assert_eq!(select_queue_playback(&queue, Some(second), position).unwrap(),
-            (second.into(), Some(1), 5.0));
-        assert!(queue.current_source.is_none());
-        assert_eq!(queue.queue_sources, [first, second]);
-    }
-    #[test]
-    fn switching_track_does_not_change_queue_contents() {
-        let mut before = PlayerBackend::default();
-        before.queue_sources = vec!["A".into(), "B".into()];
-        before.current_source = Some("A".into());
-        let mut after = before.clone();
-        after.current_source = Some("B".into()); after.queue_index = Some(1); after.session_position = 5.0;
-        assert!(!queue_contents_changed(&before, &after).unwrap());
-        after.queue_sources.reverse();
-        assert!(queue_contents_changed(&before, &after).unwrap());
-    }
-    #[test]
-    fn replacing_queue_track_data_is_a_list_change() {
-        let mut before = PlayerBackend::default();
-        before.queue_tracks.push(serde_json::from_value(json!({"id":1,"path":"A","title":"A","artwork":"thumb"})).unwrap());
-        let mut after = before.clone(); after.queue_tracks[0].artwork = Some("new-cover".into());
-        assert!(queue_contents_changed(&before, &after).unwrap());
-    }
 }

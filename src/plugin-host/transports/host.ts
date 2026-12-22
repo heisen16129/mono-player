@@ -7,6 +7,7 @@ import { lateCapabilityRelease } from '../../plugins/connection/late-capability'
 
 export interface HostConnectionBridge {
   session?: string;
+  watchOwnConfig?(changed: () => void): Promise<() => void>;
   request(request: HostRequest): Promise<unknown>;
   cancel?(requestId: string): Promise<void>;
 }
@@ -28,6 +29,16 @@ export function createHostConnection(bridge: HostConnectionBridge, nextId: () =>
     }
   };
   return {
+    async watchOwnConfig(changed) {
+      if (!active) throw stopped();
+      if (!bridge.watchOwnConfig) throw Object.assign(new Error('Configuration events unavailable'), { code: 'UNSUPPORTED' });
+      let watching = true;
+      const stop = await bridge.watchOwnConfig(() => { if (active && watching) changed(); });
+      if (!active) { stop(); throw stopped(); }
+      const release = () => { if (watching) { watching = false; eventStops.delete(release); stop(); } };
+      eventStops.add(release);
+      return release;
+    },
     async receiveRemoteEvents(listener, closed) {
       if (!bridge.session || !active) throw Error('Push connection unavailable');
       const receiver={listener,closed};receivers.add(receiver);

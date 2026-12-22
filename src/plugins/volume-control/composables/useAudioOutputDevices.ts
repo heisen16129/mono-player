@@ -4,21 +4,18 @@ import type { RemoteNamespace } from '../../../../packages/plugin-contracts/src/
 import { getErrorMessage } from '../../../utils/error';
 import { createPanelSnapshot } from '../../ui-settings/panelSnapshot';
 
-export type AudioOutputRemote = RemoteNamespace<'listDevices' | 'getState' | 'selectDevice', 'changed'>;
+export type AudioOutputRemote = RemoteNamespace<'listDevices' | 'selectDevice', 'changed'>;
 interface OutputDevice { id: string; name: string; isDefault: boolean }
 
 export function createAudioOutputDevices(ctx: Context, remote: AudioOutputRemote) {
   const snapshot = createPanelSnapshot(ctx, 'playback', {
     id: 'mono.volume-control',
     async load() {
-      const [devices, state] = await Promise.all([
-        remote.listDevices<OutputDevice[]>({}),
-        remote.getState<{ selectedDeviceId: string }>({}),
-      ]);
-      if (!Array.isArray(devices) || devices.some(device => !device || typeof device.id !== 'string' || typeof device.name !== 'string') || typeof state?.selectedDeviceId !== 'string') {
+      const result = await remote.listDevices<{ devices: OutputDevice[]; selectedDeviceId: string }>({});
+      if (!Array.isArray(result?.devices) || result.devices.some(device => !device || typeof device.id !== 'string' || typeof device.name !== 'string') || typeof result.selectedDeviceId !== 'string') {
         throw new Error('Invalid audio output response');
       }
-      return { devices, selectedDeviceId: state.selectedDeviceId };
+      return result;
     },
     async subscribe(change, disconnected) {
       const sub = await remote.$subscribe('changed', () => change());

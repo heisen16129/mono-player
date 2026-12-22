@@ -1,4 +1,27 @@
 {
+  "shortcuts.preview.unbound": { "zh-CN": "未绑定", "en-US": "Unbound" },
+  "shortcuts.preview.editKeys": { "zh-CN": "编辑键位", "en-US": "Edit keys" },
+  "shortcuts.preview.doneEditing": { "zh-CN": "完成编辑", "en-US": "Done" },
+  "shortcuts.preview.editHint": { "zh-CN": "右键更换或清除绑定，点击空键位添加。只用于预览。", "en-US": "Right-click a bound key to edit it, or click an empty key to add a binding. Preview only." },
+  "shortcuts.preview.currentBinding": { "zh-CN": "当前绑定", "en-US": "Current binding" },
+  "shortcuts.preview.noServices": { "zh-CN": "暂无可选服务", "en-US": "No services available" },
+  "shortcuts.preview.services": { "zh-CN": "选择服务", "en-US": "Select a service" },
+  "shortcuts.preview.methods": { "zh-CN": "公开接口", "en-US": "Public methods" },
+  "shortcuts.preview.replace": { "zh-CN": "更换绑定", "en-US": "Replace binding" },
+  "shortcuts.preview.add": { "zh-CN": "添加绑定", "en-US": "Add binding" },
+  "shortcuts.preview.clear": { "zh-CN": "清除绑定", "en-US": "Clear binding" },
+  "shortcuts.preview.open": {
+    "zh-CN": "\u6253\u5f00\u952e\u4f4d\u9762\u677f",
+    "en-US": "Open key panel"
+  },
+  "shortcuts.preview.title": {
+    "zh-CN": "\u952e\u4f4d\u9762\u677f",
+    "en-US": "Key panel"
+  },
+  "shortcuts.preview.close": {
+    "zh-CN": "\u5173\u95ed\u952e\u4f4d\u9762\u677f",
+    "en-US": "Close key panel"
+  },
   "effects.dialog.subtitle": {
     "zh-CN": "频段均衡与音频效果",
     "en-US": "Equalizer and audio effects"
@@ -1244,6 +1267,10 @@
   "ui.disabled": {
     "zh-CN": "未启用",
     "en-US": "Disabled"
+  },
+  "ui.trust.and.enable": {
+    "zh-CN": "信任并启用",
+    "en-US": "Trust & enable"
   },
   "ui.permissions.enable": {
     "zh-CN": "权限与启用",

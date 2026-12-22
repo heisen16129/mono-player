@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue';
 
-export function createAlbumViewState(showPage: () => void) {
+export function createAlbumViewState(showPage: (albumName?: string) => void) {
   const selectedName = shallowRef<string | null>(null);
   const scrollTop = shallowRef(0);
   const locateRequest = shallowRef<{ name: string } | null>(null);
@@ -10,7 +10,7 @@ export function createAlbumViewState(showPage: () => void) {
     open(name: string) {
       selectedName.value = name;
       locateRequest.value = { name };
-      showPage();
+      showPage(name);
     },
   };
 }

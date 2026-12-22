@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import type { Context, Plugin } from '@deepseek-ai/cordis';
 import type { RemoteContext } from '../remote-client/service';
 import * as contract from '../../../packages/plugin-contracts/src/sources-remote.json';
@@ -7,7 +9,7 @@ import type {} from '../ui-slots';
 
 export function createRemoteSourcesPlugin(): Plugin<void> {
   return {
-    name: 'mono.sources', inject: ['mono.remote-client', 'mono.slots'],
+    name: 'mono.sources', inject: clientInject(monoClientPackage),
     async apply(ctx: Context) {
       const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods: ["listSources", "search", "qualities", "resolveLyrics", "resolveCover"] satisfies (keyof typeof contract.methods)[], events: ['sourcesChanged'] });
       await ctx.plugin(createSourcesPlugin({

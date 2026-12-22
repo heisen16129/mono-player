@@ -1,0 +1,43 @@
+{
+  "name": "mono.notifications",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "name": "应用通知",
+      "id": "mono.notifications",
+      "minHostVersion": "0.1.0",
+      "modules": [
+        {
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "id": "overlay",
+          "provides": [
+            {
+              "serviceId": "mono.notifications",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ],
+      "version": "1.0.0",
+      "permissions": [],
+      "dataVersion": 1,
+      "schemaVersion": 1,
+      "apiVersion": 2
+    },
+    "client": {
+      "inject": [
+        {
+          "version": "^1.0.0",
+          "serviceId": "mono.slots"
+        },
+        {
+          "serviceId": "mono.timer",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

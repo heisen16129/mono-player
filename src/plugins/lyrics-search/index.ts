@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { withPluginContext } from '../remote-client/vue';
 import { registerOnlinePlaybackLyrics } from './playback';
 import type { TrackUpdate } from '../../types/trackUpdate';
@@ -13,7 +15,7 @@ import { createSearchRequests } from './searchRequests';
 import SettingsActions from './SettingsActions.vue';
 import SearchAction from './SearchAction.vue';
 export const name = 'mono.lyrics-search';
-export const inject = ['mono.slots', 'mono.sources', 'mono.source-search.dialog', 'mono.remote-client'];
+export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
   await registerPrioritySettings(ctx);
   const search = createSearchRequests();

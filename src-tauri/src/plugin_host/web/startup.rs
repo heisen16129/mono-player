@@ -27,7 +27,7 @@ impl Config {
         let port=port.unwrap_or("17332").parse::<u16>().map_err(|_|"Invalid MONO_WEB_PORT")?;
         if port==0{return Err("MONO_WEB_PORT must be nonzero".into());}
         let address=SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST),port);
-        Ok(Self{enabled,address,open_browser:flag("MONO_WEB_OPEN",open)?,frontend:if development{"http://localhost:1420".into()}else{format!("http://{address}")}})
+        Ok(Self{enabled,address,open_browser:flag("MONO_WEB_OPEN",open)?,frontend:if development{"http://127.0.0.1:1420".into()}else{format!("http://{address}")}})
     }
 }
 

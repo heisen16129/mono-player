@@ -96,4 +96,3 @@ pub(crate) fn resolve(manifests: &[Manifest], core: &[ServiceExport]) -> Result<
     Ok(order)
 }
 
-

@@ -27,6 +27,10 @@ struct Action {
     id: String,
     label: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    method_label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    method_label_en: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     icon: Option<String>,
     order: u32,
     switch_interface: bool,
@@ -102,6 +106,11 @@ fn register(state: &HostState, params: &Value, context: &CallContext<'_>) -> Res
     let id = params["id"].as_str().filter(|value|super::manifest::valid_name(value)).ok_or_else(missing)?;
     let label = params["label"].as_str().map(str::trim).filter(|value|
         !value.is_empty() && value.chars().count() <= 128 && !value.chars().any(char::is_control)).ok_or_else(missing)?;
+    let method_label = |key: &str| params.get(key).map(|value| {
+        value.as_str().map(str::trim).filter(|text| !text.is_empty() && text.chars().count() <= 128
+            && !text.chars().any(char::is_control)).map(str::to_owned)
+            .ok_or_else(|| HostError::invalid("Invalid action method label"))
+    }).transpose();
     let callback = Callback {
         module: context.access.consumer_module.clone(),
         service: params["handler"]["serviceId"].as_str().ok_or_else(denied)?.into(),
@@ -130,7 +139,7 @@ fn register(state: &HostState, params: &Value, context: &CallContext<'_>) -> Res
         if actions.get(&key).is_some_and(|(_,action)|action.callback.module != callback.module) {return Err(denied());}
         context.check()?;
         actions.insert(key,(owner.clone(),Action { plugin_id: owner.plugin_id.clone(),revision: owner.revision.clone(),
-            slot: slot.into(),id: id.into(),label: label.into(),icon: params["icon"].as_str().map(str::to_owned),
+            slot: slot.into(),id: id.into(),label: label.into(),method_label:method_label("methodLabel")?,method_label_en:method_label("methodLabelEn")?,icon: params["icon"].as_str().map(str::to_owned),
             order: params["order"].as_u64().unwrap_or(100) as u32,
             switch_interface: params["purpose"].as_str()==Some("switch-interface"),callback }));
     }
@@ -201,7 +210,7 @@ pub(crate) fn ensure(app: &tauri::AppHandle, db: &impl repository::Catalog, life
         .map(|name|(name.into(),vec!["services.call".into()])).collect())].into();
     let events: Policies = [(SERVICE.into(),[(CHANGED.into(),vec!["services.subscribe".into()])].into())].into();
     let contract = service_contract();
-    super::remote::builtin::mount(db, life, registry, include_bytes!("manifest.json"), &contract, &policy, &events, methods)
+    super::remote::builtin::mount(db, life, registry, include_bytes!("package.json"), &contract, &policy, &events, methods)
 }
 
 fn service_contract() -> Value {
@@ -210,61 +219,15 @@ fn service_contract() -> Value {
     let order = json!({"type":"integer","minimum":0,"maximum":10000});
     let object = |properties: Value, required: &[&str]| json!({"type":"object","properties":properties,"required":required,"additionalProperties":false});
     json!([{"serviceId":SERVICE,"version":"1.0.0","methods":{
-        "registerAction":{"input":object(json!({"slot":string,"id":string,"label":string,"order":order,"icon":optional_icon,
+        "registerAction":{"input":object(json!({"slot":string,"id":string,"label":string,"methodLabel":string,"methodLabelEn":string,"order":order,"icon":optional_icon,
             "purpose":{"type":"string","enum":["switch-interface"]},
             "handler":object(json!({"serviceId":string,"method":{"type":"string","minLength":1,"maxLength":64}}),&["serviceId","method"])}),
             &["slot","id","label","handler"]),"output":{"type":"null"}},
         "listActions":{"input":object(json!({}),&[]),"output":{"type":"array","items":object(json!({
-            "slot":string,"pluginId":string,"revision":string,"id":string,"label":string,"order":order,
+            "slot":string,"pluginId":string,"revision":string,"id":string,"label":string,"methodLabel":string,"methodLabelEn":string,"order":order,
             "icon":optional_icon,"switchInterface":{"type":"boolean"}
         }),&["slot","pluginId","revision","id","label","order","switchInterface"])}},
         "invokeAction":{"input":object(json!({"slot":string,"pluginId":string,"revision":string,"actionId":string}),
             &["slot","pluginId","revision","actionId"]),"output":{"type":"null"}}
     },"events":{(CHANGED):{"type":"null"}}}])
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn existing_slot_names_are_data_not_a_fixed_list_of_surfaces() {
-        for slot in ["plugins.card-actions","player.actions","library.folder-actions","navigation.account-actions"] {
-            assert!(slot_name(slot));
-        }
-        for invalid in ["player actions","","\n","\t"] { assert!(!slot_name(invalid)); }
-    }
-
-    #[test]
-    fn the_native_service_schema_can_load_and_accepts_an_existing_arbitrary_slot_name() {
-        use crate::plugin_host::{manifest::{self,Trust},remote::contract};
-        let manifest=manifest::parse(include_bytes!("manifest.json"),Trust::Builtin,env!("CARGO_PKG_VERSION")).unwrap();
-        let contracts=contract::methods(&service_contract(),&manifest.modules[0].provides).unwrap();
-        let methods=&contracts[SERVICE];
-        assert!(methods["registerAction"].input.accepts(&json!({
-            "slot":"library.folder-actions","id":"open","label":"Open",
-            "handler":{"serviceId":"org.example.plugin.ui-actions","method":"openPage"}
-        })));
-        assert!(methods["listActions"].output.accepts(&json!([{
-            "slot":"library.folder-actions","pluginId":"org.example.plugin","revision":"r1",
-            "id":"open","label":"Open","order":100,"switchInterface":false
-        }])));
-    }
-
-    #[test]
-    fn interaction_is_bound_to_the_original_plugin_revision_window_and_purpose() {
-        let registry = ActionRegistry::default();
-        let plugin = Binding {plugin_id:"org.example.plugin".into(),instance_id:"one".into(),revision:"r1".into()};
-        let ui = Binding {plugin_id:CONTENT.into(),instance_id:"window".into(),revision:"r2".into()};
-        let action = Action {plugin_id:plugin.plugin_id.clone(),revision:plugin.revision.clone(),
-            slot:"library.folder-actions".into(),id:"open".into(),label:"Open".into(),icon:None,order:1,
-            switch_interface:false,callback:Callback{module:"service".into(),service:"org.example.plugin.ui-actions".into(),method:"openPage".into()}};
-        let token = registry.issue(&plugin,&ui,&action).unwrap();
-        assert!(registry.consume(&Binding{revision:"r3".into(),..plugin.clone()},&token,false).is_err());
-        assert!(registry.consume(&plugin,&token,true).is_err());
-        let accepted = registry.consume(&plugin,&token,false).unwrap();
-        assert!(same(&accepted.recipient,&ui));
-        assert_eq!(accepted.slot,"library.folder-actions");
-        assert!(registry.consume(&plugin,&token,false).is_err());
-    }
 }

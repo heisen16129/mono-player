@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { usePlayerStore } from '../../../stores/player';
 import { useLyricsAppearance } from '../composables/useLyricsAppearance';
 import { useConfiguredBackground } from '../../../composables/useBackgroundResource';
@@ -10,7 +10,7 @@ import type { LyricsAppearance } from '../appearance';
 import type { BackgroundEngine } from './paperEngine';
 import LyricsCommonBackground from '../components/LyricsCommonBackground.vue';
 import MonetBackground from './MonetBackground.vue';
-import { activeIsolatedBackgrounds, lyricsBackgrounds } from './registry';
+import { lyricsBackgrounds } from './registry';
 const props=withDefaults(defineProps<{coverUrl:string|null;settings:LyricsAppearance;paused?:boolean;inPlayer?:boolean;thumbnail?:boolean}>(),{paused:false,inPlayer:true});
 const player=usePlayerStore();const theme=useBackgroundTheme();
 const artworkResources = useArtworkResources();
@@ -38,14 +38,6 @@ const soraColor=computed(()=>{const c=parseColorChannels(theme.value.backgroundC
 const selectedUrl=computed(()=>config.value.urls.find(item=>item.id===config.value.selectedUrl));
 const overlay=computed(()=>mode.value==='nomand'?config.value.nomand:mode.value==='latent'?config.value.latent:null);
 const contributed = computed(() => lyricsBackgrounds.get(mode.value));
-watchEffect((cleanup) => {
- const entry = contributed.value;
- if (!entry?.isolated || !props.inPlayer) return;
- activeIsolatedBackgrounds.add(entry.id);
- cleanup(() => { activeIsolatedBackgrounds.delete(entry.id); });
-});
-const showContribution = computed(() => Boolean(contributed.value)
- && (!contributed.value?.isolated || !props.inPlayer || activeIsolatedBackgrounds.has(contributed.value.id)));
 const contributionOptions = computed(() => Object.fromEntries(Object.entries(contributed.value?.numberOptions ?? {}).map(([key, option]) => {
  const value = props.settings.backgroundOptions?.[contributed.value!.id]?.[key] ?? option.default;
  return [key, Number.isFinite(value) ? Math.min(option.max, Math.max(option.min, value)) : option.default];
@@ -134,7 +126,7 @@ onUnmounted(()=>{engine?.dispose();engine=undefined;stopMotion?.();stopResize?.(
 </script>
 <template>
  <div ref="host" class="folia-background" :style="{backgroundColor:mode==='sora'?soraColor:theme.backgroundColor}" aria-hidden="true">
-  <component :is="contributed.component" v-if="showContribution && contributed" :settings="settings" :cover-url="coverUrl" :in-player="inPlayer" :paused="paused || reduced" :options="contributionOptions" />
+  <component :is="contributed.component" v-if="contributed" :settings="settings" :cover-url="coverUrl" :in-player="inPlayer" :paused="paused || reduced" :options="contributionOptions" />
   <LyricsCommonBackground v-else-if="!['monet','nomand','latent','sora','url'].includes(mode)" :cover-url="coverUrl" :settings="settings" :theme="theme" :audio="()=>levels" :paused="paused||reduced||!ready" />
   <MonetBackground v-else-if="mode==='monet'" :source="source" :cover-url="coverUrl" :theme="theme" :tuning="config.monet" :crop="crop" :paused="paused" :reduced="reduced||thumbnail" @error="error=$event" />
   <iframe v-else-if="mode==='url'&&selectedUrl&&ready" :key="selectedUrl.url" :src="selectedUrl.url" :title="selectedUrl.note||'网页背景'" scrolling="no" sandbox="allow-scripts" referrerpolicy="no-referrer"/>

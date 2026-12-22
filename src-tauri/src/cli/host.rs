@@ -118,7 +118,7 @@ fn activate_command_plugin(app: &tauri::AppHandle, profile: &str) -> Result<()> 
             }
             Some("mono.cli-transport") => continue, // Starts after the command handler is ready.
             Some("mono.cli") => {
-                let bytes = include_bytes!("manifest.json");
+                let bytes = include_bytes!("package.json");
                 let manifest = manifest::parse(bytes, Trust::Builtin, env!("CARGO_PKG_VERSION")).map_err(|error| error.message)?;
                 let revision = format!("{:x}", Sha256::digest(bytes));
                 repository::install(storage, &manifest, &revision, Trust::Builtin).map_err(|error| error.message)?;

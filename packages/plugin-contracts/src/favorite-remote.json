@@ -29,6 +29,11 @@
         "type": "object"
       }
     },
+    "addCurrentFavorite": {
+      "shortcut": { "id": "add-current-favorite", "label": "收藏当前歌曲", "icon": "heart" },
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "output": { "type": "object" }
+    },
     "removeFavorite": {
       "input": {
         "type": "object",

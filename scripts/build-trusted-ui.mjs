@@ -13,12 +13,19 @@ const sharedDependencies = Object.fromEntries(['vue', '@deepseek-ai/cordis'].map
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 /** Produces an inert factory; admission and execution belong to a future host loader. */
-export async function buildTrustedUI(entryPoint) {
+export async function buildTrustedUI(entryPoint, { inject, virtualModules = {}, nodePaths = [], extraStyles = [] } = {}) {
   const styles = new Map();
   const base = path.dirname(path.resolve(entryPoint));
   const result = await build({ entryPoints: [entryPoint], bundle: true, write: false, format: 'iife',
-    globalName: '__monoUIExports', platform: 'browser', target: 'es2022', metafile: true,
+    globalName: '__monoUIExports', platform: 'browser', target: 'es2022', metafile: true, nodePaths,
     plugins: [{ name: 'host-shared-ui', setup(builder) {
+      builder.onResolve({ filter: /.*/ }, ({ path: name }) => {
+        if (Object.hasOwn(virtualModules, name)) return { path: name, namespace: 'mono-ui-virtual' };
+      });
+      builder.onLoad({ filter: /.*/, namespace: 'mono-ui-virtual' }, ({ path: name }) => {
+        const value = virtualModules[name];
+        return { ...(typeof value === 'string' ? {contents:value} : value), loader: 'js' };
+      });
       builder.onResolve({ filter: /^(vue|@deepseek-ai\/cordis)(\/|$)/ }, ({ path: name }) => {
         if (!(name in sharedDependencies)) throw Error(`Shared dependency subpaths are unsupported: ${name}`);
         return { path: name, namespace: 'host-shared-ui' };
@@ -65,8 +72,8 @@ export async function buildTrustedUI(entryPoint) {
   };
   check(ast);
   const dependencies = JSON.stringify(sharedDependencies);
-  const factory = `// Generated UI factory. Importing this file does not activate the plugin.\nexport function instantiate(shared) {\nconst expected = ${dependencies};\nfor (const name of Object.keys(expected)) {\n  if (!shared?.[name] || shared.versions?.[name] !== expected[name]) throw new Error('Shared UI dependency mismatch: ' + name);\n}\nconst __monoUIShared = shared;\n${output}\nreturn __monoUIExports;\n}\n`;
-  const css = [...styles].sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value).filter(Boolean).join('\n');
+  const factory = `// Generated UI factory. Importing this file does not activate the plugin.\nexport function instantiate(shared) {\nconst expected = ${dependencies};\nfor (const name of Object.keys(expected)) {\n  if (!shared?.[name] || shared.versions?.[name] !== expected[name]) throw new Error('Shared UI dependency mismatch: ' + name);\n}\nconst __monoUIShared = shared;\n${output}\nreturn ${inject === undefined ? '__monoUIExports' : '{ ...__monoUIExports, inject: ' + JSON.stringify(inject) + ' }'};\n}\n`;
+  const css = extraStyles.concat([...styles].sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value)).filter(Boolean).join('\n');
   const files = { 'ui.mjs': factory, ...(css ? { 'ui.css': css } : {}) };
   const descriptor = { format: 'mono-ui-factory-v1', entry: 'ui.mjs', styles: css ? ['ui.css'] : [], sharedDependencies,
     files: Object.fromEntries(Object.entries(files).map(([name, content]) => [name, digest(content)])) };

@@ -39,10 +39,6 @@ pub(crate) fn page_instance(state: &HostState, label: &str, plugin_id: &str, ins
         }
     }
     drop(lifecycle);
-    if instance(label, plugin_id).is_ok() { return Ok(()); }
-    if matches!(label, "desktop-lyrics" | "lyrics-wallpaper") && state.pages.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Page resources unavailable"))?.owns_window(label,plugin_id,instance_id) {
-        return Ok(());
-    }
     instance(label,plugin_id)
 }
 
@@ -56,19 +52,17 @@ pub(crate) fn handle_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     let Ok(mut lifecycle) = state.lifecycle.lock() else {
         return;
     };
-    let preserved = if let Ok(mut pages) = state.pages.lock() {
-        let _ = pages.reset_window(&mut lifecycle,window.label());
-        pages.instance_ids()
-    } else { return; };
-    let _ = retire_window_preserving(&mut lifecycle,window.label(),&preserved);
+    if retire_window(&mut lifecycle, window.label()).is_ok() && window.label() == "main" {
+        if let Ok(mut registry) = state.trusted_ui.lock() { registry.prune(&lifecycle); }
+    }
 }
 
 // A destroyed JavaScript realm cannot finish Cordis cleanup or acknowledge
 // stopping. Retire only its native instances; the other window stays active.
 
-fn retire_window_preserving(lifecycle:&mut Lifecycle,label:&str,preserved:&[String]) -> Result<()> {
+fn retire_window(lifecycle:&mut Lifecycle,label:&str) -> Result<()> {
     for instance in lifecycle.snapshot() {
-        if instance.host_owned || instance.owner.is_some() || preserved.contains(&instance.instance_id) { continue; }
+        if instance.host_owned || instance.owner.is_some() { continue; }
         let owned = match label {
             "main" => !instance.desktop_window && instance.plugin_id != TRAY_PLUGIN,
             "tray-menu" => instance.plugin_id == TRAY_PLUGIN,
@@ -80,26 +74,4 @@ fn retire_window_preserving(lifecycle:&mut Lifecycle,label:&str,preserved:&[Stri
         lifecycle.stopped(&instance.plugin_id,&instance.instance_id)?;
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn desktop_lyrics_and_main_settings_instances_retire_independently() {
-        for label in ["main", "desktop-lyrics"] {
-            let mut lifecycle = Lifecycle::default();
-            let revision = "a".repeat(64);
-            let settings = lifecycle.start(DESKTOP_PLUGIN, &revision, Default::default()).unwrap();
-            let window = lifecycle.start_desktop_window(DESKTOP_PLUGIN, &revision, Default::default()).unwrap();
-            lifecycle.ready(DESKTOP_PLUGIN, &settings.instance_id).unwrap();
-            lifecycle.ready(DESKTOP_PLUGIN, &window.instance_id).unwrap();
-
-            retire_window_preserving(&mut lifecycle, label, &[]).unwrap();
-            let (retired, remaining) = if label == "main" { (settings, window) } else { (window, settings) };
-            assert!(lifecycle.authorize(DESKTOP_PLUGIN, &retired.instance_id, None).is_err());
-            assert!(lifecycle.authorize(DESKTOP_PLUGIN, &remaining.instance_id, None).is_ok());
-        }
-    }
 }

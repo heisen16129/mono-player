@@ -1,0 +1,48 @@
+{
+  "name": "mono.lyrics-parser",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.lyrics-parser",
+      "name": "歌词解析",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [
+        "services.call",
+        "lyrics.local.read"
+      ],
+      "modules": [
+        {
+          "id": "parser",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.lyrics.parser",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.local-lyrics-host-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

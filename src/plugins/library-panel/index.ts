@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/theme-layout.css?inline';
 import pluginStyle1 from './styles/responsive-layout.css?inline';
@@ -10,7 +12,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import type {} from '../ui-slots';
 import View from './LibraryPanel.vue';
 export const name = 'mono.library-panel';
-export const inject = ['mono.folder-cover', 'mono.empty-state', 'mono.default-cover', 'mono.slots'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 6 }, { css: pluginStyle1, order: 28 }]);
   const ViewWithDefaultCover = withEmptyState(withDefaultCover(View, ctx), ctx);

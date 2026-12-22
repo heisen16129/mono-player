@@ -2,6 +2,20 @@
   "serviceId": "mono.playback-host-service",
   "version": "1.0.0",
   "methods": {
+    "readAnalysisAudio": {
+      "input": { "type": "object", "properties": {
+        "expectedSource": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "generation": { "type": "integer", "minimum": 0 },
+        "offset": { "type": "integer", "minimum": 0, "maximum": 100663296 }
+      }, "required": ["expectedSource", "offset"], "additionalProperties": false },
+      "output": { "type": "object", "properties": {
+        "generation": { "type": "integer", "minimum": 0 },
+        "size": { "type": "integer", "minimum": 1, "maximum": 100663296 },
+        "dataBase64": { "type": "string", "maxLength": 174764 },
+        "nextOffset": { "type": "integer", "minimum": 1, "maximum": 100663296 },
+        "eof": { "type": "boolean" }
+      }, "required": ["generation", "size", "dataBase64", "nextOffset", "eof"], "additionalProperties": false }
+    },
     "isPlaying": {
       "input": {
         "type": "object",
@@ -13,22 +27,13 @@
       }
     },
     "togglePlayback": {
+      "shortcut": { "id": "toggle-playback", "label": "播放/暂停", "icon": "play" },
       "input": { "type": "object", "properties": {}, "additionalProperties": false },
       "output": { "type": "null" }
     },
     "pause": {
-      "input": {
-        "type": "object",
-        "properties": {
-          "fade": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "fade"
-        ],
-        "additionalProperties": false
-      },
+      "shortcut": { "id": "pause", "label": "暂停", "icon": "pause" },
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
       "output": {
         "type": "null"
       }
@@ -50,6 +55,16 @@
         "type": "null"
       }
     },
+    "seekForward": {
+      "shortcut": { "id": "seek-forward-five", "label": "快进 5 秒" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "null" }
+    },
+    "seekBackward": {
+      "shortcut": { "id": "seek-backward-five", "label": "后退 5 秒" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "null" }
+    },
     "seek": {
       "input": {
         "type": "object",
@@ -68,13 +83,33 @@
         "type": "null"
       }
     },
+    "speedUp": {
+      "shortcut": { "id": "speed-up", "label": "提高倍速" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "null" }
+    },
+    "speedDown": {
+      "shortcut": { "id": "speed-down", "label": "降低倍速" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "null" }
+    },
+    "toggleSpeed": {
+      "shortcut": { "id": "speed-toggle", "label": "切换倍速", "icon": "speed" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "null" }
+    },
+    "resetSpeed": {
+      "shortcut": { "id": "speed-reset", "label": "恢复原速" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "null" }
+    },
     "setSpeed": {
       "input": {
         "type": "object",
         "properties": {
           "speed": {
             "type": "number",
-            "minimum": 0.5,
+            "minimum": 0.25,
             "maximum": 2
           }
         },
@@ -88,6 +123,7 @@
       }
     },
     "resume": {
+      "shortcut": { "id": "resume", "label": "继续播放", "icon": "play" },
       "input": {
         "type": "object",
         "properties": {},

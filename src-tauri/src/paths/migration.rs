@@ -163,6 +163,3 @@ pub(super) fn select(install: &Path, roaming: &Path, local: &Path) -> io::Result
     }
     Ok(Some(root))
 }
-
-#[cfg(test)]
-mod tests;

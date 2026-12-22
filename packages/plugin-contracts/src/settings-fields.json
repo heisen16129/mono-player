@@ -39,7 +39,7 @@
   ],
   "mono.shortcuts": [
     "enableAppShortcuts",
-    "appShortcuts"
+    "serviceShortcuts"
   ],
   "mono.local-lyrics-service": [
     "localLyricFormatOrder"

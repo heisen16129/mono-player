@@ -12,7 +12,7 @@ export interface CorePlayback {
   setDesktopClock(clock:import('./desktop-presentation').DesktopPresentationClock):Promise<void>;
   isPlaying():Promise<boolean>;
   readState():Promise<import('./playback-events').PlaybackState>;
-  pause(fade?:boolean):Promise<void>;
+  pause():Promise<void>;
   stop(fade?:boolean):Promise<void>;
   seek(seconds:number):Promise<void>;
   setVolume(volume:number):Promise<void>;

@@ -28,9 +28,5 @@ pub(super) fn call(app: &AppHandle, service: &str, method: &str, params: Value) 
                 Ok(())
             })
     };
-    let resolved = request("services.resolve", json!({"serviceId":service}))?;
-    let handle = resolved["handle"].as_str().ok_or_else(|| HostError::invalid("Service handle unavailable"))?;
-    let result = request("services.call", json!({"handle":handle,"method":method,"params":params}));
-    let released = request("services.release", json!({"handle":handle}));
-    result.and_then(|value| released.map(|_| value))
+    request("services.call", json!({"serviceId":service,"method":method,"params":params}))
 }

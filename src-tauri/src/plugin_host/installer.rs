@@ -18,6 +18,12 @@ pub(crate) struct InstalledPackage {
     pub revision: String,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum InstallMode<'a> {
+    Prepare,
+    Commit { expected_revision: Option<&'a str> },
+}
+
 fn storage_error(_: std::io::Error) -> HostError {
     HostError::new(
         ErrorCode::Internal,
@@ -63,6 +69,7 @@ pub(crate) fn install(
     root: &Path,
     source: &Path,
     state: &super::commands::HostState,
+    mode: InstallMode<'_>,
 ) -> Result<InstalledPackage> {
     if source.extension().and_then(|value| value.to_str()) != Some("mono-plugin") {
         return Err(HostError::invalid("Expected a .mono-plugin archive"));
@@ -73,31 +80,46 @@ pub(crate) fn install(
         .take(package::MAX_ARCHIVE + 1)
         .read_to_end(&mut bytes)
         .map_err(storage_error)?;
-    install_bytes(domains, root, bytes, state, None)
+    install_bytes(domains, root, bytes, state, None, mode)
 }
 
 pub(crate) fn install_bytes(
     domains: &Domains, root: &Path, bytes: Vec<u8>, state: &super::commands::HostState,
     market_release: Option<(&str, &str)>,
+    mode: InstallMode<'_>,
 ) -> Result<InstalledPackage> {
     let trust=super::manifest::Trust::Untrusted;
     let package=package::inspect(&bytes,trust,env!("CARGO_PKG_VERSION"))?;
+    if let InstallMode::Commit { expected_revision: Some(revision) } = mode {
+        if package.revision != revision {
+            return Err(HostError::new(ErrorCode::Conflict, "Plugin package changed after validation"));
+        }
+    }
     if let Some((id, version)) = market_release {
         if package.manifest.id != id || package.manifest.version != version {
             return Err(HostError::invalid("Plugin package identity does not match the marketplace release"));
         }
     }
-    if let Some(previous)=package_catalog::list(domains,&Control::new(Deadline::after(std::time::Duration::from_secs(5))))?.into_iter().find(|previous|previous.manifest.id==package.manifest.id) {
-        if market_release.is_some() {
-            let current = semver::Version::parse(&previous.manifest.version).map_err(|_| HostError::invalid("Invalid installed plugin version"))?;
-            let target = semver::Version::parse(&package.manifest.version).map_err(|_| HostError::invalid("Invalid marketplace plugin version"))?;
-            if !target.cmp_precedence(&current).is_gt() {
-                return Err(HostError::new(ErrorCode::Conflict,"This marketplace release is not newer than the installed plugin"));
-            }
+    let previous = package_catalog::get_wait(domains, &package.manifest.id, &Control::new(Deadline::after(std::time::Duration::from_secs(5))))?;
+    if let Some(previous) = previous.as_ref().filter(|_| market_release.is_some()) {
+        let current = semver::Version::parse(&previous.manifest.version).map_err(|_| HostError::invalid("Invalid installed plugin version"))?;
+        let target = semver::Version::parse(&package.manifest.version).map_err(|_| HostError::invalid("Invalid marketplace plugin version"))?;
+        if !target.cmp_precedence(&current).is_gt() {
+            return Err(HostError::new(ErrorCode::Conflict, "This marketplace release is not newer than the installed plugin"));
         }
-        super::node_runtime::automatic::stop(state,&previous.manifest.id,&previous.revision,Deadline::after(std::time::Duration::from_secs(30)))?;
+    }
+    if matches!(mode, InstallMode::Prepare) {
+        return Ok(InstalledPackage { plugin_id: package.manifest.id, revision: package.revision });
     }
     let lifecycle = &state.lifecycle;
+    if lifecycle.lock().map_err(|_| HostError::new(ErrorCode::ServiceUnavailable, "Plugin lifecycle is unavailable"))?
+        .snapshot().iter().any(|instance| instance.plugin_id == package.manifest.id && !instance.host_owned)
+    {
+        return Err(HostError::new(ErrorCode::Conflict, "Stop this plugin before replacing its package"));
+    }
+    if let Some(previous) = previous {
+        super::node_runtime::automatic::stop(state,&previous.manifest.id,&previous.revision,Deadline::after(std::time::Duration::from_secs(30)))?;
+    }
     {
         let mut life = lifecycle.lock().map_err(|_|HostError::new(ErrorCode::ServiceUnavailable,"Plugin lifecycle is unavailable"))?;
         if let Some(instance) = life.snapshot().into_iter().find(|instance| instance.plugin_id == package.manifest.id && instance.host_owned) {

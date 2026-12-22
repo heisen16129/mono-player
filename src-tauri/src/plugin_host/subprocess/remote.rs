@@ -38,7 +38,7 @@ pub(crate) fn mount(db:&impl crate::plugin_host::repository::Catalog,life:&mut L
         (method.into(),implementation)
     }).collect())].into();
     let event_policies:Policies=[(ID.into(),["stateChanged","output"].into_iter().map(|name|(name.into(),vec!["services.subscribe".into(),"subprocess.read".into()])).collect())].into();
-    crate::plugin_host::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&json!([descriptor]),&policies,&event_policies,implementations)
+    crate::plugin_host::remote::builtin::mount(db,life,registry,include_bytes!("package.json"),&json!([descriptor]),&policies,&event_policies,implementations)
 }
 
 pub(crate) fn dispatch(service:&Arc<Service>,events:&std::sync::Weak<Mutex<Registry>>,method:&str,params:Value,context:&CallContext<'_>)->Result<Value> {

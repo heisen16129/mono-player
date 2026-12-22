@@ -20,7 +20,7 @@ export function createLyricsPresentation(): LyricsPresentation & { dispose(): vo
     subscribe(listener) { assertActive(); listeners.add(listener); return () => { listeners.delete(listener); }; },
     toggle({ moveBackground = true } = {}) {
       assertActive(); if (snapshot.isLyricsOpen) { close(); return; }
-      publish({ hasOpenedLyrics: true, moveBackground: homeTransitions?.open ? false : moveBackground, homeTransitions, isLyricsOpen: true, isLyricsTransitioning: true, isLibraryVisible: false, transitionId: snapshot.transitionId + 1 });
+      publish({ hasOpenedLyrics: true, moveBackground: homeTransitions?.open ? false : moveBackground, homeTransitions, isLyricsOpen: true, isLyricsTransitioning: true, isLibraryVisible: true, transitionId: snapshot.transitionId + 1 });
     },
     useHomeTransitions(transitions) {
       assertActive();
@@ -35,7 +35,7 @@ export function createLyricsPresentation(): LyricsPresentation & { dispose(): vo
     preload() { assertActive(); publish({ hasOpenedLyrics: true }); },
     // View cleanup may arrive after the provider has already withdrawn.
     setDesktopTransparency(enabled) { if (active) publish({ isLyricsDesktopTransparent: enabled && snapshot.isLyricsOpen }); },
-    finishEnter(id) { if (active && snapshot.transitionId === id && snapshot.isLyricsOpen) publish({ isLyricsTransitioning: false }); },
+    finishEnter(id) { if (active && snapshot.transitionId === id && snapshot.isLyricsOpen) publish({ isLyricsTransitioning: false, isLibraryVisible: snapshot.moveBackground !== false }); },
     finishLeave(id) { if (active && snapshot.transitionId === id && !snapshot.isLyricsOpen) publish({ isLyricsTransitioning: false, isLibraryVisible: true }); },
     dispose() { if (!active) return; active = false; homeTransitions = undefined; listeners.clear(); snapshot = initial; },
   };

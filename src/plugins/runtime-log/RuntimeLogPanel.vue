@@ -4,6 +4,7 @@ import { usePluginContext } from '../remote-client/vue';
 import { translationLocale } from '../ui-language/translations';
 import { connectRuntimeLog, type LogEntry } from './session';
 import { setFrontendRecording } from './frontendCapture';
+import SettingsOptionSelect from '../../components/settings/SettingsOptionSelect.vue';
 
 const ctx = usePluginContext();
 const tr = (zh: string, en: string) => translationLocale.value.startsWith('zh') ? zh : en;
@@ -17,6 +18,10 @@ const error = ref('');
 const feedback = ref('');
 const query = ref('');
 const level = ref('');
+const levels = computed(() => [
+  { id: '', name: tr('全部', 'All') },
+  ...['debug', 'info', 'warn', 'error'].map(id => ({ id, name: id.toUpperCase() })),
+]);
 let cursor = 0, epoch = '', visibleAfter = 0;
 let session: ReturnType<typeof connectRuntimeLog> | undefined;
 const filtered = computed(() => {
@@ -84,10 +89,10 @@ onScopeDispose(() => session?.close());
         <span id="runtime-log-title">{{ tr('运行日志', 'Runtime log') }}</span>
         <small>{{ tr('查看 Mono 日志', 'View Mono logs') }}</small>
       </summary>
-      <div class="option-list runtime-log-options">
-        <button type="button" class="option-row toggle-button" :aria-pressed="recording"
+      <div class="settings-switches">
+        <button type="button" class="settings-switch" role="switch" :aria-checked="recording"
           :disabled="loading || changing || !!error" @click="toggle">{{ tr('记录本次会话', 'Record this session') }}</button>
-        <button type="button" class="option-row toggle-button" :aria-pressed="writing"
+        <button type="button" class="settings-switch" role="switch" :aria-checked="writing"
           :disabled="loading || changing || !!error || !recording" @click="toggleFile">{{ tr('写入本地文件', 'Write to local file') }}</button>
       </div>
       <div v-if="fileError" class="runtime-log-file">
@@ -105,12 +110,10 @@ onScopeDispose(() => session?.close());
           <input v-model="query" type="search" :aria-label="tr('搜索日志', 'Search logs')"
             :placeholder="tr('搜索当前会话的日志', 'Search this session’s logs')">
           <div class="runtime-console-filters">
-            <label><span>{{ tr('级别', 'Level') }}</span>
-              <select v-model="level">
-                <option value="">{{ tr('全部', 'All') }}</option>
-                <option value="debug">DEBUG</option><option value="info">INFO</option><option value="warn">WARN</option><option value="error">ERROR</option>
-              </select>
-            </label>
+            <div class="runtime-level">
+              <span>{{ tr('级别', 'Level') }}</span>
+              <SettingsOptionSelect :options="levels" :value="level" :label="tr('级别', 'Level')" @change="level = $event" />
+            </div>
           </div>
         </div>
         <small v-if="feedback" role="status" class="runtime-console-status">{{ feedback }}</small>
@@ -136,12 +139,6 @@ onScopeDispose(() => session?.close());
 <style scoped>
 .runtime-log { min-width: 0; }
 .runtime-log-card { min-width: 0; border: 1px solid var(--smw-border); }
-.runtime-log .runtime-log-options {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-block: 4px;
-}
-.runtime-log-options .option-row { align-items: center; }
-.runtime-log-options .option-row:focus-visible { outline: 2px solid var(--smw-button-primary); outline-offset: 2px; }
-.runtime-log-options .option-row:disabled { opacity: .5; cursor: default; }
 .runtime-log-file { min-width: 0; padding-bottom: 4px; }
 .runtime-log-file small { display: block; overflow-wrap: anywhere; color: var(--smw-text-secondary); font: var(--smw-font-caption); }
 .runtime-console-header {
@@ -156,17 +153,15 @@ onScopeDispose(() => session?.close());
 .runtime-console-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .runtime-console-controls { display: grid; gap: 6px; margin: 8px 0; }
 .runtime-console-filters { display: grid; grid-template-columns: minmax(0, 1fr); }
-.runtime-console-filters label {
-  display: flex; justify-content: space-between; align-items: center; gap: 4px; min-width: 0;
-  padding-inline: 8px; border: 1px solid var(--smw-border); border-radius: 6px; background: var(--smw-bg-panel);
+.runtime-level {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; gap: 8px;
   color: var(--smw-text-secondary); font: var(--smw-font-caption);
 }
-.runtime-console-filters select { min-width: 0; max-width: 72%; border: 0; padding: 4px; background: transparent; color: inherit; font: inherit; }
 .runtime-console :is(input, button) {
   min-height: 28px; padding: 4px 8px; color: inherit; font: inherit;
   background: var(--smw-bg-panel); border: 1px solid var(--smw-border); border-radius: 6px;
 }
-.runtime-console button { border-radius: 999px; }
+.runtime-console-actions button { border-radius: 999px; }
 .runtime-console button:not(:disabled) { cursor: pointer; }
 .runtime-console button:disabled { opacity: .5; }
 .runtime-console-status { margin: 8px 0 4px; }

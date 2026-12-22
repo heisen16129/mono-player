@@ -1,0 +1,63 @@
+{
+  "name": "mono.file-operations-ui",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [
+        "services.call",
+        "files.directory.open"
+      ],
+      "id": "mono.file-operations-ui",
+      "name": "文件操作",
+      "modules": [
+        {
+          "id": "service",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.file-operations-ui",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.timer",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.file-operations-host-service",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.track-context-menu",
+          "version": "^1.0.0",
+          "optional": true
+        }
+      ]
+    }
+  }
+}

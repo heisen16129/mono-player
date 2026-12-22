@@ -106,7 +106,7 @@ function clearSearch() {
   closeOnlineSearchState();
   emit('searchUpdated', createSearchSnapshot());
   ctx.get('mono.discover-ui.search')?.reset();
-  ctx.get('mono.navigation')?.openLibraryView();
+  ctx.get('mono.navigation')?.open('page.library-home');
 }
 
 const pluginSearchViewProps = computed<PluginSearchViewProps>(() => ({

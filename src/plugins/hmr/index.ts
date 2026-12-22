@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import type { GatewayService } from '../../../packages/plugin-contracts/src/gateway';
 import { Context } from '@deepseek-ai/cordis';
 import { hmrHost } from '../../plugin-host/hmr-context';
@@ -5,7 +7,7 @@ import { createHmrController } from './controller';
 import { hostClient } from '../../platform/host/index';
 
 export const name = 'mono.hmr';
-export const inject = ['mono.remote-client'];
+export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
   const gateway=ctx.get('mono.remote-client') as GatewayService;
   const host = { ...hmrHost(ctx), read: async () => (await hostClient.readProfile()).snapshot };

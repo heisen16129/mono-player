@@ -42,14 +42,15 @@ watch(layers,(service,_old,cleanup)=>{
   if(service) cleanup(service.subscribe(update));
 },{immediate:true,flush:'sync'});
 const onlyBackground = computed(() => Boolean(backdrop.value && !snapshot.value.isLyricsOpen && !snapshot.value.isLyricsTransitioning));
+const hasLyricsView = computed(() => Boolean((activeTrack.value && snapshot.value.hasOpenedLyrics) || backdrop.value));
 const { hydrateLyricsRendererSettings } = useLyricsRendererSettings();
-const palette = usePlaybackLyricsPalette(() => snapshot.value.isLyricsOpen || snapshot.value.isLyricsTransitioning || onlyBackground.value, hydrateLyricsRendererSettings);
+const palette = usePlaybackLyricsPalette(() => hasLyricsView.value, hydrateLyricsRendererSettings);
 useLyricsRendererPreload({
   activeTrack, hasMountedLyrics: computed(() => snapshot.value.hasOpenedLyrics),
   presentation: computed(() => props.presentation), hydrateRendererSettings: hydrateLyricsRendererSettings,
   mountLyrics: () => props.presentation.preload(),
 });
-const surfaceReady = useSurfaceEnvironment(() => props.presentation, () => snapshot.value.isLyricsOpen);
+const surfaceReady = useSurfaceEnvironment(() => props.presentation, () => snapshot.value.isLyricsOpen && !snapshot.value.isLyricsTransitioning);
 const viewProps = computed<LyricsViewProps>(() => ({ palette: palette.value, activeTrack: activeTrack.value, currentTime: playbackTime.value, playbackSpeed: playbackSpeed.value,
   isPlaying: isAudioPlaying.value, isFavorite: player.isFavorite(activeTrack.value), isOpen: snapshot.value.isLyricsOpen,
   isClosing: !snapshot.value.isLyricsOpen && snapshot.value.isLyricsTransitioning,
@@ -89,7 +90,7 @@ const transition = computed(() => {
 
 <template>
   <Transition name="lyrics-slide" v-bind="transition">
-    <LyricsView v-if="(activeTrack && snapshot.hasOpenedLyrics) || backdrop"
+    <LyricsView v-if="hasLyricsView"
       v-show="snapshot.isLyricsOpen && surfaceReady"
       v-bind="{ ...$attrs, ...viewProps }"
       @close="presentation.close()"

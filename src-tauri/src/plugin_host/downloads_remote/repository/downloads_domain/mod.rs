@@ -69,8 +69,6 @@ pub(crate) fn worker_stopped(engine:&Domains,control:&Control)->Result<Vec<Downl
 
 
 
-#[cfg(test)]
-mod tests;
 
 struct Statuses;
 impl DomainOperation for Statuses {

@@ -1,23 +1,16 @@
-import { declaresHomeLayout } from '../../ui-slots/replacementAddress';
-import type { PluginManifest } from '../../../../packages/plugin-contracts/src/index';
+import type { SlotRegistry } from '../../../../packages/plugin-contracts/src/ui-slots';
+import type { HostPackage } from '../../../plugin-host/package-management/packages';
 
 export const PLUGIN_CARD_ACTIONS_SLOT = 'plugins.card-actions';
 
-export function usesRuntimePageDialog(manifest: PluginManifest) {
-  return manifest.modules.some(module => module.runtime === 'node' &&
-    module.requires?.some(requirement => requirement.serviceId === 'mono.page-dialog-host-service'));
-}
+export function registeredClientPageKey(item: HostPackage, slots: Pick<SlotRegistry, 'has'>, placement: 'card' | 'details' = 'details'): string | undefined {
+  if (!item.manifest.modules.some(module => module.runtime === 'client')) return undefined;
+  const id = item.manifest.id;
+  const key = `package:${id}`;
+  if (slots.has('main.page', key)) return key;
 
-export function standalonePluginPage(manifest: PluginManifest) {
-  if (manifest.languagePack) return undefined;
-  const pages=manifest.modules.filter(module=>module.runtime==='isolated-web');
-  if (pages.length !== 1 || manifest.modules.some(module => module.lyricsRenderer || module.lyricsBackground || module.desktopWallpaper)) return undefined;
-  const slots=pages[0].uiSlots;
-  if (!slots?.length && usesRuntimePageDialog(manifest)) return undefined;
-  return !slots?.length || slots.some(slot =>
-    declaresHomeLayout(slot) || (slot.slot === 'main.page' && slot.kind === 'keyed' && slot.view === 'page')) ? pages[0] : undefined;
-}
-
-export function hasStandalonePluginPage(manifest: PluginManifest): boolean {
-  return Boolean(standalonePluginPage(manifest));
+  // Older packages can supply their own Open Page action in the keyed card slot.
+  if (placement === 'card' && slots.has(PLUGIN_CARD_ACTIONS_SLOT, id)) return undefined;
+  const legacyKey = `page.${id}`;
+  if (slots.has('main.page', legacyKey)) return legacyKey;
 }

@@ -44,7 +44,6 @@ await refreshStatistics()
 | `mono.audio-effects-control-host-service` | 均衡器和音效 | 4 | 0 |
 | `mono.audio-output-host-service` | 音频输出 | 5 | 2 |
 | `mono.background-media-host-service` | 背景媒体资源 | 4 | 0 |
-| `mono.desktop-card` | 桌面歌词卡片 | 3 | 0 |
 | `mono.desktop-lyrics-host-service` | 桌面歌词服务 | 16 | 3 |
 | `mono.download-host-service` | 下载任务 | 9 | 1 |
 | `mono.event-reporting-host-service` | 事件记录 | 3 | 0 |
@@ -158,22 +157,6 @@ await refreshStatistics()
 | `openConfigured` | 打开当前背景 | `slot` | 读取用户已配置的背景媒体资源 |
 | `openWallpaperPreview` | 打开壁纸预览 | `projectId` | 取得 Wallpaper Engine 项目的预览资源 |
 | `closeResource` | 关闭背景资源 | `id` | 释放已打开的背景资源 |
-
-### 事件
-
-此服务未声明 Remote 事件。
-
-## 6. 桌面歌词卡片 · `mono.desktop-card`
-
-[desktop-card-remote.json](../packages/plugin-contracts/src/desktop-card-remote.json)
-
-### 方法
-
-| 方法名 | 中文名称 | 入参 | 用途 |
-| --- | --- | --- | --- |
-| `publish` | 发布卡片状态 | `pluginId`、`instanceId`、`snapshot` | 更新指定卡片插件实例的歌词卡片快照 |
-| `read` | 读取卡片状态 | `{}` | 获取当前桌面歌词卡片快照 |
-| `action` | 执行卡片操作 | `action` | 把用户操作交给桌面卡片处理 |
 
 ### 事件
 

@@ -1,4 +1,10 @@
 {
+  "mono.content.homepage": {
+    "name": "Homepage Management"
+  },
+  "org.mono.folia-bravais": {
+    "shortcuts.toggleHomepage": "Toggle Folia Bravais Homepage"
+  },
   "org.mono.apple-music-lyrics": {
     "name": "Apple Music Lyrics",
     "field.fontSize": "Font size",
@@ -92,6 +98,9 @@
   "mono.image-crop.dialog": {
     "name": "Image Cropper"
   },
+  "mono.color-picker": {
+    "name": "Color Picker"
+  },
   "mono.base.dialog": {
     "name": "Base Dialog"
   },
@@ -155,6 +164,12 @@
   },
   "mono.downloads-manager": {
     "name": "Downloads Manager"
+  },
+  "mono.downloads.page": {
+    "name": "Downloads Page"
+  },
+  "mono.favorites.page": {
+    "name": "Favorites Management Page"
   },
   "mono.ui-layout": {
     "name": "Default Interface Layout"

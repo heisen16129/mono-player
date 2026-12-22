@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SettingsOptionSelect from '../settings/SettingsOptionSelect.vue';
 import { usePluginContext } from '../../plugins/remote-client/vue';
 const ctx = usePluginContext();
 import { settingsText } from '../../plugins/ui-language/settingsText';
@@ -58,15 +59,17 @@ onScopeDispose(() => { disposed = true; });
     <p v-if="error" role="alert">{{ errorText }}</p>
     <p v-if="snapshot && !snapshot.valid" role="status">{{ settingsText('plugin.config.invalid.saved') }}</p>
     <fieldset :disabled="busy || !snapshot">
-      <label v-for="(field,key) in fields" :key="key">
+      <component :is="field.type === 'string' && field.options ? 'div' : 'label'" class="config-field" v-for="(field,key) in fields" :key="key">
         <span>{{ labels.t('settings.' + key + '.title', field.title) }}</span>
         <input v-if="field.type === 'boolean'" v-model="draft[key]" type="checkbox" />
-        <select v-else-if="field.type === 'string' && field.options" v-model="draft[key]">
-          <option v-for="option in field.options" :key="option.id" :value="option.id" :disabled="!option.available">{{ labels.t('settings.' + key + '.options.' + option.id, option.name) }}</option>
-        </select>
+        <SettingsOptionSelect v-else-if="field.type === 'string' && field.options" class="config-select"
+          :label="labels.t('settings.' + key + '.title', field.title)" :value="String(draft[key] ?? field.default)"
+          :disabled="busy || !snapshot" :options="field.options.map(option => ({ id: option.id,
+            name: labels.t('settings.' + key + '.options.' + option.id, option.name), disabled: !option.available }))"
+          @change="draft[key] = $event" />
         <input v-else-if="field.type === 'number'" v-model.number="draft[key]" type="number" step="any" :min="field.minimum" :max="field.maximum" required />
         <input v-else v-model="draft[key]" :type="field.type === 'string' && field.secret ? 'password' : 'text'" autocomplete="off" />
-      </label>
+      </component>
     </fieldset>
     <footer>
       <button :disabled="busy || !snapshot" type="submit">{{ settingsText('plugin.config.save') }}</button>
@@ -79,12 +82,12 @@ onScopeDispose(() => { disposed = true; });
 <style scoped>
 .plugin-config-panel { padding:16px; }
 fieldset { border:0; padding:0; display:grid; gap:12px; }
-label { display:flex; align-items:center; justify-content:space-between; gap:16px; }
-input:not([type=checkbox]), select {
+.config-field { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+input:not([type=checkbox]) {
   min-width:160px; padding:6px 8px; border:1px solid var(--smw-border); border-radius:4px;
   background:var(--smw-bg-input); color:var(--smw-text-primary); font:var(--smw-font-control);
 }
-select option { background:var(--smw-bg-panel); color:var(--smw-text-primary); }
+.config-select { width: 55%; }
 input[type=checkbox] { accent-color:var(--smw-button-primary); }
 footer { display:flex; gap:8px; margin-top:16px; }
 button {
@@ -97,7 +100,7 @@ button[type=submit], button[type=submit]:enabled:hover {
   background:var(--smw-button-primary); color:var(--smw-button-primary-text, #fff);
 }
 button[type=submit]:enabled:hover { filter:brightness(1.08); }
-button:focus-visible, input:focus-visible, select:focus-visible {
+button:focus-visible, input:focus-visible {
   outline:2px solid var(--smw-button-primary); outline-offset:2px;
 }
 .standalone-config button { font:var(--smw-font-dialog-action); }

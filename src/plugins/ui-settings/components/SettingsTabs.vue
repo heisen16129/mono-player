@@ -32,7 +32,7 @@ defineEmits<{
   gap: 4px;
   padding: 5px;
   border: 1px solid var(--smw-border);
-  border-radius: 12px;
+  border-radius: var(--smw-overlay-radius, 10px);
   background: transparent;
 }
 
@@ -41,7 +41,7 @@ defineEmits<{
   height: 32px;
   padding: 0 8px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--button-radius, 8px);
   color: var(--smw-text-secondary);
   font: var(--smw-font-control);
 }

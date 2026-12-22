@@ -174,7 +174,7 @@ impl AudioBackend {
                     let audio = AudioFrameSource::new(
                         audio,
                         Arc::clone(&self.audio_frame),
-                    );
+                    ).with_stem_mix(Arc::clone(&self.stem_mix), pending.request.source.clone());
                     let audio = BoundarySource {
                         audio: Box::new(audio),
                         armed: pending.armed.clone(),

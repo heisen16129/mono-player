@@ -9,7 +9,7 @@ function change(event: Event) {
 
 <template>
   <label class="option-row">
-    <input type="checkbox" :checked="readSetting('enableTrackDurationRefresh')" @change="change" />
+    <input type="checkbox" role="switch" :checked="readSetting('enableTrackDurationRefresh')" @change="change" />
     {{ settingsText('refresh.duration') }}
   </label>
 </template>

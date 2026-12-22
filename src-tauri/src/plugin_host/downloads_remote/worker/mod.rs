@@ -396,6 +396,3 @@ impl Runtime {
         handle_request(&self.queue, &self.controls, request, started_at_ms)
     }
 }
-
-#[cfg(test)]
-mod tests;

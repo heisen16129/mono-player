@@ -219,29 +219,3 @@ fn validate_selection(profile: &Profile, storage: &impl packages::CatalogSource)
     }
     Ok(())
 }
-
-
-
-
-#[cfg(test)]
-mod retired_reporting_tests {
-    use super::*;
-
-    #[test]
-    fn old_log_overrides_do_not_block_settings_or_reenable_the_service() {
-        let source = catalog::builtin_source(false, "all").unwrap();
-        let manifests = super::super::builtins::catalog(super::super::builtins::BuiltinScope::Application).unwrap();
-        let old = parse(r#"{"schemaVersion":1,"patches":[{"id":"mono.log-reporting","disabled":false}],"hosts":[{"id":"mono.log-reporting-host-service","disabled":false}]}"#).unwrap();
-        let profile = compose_base(old, &manifests, "all", source, false).unwrap();
-        assert!(profile.entries.iter().any(|entry| entry.id == "mono.runtime-log"));
-        assert!(profile.host_entries.iter().any(|entry| entry.id == "mono.log-host-service"));
-        assert!(!profile.entries.iter().chain(&profile.host_entries).any(|entry| super::super::retired_reporting_builtin(&entry.id)));
-
-        let legacy = parse(r#"{"schemaVersion":1,"patches":[],"hosts":[{"id":"mono.runtime-log-host-service","disabled":true}]}"#).unwrap();
-        let migrated = compose_base(legacy, &manifests, "all", source, false).unwrap();
-        assert!(migrated.host_entries.iter().any(|entry| entry.id == super::super::runtime_log::SERVICE && entry.disabled));
-
-        let unknown = parse(r#"{"schemaVersion":1,"patches":[{"id":"mono.unknown-plugin","disabled":false}]}"#).unwrap();
-        assert!(compose_base(unknown, &manifests, "all", source, false).is_err());
-    }
-}

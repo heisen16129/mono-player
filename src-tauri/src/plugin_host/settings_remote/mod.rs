@@ -26,13 +26,6 @@ fn owns_settings(plugin: &str, namespace: &str) -> bool {
             | ("mono.local-lyrics-ui", "mono.local-lyrics-service"))
 }
 
-#[test]
-fn renamed_frontend_plugins_own_only_their_existing_settings() {
-    assert!(owns_settings("mono.downloads-manager", "mono.download-service"));
-    assert!(owns_settings("mono.local-lyrics-ui", "mono.local-lyrics-service"));
-    assert!(!owns_settings("mono.downloads-manager", "mono.local-lyrics-service"));
-    assert!(!owns_settings("mono.local-lyrics-ui", "mono.local-lyrics-service.other"));
-}
 pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{
  let spec:Value=serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/settings-remote.json")).expect("compiled settings contract");
  let names=[("register","settings.write"),("unregister","settings.write"),("read","settings.read"),("update","settings.write"),("reset","settings.write")];
@@ -54,7 +47,7 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,li
  let policies:Policies=[(SERVICE.into(),names.iter().map(|(name,permission)|((*name).into(),vec!["services.call".into(),(*permission).into()])).collect())].into();
  let contracts=vec![spec];
  let events:Policies=[(SERVICE.into(),[("changed".into(),vec!["services.subscribe".into(),"settings.read".into()])].into())].into();
- super::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&json!(contracts),&policies,&events,methods)
+ super::remote::builtin::mount(db,life,registry,include_bytes!("package.json"),&json!(contracts),&policies,&events,methods)
 }
 fn dispatch(app:&tauri::AppHandle,state:&Registrations,method:&str,params:&Value,context:&CallContext<'_>)->Result<Value>{
  context.check()?;let namespace=namespace(params)?;

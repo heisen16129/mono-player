@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/lyrics-popover.css?inline';
 import { registerOutputFallback } from './fallback';
@@ -8,7 +10,7 @@ import type {} from '../ui-slots';
 import type { RemoteContext } from '../remote-client/service';
 import Action from './Action.vue';
 export const name = 'mono.volume-control';
-export const inject = ['mono.slots', 'mono.remote-client', 'mono.playback'];
+export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
   registerSpeedControl(ctx);
   const remote = await (ctx as RemoteContext).remote.$mount({

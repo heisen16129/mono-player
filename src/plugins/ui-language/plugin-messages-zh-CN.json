@@ -1,0 +1,44 @@
+{
+  "mono.content": {
+    "shortcuts.restoreDefaultHomepage": "切到默认主页"
+  },
+  "mono.content.homepage": {
+    "name": "主页管理"
+  },
+  "mono.albums-ui": {
+    "shortcuts.openPage": "打开专辑"
+  },
+  "mono.all-songs-ui": {
+    "shortcuts.openPage": "打开全部歌曲"
+  },
+  "mono.artists-ui": {
+    "shortcuts.openPage": "打开艺术家"
+  },
+  "mono.discover-ui": {
+    "shortcuts.openPage": "打开搜索"
+  },
+  "mono.downloads-manager": {
+    "shortcuts.openPage": "打开下载管理"
+  },
+  "mono.downloads.page": {
+    "name": "下载管理页面"
+  },
+  "mono.favorites-manager": {
+    "shortcuts.openPage": "打开收藏"
+  },
+  "mono.favorites.page": {
+    "name": "收藏管理页面"
+  },
+  "mono.library-home-ui": {
+    "shortcuts.openPage": "打开音乐池"
+  },
+  "mono.plugin-manager-ui": {
+    "shortcuts.openPage": "打开插件管理"
+  },
+  "mono.recent-added-ui": {
+    "shortcuts.openPage": "打开最近添加"
+  },
+  "mono.recent-played-ui": {
+    "shortcuts.openPage": "打开最近播放"
+  }
+}

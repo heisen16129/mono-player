@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerQueueState } from './state';
 import type {} from '../playback';
 import { usePlayerStore } from '../../stores/player';
@@ -21,7 +23,7 @@ import type { PlaybackQueueSnapshot } from '../../../packages/plugin-contracts/s
 import type { RemoteContext } from '../remote-client/service';
 
 export const name = 'mono.playback-queue';
-export const inject = ['mono.slots', 'mono.playback', 'mono.remote-client'];
+export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
   const playback = (ctx as RemoteContext).remote;
   const remote = await playback.$mount({

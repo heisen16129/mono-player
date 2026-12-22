@@ -1,0 +1,45 @@
+{
+  "name": "mono.remote-client",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.remote-client",
+      "name": "远程服务接入",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [],
+      "modules": [
+        {
+          "id": "host",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.remote-client",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.connection",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.gateway-host-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

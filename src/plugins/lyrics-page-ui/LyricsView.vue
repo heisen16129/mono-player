@@ -11,6 +11,8 @@ import { useLyricsViewLabels } from './composables/useLyricsViewLabels';
 import { useLyricsViewStyle } from './composables/useLyricsViewStyle';
 import { useLyricsRendererRuntime } from './composables/useLyricsRendererRuntime';
 import { useLyricsRendererSettings } from '../lyrics-renderers/useSettings';
+import { queueSourceKey } from '../playback/utils/queueSource';
+import { lyricsRendererOwner } from '../lyrics-renderers/registry';
 import { useWallpaperEngineBackground } from './composables/useWallpaperEngineBackground';
 import { useWallpaperEngineWeb } from './composables/useWallpaperEngineWeb';
 import type { LyricsViewEmits, LyricsViewProps } from './types/lyricsView';
@@ -18,6 +20,7 @@ import type { LyricLine } from '../../types/music';
 import type { LyricsRendererContext } from '../lyrics-renderers/types/lyricsRenderer';
 import LyricsEffectsOutlet from './components/LyricsEffectsOutlet.vue';
 import LyricsCollapseButton from './components/LyricsCollapseButton.vue';
+import LyricsFallbackText from './components/LyricsFallbackText.vue';
 import ThemeBackground from '../ui-layout/components/ThemeBackground.vue';
 import { SlotOutlet } from '../ui-slots/renderer';
 import { trackIdentityKey } from '../track-info/utils/identity';
@@ -29,12 +32,12 @@ import { useLyricsSubtitleTracks } from './composables/useLyricsSubtitleTracks';
 import { followsHomeLyricsBackground, lyricsAppearanceResolved, useLyricsAppearance } from '../lyrics-renderers/composables/useLyricsAppearance';
 import { currentLyricsContext } from '../lyrics-renderers/appearanceSession';
 import { foliaMediaSource } from '../lyrics-renderers/backgrounds/settings';
+import { lyricsBackgroundState } from '../lyrics-renderers/lyricsBackgroundState';
 const appearance=useLyricsAppearance();
 const props = defineProps<LyricsViewProps>();
 const isPresenting = computed(() => props.isOpen || props.isClosing);
 const showWallLyrics = computed(() => Boolean(props.backgroundOnly && props.backdrop?.wallLyrics));
-// Keep the same background and media mounted until Surface's leave transition ends.
-const usesLyricsBackground = computed(() => (isPresenting.value || props.backgroundOnly) && lyricsAppearanceResolved.value && !followsHomeLyricsBackground.value);
+const backgroundVisible = computed(() => isPresenting.value || props.backgroundOnly);
 const backgroundSettingsReady = ref(false);
 
 const emit = defineEmits<LyricsViewEmits>();
@@ -53,11 +56,19 @@ const {
 } = useLyricsRendererRuntime(activeRendererId);
 const rendererOwnsSurface = computed(() => Boolean(activeLyricsRenderer.value?.ownsSurface));
 const configuredBackground = computed(() => appearance.mediaFor(appearance.settings.value.backgroundMode));
+const backgroundState = computed(() => lyricsBackgroundState(appearance.settings.value, configuredBackground.value.wallpaperProjectId));
 const foliaSource = computed(() => foliaMediaSource(appearance.settings.value.backgroundMode, appearance.settings.value.backgrounds, configuredBackground.value.wallpaperProjectId));
 const useStyledBackground = computed(() => !foliaSource.value);
 const lyricsBackgroundSettings = computed(() => foliaSource.value
   ? { ...configuredBackground.value, source: foliaSource.value }
   : configuredBackground.value);
+const usesLyricsBackground = computed(() => {
+  if (!lyricsAppearanceResolved.value || followsHomeLyricsBackground.value) return false;
+  const background = lyricsBackgroundSettings.value;
+  const externalWallpaper = background.source === 'wallpaper'
+    && (background.wallpaperProjectType === 'scene' || background.wallpaperProjectType === 'web');
+  return backgroundVisible.value || (!externalWallpaper && appearance.settings.value.backgroundMode !== 'url');
+});
 const wallpaperEngine = useWallpaperEngineBackground(lyricsBackgroundSettings, computed(() => usesLyricsBackground.value && !appearance.usesPluginBackground.value && !useStyledBackground.value));
 const webWallpaper = useWallpaperEngineWeb(() => {
   const background = lyricsBackgroundSettings.value;
@@ -162,7 +173,7 @@ const coverDominantColor = useArtworkDominantColor(
 const {
   activeLyricIndex,
 } = useLyricsHighlight({
-  enabled: computed(() => (props.isOpen || showWallLyrics.value) && Boolean(activeLyricsRenderer.value)),
+  enabled: computed(() => props.isOpen || showWallLyrics.value),
   currentTime: computed(() => props.currentTime),
   isPlaying: computed(() => props.isPlaying),
   lines: loadedLyricLines,
@@ -197,6 +208,9 @@ useLyricsTrackLoader({
 });
 
 const subtitleTracks=useLyricsSubtitleTracks(activeLyrics,activeTrackIdentityKey);
+const rendererDrawsBackground = computed(() => !holdBackground.value && props.lyricsStatus !== 'loading'
+  && loadedLyricLines.value.some(line => line.time !== null)
+  && !!activeLyricsRenderer.value?.ownsConfiguredBackground?.(backgroundState.value));
 const lyricsRendererContext = computed<LyricsRendererContext>(() => ({
   palette: props.palette,
   appearance:appearance.settings.value,
@@ -217,6 +231,9 @@ const lyricsRendererContext = computed<LyricsRendererContext>(() => ({
   useThemeLyricColor: appearance.settings.value.useThemeLyricColor ?? readSetting('useThemeLyricColor'),
   coverUrl: displayCoverUrl.value,
   background: rendererBackground.value,
+  backgroundState: backgroundState.value,
+  trackKey: activeTrackIdentityKey.value,
+  trackSource: props.activeTrack ? queueSourceKey(props.activeTrack) || undefined : undefined,
   isLoading: isLyricsPending.value,
   emptyMessage: emptyLyricsMessage.value,
   loadingText: lyricsLoadingLabel.value,
@@ -245,8 +262,8 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
     :inert="backgroundOnly || undefined" :aria-hidden="backgroundOnly || undefined"
     :style="{...lyricsViewStyle,...appearance.style.value,'--lyrics-font-size':`${lyricFontSize*appearance.settings.value.fontScale}px`}"
   >
-    <div v-if="isPresenting && moveBackground !== false && !usesLyricsBackground" class="lyrics-theme-background">
-      <ThemeBackground live />
+    <div v-if="moveBackground !== false && (followsHomeLyricsBackground || (isPresenting && !usesLyricsBackground))" class="lyrics-theme-background">
+      <ThemeBackground :live="isPresenting" />
     </div>
     <div v-else-if="usesLyricsBackground" class="lyrics-background-surface"
       :class="{
@@ -257,11 +274,12 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
         'native-wallpaper-scene': rendererBackground.source === 'wallpaper' && rendererBackground.wallpaperProjectType === 'scene',
       }">
       <LyricsHostBackgroundOutlet
-        :plugin="appearance.usesPluginBackground.value"
+        :plugin="appearance.usesPluginBackground.value || rendererDrawsBackground"
         :background="rendererBackground"
         :settings="appearance.settings.value"
         :cover-url="displayCoverUrl"
-        :paused="!props.isPlaying"
+        :paused="!props.isPlaying || !backgroundVisible"
+        :suspended="!backgroundVisible"
         :use-styled-background="useStyledBackground"
         :loading="holdBackground"
         :web-session="activeWebWallpaper"
@@ -279,21 +297,19 @@ watch(lyricsRendererContext,context=>{currentLyricsContext.value=context;},{imme
     </div>
     <div v-if="!backgroundOnly || showWallLyrics" v-show="!webInteractive" class="lyrics-overlay">
     <SlotOutlet name="lyrics.renderer"
-      v-if="activeLyricsRenderer"
-      :slot-props="{ context: lyricsRendererContext, plugin: activeLyricsRenderer, onError: handleRendererError }"
-    />
-    <p v-else-if="!backgroundOnly" class="lyrics-renderer-unavailable" role="status">暂无可用的歌词渲染器</p>
+      v-if="activeLyricsRenderer && (isPresenting || showWallLyrics || !lyricsRendererOwner(activeLyricsRenderer))"
+      :slot-props="{ context: lyricsRendererContext, plugin: activeLyricsRenderer, selectedRendererId: activeRendererId,
+        isVisible: (props.isOpen || showWallLyrics) && !webInteractive, onError: handleRendererError }"
+    >
+      <template #default><LyricsFallbackText v-if="isPresenting || showWallLyrics" :context="lyricsRendererContext" /></template>
+    </SlotOutlet>
+    <LyricsFallbackText v-else-if="isPresenting || showWallLyrics" :context="lyricsRendererContext" />
     </div>
   </section>
 </template>
 
 <style scoped>
 :deep(.lyrics-stage-panel){opacity:var(--lyrics-text-opacity,1)}:deep(.lyrics-renderer-layer){font-family:var(--lyrics-font-family,inherit)}
-.lyrics-renderer-unavailable {
-  align-self: center;
-  justify-self: center;
-  color: var(--smw-text-muted);
-}
 .lyrics-view {
   position: relative;
   grid-row: 1;

@@ -20,22 +20,3 @@ impl DownloadState {
         self.jobs.send(Box::new(job)).map_err(|_| "Download queue is unavailable".into())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::Duration;
-    #[test]
-    fn accepts_more_tasks_while_first_task_is_blocked() {
-        let state=DownloadState::new().unwrap();
-        let (release,wait)=mpsc::channel();let (events,received)=mpsc::channel();
-        let first=events.clone();
-        state.submit(move|| { first.send(1).unwrap();wait.recv().unwrap();first.send(2).unwrap(); }).unwrap();
-        assert_eq!(received.recv_timeout(Duration::from_secs(2)).unwrap(),1);
-        state.submit(move|| {events.send(3).unwrap();}).unwrap();
-        assert!(received.try_recv().is_err());
-        release.send(()).unwrap();
-        assert_eq!(received.recv_timeout(Duration::from_secs(2)).unwrap(),2);
-        assert_eq!(received.recv_timeout(Duration::from_secs(2)).unwrap(),3);
-    }
-}

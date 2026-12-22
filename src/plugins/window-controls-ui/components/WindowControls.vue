@@ -8,10 +8,12 @@ import { useWindowDrag } from '../../../composables/useWindowDrag';
 import { windowPlatform } from '../../../platform/window';
 import { SlotOutlet } from '../../ui-slots/renderer';
 
-const props = defineProps<{ startupFailed?: boolean; extensions?: boolean }>();
+import type { MainWindowActions } from '../actions';
+
+const props = defineProps<{ startupFailed?: boolean; extensions?: boolean; actions?: MainWindowActions }>();
 
 const { startWindowDrag } = useWindowDrag();
-const { isMaximized, minimizeWindow, toggleMaximizeWindow, closeWindow } = useWindowControls(() => Boolean(props.startupFailed));
+const { isMaximized, minimizeWindow, toggleMaximizeWindow, closeWindow } = useWindowControls(() => Boolean(props.startupFailed), props.actions);
 const dragging = ref(false);
 
 async function dragTitlebar(event: MouseEvent) {
@@ -71,7 +73,7 @@ onUnmounted(() => {
   --floating-titlebar-height: 28px;
   position: fixed;
   inset: 0 0 auto;
-  z-index: 200;
+  z-index: 99999;
   display: grid;
   justify-content: end;
   height: 18px;
@@ -112,7 +114,7 @@ onUnmounted(() => {
   transition: none;
 }
 
-:global(.mono-window.lyrics-open .floating-window-controls) {
+.floating-window-controls.lyrics-open {
   --smw-text-secondary: rgba(255, 255, 255, 0.68);
   --smw-text-primary: rgba(255, 255, 255, 0.96);
 }
@@ -138,10 +140,6 @@ onUnmounted(() => {
 .floating-window-controls :deep(.window-wallpaper-control[aria-pressed="true"]) {
   opacity: 1;
   pointer-events: auto;
-}
-
-.window-titlebar.floating-window-controls.startup-window-controls {
-  z-index: 10001;
 }
 
 :deep(.window-control) {

@@ -2,25 +2,6 @@
   "serviceId": "mono.plugin-manager-host-service",
   "version": "1.0.0",
   "methods": {
-    "openPackage": {
-      "input": {
-        "type": "object",
-        "properties": {
-          "pageId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128
-          }
-        },
-        "required": [
-          "pageId"
-        ],
-        "additionalProperties": false
-      },
-      "output": {
-        "type": "null"
-      }
-    },
     "isAvailable": {
       "input": {
         "type": "object",
@@ -70,57 +51,141 @@
     "readMarketCatalog": {
       "input": {
         "type": "object",
-        "properties": { "refresh": { "type": "boolean" } },
+        "properties": {
+          "refresh": {
+            "type": "boolean"
+          }
+        },
         "additionalProperties": false
       },
-      "output": { "type": "object" }
+      "output": {
+        "type": "object"
+      }
     },
     "downloadMarketPackage": {
       "input": {
         "type": "object",
         "properties": {
-          "pluginId": { "type": "string", "minLength": 1, "maxLength": 128 },
-          "version": { "type": "string", "minLength": 1, "maxLength": 96 },
-          "channel": { "type": "string", "enum": ["stable", "experimental"] }
+          "pluginId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "stable",
+              "experimental"
+            ]
+          }
         },
-        "required": ["pluginId", "version", "channel"],
+        "required": [
+          "pluginId",
+          "version",
+          "channel"
+        ],
         "additionalProperties": false
       },
-      "output": { "type": "object" }
+      "output": {
+        "type": "object"
+      }
     },
     "marketDownloadProgress": {
       "input": {
         "type": "object",
-        "properties": { "pluginId": { "type": "string", "minLength": 1, "maxLength": 128 } },
-        "required": ["pluginId"],
+        "properties": {
+          "pluginId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "pluginId"
+        ],
         "additionalProperties": false
       },
-      "output": { "type": ["object", "null"] }
+      "output": {
+        "type": [
+          "object",
+          "null"
+        ]
+      }
     },
     "installMarketPackage": {
       "input": {
         "type": "object",
         "properties": {
-          "pluginId": { "type": "string", "minLength": 1, "maxLength": 128 },
-          "version": { "type": "string", "minLength": 1, "maxLength": 96 },
-          "channel": { "type": "string", "enum": ["stable", "experimental"] }
+          "pluginId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "stable",
+              "experimental"
+            ]
+          },
+          "prepare": {
+            "type": "boolean"
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64
+          }
         },
-        "required": ["pluginId", "version", "channel"],
+        "required": [
+          "pluginId",
+          "version",
+          "channel"
+        ],
         "additionalProperties": false
       },
-      "output": { "type": "object" }
+      "output": {
+        "type": "object"
+      }
     },
     "readReadme": {
       "input": {
         "type": "object",
         "properties": {
-          "pluginId": { "type": "string", "minLength": 1, "maxLength": 128 },
-          "revision": { "type": "string", "minLength": 64, "maxLength": 64 }
+          "pluginId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64
+          }
         },
-        "required": ["pluginId", "revision"],
+        "required": [
+          "pluginId",
+          "revision"
+        ],
         "additionalProperties": false
       },
-      "output": { "type": ["string", "null"], "maxLength": 65536 }
+      "output": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "maxLength": 65536
+      }
     },
     "listInstances": {
       "input": {
@@ -142,6 +207,14 @@
         "properties": {
           "path": {
             "type": "string"
+          },
+          "prepare": {
+            "type": "boolean"
+          },
+          "expectedRevision": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64
           }
         },
         "required": [
@@ -217,6 +290,16 @@
           "pluginId",
           "revision"
         ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "ownRuntime": {
+      "input": {
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       },
       "output": {
@@ -433,45 +516,9 @@
       "output": {
         "type": "null"
       }
-    },
-    "ownRuntime": {
-      "input": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      },
-      "output": {
-        "type": "object"
-      }
     }
   },
   "events": {
-    "openPackageRequested": {
-      "type": "object",
-      "properties": {
-        "pluginId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "revision": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "pageId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        }
-      },
-      "required": [
-        "pluginId",
-        "revision",
-        "pageId"
-      ],
-      "additionalProperties": false
-    },
     "catalogChanged": {
       "type": "null"
     },

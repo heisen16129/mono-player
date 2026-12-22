@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { createTrackUpdates } from '../../models/trackUpdates';
 import { registerDurationMenu } from './menu';
 import { registerTrackMenuSetting } from './settings-ui';
@@ -7,7 +9,7 @@ import * as contract from '../../../packages/plugin-contracts/src/track-info-rem
 import type { TrackInfoService } from './types';
 
 export const name = 'mono.track-info';
-export const inject = ['mono.remote-client'];
+export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
   const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods: Object.keys(contract.methods) });
   let active = true;

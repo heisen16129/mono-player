@@ -11,8 +11,8 @@ use crate::{
 use serde_json::Value;
 use tauri::Manager;
 #[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct StartParams {paths:Vec<String>}
+#[serde(rename_all="camelCase",deny_unknown_fields)]
+struct StartParams {paths:Option<Vec<String>>, directory_id:Option<String>}
 #[derive(serde::Deserialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
 struct JobParams {job_id:String}
@@ -41,7 +41,12 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
     match request.method.as_str() {
         "library.scan.start"=>{
             let input:StartParams=serde_json::from_value(request.params.clone()).map_err(|_|HostError::invalid("Invalid scan start parameters"))?;
-            return crate::plugin_host::library_remote::scanner::jobs::start(app,context,input.paths);
+            use crate::plugin_host::library_remote::scanner::jobs;
+            return match (input.paths, input.directory_id) {
+                (Some(paths), None) => jobs::start(app, context, paths),
+                (None, Some(id)) if uuid::Uuid::parse_str(&id).is_ok() => jobs::start_selected(app, context, &id),
+                _ => Err(HostError::invalid("Provide registered scan paths or one selected directory ID")),
+            };
         },
         "library.scan.result"|"library.scan.cancel"=>{
             let input=job_params(&request.params)?;

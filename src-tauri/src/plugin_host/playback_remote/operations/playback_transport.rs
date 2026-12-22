@@ -80,7 +80,7 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
     let host = app.state::<HostState>();
     let permissions: &[&str] = if toggle {
         &["playback.control"]
-    } else if matches!(&operation, Operation::Next {} | Operation::Previous {}) {
+    } else if matches!(&operation, Operation::Next {} | Operation::RandomNext {} | Operation::Previous {}) {
         &["playback.read", "playback.control"]
     } else {
         &["playback.read", "playback.control", "playback.queue.write"]
@@ -95,6 +95,10 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
         })
     };
     authorize(None)?;
+    eprintln!(
+        "[playback] trace={} origin=request method={} caller={} module={}",
+        request.request_id, request.method, binding.plugin_id, context.access.consumer_module,
+    );
     let audio = app.state::<AudioWorkerState>();
     let mut expected_resume_generation = None;
     if matches!(&operation, Operation::Resume {}) {
@@ -121,7 +125,7 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
             let resume = WorkerRequest {
                 id: uuid::Uuid::new_v4().to_string(),
                 method: if pause { methods::PLAYER_PAUSE } else { methods::PLAYER_RESUME }.into(),
-                payload: if pause { json!({"fade": true}) } else { json!({}) },
+                payload: if pause { json!({"fade": behavior["fadePlayback"].as_bool().unwrap_or(false)}) } else { json!({}) },
             };
             authorized_all(&host.lifecycle, binding, permissions, || {
                 context.check()?;
@@ -144,8 +148,8 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
             return Ok(Value::Null);
         }
     }
-    let switching_track = matches!(&operation, Operation::Start { .. } | Operation::Play { .. } | Operation::Next {} | Operation::Previous {} | Operation::Index { .. });
-    let returns_queue = !matches!(&operation, Operation::Resume {} | Operation::Play { .. } | Operation::Next {} | Operation::Previous {});
+    let switching_track = matches!(&operation, Operation::Start { .. } | Operation::Play { .. } | Operation::Next {} | Operation::RandomNext {} | Operation::Previous {} | Operation::Index { .. });
+    let returns_queue = !matches!(&operation, Operation::Resume {} | Operation::Play { .. } | Operation::Next {} | Operation::RandomNext {} | Operation::Previous {});
     let mut prepared = authorized_all(&host.lifecycle, binding, permissions, || {
         context.check()?;
         if let Some(generation) = expected_resume_generation {

@@ -3,7 +3,7 @@ import { DEFAULT_NAVIGATION, type NavigationService, type NavigationSnapshot } f
 export type { AppView, LibraryCollection, LibraryFilter } from '../../../../packages/plugin-contracts/src/navigation';
 
 /** Stable UI refs backed by the navigation plugin, including provider replacement. */
-export function useLibraryNavigation(getDefaultArtistName: () => string | null, service: ShallowRef<NavigationService | undefined>) {
+export function useLibraryNavigation(service: ShallowRef<NavigationService | undefined>) {
   const snapshot = shallowRef(DEFAULT_NAVIGATION);
   const filter = shallowRef<import('../../../../packages/plugin-contracts/src/navigation').LibraryFilter>('all');
   let active = true;
@@ -32,36 +32,26 @@ export function useLibraryNavigation(getDefaultArtistName: () => string | null, 
     activeLibraryFilter: computed({ get: () => filter.value, set: value => required().libraryHome.selectFilter(value) }), isLibraryPanelMode: field('isLibraryPanelMode'),
     isSettingsOpen: field('isSettingsOpen'), activeFolderPath: field('activeFolderPath'),
     activePlaylistId: field('activePlaylistId'), activeArtistName: field('activeArtistName'),
-    openLibraryView: () => required().openLibraryView(),
-    openDiscoverView: () => required().openDiscoverView(),
-    openFavoritesView: () => required().openFavoritesView(),
-    openFolder: (path: string) => required().openFolder(path),
     openRecentAddedInLibrary: () => {
-      required().openLibraryView();
+      required().open('page.library-home');
       required().update({ isLibraryPanelMode: true });
       required().libraryHome.selectFilter('recentAdded');
     },
     openRecentPlayedInLibrary: () => {
-      required().openLibraryView();
+      required().open('page.library-home');
       required().update({ isLibraryPanelMode: true });
       required().libraryHome.selectFilter('recentPlayed');
     },
     openRecentAdded: () => {
-      required().openLibraryView();
+      required().open('page.library-home');
       required().update({ isLibraryPanelMode: false });
       required().libraryHome.selectFilter('recentAdded');
     },
     openRecentPlayed: () => {
-      required().openLibraryView();
+      required().open('page.library-home');
       required().update({ isLibraryPanelMode: false });
       required().libraryHome.selectFilter('recentPlayed');
     },
-    openArtistsView: () => required().openArtistsView(getDefaultArtistName()),
-    openSettingsView: () => required().openSettingsView(),
-    openThemeView: () => required().openThemeView(),
-    openPluginsView: () => required().openPluginsView(),
-    openDownloadsView: () => required().openDownloadsView(),
-    openPlaylistView: (id: string) => required().openPlaylistView(id),
     selectArtist: (name: string) => required().selectArtist(name),
   };
 }

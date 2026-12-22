@@ -1,4 +1,4 @@
-import type { GatewayCallOptions, GatewayRequestOptions, GatewaySubscription, GatewaySubscriptionOptions } from './gateway';
+import type { GatewayCallOptions, GatewayProviderIdentity, GatewayRequestOptions, GatewaySubscription, GatewaySubscriptionOptions } from './gateway';
 import type { OperationStatus, TrackedCall } from './remote';
 
 /** Consumer-side selection; native manifest dependencies still decide access. */
@@ -6,7 +6,7 @@ export interface RemoteImportDeclaration<M extends string = string, E extends st
   namespace: string;
   methods: readonly M[];
   events?: readonly E[];
-  expectedProvider?: { pluginId: string; instanceId: string; revision: string };
+  expectedProvider?: GatewayProviderIdentity;
 }
 export type RemoteMethod = <T = unknown>(params: unknown, options?: GatewayCallOptions) => Promise<T>;
 export type RemoteNamespace<M extends string = string, E extends string = string> = {

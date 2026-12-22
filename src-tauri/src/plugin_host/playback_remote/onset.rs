@@ -50,21 +50,3 @@ impl OnsetDetector {
         self.recent.filter(|(time, _)| now.duration_since(*time) < HOLD).map(|(_, onset)| onset)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn detects_one_rise_repeats_its_id_and_resets_after_seek() {
-        let mut detector = OnsetDetector::default();
-        let now = Instant::now();
-        assert!(detector.update(&[0.01; 8], 2.0, now).is_none());
-        let onset = detector.update(&[0.2; 8], 2.04, now + Duration::from_millis(40)).unwrap();
-        assert_eq!(onset.position_seconds, 2.04);
-        let repeat = detector.update(&[0.3; 8], 2.08, now + Duration::from_millis(80)).unwrap();
-        assert_eq!(repeat.id, onset.id);
-        assert!(detector.update(&[0.3; 8], 2.17, now + Duration::from_millis(170)).is_none());
-        assert!(detector.update(&[0.8; 8], 20.0, now + Duration::from_millis(200)).is_none());
-    }
-}

@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { defineComponent, h } from 'vue';
 import type {} from '../ui-slots';
 import Settings from './Settings.vue';
@@ -7,7 +9,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { RemoteContext } from '../remote-client/service';
 import * as contract from '../../../packages/plugin-contracts/src/audio-effects-host-remote.json';
 export const name = 'mono.audio-effects-host';
-export const inject = ['mono.remote-client', 'mono.slots'];
+export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
   const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods: ['activate', 'suspend', 'getState', 'selectProcessor', 'setEnabled'], events: ['changed'] });
   ctx.effect(() => () => remote.$close());

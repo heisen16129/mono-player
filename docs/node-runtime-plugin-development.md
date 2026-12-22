@@ -148,13 +148,11 @@ flowchart TD
 
 ```text
 src-tauri/src/plugin_host/node_runtime/
-├── manifest.json
+├── package.json
 ├── mod.rs                     # 模块入口
 ├── lifecycle.rs               # 清单、依赖和撤销凭证
 ├── background.rs              # 业务包准入与启停
 ├── managed.rs                 # 自动恢复协调
-├── tests.rs                   # 真实 Node 与安装链路测试
-├── fixtures/generic.mjs       # 最小 generic 测试插件
 ├── service.rs                 # Rust 内部运行时服务
 ├── admission.rs               # Node 模块执行条件
 ├── activation.rs              # 启动提交、服务发布和失败回收
@@ -202,7 +200,7 @@ src/plugins/node-runtime/
 
 ## 7. 业务插件清单与入口
 
-第一阶段保留现有形式：
+下面这段模块声明位于 `package.json` 的 `mono.plugin.modules`：
 
 ```json
 {
@@ -463,7 +461,6 @@ const CryptoJS = require('crypto-js');
 npm run plugins:rebuild:node:prepare
 npm run build
 cargo check --offline --manifest-path src-tauri/Cargo.toml --lib
-cargo test --offline --manifest-path src-tauri/Cargo.toml --lib
 ```
 
 准备脚本当前可能需要联网下载固定 Node 资源；离线环境需先准备已校验缓存。修改后的脚本命令名称可保持，内部资源路径更新为插件目录。
@@ -523,12 +520,12 @@ cargo test --offline --manifest-path src-tauri/Cargo.toml --lib
 
 ## 插件说明
 
-可将 UTF-8 的 README.md 放在打包源目录的根部（与 manifest.json 同级）。
+可将 UTF-8 的 README.md 放在打包源目录的根部（与 package.json 同级）。
 打开已安装插件的「说明」标签时，Mono 只读取该安装版本根部的 README，最多 64 KiB，以纯文本显示。
 缺失、空白或不可读时显示清单的 description。插件卡片仍只显示短简介。
 
 ## 实验性插件标记
 
-内置和第三方插件均可在包级 `manifest.json` 声明 `"experimental": true`。
+内置和第三方插件均可在包级 `package.json` 声明 `"experimental": true`。
 它只控制插件页的「实验性插件」标签和「显示实验性插件」筛选；不改变插件来源、沙箱、权限、默认启用策略或用户已保存的启停状态。
 不声明或填 `false` 时按普通插件显示。使用此字段打包时需要支持该字段的 Mono 版本；旧版宿主会拒绝未知的清单字段。

@@ -1,0 +1,43 @@
+{
+  "name": "mono.storage-domain",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.storage-domain",
+      "name": "领域数据服务",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [],
+      "modules": [
+        {
+          "id": "host",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.storage-domain",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.storage",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.timer",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

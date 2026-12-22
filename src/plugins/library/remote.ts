@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import type { Context, Plugin } from '@deepseek-ai/cordis';
 import type { RemoteContext } from '../remote-client/service';
 import type { CoreLibrary, LibraryDirectorySnapshot, LibraryScanProgress } from '../../../packages/plugin-contracts/src/library';
@@ -12,7 +14,7 @@ type LocalBackend = Omit<CoreLibrary, DataMethod | 'on' | 'onScanProgress'>;
 export function createRemoteLibraryPlugin(backend: LocalBackend): Plugin<void> {
   return {
     name: 'mono.library',
-    inject: ['mono.remote-client'],
+    inject: clientInject(monoClientPackage),
     async apply(ctx: Context) {
       const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods, events: Object.keys(contract.events) });
       const subscribe = async (topic: keyof typeof contract.events, listener: (payload: unknown) => void | Promise<void>, closed?: (error: unknown) => void) => {

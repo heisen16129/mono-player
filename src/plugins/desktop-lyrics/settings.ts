@@ -1,3 +1,4 @@
+import { registerStyleShortcuts } from './services/styleShortcuts';
 import PlaybackSync from './PlaybackSync.vue';
 import type {} from '../playback';
 import PlayerAction from './PlayerAction.vue';
@@ -47,6 +48,7 @@ export async function registerDesktopLyricsSettings(ctx: Context) {
   });
   const styles = createDesktopStyles();
   await ctx.plugin(createCardLyricsPlugin(styles));
+  registerStyleShortcuts(ctx, consumer, styles);
   ctx.effect(() => slots.whenDeclared('settings.lyrics.extensions', target => target.register({
     kind: 'list', id: 'mono.desktop-lyrics', order: 10, component: withPluginContext(withDesktopStyles(DesktopLyricsSetting, styles), consumer), bindings: { snapshot: appearance, visible },
   })));

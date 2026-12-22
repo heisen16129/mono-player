@@ -7,8 +7,8 @@ use serde_json::{json, Value};
 use tauri::Manager;
 
 pub(crate) const SERVICE: &str = "mono.playlist-host-service";
-const MANIFEST: &[u8] = include_bytes!("manifest.json");
-const METHODS: &[(&str, &str)] = &[
+const MANIFEST: &[u8] = include_bytes!("package.json");
+pub(crate) const METHODS: &[(&str, &str)] = &[
     ("playlists", "library.playlists"),
     ("playlistSummaries", "library.playlistSummaries"),
     ("playlist", "library.playlist"),

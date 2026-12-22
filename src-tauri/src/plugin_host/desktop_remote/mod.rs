@@ -9,7 +9,7 @@ use serde_json::Value;
 pub(crate) use super::remote::builtin::Backend;
 pub(crate) const ID:&str="mono.desktop-lyrics-host-service";
 pub(crate) const SERVICE:&str=ID;
-const MANIFEST:&[u8]=include_bytes!("manifest.json");
+const MANIFEST:&[u8]=include_bytes!("package.json");
 pub(crate) const METHODS:&[(&str,&str,&str)]=&[
     ("listFonts","desktop.fonts.list","services.call"),
     ("trayState","desktop.tray.state","system.tray.read"),
@@ -42,7 +42,7 @@ fn event_policies() -> Policies {
     }).collect())].into()
 }
 pub(crate) fn mount(db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry,methods:Methods)->Result<Binding>{
-    super::remote::builtin::mount(db,life,registry,MANIFEST,&serde_json::json!([contract(),super::desktop_cards::contract()]),&{let mut policies=policies();policies.extend(super::desktop_cards::policies());policies},&event_policies(),methods)
+    super::remote::builtin::mount(db,life,registry,MANIFEST,&serde_json::json!([contract()]),&policies(),&event_policies(),methods)
 }
 pub(crate) fn ensure(db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry,methods:Methods)->Result<Binding>{
     if super::repository::get(db,ID)?.is_some_and(|package|package.desired==crate::models::plugin_host::DesiredState::Disabled){return Err(HostError::new(ErrorCode::PluginDisabled,"Desktop backend is disabled"));}
@@ -52,7 +52,7 @@ pub(crate) fn ensure(db:&impl crate::plugin_host::repository::Catalog,life:&mut 
     mount(db,life,registry,methods)
 }
 pub(crate) fn implementations(app:&tauri::AppHandle,backend:Backend)->Methods{
-    let mut methods:Methods=[(SERVICE.into(),METHODS.iter().map(|(name,business,_)|{
+    let methods:Methods=[(SERVICE.into(),METHODS.iter().map(|(name,business,_)|{
         let app=app.clone();let business=*business;
         let method:super::remote::native::Method=std::sync::Arc::new(move|params,context|{
             context.check()?;
@@ -67,7 +67,7 @@ pub(crate) fn implementations(app:&tauri::AppHandle,backend:Backend)->Methods{
             Ok(value)
         });((*name).into(),method)
     }).collect())].into();
-    methods.extend(super::desktop_cards::implementations(app));methods
+    methods
 }
 
 

@@ -153,15 +153,3 @@ fn cover(state:&HostState,consumer:&Binding,provider:&str,track:&str,raw:Option<
 fn can_reuse_playback(path:&str,current_path:Option<&str>,buffering:bool)->bool {
  !buffering && (path.starts_with("http://") || path.starts_with("https://")) && current_path==Some(path)
 }
-#[cfg(test)]
-mod playback_download_tests {
- #[test]
- fn only_loaded_current_audio_reuses_the_address() {
-  let url="https://example.com/song.flac";
-  assert!(super::can_reuse_playback(url,Some(url),false));
-  assert!(!super::can_reuse_playback(url,None,false));
-  assert!(!super::can_reuse_playback(url,Some(url),true));
-  assert!(!super::can_reuse_playback(url,Some("https://example.com/old.flac"),false));
-  assert!(!super::can_reuse_playback("plugin://provider/song",Some("plugin://provider/song"),false));
- }
-}

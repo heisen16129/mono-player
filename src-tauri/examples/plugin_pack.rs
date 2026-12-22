@@ -6,6 +6,7 @@ mod models { pub(crate) use crate::host_models as plugin_host; pub(crate) type T
 #[path="../src/plugin_host/configuration/schema.rs"] mod configuration;
 #[path="../src/plugin_host/package.rs"] mod package;
 #[path="../src/plugin_host/packager.rs"] mod packager;
+#[path="../src/plugin_host/ui_build.rs"] mod ui_build;
 #[path="../src/plugin_host/file_operations/managed.rs"] mod managed_files;
 mod file_operations {
     pub(crate) use crate::managed_files::{ManagedDirectory, ManagedFile};

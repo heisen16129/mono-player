@@ -23,6 +23,12 @@ import type { LocalLyricsSource, LyricsParser } from '../../../packages/plugin-c
 import type { LibraryPanelService } from '../../../packages/plugin-contracts/src/ui-layout';
 import { createSettingsLoading } from './settingsLoading';
 import { createRuntimeInstances } from '../runtime-management/instances';
+import { createClientPackages } from '../loader/clientPackages';
+import { hostClient } from '../../platform/host';
+import { getReplacementChoices } from '../../plugins/content/replacementChoices';
+import { loadHomepage } from './homepageControl';
+import { homeLayoutAddress } from '../../plugins/ui-slots/replacementAddress';
+import { reconcileStartupHomepage, waitForStartupHomepage } from './homepageStartup';
 
 let builtinModules = applicationPlugins;
 const codeListeners = new Set<() => void>();
@@ -48,6 +54,9 @@ export function createApplicationSession(bridge: LifecycleBridge & {
     const scope = scopedBridge.extendContext?.(context, activation) ?? context;
     return activation.manifest.id === 'mono.hmr' && bridge.hmr ? bindHmrHost(scope, { ...bridge.hmr, initial: activation.hmrProfile }) : scope;
   } });
+  const clients = createClientPackages(runtime.context, runtime, hostClient, () =>
+    runtime.context.get('mono.plugin-manager-ui.client-catalog')?.() ?? Promise.resolve([]));
+  runtime.context.provide('mono.client-packages.control', clients);
   const entries: ApplicationEntries = { activations: [], mounted: new Set() };
   const settingsLoading = createSettingsLoading();
   runtime.context.provide('mono.settings-loading', settingsLoading);
@@ -58,6 +67,7 @@ export function createApplicationSession(bridge: LifecycleBridge & {
   let stopping: Promise<void> | undefined;
   const cleanup = async () => {
     const failures: unknown[] = [];
+    try { await clients.dispose(); } catch (error) { failures.push(error); }
     for (const activation of [...entries.activations].reverse()) {
       try { await retireEntry(runtime, bridge, entries, activation); }
       catch (error) { failures.push(error); }
@@ -101,17 +111,36 @@ export function createApplicationSession(bridge: LifecycleBridge & {
     if (!runtime.context.get('mono.library')) throw new Error('Core library service did not become ready');
     if (!runtime.context.get('mono.downloads')) throw new Error('Core downloads service did not become ready');
     if (!runtime.context.get('mono.playback')) throw new Error('Core playback service did not become ready');
-    if (!disposed) stopMainViewRequests = listenForMainViewRequests(runtime.context);
+    if (!disposed) {
+      stopMainViewRequests = listenForMainViewRequests(runtime.context);
+    }
     return disposed ? undefined : slots;
   })();
+  const homepageReady = ready.then(async () => {
+    if (disposed) return;
+    try {
+      await loadHomepage();
+      if (disposed) return;
+      const choice = getReplacementChoices().get(homeLayoutAddress);
+      await waitForStartupHomepage(choice, async (selected, signal) => {
+        const snapshot = await clients.prepareHomepage(selected, signal);
+        if (!disposed && !signal.aborted && snapshot) reconcileStartupHomepage(runtime.context, snapshot);
+      });
+    } catch (error) {
+      console.warn('Could not prepare the selected homepage', error);
+    } finally {
+      if (!disposed) void clients.refresh().catch(error => console.warn('Could not load Client packages', error));
+    }
+  });
+  void homepageReady.catch(() => { /* ready owns the application activation error. */ });
   return {
-    ready,
+    ready, homepageReady,
     reloadConfiguration() {
       if (reconciling) return reconciling;
       const task = (async () => {
         await ready;
         if (disposed) return { handled: true };
-        return reloadApplicationTree({ state: entries, runtime, bridge, mount, disposed: () => disposed });
+        return clients.aroundBuiltinReload(() => reloadApplicationTree({ state: entries, runtime, bridge, mount, disposed: () => disposed }));
       })();
       reconciling = task;
       void task.then(() => { reconciling = undefined; }, () => { reconciling = undefined; });

@@ -17,6 +17,6 @@ function activate(event: Event) {
 </template>
 
 <style scoped>
-.native-settings-fold { min-width: 0; border: 1px solid var(--smw-border); background: var(--smw-bg-panel); }
+.native-settings-fold { min-width: 0; border-radius: var(--smw-overlay-radius, 10px); border: 1px solid var(--smw-border); background: var(--smw-bg-panel); }
 .native-settings-fold-body { min-width: 0; }
 </style>

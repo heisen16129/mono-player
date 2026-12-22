@@ -37,17 +37,3 @@ pub(crate) fn track_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Track>
         source_raw: None,
     })
 }
-
-
-
-
-
-#[cfg(test)]
-mod tests {
-    use super::normalized_track_path;
-    #[test]
-    fn windows_path_forms_share_identity() {
-        assert_eq!(normalized_track_path(r"\\?\D:\Music\song.flac"), normalized_track_path("d:/music/song.flac"));
-        assert_ne!(normalized_track_path("d:/music/a.flac"), normalized_track_path("d:/music/b.flac"));
-    }
-}

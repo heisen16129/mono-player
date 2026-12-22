@@ -7,7 +7,7 @@ use crate::models::plugin_host::Result;
 use serde_json::Value;
 pub(crate) use super::remote::builtin::Backend;
 pub(crate) const SERVICE:&str="mono.track-info-host-service";
-const MANIFEST:&[u8]=include_bytes!("manifest.json");
+const MANIFEST:&[u8]=include_bytes!("package.json");
 pub(crate) const METHODS:&[(&str,&str,&str)]=&[
     ("updateCover","tracks.cover.update","tracks.metadata.write"),
     ("cropCover","tracks.cover.crop","tracks.metadata.write"),

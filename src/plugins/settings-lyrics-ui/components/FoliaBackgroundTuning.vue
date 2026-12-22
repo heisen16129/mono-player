@@ -5,6 +5,7 @@ import { lyricsBackgroundSectionSlots as slots } from '../registerStyleTab';
 import { computed, ref } from 'vue';
 import { usePlayerStore } from '../../../stores/player';
 import { Info } from '@lucide/vue';
+import LyricsSettingSlider from './LyricsSettingSlider.vue';
 import SettingsColorSwatch from '../../../components/settings/SettingsColorSwatch.vue';
 import { useLyricsAppearance } from '../../lyrics-renderers/composables/useLyricsAppearance';
 import { useLyricsBackgroundMediaSelection } from '../../lyrics-renderers/composables/useLyricsBackgroundMediaSelection';
@@ -18,7 +19,7 @@ import { wallpaperProjectSettings } from '../../settings-interface-ui/services/w
 import { type WallpaperEngineProject } from '../../settings-interface-ui/types/wallpaperEngine';
 import type { LyricsBackgroundSettings } from '../../lyrics-renderers/types/background';
 import {fields,type TuningMode,type BackgroundSettings,type Field} from '../../lyrics-renderers/backgrounds/settings';
-import type { LyricsAppearancePatch } from '../../lyrics-renderers/appearance';
+import { defaultAppearance, type LyricsAppearancePatch } from '../../lyrics-renderers/appearance';
 const props=defineProps<{mode:TuningMode;coverUrl:string;save:(patch:LyricsAppearancePatch)=>Promise<boolean>}>();
 const {settings, mediaFor, mediaProfile, updateMedia, whenSaved}=useLyricsAppearance();
 const player = usePlayerStore();
@@ -84,6 +85,14 @@ const latentLabels: Record<string, string> = {
 const latentOptions: Record<string, string> = {
  dithering: '像素', mesh: '流体', both: '混合', 'cover-only': '仅封面取色',
 };
+const defaults = computed(() => defaultAppearance.backgrounds[props.mode] as unknown as Record<string, unknown>);
+function isSwitch(field: Field | undefined) {
+ return field !== undefined && typeof config.value[field.key] === 'boolean';
+}
+function switchRun(items: Field[], index: number) {
+ const end = items.findIndex((field, cursor) => cursor > index && !isSwitch(field));
+ return items.slice(index, end === -1 ? items.length : end);
+}
 function formatValue(key: string, step?: number) {
  const value = Number(config.value[key]);
  if (['overlayOpacity', 'ditheringOpacity'].includes(key)) return `${Math.round(value * 100)}%`;
@@ -152,10 +161,22 @@ async function chooseImage() {
   <component :is="group.title ? 'details' : 'section'" v-for="group in groups" :key="mode + group.title" :open="mode === 'sora' && group.slot === slots.source" class="tuning-section" :class="{'lyrics-settings-card': group.title}">
    <summary v-if="group.title">{{ group.title }}</summary>
    <div class="setting-group folia-group">
-   <template v-for="field in group.fields" :key="field.key">
-   <component :is="field.options ? 'div' : 'label'" class="setting-row" :class="{'source-selector':field.key===sourceKey,'slider-row':typeof config[field.key]==='number','layout-row':['backgroundLayout','effect'].includes(field.key)}">
-    <span v-if="field.key==='blank'" class="blank-label" title="开启后仅保留纯色背景，关闭星空粒子。">完全空白 <Info :size="13" aria-hidden="true" /></span>
-    <span v-else>{{ latentLabels[field.key] || field.label }}<small v-if="typeof config[field.key]==='number'">{{ formatValue(field.key, field.step) }}</small></span>
+   <template v-for="(field, index) in group.fields" :key="field.key">
+   <template v-if="isSwitch(field)">
+    <div v-if="!isSwitch(group.fields[index - 1])" class="appearance-switches">
+     <button v-for="item in switchRun(group.fields, index)" :key="item.key" type="button" role="switch"
+      :aria-checked="Boolean(config[item.key])" @click="change(item.key, !config[item.key])">
+      <span v-if="item.key === 'blank'" class="blank-label" title="开启后仅保留纯色背景，关闭星空粒子。">完全空白 <Info :size="13" aria-hidden="true" /></span>
+      <span v-else>{{ latentLabels[item.key] || item.label }}</span>
+     </button>
+    </div>
+   </template>
+   <LyricsSettingSlider v-else-if="typeof config[field.key] === 'number' && field.min != null && field.max != null"
+    :label="latentLabels[field.key] || field.label" :min="field.min" :max="field.max" :step="field.step"
+    :value="Number(config[field.key])" :display-value="formatValue(field.key, field.step)"
+    :default-value="Number(defaults[field.key])" @change="change(field.key, $event)" />
+   <div v-else class="setting-row" :class="{'source-selector':field.key===sourceKey,'layout-row':['backgroundLayout','effect'].includes(field.key)}">
+    <span>{{ latentLabels[field.key] || field.label }}</span>
     <div v-if="field.key==='backgroundLayout' && field.options" class="layout-choices" role="group" :aria-label="field.label">
      <button v-for="option in [...field.options].reverse()" :key="option.value" type="button" :aria-pressed="config[field.key] === option.value" @click="change(field.key, option.value)">
       <span class="layout-picture" :class="option.value" aria-hidden="true" />
@@ -173,10 +194,8 @@ async function chooseImage() {
      <SlotOutlet v-if="!embedded && field.key === sourceKey" :name="slots.sourceTabs" :slot-props="{ mode, coverUrl, source: config[sourceKey] }" />
     </div>
 
-    <input v-else-if="typeof config[field.key]==='boolean'" type="checkbox" role="switch" :checked="config[field.key] as boolean" @change="change(field.key,($event.target as HTMLInputElement).checked)">
-    <input v-else-if="typeof config[field.key]==='number'" type="range" :min="field.min" :max="field.max" :step="field.step" :value="config[field.key] as number" :style="{ '--slider-progress': `${(Number(config[field.key]) - field.min!) / (field.max! - field.min!) * 100}%` }" @input="change(field.key,Number(($event.target as HTMLInputElement).value))">
     <SettingsColorSwatch v-else :label="field.label" :value="config[field.key] as string" @input="change(field.key,$event)" />
-   </component>
+   </div>
    <template v-if="field.key===sourceKey && !embedded">
     <div v-if="config[sourceKey] === 'wallpaper'" class="setting-row image-source-row">
      <span class="image-source-thumbnail" aria-hidden="true">
@@ -244,9 +263,12 @@ async function chooseImage() {
 </template>
 <style scoped>
 @import './lyricsSharedSettings.css';
+@import './lyricsAppearanceControls.css';
 .tuning-section { min-width: 0; }
-section.tuning-section, details.tuning-section[open] { display: grid; gap: 10px; }
-.setting-row > .blank-label { display: flex; align-items: center; gap: 7px; }
+section.tuning-section, details.tuning-section[open] { display: grid; gap: 8px; }
+.folia-group { display: grid; gap: 8px; border: 0; overflow: visible; }
+.folia-group > .setting-row { border: 1px solid var(--smw-border); border-radius: var(--button-radius, 8px); background: var(--smw-bg-input); }
+.appearance-switches .blank-label { display: flex; align-items: center; gap: 7px; }
 .blank-label svg { color: var(--smw-text-secondary); }
 .layout-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .layout-choices button { display: grid; gap: 7px; padding: 6px; }
@@ -272,9 +294,6 @@ section.tuning-section, details.tuning-section[open] { display: grid; gap: 10px;
 .source-selector + .background-color-row,
 .background-color-row + .setting-row { border-top: 1px solid var(--smw-border); }
 .image-actions button:disabled, .segments button:disabled { opacity: .45; cursor: default; }
-.folia-group .slider-row input[type=range] { appearance: none; height: 18px; background: transparent; cursor: pointer; }
-.folia-group input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--smw-button-primary) var(--slider-progress), var(--smw-border) var(--slider-progress)); }
-.folia-group input[type=range]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--smw-bg-workspace); border: 1px solid var(--smw-text-secondary); }
 .folia-group .setting-row { min-height: 52px; padding: 12px 15px; flex-wrap: wrap; }
 .folia-group > :is(.image-source-row, .background-color-row) {
  --background-action-padding: 6px;
@@ -287,21 +306,21 @@ section.tuning-section, details.tuning-section[open] { display: grid; gap: 10px;
  align-items: center;
  gap: 9px;
 }
-.segments { display: flex; margin-left: auto; padding: 2px; border-radius: 8px; background: var(--smw-bg-input); }
-.segments button { border: 0; background: transparent; white-space: nowrap; }
+.segments { display: flex; flex: 1; overflow: hidden; border: 1px solid var(--smw-border); border-radius: var(--button-radius, 8px); background: var(--smw-bg-input); }
+.segments button { flex: 1 1 0; min-width: 0; min-height: 35px; border: 0; border-radius: 0; background: transparent; overflow-wrap: anywhere; }
+.segments button + button { border-inline-start: 1px solid var(--smw-border); }
+.segments button:focus-visible { outline-offset: -2px; }
 .segments button[aria-pressed=true] { background: var(--smw-bg-selected); color: var(--smw-text-primary); }
-.folia-group .source-selector { flex-wrap: nowrap; gap: 8px; }
+.folia-group .source-selector { display: grid; gap: 8px; }
 .source-selector > span { flex: none; white-space: nowrap; }
-.source-selector .segments { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+.source-selector .segments { min-width: 0; }
 .source-selector .segments button { padding-inline: 6px; }
-.folia-group :is(.layout-row, .slider-row) {
+.folia-group .layout-row {
  display: grid;
  grid-template-columns: minmax(0, 1fr);
  justify-content: stretch;
  align-items: stretch;
  gap: 9px;
 }
-.slider-row > span { display: flex; justify-content: space-between; align-items: center; }
-.folia-group .slider-row input[type=range] { width: 100%; margin: 0; }
 button{border:1px solid var(--smw-border);border-radius:7px;padding:6px 10px;background:var(--smw-bg-input);color:var(--smw-text-primary);font: var(--smw-font-control);cursor:pointer}.setting-row small{max-width:200px;overflow-wrap:anywhere}
 </style>

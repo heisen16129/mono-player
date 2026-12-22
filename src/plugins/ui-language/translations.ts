@@ -33,3 +33,11 @@ export function createTranslations(current: () => string) {
 }
 export const translationLocale = shallowRef('en-US');
 export const translations = createTranslations(() => translationLocale.value);
+
+export function availableLanguages() {
+  return [...new Map([
+    { locale: 'zh-CN', name: '简体中文' },
+    { locale: 'en-US', name: 'English' },
+    ...translations.packs.value,
+  ].map(pack => [pack.locale, pack])).values()];
+}

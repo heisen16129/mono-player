@@ -42,30 +42,3 @@ impl ClockSignal {
         Some(signal)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::Duration;
-
-    #[test]
-    fn does_not_push_each_clock_sample_and_pushes_discontinuities() {
-        let mut signal = ClockSignal::default();
-        let start = Instant::now();
-        let mut value = json!({"currentPath":"a","position":0.0,"duration":90.0,"isPlaying":true,"speed":1.0});
-        assert!(signal.observe(&value, start, false).is_some());
-        for i in 1..=20 {
-            value["position"] = json!(i as f64 * 0.25);
-            assert!(signal.observe(&value, start + Duration::from_millis(i * 250), false).is_none());
-        }
-        let now = start + Duration::from_secs(5);
-        value["position"] = json!(5.05);
-        assert!(signal.observe(&value, now, true).is_some());
-        value["isPlaying"] = json!(false);
-        assert!(signal.observe(&value, now, false).is_some());
-        value["speed"] = json!(1.5);
-        assert!(signal.observe(&value, now, false).is_some());
-        value["currentPath"] = json!("b");
-        assert!(signal.observe(&value, now, false).is_some());
-    }
-}

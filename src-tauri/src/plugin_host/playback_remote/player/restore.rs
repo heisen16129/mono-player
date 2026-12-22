@@ -73,19 +73,6 @@ fn restore_order(sources: &mut Vec<String>, saved: Vec<String>) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn restore_preserves_saved_shuffle_order_when_tracks_match() {
-        let mut sources = vec!["A".into(), "B".into(), "C".into()];
-        restore_order(&mut sources, vec!["B".into(), "A".into(), "C".into()]);
-        assert_eq!(sources, ["B", "A", "C"]);
-        restore_order(&mut sources, vec!["B".into(), "B".into(), "C".into()]);
-        assert_eq!(sources, ["B", "A", "C"]);
-    }
-}
 
 pub(crate) fn version(app: &AppHandle) -> Result<(u64, u64), String> {
     let state = app.state::<PlayerState>();

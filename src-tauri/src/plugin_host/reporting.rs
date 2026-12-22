@@ -19,7 +19,7 @@ impl Kind {
     pub(crate) fn permission(self)->&'static str{"events.record"}
     fn purpose(self)->&'static str{"events"}
     fn headers_env(self)->&'static str{"MONO_EVENT_REPORTING_HEADERS"}
-    fn manifest(self)->&'static [u8]{include_bytes!("event_reporting/manifest.json")}
+    fn manifest(self)->&'static [u8]{include_bytes!("event_reporting/package.json")}
     fn contract(self)->Value{serde_json::from_slice(include_bytes!("../../../packages/plugin-contracts/src/event-reporting-remote.json")).expect("compiled reporting contract")}
 }
 pub(crate) struct Adapter {config:Config,policy:Policy,writer:Writer,lease:Weak<AtomicBool>,network_configuration_error:bool}

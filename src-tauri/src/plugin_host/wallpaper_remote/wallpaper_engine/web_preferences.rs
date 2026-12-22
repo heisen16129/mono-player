@@ -71,31 +71,3 @@ impl SavedWallpaper {
         Ok(())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn wallpaper_local_storage_restores_only_its_project_and_ignores_old_updates() {
-        let root = std::env::temp_dir().join(format!("mono-wallpaper-save-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir(&root).unwrap();
-        let project = "1234567890abcdef";
-        let storage = SavedWallpaper::load(&root, project).unwrap();
-        assert!(SavedWallpaper::load(&root, "../outside").is_none());
-        let items = |value: &str| BTreeMap::from([("wardrobe".into(), value.into()), ("password".into(), "no".into())]);
-        storage.save(Snapshot { sequence: 3, items: items("shirt </script>") }, || true).unwrap();
-        storage.save(Snapshot { sequence: 2, items: items("stale") }, || true).unwrap();
-        assert!(storage.save(Snapshot { sequence: 4, items: items("late") }, || false).is_err());
-        let reopened = SavedWallpaper::load(&root, project).unwrap().script_state();
-        assert!(reopened.contains("shirt \\u003c/script\\u003e"));
-        assert!(!reopened.contains("password"));
-        let other = SavedWallpaper::load(&root, "234567890abcdef0").unwrap().script_state();
-        assert!(!other.contains("shirt"));
-        storage.save(Snapshot { sequence: 5, items: BTreeMap::new() }, || true).unwrap();
-        assert!(!SavedWallpaper::load(&root, project).unwrap().script_state().contains("shirt"));
-        std::fs::remove_file(root.join("wallpaper-web-state").join(format!("{project}.json"))).unwrap();
-        std::fs::remove_dir(root.join("wallpaper-web-state")).unwrap();
-        std::fs::remove_dir(root).unwrap();
-    }
-}

@@ -11,7 +11,6 @@ use sha2::{Digest, Sha256};
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum BuiltinScope {
-    Startup,
     Application,
     Desktop,
     Tray,
@@ -50,9 +49,6 @@ pub(crate) fn activate_subset(lifecycle:&mut Lifecycle,storage:&impl crate::plug
     activate_selected(lifecycle,storage,BuiltinScope::Application,Some(profile),Some(ids),None)
 }
 fn activate_selected(lifecycle:&mut Lifecycle,storage:&impl crate::plugin_host::repository::Catalog,scope:BuiltinScope,profile:Option<&super::profile::Profile>,ids:Option<&std::collections::HashSet<String>>,owner:Option<&str>)->Result<Vec<Activation>> {
-    // Startup contributions are activated by the isolated page registry, not Cordis.
-    // Keep accepting the legacy bootstrap scope without starting a second instance.
-    if matches!(scope, BuiltinScope::Startup) { return Ok(Vec::new()); }
     if let Some(profile) = profile { validate_profile(storage, profile)?; }
     super::gateway_runtime::ensure(storage,lifecycle)?;
     let previous: std::collections::HashSet<_> = lifecycle
@@ -63,7 +59,7 @@ fn activate_selected(lifecycle:&mut Lifecycle,storage:&impl crate::plugin_host::
     let result=storage.batch(|transaction|activate_in_transaction(lifecycle,transaction,scope,profile,ids,owner));
     if result.is_err() {
         // A partially authorized batch is never returned to JavaScript. Revoke
-        // only this batch; an independently mounted startup page stays alive.
+        // only this batch; other frontend sessions stay alive.
         for instance in lifecycle.snapshot() {
             if previous.contains(&instance.instance_id) {
                 continue;
@@ -77,10 +73,9 @@ fn activate_selected(lifecycle:&mut Lifecycle,storage:&impl crate::plugin_host::
 
 fn sources(scope: BuiltinScope) -> &'static [&'static [u8]] {
     match scope {
-        BuiltinScope::Startup => &[super::builtin_startup::MANIFEST],
-        BuiltinScope::Tray => &[include_bytes!("../../../src/plugins/tray-menu/manifest.json")],
+        BuiltinScope::Tray => &[include_bytes!("../../../src/plugins/tray-menu/package.json")],
         BuiltinScope::Desktop => &[include_bytes!(
-            "../../../src/plugins/desktop-lyrics/manifest.json"
+            "../../../src/plugins/desktop-lyrics/package.json"
         )],
         BuiltinScope::Application => include!("application_manifests.in"),
     }
@@ -102,11 +97,7 @@ pub(crate) fn catalog(scope: BuiltinScope) -> Result<Vec<Manifest>> {
 
 pub(crate) fn entry_catalog(scope: BuiltinScope) -> Result<Vec<(Manifest, String)>> {
     sources(scope).iter().map(|source| {
-        let revision = if matches!(scope, BuiltinScope::Startup) {
-            super::builtin_startup::revision()
-        } else {
-            format!("{:x}", Sha256::digest(source))
-        };
+        let revision = format!("{:x}", Sha256::digest(source));
         Ok((scoped_manifest(source, scope)?, revision))
     }).collect()
 }

@@ -4,7 +4,6 @@ use serde_json::{Value,json};
 use tauri::Manager;
 const ID:&str="mono.plugin-manager-host-service";
 mod operations;
-mod open_package;
 mod availability;
 mod readme;
 mod marketplace;
@@ -25,8 +24,8 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,li
  }
  let policies:Policies=[(ID.into(),entries.keys().map(|name|(name.clone(),vec!["services.call".into()])).collect())].into();
  let methods:Methods=[(ID.into(),entries)].into();
- let events:Policies=[(ID.into(),["changed","catalogChanged","profileChanged","configChanged",open_package::OPEN].into_iter().map(|name|(name.into(),vec!["services.subscribe".into()])).collect::<std::collections::BTreeMap<_,_>>().into())].into();
- super::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&json!([spec]),&policies,&events,methods)
+ let events:Policies=[(ID.into(),["changed","catalogChanged","profileChanged","configChanged"].into_iter().map(|name|(name.into(),vec!["services.subscribe".into()])).collect::<std::collections::BTreeMap<_,_>>().into())].into();
+ super::remote::builtin::mount(db,life,registry,include_bytes!("package.json"),&json!([spec]),&policies,&events,methods)
 }
 pub(crate) fn changed(app:&tauri::AppHandle){
  let app=app.clone();

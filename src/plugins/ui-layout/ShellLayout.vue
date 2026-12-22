@@ -1,12 +1,13 @@
 <script setup lang="ts">
 defineOptions({ inheritAttrs: false });
+defineProps<{ lyricsCovered?: boolean }>();
 </script>
 
 <template>
-  <aside class="app-shell-menu">
+  <aside class="app-shell-menu" :inert="lyricsCovered">
     <slot name="menu" />
   </aside>
-  <section class="app-shell-content">
+  <section class="app-shell-content" :inert="lyricsCovered">
     <slot name="content" />
   </section>
   <section class="app-shell-dock">

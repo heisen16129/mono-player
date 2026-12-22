@@ -1,4 +1,5 @@
 import type { Component } from 'vue';
+import type { AppView, LibraryCollection, LibraryFilter, NavigationSnapshot } from '../../../packages/plugin-contracts/src/navigation';
 import type { SlotProps } from '../../../packages/plugin-contracts/src/ui-slots';
 import type { AppPageOutletProps, AppPageOutletEmits } from '../content/types/pageOutlet';
 import { pageReplacementAddress, splitReplacementAddress, homeLayoutAddress } from './replacementAddress';
@@ -12,8 +13,18 @@ export interface PageSelection {
   props: SlotProps;
   children?: Record<string, PageSelection>;
 }
+export type PageNavigation =
+  | { kind: 'view'; state: Partial<NavigationSnapshot>; filter?: LibraryFilter; afterOpen?(): void }
+  | { kind: 'state'; state: Partial<NavigationSnapshot> }
+  | { kind: 'overlay'; reveal(): void };
+
 export interface PageRoute {
   key: string;
+  activeView?: AppView;
+  activeCollection?: LibraryCollection;
+  libraryFilter?: LibraryFilter;
+  navigation?: PageNavigation;
+  prepareNavigation?(params: SlotProps, snapshot: NavigationSnapshot): PageNavigation | undefined | Promise<PageNavigation | undefined>;
   order?: number;
   matches?: (context: PageContext) => boolean;
   resolve(context: PageContext, params: SlotProps): PageSelection;
@@ -58,12 +69,29 @@ export function createPageRegistry() {
         replacementChanged();
       };
     },
+    navigationTarget(key: string) {
+      const route = routes.get(key);
+      if (!route) return undefined;
+      let navigation = route.navigation;
+      if (!navigation && (route.activeView || route.activeCollection || route.libraryFilter)) {
+        navigation = {
+          kind: 'view',
+          state: {
+            activeView: route.activeView ?? 'library',
+            activeCollection: route.activeCollection ?? 'all',
+            isLibraryPanelMode: route.libraryFilter !== undefined,
+          },
+          filter: route.libraryFilter,
+        };
+      }
+      return { navigation, prepareNavigation: route.prepareNavigation };
+    },
     resolve(key: string, context: PageContext, params: SlotProps = {}): PageSelection {
       return routes.get(key)?.resolve(context, params) ?? { key, props: params };
     },
     select(context: PageContext): PageSelection | undefined {
       const route = [...routes.values()].sort((a, b) => (b.order ?? 0) - (a.order ?? 0))
-        .find(route => route.matches?.(context));
+        .find(route => route.matches ? route.matches(context) : route.activeView !== undefined && route.activeView === context.state.activeView);
       return route?.resolve(context, {});
     },
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },

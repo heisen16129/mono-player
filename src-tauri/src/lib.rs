@@ -1,11 +1,9 @@
 // Mono-owned terminal lines share the runtime-log sink. The worker protocols
 // use explicit io::stdout() writers and are intentionally not intercepted.
-#[cfg(not(test))]
 macro_rules! eprintln {
     () => { $crate::plugin_host::runtime_log::terminal_line(true, module_path!(), format_args!("")) };
     ($($arg:tt)*) => { $crate::plugin_host::runtime_log::terminal_line(true, module_path!(), format_args!($($arg)*)) };
 }
-#[cfg(not(test))]
 macro_rules! println {
     () => { $crate::plugin_host::runtime_log::terminal_line(false, module_path!(), format_args!("")) };
     ($($arg:tt)*) => { $crate::plugin_host::runtime_log::terminal_line(false, module_path!(), format_args!($($arg)*)) };
@@ -39,6 +37,7 @@ pub fn run_cli() -> i32 {
 pub fn run() { run_surface(surface::Surface::Desktop); }
 pub fn run_web() { run_surface(surface::Surface::Web); }
 
+
 fn run_surface(surface:surface::Surface) {
     let web_only = surface == surface::Surface::Web;
     let mut context = tauri::generate_context!();
@@ -47,6 +46,7 @@ fn run_surface(surface:surface::Surface) {
     if !paths::prepare_host(&context.config().identifier, !web_only) { return; }
     let windows = paths::defer_windows(context.config_mut());
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .on_window_event(plugin_host::windows::handle_event)
         .register_asynchronous_uri_scheme_protocol("mono-image", |context, request, responder| {
             if request.uri().path().starts_with("/track-original/") {
@@ -58,9 +58,6 @@ fn run_surface(surface:surface::Surface) {
             } else {
                 responder.respond(plugin_host::storage_files::image_protocol::response(context.app_handle(), context.webview_label(), request));
             }
-        })
-        .register_uri_scheme_protocol("mono-plugin", |context, request| {
-            plugin_host::pages::response(context.app_handle(),context.webview_label(),request)
         })
         .register_uri_scheme_protocol("wallpaper-frame", |context, request| {
             crate::plugin_host::wallpaper_remote::wallpaper_engine::frame_response(context.app_handle(), request)

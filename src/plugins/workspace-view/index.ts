@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/theme-layout.css?inline';
 import pluginStyle1 from './styles/responsive.css?inline';
@@ -16,7 +18,7 @@ import WorkspaceView from './WorkspaceView.vue';
 import type {} from '../ui-slots';
 
 export const name = 'mono.workspace-view';
-export const inject = ['mono.search-input', 'mono.folder-cover', 'mono.empty-state', 'mono.default-cover', 'mono.track-table', 'mono.pages'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 8 }, { css: pluginStyle1, order: 37 }]);
   const WorkspaceViewWithDefaultCover = withEmptyState(withDefaultCover(WorkspaceView, ctx), ctx);

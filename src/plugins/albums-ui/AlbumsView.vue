@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { computed, ref } from 'vue';
-import { openPluginPage } from '../navigation/open';
 import { Disc3, Music2, UserRound } from '@lucide/vue';
 import { useScrollingState } from '../../composables/useScrollingState';
 import { useAlbumListVirtualScroll } from './composables/useAlbumListVirtualScroll';
@@ -48,8 +47,8 @@ const { setAlbumList, visibleAlbums, listStyle } = useAlbumListVirtualScroll(() 
         <header class="albums-header">
           <h1>{{ t(readSetting('locale'), 'albums') }}</h1>
           <div class="header-actions">
-            <button class="icon-button" type="button" :title="t(readSetting('locale'), 'musicLibrary')" :aria-label="t(readSetting('locale'), 'musicLibrary')" @click="openPluginPage(ctx, { isLibraryPanelMode: true })"><Music2 :size="18" /></button>
-            <button class="icon-button" type="button" :title="t(readSetting('locale'), 'artists')" :aria-label="t(readSetting('locale'), 'artists')" @click="openPluginPage(ctx, { activeView: 'artists' })"><UserRound :size="18" /></button>
+            <button class="icon-button" type="button" :title="t(readSetting('locale'), 'musicLibrary')" :aria-label="t(readSetting('locale'), 'musicLibrary')" @click="ctx['mono.navigation'].open(ctx['mono.slots'].has('main.page', 'page.all-songs') ? 'page.all-songs' : 'page.library-home')"><Music2 :size="18" /></button>
+            <button class="icon-button" type="button" :title="t(readSetting('locale'), 'artists')" :aria-label="t(readSetting('locale'), 'artists')" @click="ctx['mono.navigation'].open('page.artists')"><UserRound :size="18" /></button>
             <button class="icon-button" type="button" :title="t(readSetting('locale'), 'albums')" :aria-label="t(readSetting('locale'), 'albums')" aria-pressed="true"><Disc3 :size="18" /></button>
           </div>
         </header>

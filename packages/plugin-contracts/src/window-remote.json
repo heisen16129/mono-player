@@ -1,0 +1,50 @@
+{
+  "serviceId": "mono.window-host-service",
+  "version": "1.0.0",
+  "methods": {
+    "mainWindowIsMaximized": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    },
+    "minimizeMainWindow": {
+      "shortcut": { "id": "minimize-main-window", "label": "最小化" },
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "toggleMainWindowMaximize": {
+      "shortcut": { "id": "toggle-main-window-maximize", "label": "最大化/还原" },
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "exitApp": {
+      "shortcut": { "id": "exit-app", "label": "退出应用" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "null" }
+    },
+    "closeMainWindow": {
+      "shortcut": { "id": "close-main-window", "label": "关闭主窗口" },
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    }
+  }
+}

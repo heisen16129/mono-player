@@ -11,7 +11,6 @@ macro_rules! mono_app_commands {
             plugin_host::profile::reload::commands::plugin_host_reload_begin,
             plugin_host::profile::reload::commands::plugin_host_reload_commit,
             plugin_host::profile::reload::commands::plugin_host_reload_cancel,
-            plugin_host::commands::plugin_host_start_page,
             plugin_host::trusted_ui_commands::plugin_host_admit_ui,
             plugin_host::trusted_ui_commands::plugin_host_read_ui,
             plugin_host::commands::plugin_host_restore_builtins,

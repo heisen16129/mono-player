@@ -1,4 +1,3 @@
-import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { onScopeDispose } from 'vue';
 import { usePlayerStore } from '../../stores/player';
 import type { Track } from '../../types/music';
@@ -12,7 +11,7 @@ export function usePlaybackControls(getTrack: () => Track | null, isPlaying: () 
     if (!active || !track) return;
     const playback = player.requirePlayback();
     try {
-      if (isPlaying()) await playback.pause(readSetting('fadePlayback'));
+      if (isPlaying()) await playback.pause();
       else await playback.resume();
     } catch (error) { if (active && getTrack() === track) playback.reportError(error); }
   }

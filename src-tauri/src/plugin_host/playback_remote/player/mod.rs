@@ -24,6 +24,7 @@ mod provider;
 mod transition;
 pub(crate) use provider::check_origin as check_provider_origin;
 pub(crate) mod files;
+pub(crate) mod analysis_source;
 pub(crate) mod queue_commands;
 pub(crate) mod session;
 pub(crate) mod volume;
@@ -645,6 +646,7 @@ fn retry_current_queue_track_from_plugin(
         (plugin_source, queue_index, generation)
     };
 
+    eprintln!("[playback] generation={generation} origin=worker reason=retry-source");
     let _ = app
         .state::<crate::plugin_host::playback_remote::audio::AudioWorkerState>()
         .stop(false);
@@ -676,6 +678,7 @@ fn advance_worker_queue_after_end(app: &AppHandle) -> Result<bool, String> {
         let mut backend = player_state.inner.lock().map_err(|err| err.to_string())?;
         next_playback_generation(&mut backend)
     };
+    eprintln!("[playback] generation={generation} origin=worker reason=source-ended");
     play_queue_source(
         &player_state.inner,
         app,
@@ -710,6 +713,7 @@ fn advance_worker_queue_after_failure(
         let mut backend = player_state.inner.lock().map_err(|err| err.to_string())?;
         next_playback_generation(&mut backend)
     };
+    eprintln!("[playback] generation={generation} origin=worker reason=skip-after-error");
     let _ = app
         .state::<crate::plugin_host::playback_remote::audio::AudioWorkerState>()
         .stop(false);
@@ -911,6 +915,7 @@ fn play_queue_source_raw(
 ) -> Result<QueueSnapshot, String> {
     let prepared=transport::Prepared::selected(app,source,queue_index,position,generation,preferred_quality)?;
     let trace=uuid::Uuid::new_v4().to_string();
+    eprintln!("[playback] trace={trace} origin=worker generation={}", prepared.generation);
     execution::attempt(app,None,&prepared,&trace,Some((fade,fade_duration_ms))).map_err(|error|error.message)
 }
 

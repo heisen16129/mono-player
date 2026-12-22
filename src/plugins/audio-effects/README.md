@@ -12,7 +12,7 @@ Remote API: read/update/activate/suspend. Requires services.call plus playback.r
 
 ## 第三方音效预设插槽
 
-`audio-effects.presets` 是 list 插槽，在内置预设之后、自定义预设之前渲染，按 order 升序排列。当前使用已有 trusted-web UI 插件机制；不会加载第三方原生 DSP，也不支持 VST。插件需依赖 `mono.slots` 服务，使用已有插件激活上下文注册。
+`audio-effects.presets` 是 list 插槽，在内置预设之后、自定义预设之前渲染，按 order 升序排列。当前使用已有 Client UI 插件机制；不会加载第三方原生 DSP，也不支持 VST。插件需依赖 `mono.slots` 服务，使用已有插件激活上下文注册。
 
 组件收到 `AudioEffectPresetSlotProps`（定义在 packages/plugin-contracts/src/audio-effects-presets.ts）：
 - `selectedName`：当前预设显示名，第三方预设为 `第三方 · 名称`。

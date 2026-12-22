@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { translations } from "../../ui-language/translations";
 import SettingsColorSwatch from '../../../components/settings/SettingsColorSwatch.vue';
+import SettingsOptionSelect from '../../../components/settings/SettingsOptionSelect.vue';
 import LyricsImageSettings from './LyricsImageSettings.vue';
 import { computed, reactive, watch } from 'vue';
 import { useLyricsRendererSettings } from '../../lyrics-renderers/useSettings';
 import type { PluginConfigValue } from '../../../types/plugin';
 import { SlotOutlet } from '../../ui-slots/renderer';
 import { lyricsAnimationSectionsSlot } from '../registerStyleTab';
-const props = defineProps<{ backgroundOnly?: boolean; tabFields?: readonly string[]; configure: (key: string, value: PluginConfigValue) => Promise<void> }>();
+const props = defineProps<{ backgroundOnly?: boolean; tabFields?: readonly string[];
+  configure: (key: string, value: PluginConfigValue) => Promise<void>;
+  preview?: (key: string, value: PluginConfigValue) => void }>();
 const { activeRenderer, activeRendererConfig } = useLyricsRendererSettings();
 const imageSettings = computed(() => props.backgroundOnly ? undefined : activeRenderer.value?.imageSettings);
 const controls = computed(() => imageSettings.value?.controls ?? []);
@@ -17,10 +20,16 @@ const schemaFields = computed(() => (activeRenderer.value?.configSchema?.fields 
 })));
 const classic = computed(() => activeRenderer.value?.id === 'classic');
 const expandedSettings = computed(() => activeRenderer.value?.expandedSettings ?? false);
+const customSettings = computed(() => props.backgroundOnly ? undefined : activeRenderer.value?.animationSettingsComponent);
+const customImageLayout = computed(() => customSettings.value && activeRenderer.value?.animationSettingsOwnsImageLayout);
+const stockControls = computed(() => customImageLayout.value ? [] : controls.value);
+const replacedFields = computed(() => new Set(customSettings.value ? activeRenderer.value?.animationSettingsFields ?? [] : []));
+const customFields = computed(() => schemaFields.value.filter(field => replacedFields.value.has(field.key)));
+const customImageGroups = computed(() => customImageLayout.value ? [...new Set(controls.value.map(control => control.group))] : []);
 const fields = computed(() => {
   const entries = schemaFields.value.filter(field =>
     props.backgroundOnly ? field.placement === 'background' : field.placement !== 'background' && !props.tabFields?.includes(field.key));
-  const visibleEntries = entries.filter(field => !controls.value.some(control => control.source?.key === field.key));
+  const visibleEntries = entries.filter(field => !replacedFields.value.has(field.key) && !controls.value.some(control => control.source?.key === field.key));
   const order = props.backgroundOnly ? undefined : activeRenderer.value?.animationFields;
   return order ? order.flatMap(key => visibleEntries.filter(field => field.key === key)) : visibleEntries;
 });
@@ -35,7 +44,7 @@ const groups = computed(() => {
     entries.push(field);
     byName.set(name, entries);
   }
-  for (const control of controls.value) if (!byName.has(control.group)) byName.set(control.group, []);
+  for (const control of stockControls.value) if (!byName.has(control.group)) byName.set(control.group, []);
   return [...byName];
 });
 const drafts = reactive<Record<string, number>>({});
@@ -54,11 +63,23 @@ async function commitSlider(key: string, value: number) {
 <template>
  <div class="style-tab-panel">
 <SlotOutlet v-if="!backgroundOnly" :name="lyricsAnimationSectionsSlot" :slot-props="{ rendererId: activeRenderer?.id, config: activeRendererConfig, configure }" />
-<component :is="expandedSettings ? 'section' : 'details'" v-for="[name, entries] in groups" :key="name"
-  :class="expandedSettings ? 'expanded-animation-section' : 'lyrics-settings-card'" :open="expandedSettings ? undefined : !name || name === '歌词动画'">
-<component :is="expandedSettings ? 'h3' : 'summary'">{{ backgroundOnly ? '样式自带背景' : name || (classic ? 'Mono · 双栏歌词' : rendererText.t('name', activeRenderer?.name ?? '')) }}</component>
+<component v-if="customSettings" :is="customSettings" :key="activeRenderer?.id"
+  :config="activeRendererConfig" :tab-fields="tabFields" :fields="customFields" :image-groups="customImageGroups"
+  :configure="configure" :preview="preview">
+  <template v-if="customImageLayout" #images="{ group }">
+    <template v-for="control in controls.filter(item => item.group === group)" :key="control.label">
+      <LyricsImageSettings v-if="imageSettings && activeRenderer && (!control.enabledBy || activeRendererConfig[control.enabledBy])"
+        :package-id="imageSettings.packageId" :style-key="imageSettings.styleKey" :renderer-id="activeRenderer.id"
+        :control="control" :source-field="schemaFields.find(field => field.key === control.source?.key)" :configure="configure" />
+    </template>
+  </template>
+</component>
+<template v-for="([name, entries]) in groups" :key="activeRenderer?.id + ':' + name">
+<details
+  class="lyrics-settings-card" :open="expandedSettings || !name || name === '歌词动画'">
+<summary>{{ backgroundOnly ? '样式自带背景' : name || (classic ? 'Mono · 双栏歌词' : rendererText.t('name', activeRenderer?.name ?? '')) }}</summary>
 <div class="group">
-<template v-for="control in controls.filter(item => item.group === name && !item.enabledBy)" :key="control.label">
+<template v-for="control in stockControls.filter(item => item.group === name && !item.enabledBy)" :key="control.label">
   <LyricsImageSettings v-if="imageSettings && activeRenderer" :key="activeRenderer.id"
     :package-id="imageSettings.packageId" :style-key="imageSettings.styleKey" :renderer-id="activeRenderer.id" :control="control"
     :source-field="schemaFields.find(field => field.key === control.source?.key)" :configure="configure" />
@@ -82,27 +103,30 @@ async function commitSlider(key: string, value: number) {
     @change="configure(field.key, $event)" />
   <span>{{ field.label }}<small>{{ String(activeRendererConfig[field.key] ?? field.defaultValue).toUpperCase() }}</small></span>
 </div>
-<label v-else class="row" :class="{ 'slider-row': field.type === 'range' || (field.type === 'number' && field.min != null && field.max != null) }"><template v-if="field.type === 'range' || (field.type === 'number' && field.min != null && field.max != null)">
+<component :is="field.options ? 'div' : 'label'" v-else class="row" :class="{ 'slider-row': field.type === 'range' || (field.type === 'number' && field.min != null && field.max != null) }"><template v-if="field.type === 'range' || (field.type === 'number' && field.min != null && field.max != null)">
   <span>{{ field.label }} <small>{{ drafts[field.key] ?? activeRendererConfig[field.key] ?? field.defaultValue }}</small></span>
   <input type="range" :min="field.min" :max="field.max" :step="field.step"
     :value="drafts[field.key] ?? Number(activeRendererConfig[field.key] ?? field.defaultValue)"
     :style="{ '--progress': sliderProgress(drafts[field.key] ?? Number(activeRendererConfig[field.key] ?? field.defaultValue), field.min ?? 0, field.max ?? 100) }"
     @input="drafts[field.key] = ($event.target as HTMLInputElement).valueAsNumber"
     @change="commitSlider(field.key, ($event.target as HTMLInputElement).valueAsNumber)">
-</template><template v-else><span>{{field.label}}</span><input v-if="field.type==='checkbox'||field.type==='switch'" type="checkbox" role="switch" :checked="Boolean(activeRendererConfig[field.key])" @change="configure(field.key,($event.target as HTMLInputElement).checked)"><select v-else-if="field.options" :value="activeRendererConfig[field.key] as string" @change="configure(field.key,($event.target as HTMLSelectElement).value)"><option v-for="option in field.options" :key="option.value" :value="option.value">{{option.label}}</option></select><input v-else :type="field.type==='number'?'number':'text'" :min="field.min" :max="field.max" :step="field.step" :value="activeRendererConfig[field.key] as string|number" @change="configure(field.key,field.type==='number'?Number(($event.target as HTMLInputElement).value):($event.target as HTMLInputElement).value)"></template></label>
-<template v-for="control in controls.filter(item => item.group === name && item.enabledBy === field.key)" :key="control.label">
+</template><template v-else><span>{{field.label}}</span><input v-if="field.type==='checkbox'||field.type==='switch'" type="checkbox" role="switch" :checked="Boolean(activeRendererConfig[field.key])" @change="configure(field.key,($event.target as HTMLInputElement).checked)"><SettingsOptionSelect v-else-if="field.options" class="field-select" :label="field.label"
+  :options="field.options.map(option => ({ id: option.value, name: option.label }))"
+  :value="String(activeRendererConfig[field.key] ?? field.defaultValue ?? '')" @change="configure(field.key, $event)" /><input v-else :type="field.type==='number'?'number':'text'" :min="field.min" :max="field.max" :step="field.step" :value="activeRendererConfig[field.key] as string|number" @change="configure(field.key,field.type==='number'?Number(($event.target as HTMLInputElement).value):($event.target as HTMLInputElement).value)"></template></component>
+<template v-for="control in stockControls.filter(item => item.group === name && item.enabledBy === field.key)" :key="control.label">
   <LyricsImageSettings v-if="imageSettings && activeRenderer && activeRendererConfig[field.key]" :key="activeRenderer.id"
     :package-id="imageSettings.packageId" :style-key="imageSettings.styleKey" :renderer-id="activeRenderer.id" :control="control"
     :source-field="schemaFields.find(item => item.key === control.source?.key)" :configure="configure" />
 </template>
-</template></div></component><p v-if="!backgroundOnly && !groups.length" class="hint">此样式没有提供额外的动画设置。</p>
+</template></div></details>
+</template>
+<p v-if="!backgroundOnly && !groups.length && !customSettings" class="hint">此样式没有提供额外的动画设置。</p>
  </div>
 </template>
 
 <style scoped>
 @import './lyricsSlider.css';
 .style-tab-panel { display: grid; gap: 16px; }
-.expanded-animation-section h3 { margin: 0 4px 10px; font: var(--smw-font-section-title); color: var(--smw-text-secondary); }
 .inline-options { display: flex; flex-wrap: wrap; gap: 4px; }
 .inline-options { padding: 3px; border-radius: 8px; background: var(--smw-bg-input); }
 .inline-options button { padding-inline: 10px; min-width: 32px; white-space: nowrap; }
@@ -118,5 +142,5 @@ async function commitSlider(key: string, value: number) {
 .row.mode-options { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
 .mode-options button { padding: 6px 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; font: var(--smw-font-control); cursor: pointer; }
 .mode-options button[aria-pressed=true] { border-color: var(--smw-border); background: var(--smw-bg-selected); }
+.row .field-select { width: 55%; }
 </style>
-

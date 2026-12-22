@@ -21,7 +21,6 @@ export interface NavigationService {
   open(pageKey: string, params?: import('./ui-slots').SlotProps): void;
   readonly libraryHome: {
     rememberLocation(snapshot: NavigationSnapshot): void;
-    openLibrary(snapshot: NavigationSnapshot, navigate: (view: AppView, patch: Partial<NavigationSnapshot>) => void): void;
     getAlbums(): boolean;
     selectAlbums(value: boolean): void;
     getFilter(): LibraryFilter;
@@ -31,15 +30,5 @@ export interface NavigationService {
   getSnapshot(): NavigationSnapshot;
   subscribe(listener: () => void): () => void;
   update(patch: Partial<NavigationSnapshot>): void;
-  openLibraryView(): void;
-  openDiscoverView(): void;
-  openFavoritesView(): void;
-  openFolder(path: string): void;
-  openArtistsView(defaultArtist?: string | null): void;
-  openSettingsView(): void;
-  openThemeView(): void;
-  openPluginsView(): void;
-  openDownloadsView(): void;
-  openPlaylistView(id: string): void;
   selectArtist(name: string): void;
 }

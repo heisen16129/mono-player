@@ -20,7 +20,7 @@ if (diagnostics.length) {
 }
 await mkdir(output,{recursive:true}); await mkdir(archives,{recursive:true});
 await build({entryPoints:[path.join(source,'main.ts')],outfile:path.join(output,'main.js'),bundle:true,format:'iife',platform:'browser',target:'es2022'});
-await Promise.all(['manifest.json','index.html','style.css'].map(name => copyFile(path.join(source,name),path.join(output,name))));
+await Promise.all(['package.json','index.html','style.css'].map(name => copyFile(path.join(source,name),path.join(output,name))));
 const archive = path.join(archives,'example.config-page.mono-plugin');
 // This script owns only this generated example archive; the general packer never overwrites.
 await rm(archive,{force:true});

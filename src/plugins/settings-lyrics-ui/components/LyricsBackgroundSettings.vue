@@ -2,6 +2,7 @@
 import ThemeBackground from '../../ui-layout/components/ThemeBackground.vue';
 import { SlotOutlet } from '../../ui-slots/renderer';
 import { lyricsBackgroundSectionSlots as slots } from '../registerStyleTab';
+import LyricsSettingSlider from './LyricsSettingSlider.vue';
 import LyricsAnimationSettings from './LyricsAnimationSettings.vue';
 import { useLyricsRendererSettings } from '../../lyrics-renderers/useSettings';
 import type { PluginConfigValue } from '../../../types/plugin';
@@ -14,7 +15,7 @@ import FoliaBackgroundTuning from './FoliaBackgroundTuning.vue';
 import StyledLyricsBackground from '../../lyrics-renderers/backgrounds/StyledLyricsBackground.vue';
 import LyricsBackgroundLayer from '../../lyrics-renderers/components/LyricsBackgroundLayer.vue';
 import { backgroundModes, foliaMediaSource, type TuningMode } from '../../lyrics-renderers/backgrounds/settings';
-import type { LyricsAppearancePatch } from '../../lyrics-renderers/appearance';
+import { defaultAppearance, type LyricsAppearancePatch } from '../../lyrics-renderers/appearance';
 import type { LyricsRendererBackgroundContext } from '../../lyrics-renderers/types/lyricsRenderer';
 const props = defineProps<{coverUrl:string;save:(patch:LyricsAppearancePatch)=>Promise<boolean>}>();
 const {settings,mediaFor,mediaProfile,whenSaved}=useLyricsAppearance();
@@ -75,10 +76,6 @@ const contribution=computed(()=>lyricsBackgrounds.get(settings.value.backgroundM
 function contributionSliderValue(id: string, key: string, initial: number) {
  return settings.value.backgroundOptions?.[id]?.[key] ?? initial;
 }
-function sliderProgress(value: number, min: number, max: number) {
- if (max <= min) return '0%';
- return Math.max(0, Math.min(100, (value - min) / (max - min) * 100)) + '%';
-}
 const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('nomand')}));
 </script>
 <template>
@@ -103,32 +100,23 @@ const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('
   </details>
   <details v-if="!nativeDefault && contribution?.numberOptions" :key="contribution.id" class="lyrics-settings-card">
    <summary>{{ contribution.name }}</summary>
-   <div class="setting-group">
-    <label v-for="(option, key) in contribution.numberOptions" :key="key" class="setting-row slider-row">
-     <span>{{ option.label }} <small>{{ contributionSliderValue(contribution.id, key, option.default) }}</small></span>
-     <span class="contribution-range">
-      <span class="contribution-range-track" aria-hidden="true">
-       <span class="contribution-range-fill"
-        :style="{ width: sliderProgress(contributionSliderValue(contribution.id, key, option.default), option.min, option.max) }" />
-      </span>
-      <input type="range" :min="option.min" :max="option.max" :step="option.step"
-       :value="contributionSliderValue(contribution.id, key, option.default)"
-       @input="save({ backgroundOptions: { [contribution.id]: { ...settings.backgroundOptions?.[contribution.id], [key]: ($event.target as HTMLInputElement).valueAsNumber } } })">
-     </span>
-    </label>
+   <div class="appearance-rows">
+    <LyricsSettingSlider v-for="(option, key) in contribution.numberOptions" :key="key"
+     :label="option.label" :min="option.min" :max="option.max" :step="option.step" :default-value="option.default"
+     :value="contributionSliderValue(contribution.id, key, option.default)"
+     @change="save({ backgroundOptions: { [contribution.id]: { ...settings.backgroundOptions?.[contribution.id], [key]: $event } } })" />
    </div>
   </details>
   <details v-if="!nativeDefault && settings.backgroundMode==='common'" class="lyrics-settings-card">
-   <summary>通用背景</summary><div class="setting-group">
-    <label class="setting-row"><span>暗角</span><input type="checkbox" role="switch" :checked="settings.vignette" @change="save({vignette:($event.target as HTMLInputElement).checked})"></label>
-    <label class="setting-row"><span>几何背景</span><input type="checkbox" role="switch" :checked="settings.geometric" @change="save({geometric:($event.target as HTMLInputElement).checked})"></label>
-    <label class="setting-row"><span>加入封面颜色</span><input type="checkbox" role="switch" :checked="settings.coverColors" @change="save({coverColors:($event.target as HTMLInputElement).checked})"></label>
-    <label v-if="settings.coverColors" class="setting-row slider-row">
-     <span>封面颜色不透明度 <small>{{ Math.round(settings.coverOpacity * 100) }}%</small></span>
-     <input type="range" min="0" max="1" step=".05" :value="settings.coverOpacity"
-      :style="{ '--progress': settings.coverOpacity * 100 + '%' }"
-      @input="save({ coverOpacity: Number(($event.target as HTMLInputElement).value) })">
-    </label>
+   <summary>通用背景</summary>
+   <div class="appearance-rows">
+    <div class="appearance-switches">
+     <button type="button" role="switch" :aria-checked="settings.vignette" @click="save({ vignette: !settings.vignette })">暗角</button>
+     <button type="button" role="switch" :aria-checked="settings.geometric" @click="save({ geometric: !settings.geometric })">几何背景</button>
+     <button type="button" role="switch" :aria-checked="settings.coverColors" @click="save({ coverColors: !settings.coverColors })">加入封面颜色</button>
+    </div>
+    <LyricsSettingSlider v-if="settings.coverColors" label="封面颜色不透明度" :value="settings.coverOpacity" :min="0" :max="1" :step=".05"
+    :display-value="Math.round(settings.coverOpacity * 100) + '%'" :default-value="defaultAppearance.coverOpacity" @change="save({ coverOpacity: $event })" />
     <SlotOutlet :name="slots.common + '.rows'" :slot-props="{ mode: settings.backgroundMode, coverUrl }" />
    </div>
    <SlotOutlet :name="slots.common" :slot-props="{ mode: settings.backgroundMode, coverUrl }" />
@@ -141,13 +129,7 @@ const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('
 </template>
 <style scoped>
 @import './lyricsSharedSettings.css';
-@import './lyricsSlider.css';
-.setting-row.slider-row { padding: 12px 15px; }
-.contribution-range { position: relative; display: block; height: 16px; }
-.contribution-range-track { position: absolute; inset: 6px 0 auto; height: 4px; border-radius: 4px; background: var(--smw-border); pointer-events: none; }
-.contribution-range-fill { display: block; height: 100%; border-radius: inherit; background: var(--smw-button-primary); }
-.slider-row .contribution-range input { position: relative; display: block; }
-.slider-row .contribution-range input::-webkit-slider-runnable-track { background: transparent; }
+@import './lyricsAppearanceControls.css';
 .picture { position: relative; overflow: hidden; isolation: isolate; }
 /* Draw the effect on a larger surface, then shrink the result to keep fine details. */
 .picture.nomand :deep(.folia-background),
@@ -158,5 +140,5 @@ const tiles=computed(()=>({monet:tileBackground('monet'),nomand:tileBackground('
  transform: scale(.25);
  transform-origin: top left;
 }
-.background-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px;border:1px solid var(--smw-border);border-radius:13px;background:var(--smw-bg-panel)}.background-tiles button{display:grid;gap:8px;padding:0;border:0;background:none;font: var(--smw-font-control);color:var(--smw-text-secondary);cursor:pointer}.background-tiles button[aria-pressed=true]{color:var(--smw-text-primary);font-weight: var(--smw-font-weight-semibold);}.background-tiles button[aria-pressed=true] .picture{outline:2px solid var(--smw-button-primary);outline-offset:2px}.picture{display:grid;place-items:center;aspect-ratio:1.6;width:100%;border-radius:7px;background-size:cover;background-position:center;color:var(--smw-text-primary);font-size:22px}.latent{background:conic-gradient(from 40deg,#25324b,#b68b99,#456567,#25324b);color:#fff}.sora{background:#10131c;color:#d6c39e}.common{background:radial-gradient(ellipse at 20% 20%,var(--smw-bg-selected),var(--smw-bg-panel));color:var(--smw-button-primary)}
+.background-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:2px}.background-tiles button{display:grid;gap:8px;padding:0;border:0;background:none;font: var(--smw-font-control);color:var(--smw-text-secondary);cursor:pointer}.background-tiles button[aria-pressed=true]{color:var(--smw-text-primary);font-weight: var(--smw-font-weight-semibold);}.background-tiles button[aria-pressed=true] .picture{outline:2px solid var(--smw-button-primary);outline-offset:2px}.picture{display:grid;place-items:center;aspect-ratio:1.6;width:100%;border-radius:7px;background-size:cover;background-position:center;color:var(--smw-text-primary);font-size:22px}.latent{background:conic-gradient(from 40deg,#25324b,#b68b99,#456567,#25324b);color:#fff}.sora{background:#10131c;color:#d6c39e}.common{background:radial-gradient(ellipse at 20% 20%,var(--smw-bg-selected),var(--smw-bg-panel));color:var(--smw-button-primary)}
 </style>

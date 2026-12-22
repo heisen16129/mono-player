@@ -103,6 +103,17 @@ async fn invoke(Extract(state):Extract<State>,Path(operation):Path<String>,heade
     let mut params=match body {Ok(Json(value))=>value,Err(_)=>return response(Err(HostError::invalid("Invalid JSON request")))};
     let access=if operation=="request" && params["pluginId"].as_str()==Some(crate::plugin_host::runtime_log::CONSUMER) {"runtime-log"} else {&operation};
     let caller=match caller(&state,&headers,access){Ok(caller)=>caller,Err(error)=>return response(Err(error))};
+    if operation == "client/read" {
+        // Send verified bytes directly rather than expanding multi-megabyte JavaScript into a JSON byte array.
+        return match operations::read_client(&state, caller, params).await {
+            Ok(bytes) => ([
+                ("Content-Type", "application/octet-stream"),
+                ("Cache-Control", "no-store"),
+                ("X-Content-Type-Options", "nosniff"),
+            ], bytes).into_response(),
+            Err(error) => response(Err(error)),
+        };
+    }
     let Caller::Browser{owner,..}=&caller else{unreachable!()};let owner=owner.clone();
     if let Err(error)=resources::restore(&state,&owner,&mut params){return response(Err(error));}
     let mut result=operations::execute(&state,caller,operation,params).await;
@@ -176,9 +187,8 @@ pub(super) async fn image(Extract(state):Extract<State>,Path((owner,token)):Path
     if source.as_ref().is_some_and(|source|source.starts_with("http://127.0.0.1:")) {
         return super::file_resource::read(&state,&owner,&token,source.unwrap(),method,headers).await;
     }
-    resources::read(&state,&owner,&token,None,method,headers.get(axum::http::header::RANGE))
+    resources::read(&state,&owner,&token,method,headers.get(axum::http::header::RANGE))
 }
-pub(super) async fn plugin(Extract(state):Extract<State>,Path((owner,token,path)):Path<(String,String,String)>,method:Method)->Response {resources::read(&state,&owner,&token,Some(&path),method,None)}
 
 
 

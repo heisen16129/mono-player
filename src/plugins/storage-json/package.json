@@ -1,0 +1,39 @@
+{
+  "name": "mono.storage-json",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.storage-json",
+      "name": "JSON 存储后端",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [],
+      "modules": [
+        {
+          "id": "host",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.storage.backend.json",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.storage",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

@@ -17,7 +17,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <img v-if="coverUrl" class="track-cover-image" :src="coverUrl" alt="" @error="emit('imageError')" />
+  <img v-if="coverUrl" class="track-cover-image" :src="coverUrl" alt="" loading="lazy" @error="emit('imageError')" />
   <DefaultCover v-else-if="!active && !loading" class="cover-placeholder-icon" :size="18" :stroke-width="2.4" />
   <TrackCoverEqualizer
     v-if="active || loading"

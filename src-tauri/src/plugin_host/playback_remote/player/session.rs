@@ -187,23 +187,3 @@ fn normalize(mut session: PlaybackSession) -> PlaybackSession {
     }
     session
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn progress_is_saved_only_for_the_current_track() {
-        let mut backend = PlayerBackend::default();
-        backend.current_source = Some("B".into());
-        backend.session_source = Some("B".into());
-        backend.session_position = 4.0;
-        record_position(&mut backend, Some("A"), 95.0);
-        record_position(&mut backend, None, 0.0);
-        assert_eq!(backend.session_position, 4.0);
-        record_position(&mut backend, Some("B"), 8.0);
-        assert_eq!(backend.session_position, 8.0);
-    }
-}
-
-

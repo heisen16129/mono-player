@@ -18,7 +18,7 @@ fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Cover 
 pub(crate) fn mount(db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry,methods:Methods)->Result<Binding>{
     let contract:Value=serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/artwork-remote.json")).expect("compiled artwork contract");
     let policies:Policies=[(SERVICE.into(),METHODS.iter().map(|method|((*method).into(),vec!["services.call".into(),"files.read".into()])).collect())].into();
-    super::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&serde_json::json!([contract]),&policies,&Policies::new(),methods)
+    super::remote::builtin::mount(db,life,registry,include_bytes!("package.json"),&serde_json::json!([contract]),&policies,&Policies::new(),methods)
 }
 pub(crate) fn implementations(app:&tauri::AppHandle)->Methods{
     [(SERVICE.into(),METHODS.iter().map(|method|{

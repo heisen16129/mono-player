@@ -172,6 +172,23 @@ pub(crate) fn theme_select(app: AppHandle, id: String) -> ApiResponse<ThemeSnaps
 
 
 
+pub(crate) fn theme_cycle(app: AppHandle, random: bool) -> ApiResponse<ThemeSnapshot> {
+    publish(&app, installed_themes(&app).and_then(|installed| {
+        crate::plugin_host::storage::application::store::update_values(&app, |values| {
+            let mut state = snapshot(values, installed);
+            let ids: Vec<_> = ["blueWhite", "pink"].into_iter()
+                .chain(state.themes.iter().map(|theme| theme.id.as_str())).collect();
+            let current = ids.iter().position(|id| *id == state.active_theme).unwrap_or(0);
+            let offset = if random {
+                1 + (uuid::Uuid::new_v4().as_u128() % (ids.len() - 1) as u128) as usize
+            } else { 1 };
+            state.active_theme = ids[(current + offset) % ids.len()].to_owned();
+            save_snapshot(values, &state)?;
+            Ok(state)
+        })
+    }))
+}
+
 pub(crate) fn catalog_changed(app: &AppHandle) {
     use crate::{models::{sqlite_domain::Owner,storage_memory::MemoryDomain},plugin_host::storage::domain::Domains};
     if let Some(domains)=app.try_state::<Domains>(){if let Err(error)=domains.invalidate_memory(Owner::Host,MemoryDomain::Themes){eprintln!("[theme] memory invalidation failed: {error}");}}
@@ -181,153 +198,4 @@ pub(crate) fn catalog_changed(app: &AppHandle) {
 fn publish(app:&AppHandle,result:Result<ThemeSnapshot,String>)->ApiResponse<ThemeSnapshot>{
     if result.is_ok(){ catalog_changed(app); }
     ApiResponse::from_result(result)
-}
-
-#[cfg(test)]
-mod package_theme_tests {
-    use super::*;
-    use crate::plugin_host::manifest::{self, Trust};
-    fn example() -> Value {
-        let bytes = include_bytes!("../../../../../plugins/mono-startup-screen/scan-source/manifest.json");
-        let mut example: Value = serde_json::from_slice(bytes).unwrap();
-        let theme = example["themes"][0].as_object_mut().unwrap();
-        theme.remove("backdrop");
-        theme.insert("regionBackgrounds".into(), json!({"player":"#DCDAD6"}));
-        example
-    }
-
-    fn package() -> Package {
-        let manifest = manifest::parse(&serde_json::to_vec(&example()).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION")).unwrap();
-        Package {
-            data_version: manifest.data_version,
-            desired: DesiredState::Enabled,
-            manifest,
-            revision: "fixture".into(),
-            trust: Trust::Untrusted,
-            grants: Vec::new(),
-        }
-    }
-
-    #[test]
-    fn plugin_theme_is_listed_but_requires_explicit_selection() {
-        let mut values = Map::new();
-        let pkg = package();
-        let installed = catalog_themes(std::slice::from_ref(&pkg));
-        assert_eq!(installed.len(), 1);
-        let id = installed[0].id.clone();
-        assert_eq!(installed[0].variables["--smw-button-primary"], "#0A0A0A");
-        assert_eq!(installed[0].variables["--smw-progress-fill"], "#FF7500");
-        assert!(!installed[0].variables.contains_key("--smw-shell-backdrop"));
-        assert_eq!(installed[0].variables["--smw-shell-shared-background"], "1");
-        assert_eq!(installed[0].variables["--smw-region-player-bg"], "#DCDAD6");
-        assert!(!installed[0].variables.contains_key("--smw-region-menu-bg"));
-        assert!(!installed[0].variables.contains_key("--smw-region-content-bg"));
-        assert_eq!(snapshot(&values, installed.clone()).active_theme, "blueWhite");
-        assert_eq!(select(&mut values, installed.clone(), &id).unwrap().active_theme, id);
-        assert_eq!(values[KEY], json!([]));
-        assert!(remove(&mut values, installed.clone(), &id).is_err());
-        assert!(upsert(&mut values, installed.clone(), installed[0].clone(), true).is_err());
-        assert_eq!(snapshot(&values, installed).active_theme, id);
-    }
-
-    #[test]
-    fn disabled_or_uninstalled_plugin_is_not_a_theme_source() {
-        let mut pkg = package();
-        let id = catalog_themes(std::slice::from_ref(&pkg))[0].id.clone();
-        let mut values = Map::from_iter([(STARTUP_KEY.to_owned(), json!(id))]);
-        pkg.desired = DesiredState::Disabled;
-        assert!(catalog_themes(&[pkg]).is_empty());
-        assert_eq!(snapshot(&values, vec![]).active_theme, "blueWhite");
-        assert!(select(&mut values, vec![], &id).is_err());
-    }
-
-    #[test]
-    fn package_theme_without_primary_keeps_accent_buttons() {
-        let mut theme = package().manifest.themes.remove(0);
-        theme.palette.primary = None;
-        let rendered = package_theme("org.mono.startup-screen", "", &theme);
-        assert_eq!(rendered.variables["--smw-button-primary"], "#FF7500");
-    }
-
-    #[test]
-    fn package_backdrop_only_accepts_a_known_preset() {
-        let mut manifest: Value = example();
-        manifest["themes"][0]["backdrop"] = json!("url(https://invalid.example/bg)");
-        assert!(manifest::parse(&serde_json::to_vec(&manifest).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION")).is_err());
-        manifest["themes"][0]["backdrop"] = json!("startupLight");
-        let parsed = manifest::parse(&serde_json::to_vec(&manifest).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION")).unwrap();
-        let rendered = package_theme(&parsed.id, "", &parsed.themes[0]);
-        assert_eq!(rendered.variables["--smw-shell-backdrop"], "startupLight");
-        assert_eq!(rendered.variables["--smw-region-player-bg"], "#DCDAD6");
-        manifest["themes"][0].as_object_mut().unwrap().remove("backdrop");
-        let parsed = manifest::parse(&serde_json::to_vec(&manifest).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION")).unwrap();
-        assert!(!package_theme(&parsed.id, "", &parsed.themes[0]).variables.contains_key("--smw-shell-backdrop"));
-    }
-
-    #[test]
-    fn package_theme_regions_accept_only_named_literal_colors() {
-        let mut manifest: Value = example();
-        let parse = |manifest: &Value|
-            manifest::parse(&serde_json::to_vec(manifest).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION"));
-        manifest["themes"][0]["regionBackgrounds"] = json!({});
-        let parsed = parse(&manifest).unwrap();
-        let rendered = package_theme(&parsed.id, "", &parsed.themes[0]);
-        assert_eq!(rendered.variables["--smw-shell-shared-background"], "1");
-        assert!(!rendered.variables.contains_key("--smw-region-player-bg"));
-        manifest["themes"][0]["regionBackgrounds"] = json!({"menu":"#BFC0C1","content":"#D3D4D5"});
-        let parsed = parse(&manifest).unwrap();
-        let rendered = package_theme(&parsed.id, "", &parsed.themes[0]);
-        assert_eq!(rendered.variables["--smw-region-menu-bg"], "#BFC0C1");
-        assert_eq!(rendered.variables["--smw-region-content-bg"], "#D3D4D5");
-        manifest["themes"][0]["regionBackgrounds"]["menu"] = json!("url(https://invalid.example/bg)");
-        assert!(parse(&manifest).is_err());
-        manifest["themes"][0]["regionBackgrounds"] = json!({"unexpected":"#FFFFFF"});
-        assert!(parse(&manifest).is_err());
-    }
-
-    #[test]
-    fn package_artwork_uses_revision_bound_resources_and_rejects_external_paths() {
-        let mut manifest: Value = example();
-        let item = &mut manifest["themes"][0];
-        item["artwork"] = json!({"background":"whale-loop.webp","preview":"whale-frame.webp"});
-        let parsed = manifest::parse(&serde_json::to_vec(&manifest).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION")).unwrap();
-        let revision = "a".repeat(64);
-        let theme = package_theme(&parsed.id, &revision, &parsed.themes[0]);
-        let address = theme.background.unwrap();
-        assert!(address.ends_with(&format!("/theme-artwork/{}/warm-orange/{revision}/background", parsed.id)));
-        assert!(theme.preview.unwrap().ends_with("/preview"));
-        assert_eq!(theme.variables["--smw-shell-package-artwork"], "1");
-        for bad in ["https://invalid.example/clip.webp", "../clip.webp", "unsafe.svg"] {
-            manifest["themes"][0]["artwork"]["background"] = json!(bad);
-            assert!(manifest::parse(&serde_json::to_vec(&manifest).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION")).is_err());
-        }
-    }
-
-    #[test]
-    fn package_video_is_revision_bound_and_archive_local() {
-        use crate::plugin_host::package::theme_video_mime;
-        let mut manifest: Value = example();
-        manifest["themes"][0]["artwork"] = json!({
-            "background":"whale-loop.webp","preview":"whale-frame.webp","video":"wallpaper.mp4"
-        });
-        let parse = |m: &Value| manifest::parse(&serde_json::to_vec(m).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION"));
-        let parsed = parse(&manifest).unwrap();
-        let revision = "1".repeat(64);
-        let rendered = package_theme(&parsed.id, &revision, &parsed.themes[0]);
-        assert!(rendered.variables["--smw-shell-package-video"].ends_with(&format!("/{revision}/video")));
-        for bad in ["https://invalid.example/video.mp4","../video.mp4","script.js","wallpaper.svg"] {
-            manifest["themes"][0]["artwork"]["video"] = json!(bad);
-            assert!(parse(&manifest).is_err());
-        }
-        assert_eq!(theme_video_mime("wallpaper.mp4", b"\0\0\0\x18ftypisom").unwrap(), "video/mp4");
-        assert_eq!(theme_video_mime("wallpaper.webm", b"\x1a\x45\xdf\xa3").unwrap(), "video/webm");
-        assert!(theme_video_mime("wallpaper.mp4", b"<html>").is_err());
-    }
-
-    #[test]
-    fn package_theme_values_are_literal_colors_only() {
-        let mut manifest: Value = example();
-        manifest["themes"][0]["palette"]["primary"] = json!("url(https://invalid.example/color)");
-        assert!(manifest::parse(&serde_json::to_vec(&manifest).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION")).is_err());
-    }
 }

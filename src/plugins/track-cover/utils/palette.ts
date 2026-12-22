@@ -1,5 +1,4 @@
 import { artworkDisplaySrc } from '../../../platform/images';
-import { artworkUrlDataUrl } from '../../../platform/images';
 
 function loadArtworkImage(source: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -10,26 +9,47 @@ function loadArtworkImage(source: string) {
   });
 }
 
+function artworkDataBlob(source: string) {
+  const separator = source.indexOf(',');
+  if (separator < 0) throw new Error('封面数据格式无效');
+  const [type, ...parameters] = source.slice(5, separator).split(';');
+  const data = source.slice(separator + 1);
+  const bytes = parameters.includes('base64') ? Uint8Array.from(atob(data), character => character.charCodeAt(0)) : decodeURIComponent(data);
+  return new Blob([bytes], { type });
+}
+
 async function sampleArtwork(url: string) {
   const display = artworkDisplaySrc(url);
   if (!display) return '';
-  let source = display;
-  try {
-    if (!display.startsWith('blob:')) source = await artworkUrlDataUrl(display) || display;
-  } catch {
-    // Web or in-memory images may still be sampled directly.
+  let objectUrl: string | undefined;
+  if (/^data:image\//i.test(display)) {
+    objectUrl = URL.createObjectURL(artworkDataBlob(display));
+  } else if (!display.startsWith('blob:')) {
+    try {
+      const response = await fetch(display);
+      if (response.ok) {
+        const blob = await response.blob();
+        if (!blob.type || blob.type.startsWith('image/')) objectUrl = URL.createObjectURL(blob);
+      }
+    } catch {
+      // Web or in-memory images may still be sampled directly.
+    }
   }
 
-  const image = await loadArtworkImage(source);
-  const canvas = document.createElement('canvas');
-  canvas.width = 48;
-  canvas.height = 48;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) return '';
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  try {
+    const image = await loadArtworkImage(objectUrl ?? display);
+    const canvas = document.createElement('canvas');
+    canvas.width = 48;
+    canvas.height = 48;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return '';
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  return btoa(String.fromCharCode(...pixels));
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    return btoa(String.fromCharCode(...pixels));
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
 }
 
 export type ArtworkPaletteResolver = (pixels: string) => Promise<string[]>;

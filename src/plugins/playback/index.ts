@@ -104,7 +104,7 @@ export function createPlaybackPlugin(backend:CorePlayback, behavior: PlaybackBeh
       readState:()=>run(()=>backend.readState()),
       readCurrent:()=>run(()=>backend.readCurrent()),
       readPlaybackBar,
-      pause:async(fade=false)=>{ await run(()=>backend.pause(fade)); clock.setPlaying(false); },
+      pause:async()=>{ await run(()=>backend.pause()); clock.setPlaying(false); },
       stop:async(fade=false)=>{ await run(()=>backend.stop(fade)); clock.stop(); },
       seek:async seconds=>{ await run(()=>backend.seek(seconds)); clock.setPosition(seconds); },
       setVolume:latest<number>(volume=>backend.setVolume(volume)),

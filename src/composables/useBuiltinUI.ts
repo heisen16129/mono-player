@@ -52,6 +52,7 @@ export function useBuiltinUI() {
   const connectionStatus = shallowRef(hostClient.connectionStatus);
   const sessionGeneration = shallowRef(0);
   const hotReloading = shallowRef(false);
+  const homepageReady = shallowRef(false);
   const ready = computed(() => {
     void slotRevision.value;
     return Boolean(renderer.value && slots.value?.has('root') && slots.value.resolveRoot().length);
@@ -136,6 +137,9 @@ export function useBuiltinUI() {
         reload: reason => reload(reason), subscribeCode: subscribeApplicationCode },
     });
     session = activeSession;
+    void activeSession.homepageReady.then(() => {
+      if (!disposed && session === activeSession) homepageReady.value = true;
+    }, () => {});
     void activeSession.ready.then(() => {
       if (disposed || session !== activeSession) return;
       stopServices=activeSession.observeServices(services=>{
@@ -192,6 +196,7 @@ export function useBuiltinUI() {
     retirement = retirement.then(() => retiring.dispose()).catch(() => {});
   }
   function clearBindings() {
+    homepageReady.value = false;
     stopServices?.();stopServices=undefined;
     stopSlots?.();stopSlots=undefined;slots.value=undefined;
     renderer.value=undefined;layout.value=undefined;navigation.value=undefined;libraryPanel.value=undefined;notifications.value=undefined;playbackBar.value=undefined;playbackQueue.value=undefined;contextMenus.value=undefined;trackDialogs.value=undefined;scanDialog.value=undefined;lyricsPresentation.value=undefined;discoverSearch.value=undefined;settled.value=false;activationFailed.value=false;
@@ -229,5 +234,5 @@ export function useBuiltinUI() {
     return active.libraryPanel;
   }
   const loadLibraryPanelWidth = async () => (await libraryPanelService()).loadLibraryPanelWidth();
-  return { favoriteService,playlistService,applicationContext,trackInfo,playbackQueue,rootSurface,shellIdentity,shell,contentSurface,discoverSearch,lyricsPresentation,scanDialog,trackDialogs,contextMenus,playbackBar,notifications,loadLibraryPanelWidth,libraryPanel,libraryPanelService,navigation,layout,sources,library,downloads, downloadsService, ready, failed, connectionStatus, sessionGeneration, localLyricsSource, playback };
+  return { favoriteService,playlistService,applicationContext,trackInfo,playbackQueue,rootSurface,shellIdentity,shell,contentSurface,discoverSearch,lyricsPresentation,scanDialog,trackDialogs,contextMenus,playbackBar,notifications,loadLibraryPanelWidth,libraryPanel,libraryPanelService,navigation,layout,sources,library,downloads, downloadsService, ready, failed, connectionStatus, sessionGeneration, localLyricsSource, playback, homepageReady };
 }

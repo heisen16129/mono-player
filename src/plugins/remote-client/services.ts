@@ -1,9 +1,20 @@
-import {type OperationStatus,type TrackedCall,type RemoteServiceDescriptor,type RemoteCallDelegation} from '../../../packages/plugin-contracts/src/remote';
+import {type OperationStatus,type TrackedCall,type RemoteServiceDescriptor} from '../../../packages/plugin-contracts/src/remote';
 import {HostCallError,type PageClient,type RequestOptions} from '../connection/client';
 import {createRemoteEvents} from './events';
 import {validateOperationStatus} from './operations';
-export interface RemoteCallOptions extends RequestOptions{delegation?:RemoteCallDelegation;operationId?:string;durable?:boolean}
+import type { GatewayCallOptions as RemoteCallOptions } from '../../../packages/plugin-contracts/src/gateway';
+export type { GatewayCallOptions as RemoteCallOptions } from '../../../packages/plugin-contracts/src/gateway';
 import { createRemoteId } from './id';
+
+export function requestRemoteCall<T>(client: Pick<PageClient, 'request'>, target: { serviceId: string } | { handle: string }, method: string, params: unknown, options?: RemoteCallOptions): Promise<T> {
+ if(options?.durable && !options.operationId)throw new HostCallError('INVALID_ARGUMENT','Durable calls require an operation identifier');
+ return client.request<T>('services.call',{...target,method,params,...('serviceId' in target && options?.expectedProvider ? {expectedProvider:options.expectedProvider}:{}),...(options?.delegation?{delegation:options.delegation}:{}),...(options?.operationId?{operationId:options.operationId}:{}),...(options?.durable?{durable:true}:{})},options);
+}
+
+export async function requestRemoteStatus(client: Pick<PageClient,'request'>, target: { serviceId: string } | { handle: string }, operationId: string, options?: RequestOptions): Promise<OperationStatus> {
+ const value=await client.request<OperationStatus>('services.operations.status',{...target,operationId},options);
+ return validateOperationStatus(value,operationId);
+}
 
 /** Consumer identity and module are derived by the native connection. */
 export function createRemoteServices(client:Pick<PageClient,'request'> & Partial<import('../../../packages/plugin-contracts/src/remote-event-push').RemoteEventTransport>){
@@ -17,14 +28,10 @@ export function createRemoteServices(client:Pick<PageClient,'request'> & Partial
    const call=async<T=unknown>(method:string,params:unknown,options?:RemoteCallOptions):Promise<T>=>{
      if(!active)throw new HostCallError('PLUGIN_DISABLED','Remote service handle is closed');
      if(!methods.has(method))throw new HostCallError('PERMISSION_DENIED','Remote method is not available');
-     if(options?.durable && !options.operationId)throw new HostCallError('INVALID_ARGUMENT','Durable calls require an operation identifier');
-     const result=await client.request<T>('services.call',{handle,method,params,...(options?.delegation?{delegation:options.delegation}:{}),...(options?.operationId?{operationId:options.operationId}:{}),...(options?.durable?{durable:true}:{})},options);
+     const result=await requestRemoteCall<T>(client,{handle},method,params,options);
      if(!active)throw new HostCallError('PLUGIN_DISABLED','Remote service handle is closed');return result;
    };
-   const status=async(operationId:string):Promise<OperationStatus>=>{
-    const value=await client.request<OperationStatus>('services.operations.status',{handle,operationId});
-    return validateOperationStatus(value,operationId);
-   };
+   const status=(operationId:string)=>requestRemoteStatus(client,{handle},operationId);
    return {
     descriptor,subscribe:events.subscribe,call,status,
     startCall<T=unknown>(method:string,params:unknown,options:RemoteCallOptions={}):TrackedCall<T>{

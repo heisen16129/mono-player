@@ -26,7 +26,7 @@ export async function mountTrayPlayback(ctx: Context) {
     },
     async setPlaybackMode(playbackMode: PlaybackMode) { await queue.setPlaybackMode({ playbackMode }); },
     async toggle() {
-      if (await remote.isPlaying<boolean>({})) await remote.pause({ fade: false });
+      if (await remote.isPlaying<boolean>({})) await remote.pause({});
       else await remote.resume({});
     },
     async previous() { await queue.previous({}); },

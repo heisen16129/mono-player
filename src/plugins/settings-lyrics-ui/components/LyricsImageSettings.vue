@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import type { LyricsImageControl } from '../../../../packages/plugin-contracts/src/lyrics-style';
-import { withLyricsImages } from '../../lyrics-renderers/lyricsImages';
+import { getLyricsRenderer } from '../../lyrics-renderers/registry';
+import { type LyricsImagesAction } from '../../lyrics-renderers/lyricsImages';
 import { useLyricsRendererSettings } from '../../lyrics-renderers/useSettings';
 import type { PluginConfigField, PluginConfigValue } from '../../../types/plugin';
 
@@ -16,17 +17,23 @@ const error = ref('');
 const previews = computed(() => Array.from({ length: props.control.previewSlots ?? assets.value.length },
   (_, index) => assets.value[index]));
 
-async function run(operation?: Parameters<typeof withLyricsImages<void>>[3]) {
+function editImages<T>(operation: LyricsImagesAction<T>) {
+  const edit = getLyricsRenderer(props.rendererId)?.withImages;
+  if (!edit) throw new Error('Lyrics renderer does not provide image storage');
+  return edit(props.control, operation);
+}
+
+async function run(operation?: LyricsImagesAction<void>) {
   if (busy.value) return;
   busy.value = true;
   error.value = '';
   try {
     if (operation) {
-      try { await withLyricsImages(props.packageId, props.styleKey, props.control, operation); }
+      try { await editImages(operation); }
       catch (cause) { error.value = cause instanceof Error ? cause.message : '素材操作失败'; }
       await reloadLyricsRendererConfig(props.rendererId);
     }
-    await withLyricsImages(props.packageId, props.styleKey, props.control, async (editor, images) => {
+    await editImages(async (editor, images) => {
       canEdit.value = editor.canEdit;
       assets.value = await Promise.all(images.map(image => editor.load(image)));
     });

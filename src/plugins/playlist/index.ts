@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import type { Context } from '@deepseek-ai/cordis';
 import { registerAddDialog } from './add-dialog';
 import { registerPlaylistMenu } from './context-menu';
@@ -7,12 +9,7 @@ import { registerPlaylistPage } from './page';
 import { registerPlaylistService } from './service';
 
 export const name = 'mono.playlist-manager';
-export const inject = [
-  'mono.remote-client', 'mono.base.dialog', 'mono.base-context-menu',
-  'mono.default-cover', 'mono.folder-cover', 'mono.image-crop.dialog',
-  'mono.navigation', 'mono.pages', 'mono.slots', 'mono.storage-files',
-  'mono.track-context-menu', 'mono.track-info', 'mono.workspace-view',
-];
+export const inject = clientInject(monoClientPackage);
 
 export async function apply(ctx: Context) {
   registerEditDialog(ctx);

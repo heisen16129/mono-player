@@ -1,0 +1,62 @@
+{
+  "name": "mono.lyrics-search",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.lyrics-search",
+      "name": "歌词搜索",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [
+        "services.subscribe",
+        "services.call",
+        "settings.read",
+        "settings.write"
+      ],
+      "modules": [
+        {
+          "id": "ui",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.lyrics-search",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.sources",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.source-search.dialog",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.settings-host-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

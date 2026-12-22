@@ -1,0 +1,40 @@
+{
+  "name": "mono.window-controls-ui",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.window-controls-ui",
+      "name": "窗口控制栏",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": ["services.call", "desktop.window.read", "desktop.window.control", "system.main.exit", "system.tray.hide"],
+      "modules": [
+        {
+          "id": "ui",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        { "serviceId": "mono.remote-client", "version": "^1.0.0" },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.window-host-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

@@ -9,7 +9,7 @@ function change(event: Event) {
 
 <template>
   <label class="option-row">
-    <input type="checkbox" :checked="readSetting('enableTrackCoverEdit')" @change="change" />
+    <input type="checkbox" role="switch" :checked="readSetting('enableTrackCoverEdit')" @change="change" />
     {{ settingsText('change.artwork') }}
   </label>
 </template>

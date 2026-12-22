@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerPrioritySettings } from './priority';
 import type {} from '../../ui-slots';
 import SearchHistoryLimitSetting from './SearchHistoryLimitSetting.vue';
@@ -5,7 +7,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import SearchInput from './components/SearchInput.vue';
 import DiscoverSearchInput from './components/DiscoverSearchInput.vue';
 
-export const inject = ['mono.remote-client'];
+export const inject = clientInject(monoClientPackage);
 export const name = 'mono.online-search';
 export async function apply(ctx: Context) {
   await registerPrioritySettings(ctx);

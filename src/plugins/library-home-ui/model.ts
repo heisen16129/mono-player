@@ -1,4 +1,4 @@
-import type { AppView, LibraryFilter, NavigationSnapshot } from '../../../packages/plugin-contracts/src/navigation';
+import type { LibraryFilter, NavigationSnapshot } from '../../../packages/plugin-contracts/src/navigation';
 
 export function createLibraryHomeState() {
   let filter: LibraryFilter = 'all';
@@ -17,14 +17,8 @@ export function createLibraryHomeState() {
         returnLocation = { view: snapshot.activeView, filter, folder: snapshot.activeFolderPath };
       }
     },
-    openLibrary(snapshot: NavigationSnapshot, navigate: (view: AppView, patch: Partial<NavigationSnapshot>) => void) {
-      this.selectAlbums(false);
-      const previous = snapshot.activeView === 'artists' ? returnLocation : null;
-      navigate(previous?.view ?? 'library', {
-        isLibraryPanelMode: true,
-        activeFolderPath: previous?.folder ?? null,
-      });
-      this.selectFilter(previous?.filter ?? 'all');
+    getReturnLocation(snapshot: NavigationSnapshot) {
+      return snapshot.activeView === 'artists' && returnLocation ? { ...returnLocation } : null;
     },
     getFilter: () => filter,
     selectFilter(value: LibraryFilter) {

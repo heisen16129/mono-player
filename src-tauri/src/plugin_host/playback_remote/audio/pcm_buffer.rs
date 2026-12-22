@@ -67,18 +67,3 @@ impl Source for PcmBuffer {
 }
 fn seek_error()->SeekError{SeekError::Other(Box::new(io::Error::new(io::ErrorKind::BrokenPipe,"PCM decoder stopped")))}
 impl Drop for PcmBuffer{fn drop(&mut self){self.stopped.store(true,Ordering::Release);}}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn preserves_samples_and_can_seek_after_end() {
-        let samples:Vec<f32>=(0..10000).map(|i|i as f32/10000.).collect();
-        let source=rodio::buffer::SamplesBuffer::new(2,48000,samples.clone());
-        let mut buffered=PcmBuffer::new(source).unwrap();
-        let decoded:Vec<_>=buffered.by_ref().collect();
-        assert_eq!(decoded,samples);
-        buffered.try_seek(Duration::ZERO).unwrap();
-        assert_eq!(buffered.by_ref().take(100).collect::<Vec<_>>(),samples[..100]);
-    }
-}

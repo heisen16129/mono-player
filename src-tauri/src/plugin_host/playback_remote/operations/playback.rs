@@ -17,15 +17,27 @@ use tauri::Manager;
 #[serde(tag = "method", content = "params", deny_unknown_fields)]
 enum Control {
     #[serde(rename = "playback.pause")]
-    Pause { fade: bool },
+    Pause {},
     #[serde(rename = "playback.stop")]
     Stop { fade: bool },
     #[serde(rename = "playback.seek")]
     Seek { seconds: MediaSeconds },
+    #[serde(rename = "playback.seek.forward")]
+    SeekForward {},
+    #[serde(rename = "playback.seek.backward")]
+    SeekBackward {},
     #[serde(rename = "playback.state")]
     State {},
     #[serde(rename = "playback.speed")]
     Speed { speed: f64 },
+    #[serde(rename = "playback.speed.up")]
+    SpeedUp {},
+    #[serde(rename = "playback.speed.down")]
+    SpeedDown {},
+    #[serde(rename = "playback.speed.toggle")]
+    SpeedToggle {},
+    #[serde(rename = "playback.speed.reset")]
+    SpeedReset {},
     #[serde(rename = "playback.isPlaying")]
     IsPlaying {},
 
@@ -43,8 +55,8 @@ fn parse(request: &Request) -> Result<Control> {
         serde_json::from_value(json!({"method":request.method,"params":request.params}))
             .map_err(|_| HostError::invalid("Invalid playback parameters"))?;
     match &control {
-        Control::Speed { speed } if !speed.is_finite() || !(0.5..=2.0).contains(speed) => {
-            return Err(HostError::invalid("Speed must be between 0.5 and 2"))
+        Control::Speed { speed } if !speed.is_finite() || !(0.25..=2.0).contains(speed) => {
+            return Err(HostError::invalid("Speed must be between 0.25 and 2"))
         }
         _ => (),
     }
@@ -61,12 +73,29 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
         "playback.control"
     };
     let is_playing=matches!(&control,Control::IsPlaying {});
-    let publish_state = matches!(&control, Control::Pause { .. } | Control::Stop { .. } | Control::Seek { .. } | Control::Speed { .. });
-    let (method, payload, position, stop) = match control {
+    let speed_action = match &control {
+        Control::SpeedUp {} => Some("up"),
+        Control::SpeedDown {} => Some("down"),
+        Control::SpeedToggle {} => Some("up"),
+        Control::SpeedReset {} => Some("reset"),
+        _ => None,
+    };
+    let seek_offset = match &control {
+        Control::SeekForward {} => Some(5.0),
+        Control::SeekBackward {} => Some(-5.0),
+        _ => None,
+    };
+    let publish_state = seek_offset.is_some() || speed_action.is_some() || matches!(&control, Control::Pause { .. } | Control::Stop { .. } | Control::Seek { .. } | Control::Speed { .. });
+    let (method, mut payload, mut position, stop) = match control {
         Control::IsPlaying {}=>(methods::PLAYER_STATE,json!({}),None,false),
         Control::State {}=>(methods::PLAYER_STATE,json!({}),None,false),
-        Control::Pause { fade } => (methods::PLAYER_PAUSE, json!({"fade":fade}), None, false),
+        Control::Pause {} => {
+            let fade = super::super::behavior::read(app)?["fadePlayback"].as_bool().unwrap_or(false);
+            (methods::PLAYER_PAUSE, json!({"fade":fade}), None, false)
+        },
         Control::Stop { fade } => (methods::PLAYER_STOP, json!({"fade":fade}), None, true),
+        Control::SeekForward {} | Control::SeekBackward {} =>
+            (methods::PLAYER_SEEK, Value::Null, None, false),
         Control::Seek { seconds } => {
             let seconds = f64::from(seconds);
             (
@@ -76,6 +105,8 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
                 false,
             )
         }
+        Control::SpeedUp {} | Control::SpeedDown {} | Control::SpeedToggle {} | Control::SpeedReset {} =>
+            (methods::PLAYER_SET_SPEED, Value::Null, None, false),
         Control::Speed { speed } => (
             methods::PLAYER_SET_SPEED,
             json!({"speed":speed}),
@@ -92,6 +123,44 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
     // Wait for the audio pipe before taking the lifecycle lock. No command is
     // sent if this instance was stopped while waiting behind another request.
     let mut worker = audio.lock_worker().map_err(|_| {eprintln!("[playback] audio-control method={} phase=wait-worker failed",request.method);unavailable()})?;
+    let read_worker_state = |worker: &mut crate::workers::manager::WorkerProcess| {
+        let request = WorkerRequest {
+            id: uuid::Uuid::new_v4().to_string(),
+            method: methods::PLAYER_STATE.into(),
+            payload: json!({}),
+        };
+        authorized(&host.lifecycle, binding, permission, || {
+            context.check()?;
+            worker.send_request(&request).map_err(|_| unavailable())
+        })?;
+        match worker.receive_response(&request.id, |_| Ok(())).map_err(|_| unavailable())? {
+            WorkerMessage::Response { ok: true, payload: Some(state), .. } => Ok(state),
+            _ => Err(unavailable()),
+        }
+    };
+    if let Some(offset) = seek_offset {
+        let state = read_worker_state(&mut worker)?;
+        let current = state["position"].as_f64().ok_or_else(unavailable)?;
+        let mut target = (current + offset).max(0.0);
+        if let Some(duration) = state["duration"].as_f64().filter(|value| *value >= 0.0) {
+            target = target.min(duration);
+        }
+        position = Some(target);
+        payload = json!({"seconds": target});
+    }
+    if let Some(action) = speed_action {
+        let current = if action == "reset" {
+            1.0
+        } else {
+            read_worker_state(&mut worker)?["speed"].as_f64().ok_or_else(unavailable)?
+        };
+        let speed = match action {
+            "up" => if current >= 2.0 { 0.25 } else { ((current * 4.0).floor() + 1.0) / 4.0 },
+            "down" => if current <= 0.25 { 2.0 } else { ((current * 4.0).ceil() - 1.0) / 4.0 },
+            _ => 1.0,
+        };
+        payload = json!({"speed":speed});
+    }
     let worker_request = WorkerRequest {
         id: request.request_id.clone(),
         method: method.into(),

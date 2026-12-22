@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { createCoverOpenAction } from './open';
 import { usePlayerStore } from '../../stores/player';
 import { getErrorMessage } from '../../utils/error';
@@ -13,7 +15,7 @@ import type { Track } from '../../types/music';
 import Overlay from './Overlay.vue';
 import MenuAction from './MenuAction.vue';
 export const name = 'mono.change-cover.dialog';
-export const inject = ['mono.image-crop.dialog', 'mono.slots', 'mono.storage-files', 'mono.track-info', 'mono.remote-client', 'mono.playback'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   registerTrackMenuSetting(ctx);
   const service=createCoverEditorService<Track>(()=>selectCoverPath(ctx['mono.storage-files']));

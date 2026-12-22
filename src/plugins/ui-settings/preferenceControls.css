@@ -1,0 +1,158 @@
+.native-settings { container-type: inline-size; }
+
+.native-settings :deep(.settings-section) {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.native-settings > :deep(.settings-section > h2) { display: none; }
+
+.native-settings :deep(.settings-section details:not(.builtin-plugin)),
+.native-settings :deep(.settings-section > .setting-group) {
+  min-width: 0;
+  border: 1px solid var(--smw-border);
+  border-radius: var(--smw-overlay-radius, 10px);
+  background: var(--smw-bg-panel);
+  color: var(--smw-text-primary);
+}
+.native-settings :deep(.settings-section > .setting-group) { padding: 11px; }
+.native-settings :deep(.settings-section details:not(.builtin-plugin) > summary) {
+  min-height: 40px;
+  padding: 8px 28px 8px 11px;
+  border-radius: var(--smw-overlay-radius, 10px);
+}
+.native-settings :deep(.settings-section details:not(.builtin-plugin) > :not(summary)) { margin: 0 11px 11px; }
+.native-settings :deep(.settings-section summary:focus-visible) { outline: 2px solid var(--smw-button-primary); outline-offset: -2px; }
+.native-settings :deep(.settings-section select) {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--smw-border);
+  border-radius: var(--button-radius, 8px);
+  background: var(--smw-bg-input);
+  color: var(--smw-text-primary);
+}
+.native-settings :deep(.settings-section select:focus-visible) { outline: 2px solid var(--smw-button-primary); outline-offset: 2px; }
+
+.native-settings :deep(.setting-group > p) { font: var(--smw-font-section-title); }
+.native-settings :deep(.option-list),
+.native-settings :deep(.inline-options) { display: flex; flex-wrap: wrap; gap: 8px; }
+.native-settings :deep(.option-row) {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 35px;
+  padding: 5px 8px;
+  border: 1px solid var(--smw-border);
+  border-radius: var(--button-radius, 8px);
+  background: var(--smw-bg-input);
+  color: var(--smw-text-primary);
+  font: var(--smw-font-control);
+  text-align: center;
+  cursor: pointer;
+}
+.native-settings :deep(.option-row > input:is([type="radio"], [type="checkbox"])) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.native-settings :deep(.option-row:has(:checked)), .native-settings :deep(.source-action.active) {
+  background: var(--smw-bg-selected);
+  font-weight: var(--smw-font-weight-semibold);
+}
+.native-settings :deep(.option-row:hover) { background: var(--smw-bg-hover); }
+.native-settings :deep(.option-row:has(:focus-visible)) { outline: 2px solid var(--smw-button-primary); outline-offset: -2px; }
+
+.native-settings :deep(:is(.option-list, .inline-options):has(> .option-row > input[type="radio"])),
+.native-settings :deep(.settings-segments) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--smw-border);
+  border-radius: var(--button-radius, 8px);
+  background: var(--smw-bg-input);
+}
+.native-settings :deep(.option-row:has(> input[type="radio"])),
+.native-settings :deep(.settings-segments > button) {
+  min-height: 35px;
+  padding: 5px 3px;
+  border: 0;
+  border-radius: 0;
+  color: var(--smw-text-primary);
+  font: var(--smw-font-control);
+  overflow-wrap: anywhere;
+}
+.native-settings :deep(.settings-segments > button) { background: var(--smw-bg-input); cursor: pointer; }
+.native-settings :deep(.settings-segments > button[aria-pressed="true"]) {
+  background: var(--smw-bg-selected);
+  font-weight: var(--smw-font-weight-semibold);
+}
+.native-settings :deep(.option-row + .option-row:has(> input[type="radio"])),
+.native-settings :deep(.settings-segments > button + button) { border-inline-start: 1px solid var(--smw-border); }
+.native-settings :deep(.settings-segments > button:hover) { background: var(--smw-bg-hover); }
+.native-settings :deep(.settings-segments > button:focus-visible) { outline: 2px solid var(--smw-button-primary); outline-offset: -2px; }
+
+.native-settings :deep(:is(.option-list, .inline-options):has(> .option-row > input[type="checkbox"])),
+.native-settings :deep(.settings-switches) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.native-settings :deep(.option-row:has(> input[type="checkbox"])),
+.native-settings :deep(.settings-switch) {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 39px;
+  min-width: 0;
+  padding: 6px 11px;
+  border: 1px solid var(--smw-border);
+  border-radius: var(--button-radius, 8px);
+  background: var(--smw-bg-input);
+  color: var(--smw-text-primary);
+  font: var(--smw-font-control);
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
+.native-settings :deep(.option-row:has(> input[type="checkbox"])::after),
+.native-settings :deep(.settings-switch::after) {
+  content: '';
+  flex: 0 0 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--smw-text-secondary);
+}
+.native-settings :deep(.option-row:has(> input[type="checkbox"]:checked)),
+.native-settings :deep(.settings-switch[aria-checked="true"]) { background: var(--smw-bg-selected); }
+.native-settings :deep(.option-row:has(> input[type="checkbox"]:checked)::after),
+.native-settings :deep(.settings-switch[aria-checked="true"]::after) { background: var(--smw-button-primary); }
+.native-settings :deep(.option-row:has(> input[type="checkbox"]):hover),
+.native-settings :deep(.settings-switch:not(:disabled):hover) { background: var(--smw-bg-hover); }
+.native-settings :deep(.settings-switch:disabled) { opacity: .55; cursor: default; }
+.native-settings :deep(.settings-switch:focus-visible) { outline: 2px solid var(--smw-button-primary); outline-offset: 2px; }
+
+.native-settings :deep(.shortcut-row) { grid-template-columns: minmax(100px, 1fr) minmax(0, 1.2fr); gap: 12px; }
+@container (max-width: 360px) {
+  .native-settings :deep(.shortcut-row) { grid-template-columns: minmax(0, 1fr); }
+}
+.native-settings :deep(.settings-switches > .settings-switch:last-child:nth-child(odd)),
+.native-settings :deep(:is(.option-list, .inline-options) > .option-row:last-child:nth-child(odd):has(> input[type="checkbox"])) {
+  grid-column: 1 / -1;
+}
+
+@container (max-width: 260px) {
+  .native-settings :deep(:is(.option-list, .inline-options):has(> .option-row > input[type="checkbox"])),
+  .native-settings :deep(.settings-switches) { grid-template-columns: minmax(0, 1fr); }
+}

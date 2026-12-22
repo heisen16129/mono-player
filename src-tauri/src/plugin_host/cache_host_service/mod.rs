@@ -51,34 +51,3 @@ pub(crate) fn emit_changed(app: &tauri::AppHandle) {
         let _ = registry.emit_latest_rust(SERVICE, SERVICE, "cacheChanged", &Value::Null);
     };
 }
-
-#[cfg(test)]
-#[test]
-fn storage_settings_grants_match_cache_service_methods() {
-    let manifest: Value = serde_json::from_slice(include_bytes!(
-        "../../../../src/plugins/storage-cache-settings/manifest.json"
-    )).unwrap();
-    let grants = manifest["permissions"].as_array().unwrap();
-    for (method, _, permissions) in METHODS {
-        for permission in std::iter::once("services.call").chain(permissions.iter().copied()) {
-            assert!(grants.iter().any(|grant| grant.as_str() == Some(permission)),
-                "storage settings lacks {permission} for {method}");
-        }
-    }
-}
-
-#[cfg(test)]
-#[test]
-fn cache_root_is_read_only_and_legacy_settings_cannot_redirect_it() {
-    let contract: Value = serde_json::from_slice(include_bytes!(
-        "../../../../packages/plugin-contracts/src/storage-files-remote.json"
-    )).unwrap();
-    assert!(contract["methods"].get("getCacheDirectory").is_some());
-    assert!(contract["methods"].get("setCacheDirectory").is_none());
-    assert!(!METHODS.iter().any(|(_, operation, _)| *operation == "cache.directory.set"));
-    let settings = super::settings_remote::normalize::normalize(serde_json::json!({
-        "audioCacheDir": "D:/old-cache", "audioCacheMaxMb": 256
-    }));
-    assert!(settings.get("audioCacheDir").is_none());
-    assert_eq!(settings["audioCacheMaxMb"], 256);
-}

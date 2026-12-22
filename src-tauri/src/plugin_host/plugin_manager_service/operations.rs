@@ -6,13 +6,14 @@ use tauri::Manager;
 fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Plugin storage unavailable")}
 fn encode(value:impl serde::Serialize)->Result<Value>{serde_json::to_value(value).map_err(|_|HostError::new(ErrorCode::Internal,"Cannot encode plugin result"))}
 fn text(params:&Value,key:&str)->Result<String>{params[key].as_str().map(str::to_owned).ok_or_else(||HostError::invalid(format!("Missing {key}")))}
+fn install_mode(params: &Value) -> host::installer::InstallMode<'_> {
+ if params["prepare"].as_bool() == Some(true) { host::installer::InstallMode::Prepare }
+ else { host::installer::InstallMode::Commit { expected_revision: params["expectedRevision"].as_str() } }
+}
 
 pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallContext<'_>)->Result<Value>{
  context.check()?;
  let state=app.state::<HostState>();
- if matches!(method,"openPackage") {
-  return super::open_package::call(&state,&params,context);
- }
  if method=="isAvailable" {
   let result=super::availability::read(app,&state,&text(&params,"pluginId")?)?;
   context.check()?;return Ok(json!(result));
@@ -22,9 +23,17 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
  {
   let catalog=state.catalog.lock().map_err(|_|unavailable())?;
   let consumer=host::repository::get(catalog.as_ref().ok_or_else(unavailable)?,&context.access.consumer_binding.plugin_id)?.ok_or_else(unavailable)?;
-  let own_page=consumer.manifest.modules.iter().any(|module|module.id==context.access.consumer_module && module.runtime==Runtime::IsolatedWeb);
-  if !allows(consumer.trust,own_page,&context.access.consumer_binding,method,&params){return Err(HostError::new(ErrorCode::PermissionDenied,"Plugin administration is not authorized"));}
+  let caller=&context.access.consumer_binding;
+  let own_node=consumer.revision==caller.revision
+   && consumer.manifest.modules.iter().any(|module|module.runtime==Runtime::Node)
+   && consumer.manifest.modules.iter().any(|module|module.id==context.access.consumer_module && module.runtime==Runtime::Client);
+  let own_operation=own_node && (method=="ownRuntime" ||
+   (matches!(method,"startBackground"|"stopBackground") && params["pluginId"]==caller.plugin_id && params["revision"]==caller.revision));
+  if consumer.trust!=host::manifest::Trust::Builtin && !own_operation {
+   return Err(HostError::new(ErrorCode::PermissionDenied,"Plugin administration is not authorized"));
+  }
  }
+ let install_mode=install_mode(&params);
  if matches!(method,"readMarketCatalog"|"downloadMarketPackage"|"marketDownloadProgress"|"installMarketPackage") {
   if context.access.consumer_binding.plugin_id!=super::marketplace::PLUGIN_ID {return Err(HostError::new(ErrorCode::PermissionDenied,"Marketplace operation is not authorized"));}
   let desktop=state.lifecycle.lock().map_err(|_|unavailable())?.instance(&context.access.consumer_binding.instance_id)
@@ -54,7 +63,8 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
   let root=state.packages_root.as_ref().ok_or_else(unavailable)?;
   let installed={let _gate=state.catalog.lock().map_err(|_|unavailable())?;
    context.check()?;
-   host::installer::install_bytes(state.domains.as_ref().ok_or_else(unavailable)?,root,bytes,&state,Some((&id,&version)))?};
+   host::installer::install_bytes(state.domains.as_ref().ok_or_else(unavailable)?,root,bytes,&state,Some((&id,&version)),install_mode)?};
+  if matches!(install_mode, host::installer::InstallMode::Prepare) { context.check()?; return encode(installed); }
   return finish_install(app,&state,installed,context);
  }
  let control=Control::new(context.deadline);
@@ -65,9 +75,10 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
  }else{None};
  let result=match method {
   "ownRuntime"=>{
-   let binding=&context.access.consumer_binding;
-   let instance=state.lifecycle.lock().map_err(|_|unavailable())?.snapshot().into_iter().find(|instance|instance.host_owned && instance.plugin_id==binding.plugin_id && instance.revision==binding.revision);
-   json!({"pluginId":binding.plugin_id,"revision":binding.revision,"instance":instance})
+   let caller=&context.access.consumer_binding;
+   let instance=state.lifecycle.lock().map_err(|_|unavailable())?.snapshot().into_iter().find(|instance|
+      instance.host_owned && instance.plugin_id==caller.plugin_id && instance.revision==caller.revision);
+   json!({"pluginId":caller.plugin_id,"revision":caller.revision,"instance":instance})
   },
   "readProfile"|"listProfiles"|"selectProfile"|"watchProfile"=>super::profiles::call(app,method,&params)?,
   "listPackages"=>encode(host::catalog_management::list(&state)?)?,
@@ -94,7 +105,8 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
   "install"=>{
    let root=state.packages_root.as_ref().ok_or_else(unavailable)?;
    let installed={let _gate=state.catalog.lock().map_err(|_|unavailable())?;
-    host::installer::install(state.domains.as_ref().ok_or_else(unavailable)?,root,std::path::Path::new(&text(&params,"path")?),&state)?};
+    host::installer::install(state.domains.as_ref().ok_or_else(unavailable)?,root,std::path::Path::new(&text(&params,"path")?),&state,install_mode)?};
+   if matches!(install_mode, host::installer::InstallMode::Prepare) { context.check()?; return encode(installed); }
    finish_install(app,&state,installed,context)?
   },
   "authorize"=>{
@@ -158,22 +170,4 @@ fn finish_install(app:&tauri::AppHandle,state:&HostState,installed:host::install
  started?;
  encode(installed)
 }
-
-fn allows(trust:host::manifest::Trust,own_page:bool,binding:&host::gateway::Binding,method:&str,params:&Value)->bool{
- if trust==host::manifest::Trust::Builtin{return true;}
- own_page && (method=="ownRuntime" || (matches!(method,"startBackground"|"stopBackground")
-  && params["pluginId"]==binding.plugin_id && params["revision"]==binding.revision))
-}
-
-
-
-
-
-
-
-
-
-
-
-
 

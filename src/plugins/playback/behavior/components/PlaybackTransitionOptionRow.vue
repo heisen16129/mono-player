@@ -16,7 +16,7 @@ function setChecked(event: Event) {
 <template>
   <label class="option-row">
     <input
-      type="checkbox"
+      type="checkbox" role="switch"
       :checked="checked"
       @change="setChecked"
     />
@@ -34,7 +34,7 @@ function setChecked(event: Event) {
   font: var(--smw-font-control);
 }
 
-.option-row input[type="checkbox"] {
+.option-row input[type="checkbox"][role="switch"] {
   width: 16px;
   height: 16px;
   margin: 0;

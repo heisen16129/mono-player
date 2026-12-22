@@ -1,8 +1,12 @@
+import { registerFrontendShortcut } from '../../plugin-host/ui/shortcutActions';
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { bindRuntimeEvents } from '../plugin-manager-ui/runtimeEvents';
 import { registerPackageLanguages } from './packages';
 import type {} from '../../../packages/plugin-contracts/src/ui-language-remote';
 import pluginMessages from './plugin-messages-en.json';
-import { translations, translationLocale, type LanguagePack } from './translations';
+import chinesePluginMessages from './plugin-messages-zh-CN.json';
+import { availableLanguages, translations, translationLocale, type LanguagePack } from './translations';
 import type { Context } from '@deepseek-ai/cordis';
 import { watch } from 'vue';
 import type {} from '../../../packages/plugin-contracts/src/settings-remote';
@@ -27,18 +31,32 @@ if (import.meta.hot) {
 }
 
 export const name='mono.ui-language';
-export const inject=['mono.slots', 'mono.remote-client'];
+export const inject=clientInject(monoClientPackage);
 export async function apply(ctx:Context){
   const remote=await (ctx as RemoteContext).remote.$mount({namespace:'mono.settings-host-service',methods:['read','update'],events:['changed']});
   const channel=await (ctx as RemoteContext).remote.$mount({namespace:'mono.ui-language-host-service',methods:['publish'],events:[]});
   let active=true;
   refreshSystemLanguage();
-  const language=createUiLanguage({read:()=>remote.read<LanguagePreferences>({namespace:name}),write:locale=>remote.update<LanguagePreferences>({namespace:name,patch:{locale}})},locale=>{preferredLocale.value=locale;});
+  const controller=createUiLanguage({read:()=>remote.read<LanguagePreferences>({namespace:name}),write:locale=>remote.update<LanguagePreferences>({namespace:name,patch:{locale}})},locale=>{preferredLocale.value=locale;});
+  let switching = Promise.resolve();
+  const language = {
+    ...controller,
+    nextLanguage() {
+      const task = switching.then(async () => {
+        const options = ['system', ...availableLanguages().map(item => item.locale)];
+        const index = options.indexOf(preferredLocale.value);
+        await controller.select(options[(index + 1) % options.length]);
+      });
+      switching = task.catch(() => {});
+      return task;
+    },
+  };
   ctx.effect(()=>()=>{active=false;language.dispose();});
   ctx.provide(name,language);
   new I18nService(ctx);
   ctx.effect(() => registerPackageLanguages(ctx));
   bindRuntimeEvents(ctx);
+  ctx.effect(() => translations.register({ locale: 'zh-CN', name: '简体中文', messages: chinesePluginMessages }));
   ctx.effect(() => {
     const register = () => translations.register({locale:'en-US',name:'English',messages:currentPluginMessages});
     let release = register();
@@ -63,6 +81,13 @@ export async function apply(ctx:Context){
   void subscription.done.catch(error=>{if(active)console.warn('Language subscription failed',error);});
   ctx.effect(()=>()=>{void subscription.close().catch(console.warn);});
   await language.load();
+  ctx.effect(() => registerFrontendShortcut(ctx, {
+    pluginId: name, pluginName: '界面语言', serviceId: name, method: 'nextLanguage',
+    contract: {
+      shortcut: { id: 'next-language', label: '切换语言' },
+    },
+    async invoke() { await language.nextLanguage(); return null; },
+  }));
   let publishing: Promise<unknown> = Promise.resolve();
   ctx.effect(() => watch(() => ({locale:translationLocale.value,packs:translations.packs.value}), snapshot => {
     publishing=publishing.catch(()=>{}).then(()=>active ? channel.publish(snapshot) : undefined);
@@ -70,4 +95,4 @@ export async function apply(ctx:Context){
   }, {immediate:true}));
   ctx.effect(()=>ctx['mono.slots'].whenDeclared('settings.general.extensions',target=>target.register({kind:'list',id:name,order:10,component:withPluginContext(LanguageSetting,ctx)})));
 }
-declare module '@deepseek-ai/cordis/lib/types/context'{interface Context{'mono.ui-language':UiLanguageController; 'mono.i18n':{scope:typeof translations.scope;register(pack:LanguagePack):()=>void}}}
+declare module '@deepseek-ai/cordis/lib/types/context'{interface Context{'mono.ui-language':UiLanguageController & { nextLanguage(): Promise<void> }; 'mono.i18n':{scope:typeof translations.scope;register(pack:LanguagePack):()=>void}}}

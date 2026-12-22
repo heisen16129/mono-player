@@ -58,7 +58,7 @@ export function createWebHostClient(options: WebOptions = {}): HostClient {
     if (stopped || suspended) throw new HostCallError('SERVICE_UNAVAILABLE', 'Web 页面已暂停连接');
   }
 
-  async function json<T>(path: string, params?: unknown, credentials: Credentials & { signal?: AbortSignal } = { csrf: active?.csrf ?? '', page: active?.page ?? '' }): Promise<T> {
+  async function json<T>(path: string, params?: unknown, credentials: Credentials & { signal?: AbortSignal } = { csrf: active?.csrf ?? '', page: active?.page ?? '' }, readBytes?: (response: Response) => Promise<T>): Promise<T> {
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 30000);
     const abortForConnection = () => controller.abort();
     if (credentials.signal?.aborted) abortForConnection();
@@ -70,11 +70,15 @@ export function createWebHostClient(options: WebOptions = {}): HostClient {
         ...(params === undefined ? {} : { body: JSON.stringify(params) }),
       });
       if (response.status >= 500) throw new HostCallError('SERVICE_UNAVAILABLE', `Mono 服务暂不可用（HTTP ${response.status}）`);
+      if (readBytes && response.ok && response.headers.get('content-type') === 'application/octet-stream') {
+        return await readBytes(response);
+      }
       if (!response.headers.get('content-type')?.includes('application/json')) failProtocol('Mono 服务响应格式无效，请刷新或更新宿主');
       const value = await response.json() as ApiResponse<T>;
       if (!value || typeof value.code !== 'number' || typeof value.message !== 'string' || !('data' in value)) failProtocol('Mono 服务响应格式无效，请刷新或更新宿主');
       if (value.code !== 1) throw new HostCallError(hostErrorFromResponseCode(value.code) ?? 'INTERNAL', value.message, value.data ?? undefined);
       if (!response.ok) throw new HostCallError('SERVICE_UNAVAILABLE', 'Mono 服务的 HTTP 状态与成功响应不一致');
+      if (readBytes) failProtocol('Mono Client resource did not return a binary body');
       return value.data as T;
     } catch (error) {
       if (credentials.signal?.aborted) throw new HostCallError('SERVICE_UNAVAILABLE', '连接已断开，请在恢复后重新读取状态');
@@ -223,11 +227,11 @@ export function createWebHostClient(options: WebOptions = {}): HostClient {
     startRecovery();
     await initialConnection;
   }
-  async function call<T>(operation: keyof typeof controlOperations, params: unknown): Promise<T> {
+  async function call<T>(operation: keyof typeof controlOperations, params: unknown, readBytes?: (response: Response) => Promise<T>): Promise<T> {
     await ensure();
     const connection = active;
     if (!connection || connection.socket.readyState !== 1) throw new HostCallError('SERVICE_UNAVAILABLE', 'Mono 服务正在重新连接，请稍后重试');
-    const result = await json<T>(`host/${operation}`, params, { ...connection, signal: connection.abort.signal });
+    const result = await json<T>(`host/${operation}`, params, { ...connection, signal: connection.abort.signal }, readBytes);
     if (active?.generation !== connection.generation) throw new HostCallError('SERVICE_UNAVAILABLE', '连接已恢复，请重新读取最新状态');
     return result;
   }
@@ -243,8 +247,10 @@ export function createWebHostClient(options: WebOptions = {}): HostClient {
       runningProfile = profile;
       return activations;
     },
-    startPage: (pluginId, mode = 'page') => call('page/start', { pluginId, mode }),
-    startStartupPage: () => call('page/startup', {}),
+    admitClient: (pluginId, moduleId, packageRevision) => call('client/admit', { pluginId, moduleId, packageRevision }),
+    readClientResource: ({ pluginId, instanceId, moduleId, packageRevision }, name) =>
+      call('client/read', { pluginId, instanceId, moduleId, packageRevision, name },
+        async response => new Uint8Array(await response.arrayBuffer())),
     ready: (pluginId, instanceId) => call('ready', { pluginId, instanceId }),
     waiting: (pluginId, instanceId) => call('waiting', { pluginId, instanceId }),
     stop: (pluginId, instanceId) => call('stop', { pluginId, instanceId }),

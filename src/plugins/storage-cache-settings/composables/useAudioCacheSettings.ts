@@ -37,6 +37,6 @@ export function useAudioCacheSettings(remote: CacheRemote, state: CachePanelStat
     } catch (error) { report(error); }
   }
   return {
-    cacheStatus, cacheUsedLabel, cachePending: status.loading, cacheError: status.error, cacheSnapshot: status.value, clearAudioCache,
+    cacheStatus, cacheUsedLabel, cacheError: status.error, cacheSnapshot: status.value, clearAudioCache,
   };
 }

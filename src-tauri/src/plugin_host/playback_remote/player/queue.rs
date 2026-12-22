@@ -662,6 +662,11 @@ fn previous_valid_queue_index(backend: &PlayerBackend, current_index: usize) -> 
     None
 }
 
+pub(super) fn random_next_queue_source(backend: &PlayerBackend) -> Option<(String, usize)> {
+    let index = random_valid_queue_index(backend, current_queue_index(backend))?;
+    queue_source_at(backend, index)
+}
+
 fn random_valid_queue_index(
     backend: &PlayerBackend,
     excluded_index: Option<usize>,

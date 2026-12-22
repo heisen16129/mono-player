@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import type { Context } from '@deepseek-ai/cordis';
 import type { RemoteContext } from '../remote-client/service';
 import { withPluginContext } from '../remote-client/vue';
@@ -6,7 +8,7 @@ import { createCachePanelState } from './composables/useAudioCacheSettings';
 import Card from './components/PlaybackAudioCacheSettings.vue';
 
 export const name = 'mono.storage-cache-settings';
-export const inject = ['mono.slots', 'mono.remote-client'];
+export const inject = clientInject(monoClientPackage);
 
 export async function apply(ctx: Context) {
   const remote = await (ctx as RemoteContext).remote.$mount({

@@ -5,9 +5,7 @@ html.wallpaper-engine-scene-active .mono-window.lyrics-open {
   background: transparent !important;
 }
 
-html.wallpaper-engine-scene-active .mono-window.lyrics-open .app-shell-menu,
-html.wallpaper-engine-scene-active .mono-window.lyrics-open .app-shell-content,
-html.wallpaper-engine-scene-active .mono-window.lyrics-open .app-shell-dock {
+html.wallpaper-engine-scene-active .mono-window.lyrics-open:not(.lyrics-transitioning) :is(.app-shell-menu, .app-shell-content, .app-shell-dock) {
   visibility: hidden;
   pointer-events: none;
 }

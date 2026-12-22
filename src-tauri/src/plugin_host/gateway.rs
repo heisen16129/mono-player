@@ -15,7 +15,6 @@ pub(crate) fn library_permissions(method:&str) -> Option<&'static [&'static str]
         "library.directories.read"=>Some(&["library.directories.read"]),
         "library.directories.remove"=>Some(&["library.read","library.directories.read","library.directories.remove"]),
         "library.tracks.deleteLocal"=>Some(&["library.read","library.tracks.delete"]),
-        "library.scan.pick"=>Some(&["library.read","library.directories.read"]),
         "library.directories.write"=>Some(&["library.directories.read","library.directories.write","library.read","favorites.write","playlists.write"]),
         "library.scan.state"|"library.scan.result"=>Some(&["library.scan.read"]),
         "library.scan.watch"|"library.scan.start"=>Some(&["library.scan.read","library.scan.write"]),

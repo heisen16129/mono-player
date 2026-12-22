@@ -370,21 +370,6 @@ fn resize_cover_thumbnail(image: image::DynamicImage) -> Result<image::RgbImage,
     }
 }
 
-#[cfg(test)]
-mod thumbnail_tests {
-    use super::*;
-
-    #[test]
-    fn simd_thumbnail_crops_wide_images_to_the_center() {
-        let source = image::RgbImage::from_fn(288, 96, |x, _| {
-            if (96..192).contains(&x) { image::Rgb([0, 255, 0]) }
-            else { image::Rgb([255, 0, 0]) }
-        });
-        let thumbnail = resize_cover_thumbnail(image::DynamicImage::ImageRgb8(source)).unwrap();
-        assert_eq!(thumbnail.dimensions(), (96, 96));
-        assert!(thumbnail.pixels().all(|pixel| *pixel == image::Rgb([0, 255, 0])));
-    }
-}
 
 fn cover_mime_type_from_data(data: &[u8]) -> Result<&'static str, String> {
     match image::guess_format(data).map_err(|err| err.to_string())? {

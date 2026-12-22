@@ -1,0 +1,83 @@
+{
+  "name": "mono.favorites-manager",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.favorites-manager",
+      "name": "收藏管理",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [
+        "favorites.read",
+        "favorites.write",
+        "services.call",
+        "services.subscribe"
+      ],
+      "modules": [
+        {
+          "id": "ui",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.favorite",
+              "version": "1.0.0"
+            },
+            {
+              "serviceId": "mono.favorites.page",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.pages",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.workspace-view",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.track-table",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.navigation",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.track-context-menu",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        { "serviceId": "mono.shortcut-host.service", "version": "^1.0.0" },
+        {
+          "serviceId": "mono.playback",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.favorite-host-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

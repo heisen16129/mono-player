@@ -1,0 +1,74 @@
+{
+  "name": "mono.ui-settings",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.ui-settings",
+      "name": "设置界面框架",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [
+        "services.call",
+        "services.subscribe"
+      ],
+      "modules": [
+        {
+          "id": "page",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.ui-settings.page",
+              "version": "1.0.0"
+            },
+            {
+              "serviceId": "mono.ui-settings",
+              "version": "1.0.0"
+            }
+          ],
+          "uiSlots": [
+            {
+              "id": "settings",
+              "slot": "tray.menu.items",
+              "kind": "list",
+              "view": "label",
+              "label": "设置",
+              "order": 10
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.pages",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.navigation",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.plugin-manager-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

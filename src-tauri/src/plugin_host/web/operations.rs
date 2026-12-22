@@ -45,33 +45,38 @@ pub(super) async fn execute(state:&State,caller:Caller,operation:String,params:V
     }).await
         .map_err(|_|HostError::new(ErrorCode::Internal,"Host operation failed"))?
 }
+pub(super) async fn read_client(state: &State, caller: Caller, params: Value) -> Result<Vec<u8>> {
+    validate_control("client/read", &params)?;
+    let app = state.app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Caller::Browser { owner, alive, mutation, .. } = &caller else {
+            return Err(HostError::invalid("Browser caller required"));
+        };
+        let _guard = mutation.lock().map_err(|_| HostError::new(ErrorCode::Internal, "Page mutation unavailable"))?;
+        if !alive.load(std::sync::atomic::Ordering::Acquire) {
+            return Err(HostError::new(ErrorCode::PluginDisabled, "Browser page disconnected"));
+        }
+        host::trusted_ui_commands::read(&app.state::<HostState>(),
+            text(&params, "pluginId")?, text(&params, "instanceId")?, text(&params, "packageRevision")?,
+            text(&params, "moduleId")?, text(&params, "name")?, Some(owner))
+    }).await.map_err(|_| HostError::new(ErrorCode::Internal, "Client resource task failed"))?
+}
 fn run(app:&tauri::AppHandle,caller:&Caller,operation:&str,params:&Value)->Result<Value> {
     let state=app.state::<HostState>();
     let Caller::Browser{owner,..}=caller else{return Err(HostError::invalid("Browser caller required"));};
     match operation {
         "bootstrap"=>{
-            let scope=match text(params,"scope")? {"startup"=>host::builtins::BuiltinScope::Startup,"application"=>host::builtins::BuiltinScope::Application,_=>return Err(HostError::new(ErrorCode::Unsupported,"Browser cannot start native windows"))};
+            let scope=match text(params,"scope")? {"application"=>host::builtins::BuiltinScope::Application,_=>return Err(HostError::new(ErrorCode::Unsupported,"Browser cannot start native windows"))};
             let(activations,profile)=host::commands::bootstrap_entries(app,&state,scope,Some(owner),params["profile"].as_str())?;
             if profile.is_some() {
                 host::third_party_startup::schedule(app, false);
             }
             Ok(json!(activations))
         },
-        "page/start"|"page/startup"=>{
-            let mode=params["mode"].as_str().unwrap_or("page");
-            if !matches!(mode,"page"|"preview"|"settings"){return Err(HostError::invalid("Invalid page mode"));}
-            let root=state.packages_root.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Plugin storage unavailable"))?;
-            let catalog=state.catalog.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Catalog unavailable"))?;
-            let db=catalog.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Catalog unavailable"))?;
-            let services={let life=state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Lifecycle unavailable"))?;state.remote_services.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Registry unavailable"))?.available(db,&life)?};
-            let prepared=if operation=="page/startup" {
-                host::pages::prepare_startup(db,root,&services,host::startup_styles::selected(app).as_deref())?
-            } else {
-                host::pages::prepare_with_services(db,root,text(params,"pluginId")?,&services)?
-            };
-            let mut life=state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Lifecycle unavailable"))?;
-            let result=state.pages.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Pages unavailable"))?.start_page(&mut life,prepared,&format!("web:{owner}"),mode=="preview",mode=="settings")?;
-            Ok(json!(result))
+        "client/admit" => {
+            let admitted = host::trusted_ui_commands::admit(&state,
+                text(params, "pluginId")?, text(params, "moduleId")?, text(params, "packageRevision")?, Some(owner))?;
+            Ok(json!(admitted))
         },
         "ready"|"waiting"|"stop"|"stopped"|"cancel"=>{
             let plugin=text(params,"pluginId")?;let instance=text(params,"instanceId")?;
@@ -112,7 +117,6 @@ pub(super) fn retire(app:&tauri::AppHandle,owner:&str) {
 }
 fn retire_host(state:&HostState,owner:&str)->Result<()> {
     let mut life=state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Lifecycle unavailable"))?;
-    state.pages.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Page registry unavailable"))?.reset_window(&mut life,&format!("web:{owner}"))?;
     for instance in life.snapshot().into_iter().filter(|item|item.owner.as_deref()==Some(owner)){
         life.request_stop(&instance.plugin_id,&instance.instance_id)?;
         life.window_stopped(&instance.plugin_id,&instance.instance_id)?;

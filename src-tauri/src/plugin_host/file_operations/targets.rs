@@ -3,7 +3,7 @@ use crate::models::plugin_host::{ErrorCode, HostError, Result};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, fs::{self, OpenOptions}, io::{Read, Seek, SeekFrom, Write}, path::{Path, PathBuf}, time::UNIX_EPOCH};
-struct Target { access: Access, root: PathBuf, path: PathBuf }
+struct Target { access: Access, root: PathBuf, path: PathBuf, native_selection: bool }
 #[derive(Default)]
 pub(crate) struct Targets { entries: BTreeMap<String, Target> }
 fn invalid() -> HostError { HostError::invalid("Invalid selected file operation") }
@@ -37,10 +37,15 @@ impl Targets {
         let target=self.get(id,binding)?;if !checked(target)?.is_file(){return Err(invalid());}
         super::super::storage_files::open_resolved_reader(&target.path,binding,life,registry)
     }
+    pub(crate) fn selected_directory(&self, id: &str, binding: &Binding) -> Result<String> {
+        let target = self.get(id, binding)?;
+        if !target.native_selection || !checked(target)?.is_dir() { return Err(invalid()); }
+        target.path.to_str().map(str::to_owned).ok_or_else(invalid)
+    }
     fn add(&mut self, access: Access, root: PathBuf, path: PathBuf) -> Result<Value> {
         if self.entries.len() >= 8192 || self.entries.values().filter(|entry| entry.access.consumer_binding.instance_id == access.consumer_binding.instance_id).count() >= 2048 { return Err(HostError::new(ErrorCode::Conflict,"Too many selected entry references")); }
         let id = uuid::Uuid::new_v4().to_string(); let result = descriptor(&id, &path)?;
-        self.entries.insert(id, Target { access, root, path }); Ok(result)
+        self.entries.insert(id, Target { access, root, path, native_selection: false }); Ok(result)
     }
     pub(super) fn selected(&mut self, paths: Vec<String>, access: &Access) -> Result<Vec<Value>> {
         self.entries.retain(|_, entry| entry.access.check().is_ok());
@@ -49,7 +54,7 @@ impl Targets {
         if self.entries.len() + prepared.len() > 8192 || self.entries.values().filter(|entry| entry.access.consumer_binding.instance_id == access.consumer_binding.instance_id).count() + prepared.len() > 2048 { return Err(HostError::new(ErrorCode::Conflict,"Too many selected entries")); }
         let ids: Vec<String> = prepared.iter().map(|_| uuid::Uuid::new_v4().to_string()).collect();
         let values = ids.iter().zip(&prepared).map(|(id,path)| descriptor(id,path)).collect::<Result<Vec<_>>>()?;
-        for (id, path) in ids.into_iter().zip(prepared) { self.entries.insert(id, Target { access:access.clone(),root:path.clone(),path }); }
+        for (id, path) in ids.into_iter().zip(prepared) { self.entries.insert(id, Target { access:access.clone(),root:path.clone(),path,native_selection: true }); }
         Ok(values)
     }
     fn get(&self, id: &str, binding: &Binding) -> Result<&Target> {

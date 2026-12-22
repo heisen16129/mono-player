@@ -1,5 +1,6 @@
 import type { McpExportMetadata } from './mcp';
-export interface RemoteMethodContract { input: Record<string, unknown>; output: Record<string, unknown> }
+export interface ShortcutDeclaration { id: string; label?: string; labelKey?: string; icon?: string; iconUrl?: string }
+export interface RemoteMethodContract { input: Record<string, unknown>; output: Record<string, unknown>; shortcut?: ShortcutDeclaration }
 /** An explicit remote surface; registering a local service does not create one. */
 export interface RemoteExportDeclaration {
   namespace: string;

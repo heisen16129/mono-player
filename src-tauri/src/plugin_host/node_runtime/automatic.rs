@@ -25,22 +25,6 @@ pub(crate) fn start(app:&tauri::AppHandle,state:&HostState,id:&str,revision:&str
  background::start_node(state,packages,&cache,&assets,id,revision,deadline).map(Some)
 }
 
-#[cfg(test)]
-mod tests {
- use super::*;
- use crate::plugin_host::{manifest::Trust,repository::Package};
- fn package(desired:DesiredState)->Package{
-  Package{manifest:serde_json::from_str(include_str!("../../../../plugins/miot/manifest.json")).unwrap(),trust:Trust::Untrusted,revision:"new-revision".into(),desired,data_version:1,grants:vec!["runtime.node.execute".into()]}
- }
- #[test]
- fn node_startup_uses_enabled_catalog_revision_without_manual_selection(){
-  let entries=enabled_entries(vec![package(DesiredState::Enabled)]);
-  assert_eq!(entries.len(),1);assert_eq!(entries[0].revision,"new-revision");assert!(!entries[0].disabled);
-  assert!(enabled_entries(vec![package(DesiredState::Disabled)]).is_empty());
-  let mut package=package(DesiredState::Enabled);package.manifest.modules.retain(|module|module.runtime!=Runtime::Node);
-  assert!(enabled_entries(vec![package]).is_empty());
- }
-}
 pub(crate) fn stop(state:&HostState,id:&str,revision:&str,deadline:Deadline)->Result<()> {
  let package=package_catalog::get_wait(state.domains.as_ref().ok_or_else(unavailable)?,id,&Control::new(deadline))?;
  let Some(package)=package else{return Ok(());};

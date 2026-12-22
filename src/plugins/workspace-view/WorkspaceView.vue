@@ -9,6 +9,7 @@ import CollectionHero from './components/CollectionHero.vue';
 import WorkspaceSearchToolbar from './components/WorkspaceSearchToolbar.vue';
 import WorkspaceTrackList from './components/WorkspaceTrackList.vue';
 import { usePluginContext } from '../remote-client/vue';
+import { useArtworkResources } from '../../composables/useArtworkResource';
 import ReplacementOutlet from '../ui-slots/ReplacementOutlet';
 import { useTrackTableActions } from '../track-table/composables/useTrackTableActions';
 
@@ -61,12 +62,19 @@ const workspaceTrackListProps = computed<WorkspaceTrackListProps>(() => ({
 }));
 
 
+const artwork = useArtworkResources();
+async function acquireTrackArtwork(track: WorkspaceTrackListProps['tracks'][number], signal: AbortSignal) {
+  const source = track.associatedArtwork || track.artwork;
+  return source && artwork ? artwork.acquire(source, track.coverVersion, track.id, false, signal) : null;
+}
+const defaultPlayback = useTrackTableActions(() => props.tracks, () => {});
 const replacementBindings = computed(() => ({
   ...workspaceTrackListProps.value,
   query: props.modelValue,
   'onUpdate:query': (value: string) => { player.query = value; },
+  playTrack: defaultPlayback.playTrack,
+  acquireTrackArtwork,
 }));
-const defaultPlayback = useTrackTableActions(() => props.tracks, () => {});
 const listController: TrackTableController = {
   getActionState() {
     return trackListRef.value?.getActionState()

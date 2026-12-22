@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { createWallpaperState, type WallpaperState } from './state';
 import type { Context } from '@deepseek-ai/cordis';
 import type {} from '../ui-slots';
@@ -8,7 +10,7 @@ import type { WallpaperStatus } from './WallpaperSettings.vue';
 import Panel from './WallpaperSettings.vue';
 
 export const name = 'mono.lyrics-wallpaper';
-export const inject = ['mono.remote-client', 'mono.slots', 'mono.navigation'];
+export const inject = clientInject(monoClientPackage);
 
 export async function apply(ctx: Context) {
   const state = createWallpaperState(ctx['mono.remote-client']);

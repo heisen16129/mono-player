@@ -7,10 +7,13 @@
         "type": "object"
       },
       "output": {
-        "type": "array",
-        "items": {
-          "type": "object"
-        }
+        "type": "object",
+        "properties": {
+          "devices": { "type": "array", "items": { "type": "object" } },
+          "selectedDeviceId": { "type": "string" }
+        },
+        "required": ["devices", "selectedDeviceId"],
+        "additionalProperties": false
       }
     },
     "getState": {
@@ -20,6 +23,11 @@
       "output": {
         "type": "object"
       }
+    },
+    "nextDevice": {
+      "shortcut": { "id": "next-output-device", "label": "切换输出设备" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "null" }
     },
     "selectDevice": {
       "input": {
@@ -59,6 +67,16 @@
       "output": {
         "type": "null"
       }
+    },
+    "volumeUp": {
+      "shortcut": { "id": "volume-up", "label": "音量增加", "icon": "volume" },
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "output": { "type": "null" }
+    },
+    "volumeDown": {
+      "shortcut": { "id": "volume-down", "label": "音量减少", "icon": "volume" },
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "output": { "type": "null" }
     },
     "setMuted": {
       "input": {

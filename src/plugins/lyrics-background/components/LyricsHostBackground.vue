@@ -14,6 +14,7 @@ const props = defineProps<{
   settings: LyricsAppearance;
   coverUrl: string | null;
   paused: boolean;
+  suspended?: boolean;
   useStyledBackground: boolean;
   plugin: boolean;
   loading?: boolean;
@@ -49,7 +50,7 @@ const kind = computed(() => selectLyricsBackground({
         class="web-shade" aria-hidden="true" />
     </div>
     <StyledLyricsBackground v-else-if="kind === 'styled'" :in-player="!preview" :settings="settings" :cover-url="coverUrl" :paused="paused" />
-    <LyricsBackgroundLayer v-else :background="background" :cover-url="coverUrl" :window-opacity="background.windowOpacity" />
+    <LyricsBackgroundLayer v-else :background="background" :cover-url="coverUrl" :window-opacity="background.windowOpacity" :suspended="suspended" />
   </div>
 </template>
 

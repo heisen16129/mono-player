@@ -238,10 +238,7 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
             call_queue(app, "setPlaybackMode", json!({"playbackMode":mode}))
         }
         Command::PlaybackStop => playback(app, "stop", json!({"fade":false})),
-        Command::Pause => {
-            let behavior = crate::plugin_host::playback_remote::behavior::read(app).map_err(|error| error.message)?;
-            playback(app, "pause", json!({"fade":behavior["fadePlayback"]}))
-        }
+        Command::Pause => playback(app, "pause", json!({})),
         Command::Resume => playback(app, "resume", json!({})),
         Command::Next => call_queue(app, "next", json!({})),
         Command::Previous => call_queue(app, "previous", json!({})),

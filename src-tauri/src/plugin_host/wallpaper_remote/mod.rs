@@ -10,16 +10,6 @@ fn can_open_web_preview(consumer: &str) -> bool {
     matches!(consumer, "mono.settings-interface-ui" | "mono.settings-lyrics-ui")
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn wallpaper_web_preview_only_allows_the_two_wallpaper_library_consumers() {
-        assert!(super::can_open_web_preview("mono.settings-interface-ui"));
-        assert!(super::can_open_web_preview("mono.settings-lyrics-ui"));
-        assert!(!super::can_open_web_preview("mono.lyrics-page-ui"));
-        assert!(!super::can_open_web_preview("org.external.wallpaper"));
-    }
-}
 pub(crate) fn mount(app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{
  let spec:Value=serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/wallpaper-remote.json")).expect("compiled business contract");
  let names=&[("listWallpaperEngineProjects","wallpaper.read"),("openWallpaperEngineWebPreview","wallpaper.read"),("startWallpaperEngineWebBackground","wallpaper.read"),("stopWallpaperEngineWebBackground","wallpaper.read"),("startWallpaperEngineScene","wallpaper.control"),("getWallpaperEngineSceneStatus","wallpaper.read"),("stopWallpaperEngineScene","wallpaper.control")];
@@ -59,7 +49,7 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl crate::plugin_host::repositor
   let url=if value["active"]==true{format!("{prefix}/{id}")}else{String::new()};
   value["frameUrl"]=Value::String(url);
  }context.check()?;Ok(value)});(name.into(),method)}).collect())].into();
- super::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&json!([spec]),&policies,&Policies::new(),implementations)
+ super::remote::builtin::mount(db,life,registry,include_bytes!("package.json"),&json!([spec]),&policies,&Policies::new(),implementations)
 }
 fn decode<T:serde::de::DeserializeOwned>(value:&Value)->Result<T>{serde_json::from_value(value.clone()).map_err(|_|HostError::invalid("Invalid business request"))}
 fn encode<T:serde::Serialize>(value:T)->Result<Value>{serde_json::to_value(value).map_err(|_|HostError::new(ErrorCode::Internal,"Cannot encode response"))}

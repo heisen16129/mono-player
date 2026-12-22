@@ -1,8 +1,10 @@
 import { Context, type Fiber, type Plugin } from '@deepseek-ai/cordis';
+import { bindClientRevision } from './clientUpdateHandoffs';
 import { bindConnectionTransport } from '../transports/context';
 import { createHostConnection } from '../transports/host';
 import { AuthorizedLoader } from './authorized-loader';
 import type { Activation, LifecycleBridge } from './types';
+import { watchClientConfig } from '../config/clientChanges';
 import { snapshotEntryConfig } from './config';
 
 interface Mounted {
@@ -78,15 +80,30 @@ export class BuiltinRuntime {
   }
 
   async mount(activation: Activation, plugin: Plugin<void>): Promise<void> {
+    if (activation.manifest.apiVersion !== 2 || !activation.manifest.id.startsWith('mono.') ||
+        !activation.manifest.modules.length || activation.manifest.modules.some(module => module.runtime !== 'client')) {
+      throw new Error('Builtin runtime requires app-owned API 2 Client modules');
+    }
+    await this.mountAdmitted(activation, plugin);
+  }
+
+  async mountClient(activation: Activation, plugin: Plugin<void>): Promise<void> {
+    if (activation.manifest.apiVersion !== 2 || activation.manifest.id.startsWith('mono.') ||
+        activation.manifest.modules.length !== 1 || activation.manifest.modules[0].runtime !== 'client') {
+      throw new Error('Invalid host-admitted Client activation');
+    }
+    await this.mountAdmitted(activation, plugin);
+  }
+
+  private async mountAdmitted(activation: Activation, plugin: Plugin<void>): Promise<void> {
     if (this.closing) throw new Error('Plugin runtime is closing');
     const id = activation.manifest.id;
-    if (activation.manifest.apiVersion !== 2 || activation.manifest.modules.some(module => module.runtime !== 'trusted-web')) {
-      throw new Error('Builtin runtime requires API 2 trusted-web modules');
-    }
     if (this.instances.has(id) || this.stopping.has(id)) throw new Error('Plugin is already mounted or stopping');
     const config = snapshotEntryConfig(activation.config);
     const gateway = this.bridge.request ? createHostConnection({
       session: activation.instanceId,
+      watchOwnConfig: activation.manifest.permissions.includes('config.read')
+        ? changed => watchClientConfig(this.context, id, changed) : undefined,
       request: request => this.bridge.request!(activation, request),
       cancel: this.bridge.cancel ? requestId => this.bridge.cancel!(activation, requestId) : undefined,
     }, () => `gateway-${++this.requestSequence}`) : undefined;
@@ -98,7 +115,9 @@ export class BuiltinRuntime {
       if (this.stopping.has(id) || this.instances.get(id) !== instance) return undefined;
       const parent = this.loader.contextFor(path);
       const pluginScope = this.bridge.extendContext?.(parent, activation) ?? parent;
-      const scope = gateway ? bindConnectionTransport(pluginScope, gateway) : pluginScope;
+      const caller = gateway ? bindConnectionTransport(pluginScope, gateway) : pluginScope;
+      const scope = activation.packageRevision && !id.startsWith('mono.')
+        ? bindClientRevision(caller, { id, revision: activation.packageRevision, installOrder: activation.installOrder }) : caller;
       return this.loader.mount(id, plugin, scope, config, path);
     });
     const instance: Mounted = { activation, creating, transition: Promise.resolve(), gateway };

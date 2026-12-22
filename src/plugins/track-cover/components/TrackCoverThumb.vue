@@ -3,7 +3,6 @@ import { toRef } from 'vue';
 import { useTrackCoverThumbUrl } from '../composables/useTrackCoverThumbUrl';
 import type { Track } from '../../../types/music';
 import TrackCoverThumbContent from './TrackCoverThumbContent.vue';
-import { useElementVisibility } from '../../../composables/useElementVisibility';
 
 const props = defineProps<{
   track: Track;
@@ -12,13 +11,11 @@ const props = defineProps<{
   playing?: boolean;
 }>();
 
-const { element, visible } = useElementVisibility('320px 0px');
-function bindElement(node: unknown) { element.value = node as HTMLElement | undefined; }
-const { coverUrl, handleImageError } = useTrackCoverThumbUrl(toRef(props, 'track'), () => visible.value);
+const { coverUrl, handleImageError } = useTrackCoverThumbUrl(toRef(props, 'track'));
 </script>
 
 <template>
-  <span :ref="bindElement" class="track-cover-thumb" :class="{ 'has-cover': coverUrl, active, loading, playing }" aria-hidden="true">
+  <span class="track-cover-thumb" :class="{ 'has-cover': coverUrl, active, loading, playing }" aria-hidden="true">
     <TrackCoverThumbContent
       :active="active"
       :cover-url="coverUrl"

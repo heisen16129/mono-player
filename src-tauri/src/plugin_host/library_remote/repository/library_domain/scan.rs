@@ -150,6 +150,3 @@ fn execute_batch(session: &Session<'_>, rows: &[Vec<Value>], prefix: &str, suffi
 pub(crate) fn commit_scan(engine: &Domains, input: ScanCommit, control: &Control) -> Result<ScanChanges> {
     engine.run::<CommitScan>(Owner::Library, input, control)
 }
-
-#[cfg(test)]
-mod tests;

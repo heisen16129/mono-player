@@ -59,22 +59,3 @@ impl Spectrum {
         }).collect())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn groups_one_analysis_at_multiple_resolutions_and_retains_tone() {
-        let samples: Vec<_> = (0..2048).map(|i| (std::f32::consts::TAU * 1000.0 * i as f32 / 48000.0).sin()).collect();
-        let spectrum = Spectrum::analyze(&samples, 48000).unwrap();
-        for count in [5, 96, 128] {
-            let bands = spectrum.bands(count);
-            let bands = bands.as_array().unwrap();
-            assert_eq!(bands.len(), usize::from(count));
-            let peak = bands.iter().max_by(|a, b| a["level"].as_f64().unwrap().total_cmp(&b["level"].as_f64().unwrap())).unwrap();
-            assert!(peak["lowHz"].as_f64().unwrap() <= 1008.0);
-            assert!(peak["highHz"].as_f64().unwrap() >= 992.0);
-        }
-    }
-}

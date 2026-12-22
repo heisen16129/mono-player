@@ -1,0 +1,33 @@
+.appearance-rows, .appearance-switches { display: grid; gap: 8px; min-width: 0; }
+.appearance-switches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.appearance-switches > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  min-height: 39px;
+  padding: 6px 11px;
+  border: 1px solid var(--smw-border);
+  border-radius: var(--button-radius, 8px);
+  background: var(--smw-bg-input);
+  color: var(--smw-text-primary);
+  text-align: start;
+  font: var(--smw-font-control);
+  cursor: pointer;
+}
+.appearance-switches > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.appearance-switches > button::after {
+  content: '';
+  flex: 0 0 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--smw-text-secondary);
+}
+.appearance-switches > button[aria-checked="true"] { background: var(--smw-bg-selected); }
+.appearance-switches > button[aria-checked="true"]::after { background: var(--smw-button-primary); }
+.appearance-switches > button:hover { background: var(--smw-bg-hover); }
+.appearance-switches > button:focus-visible { outline: 2px solid var(--smw-button-primary); outline-offset: 2px; }
+@container (max-width: 260px) {
+  .appearance-switches { grid-template-columns: minmax(0, 1fr); }
+}

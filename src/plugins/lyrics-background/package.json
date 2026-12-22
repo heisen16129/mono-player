@@ -1,0 +1,33 @@
+{
+  "name": "mono.lyrics-background",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.lyrics-background",
+      "name": "歌词公共背景",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [],
+      "modules": [
+        {
+          "id": "ui",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

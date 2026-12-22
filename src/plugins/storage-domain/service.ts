@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { Context, Service } from '@deepseek-ai/cordis';
 import type { DomainSpec, Domain, StorageDomain } from '../../../packages/plugin-contracts/src/storage-domain';
 import type { StorageOwner } from '../../../packages/plugin-contracts/src/storage-kv';
@@ -35,6 +37,6 @@ class Domains extends Service implements StorageDomain {
 
 }
 export const name = 'mono.storage-domain';
-export const inject = ['mono.storage', 'mono.timer'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) { new Domains(ctx); }
 declare module '@deepseek-ai/cordis' { interface Context { 'mono.storage-domain': StorageDomain } }

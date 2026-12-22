@@ -4,14 +4,25 @@ import { readSetting } from '../../plugin-host/ui/featureSettings';
 import { SlotOutlet, useOwnedListSlot } from '../ui-slots/renderer';
 import ThemeHeader from '../theme-ui/components/ThemeHeader.vue';
 
+const props = defineProps<{ requestedTab?: { id: string } }>();
 const selected = ref('theme');
 const entries = useOwnedListSlot('appearance.tabs');
-watch(entries, current => {
+let pendingTab: string | undefined;
+watch([entries, () => props.requestedTab], ([current, request], previous) => {
+  if (request !== previous?.[1]) pendingTab = request?.id;
   const ids = current.map(entry => entry.bindings.id).filter((id): id is string => typeof id === 'string');
-  if (!ids.includes(selected.value)) selected.value = ids.includes('theme') ? 'theme' : ids[0] ?? '';
+  if (pendingTab !== undefined && ids.includes(pendingTab)) {
+    selected.value = pendingTab;
+    pendingTab = undefined;
+  } else if (!ids.includes(selected.value)) {
+    selected.value = ids.includes('theme') ? 'theme' : ids[0] ?? '';
+  }
 }, { immediate: true });
 const select = (id: string) => {
-  if (entries.value.some(entry => entry.bindings.id === id)) selected.value = id;
+  if (entries.value.some(entry => entry.bindings.id === id)) {
+    pendingTab = undefined;
+    selected.value = id;
+  }
 };
 function keyboard(event: KeyboardEvent) {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;

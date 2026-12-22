@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/theme-layout.css?inline';
 import { withPluginContext } from '../remote-client/vue';
@@ -16,7 +18,7 @@ import { createTrackNumberSettings } from './store/numbers';
 import type { RemoteContext } from '../remote-client/service';
 
 export const name = 'mono.track-table';
-export const inject = ['mono.spinner-icon', 'mono.remote-client'];
+export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
   const numbers = await createTrackNumberSettings(ctx as RemoteContext);
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 16 }]);

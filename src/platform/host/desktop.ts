@@ -11,10 +11,9 @@ export function createDesktopHostClient(native = { invoke, listen }): HostClient
   return {
     get capabilities() { return desktopCapabilities(isTauri(), typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)); },
     bootstrap: scope => native.invoke('plugin_host_bootstrap', { scope }),
-    startPage: (pluginId, mode = 'page') => native.invoke('plugin_host_start_page', {
-      pluginId, ...(mode === 'settings' ? { settings: true } : mode === 'preview' ? { preview: true } : {}),
-    }),
-    startStartupPage: () => native.invoke('plugin_host_start_page', { startup: true }),
+    admitClient: (pluginId, moduleId, packageRevision) => native.invoke('plugin_host_admit_ui', { pluginId, moduleId, packageRevision }),
+    readClientResource: ({ pluginId, moduleId, packageRevision, instanceId }, name) =>
+      native.invoke('plugin_host_read_ui', { pluginId, moduleId, packageRevision, instanceId, name }),
     ready: (pluginId, instanceId) => native.invoke('plugin_host_ready', { pluginId, instanceId }),
     waiting: (pluginId, instanceId) => native.invoke('plugin_host_waiting', { pluginId, instanceId }),
     stop: (pluginId, instanceId) => native.invoke('plugin_host_stop', { pluginId, instanceId }),
@@ -25,7 +24,6 @@ export function createDesktopHostClient(native = { invoke, listen }): HostClient
       throw new HostCallError(hostErrorFromResponseCode(response.code) ?? 'INTERNAL', response.message, response.data ?? undefined);
     },
     cancel: (identity, requestId) => native.invoke('plugin_host_cancel', { ...identity, requestId }),
-    listenLibraryPickerErrors: listener => native.listen<string>("mono:library-picker-error", event => listener(event.payload)),
     listenRemoteEvents: (session, listener) => native.listen<RemoteEventPush>(`mono-remote-${session}`, event => {
       if (event.payload.session === session) listener(event.payload);
     }),

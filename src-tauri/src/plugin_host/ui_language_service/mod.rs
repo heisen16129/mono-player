@@ -14,7 +14,7 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl crate::plugin_host::repositor
  if let Some(host)=app.try_state::<super::commands::HostState>() {if let Ok(mut registry)=host.remote_services.lock(){registry.emit_latest_rust(ID,SERVICE,"changed",&params)?;}}}
  let value=state.lock().map_err(|_|HostError::invalid("Language state unavailable"))?.clone();context.check()?;Ok(value)});(name.into(),method)}).collect())].into();
  let events:Policies=[(SERVICE.into(),[("changed".into(),vec!["services.subscribe".into()])].into())].into();
- super::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&json!([spec]),&policies,&events,implementations)
+ super::remote::builtin::mount(db,life,registry,include_bytes!("package.json"),&json!([spec]),&policies,&events,implementations)
 }
 pub(crate) fn ensure(app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry)->Result<Binding>{if let Some(binding)=registry.rust_provider_binding(ID,SERVICE){if life.authorize(&binding.plugin_id,&binding.instance_id,None).is_ok(){return Ok(binding);}}mount(app,db,life,registry)}
 

@@ -2,6 +2,7 @@
 import { computed, provide, ref, shallowRef, watch } from 'vue';
 import { SlotOutlet } from './plugins/ui-slots/renderer';
 import PluginStartupOutlet from './plugin-host/startup/components/PluginStartupOutlet.vue';
+import type {} from './plugin-host/startup/views';
 import { lyricsPageStartupReady } from './plugin-host/startup/state';
 import { useBuiltinUI } from './composables/useBuiltinUI';
 import PluginUIRecovery from './plugin-host/ui/components/PluginUIRecovery.vue';
@@ -58,7 +59,8 @@ provide(themeBackgroundPresentation, computed(() => ({
 const hostClasses = computed(() => ({
   'sidebar-collapsed': layoutState.value?.sidebarCollapsed,
   'lyrics-open': isLyricsOpen.value || isLyricsTransitioning.value,
-  'lyrics-use-home-background': (isLyricsOpen.value || isLyricsTransitioning.value) && followsHomeLyricsBackground.value,
+  'lyrics-stationary-background': !moveBackground.value,
+  'lyrics-use-home-background': !moveBackground.value && (isLyricsOpen.value || isLyricsTransitioning.value) && followsHomeLyricsBackground.value,
   'lyrics-transitioning': isLyricsTransitioning.value,
   'lyrics-desktop-transparent': isLyricsDesktopTransparent.value,
   'has-theme-background': hasThemeBackground.value,
@@ -78,7 +80,8 @@ const isBuiltinUIReady = builtinUI.ready;
 const hasBuiltinUIFailed = builtinUI.failed;
 const startupPresentationFinished = ref(false);
 const startupPageStopped = ref(false);
-const shellReady = computed(() => isAppReady.value && isBuiltinUIReady.value);
+const startupViews = computed(() => builtinUI.applicationContext.value?.get('mono.startup.views'));
+const shellReady = computed(() => isAppReady.value && isBuiltinUIReady.value && builtinUI.homepageReady.value);
 const showStartup = computed(() => !shellReady.value || !startupPresentationFinished.value);
 provide(lyricsPageStartupReady, computed(() => !showStartup.value && startupPageStopped.value));
 async function finishStartupPresentation(cleanup: Promise<void>) {
@@ -120,6 +123,8 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
   <PluginStartupOutlet
     v-else-if="showStartup && startupThemeReady"
     :shell-ready="shellReady"
+    :views="startupViews"
+    :can-load-client="Boolean(hostClient.admitClient && hostClient.readClientResource)"
     :play-package="!startupPresentationFinished"
     @presentation-finished="finishStartupPresentation"
   />
@@ -136,8 +141,8 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
             :live="isAppReady && !showStartup" />
         </div>
         <div class="app-shell-content-layer" data-mono-layer="content">
-          <component :is="ContentLayout">
-            <component :is="DefaultLayout">
+          <component :is="ContentLayout" v-if="shellReady">
+            <component :is="DefaultLayout" :lyrics-covered="isLyricsOpen || isLyricsTransitioning">
               <template v-if="isAppReady" #menu>
                 <SlotOutlet name="shell.navigation" />
               </template>
@@ -173,8 +178,10 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
             <WindowControls class="floating-window-controls startup-window-controls" />
           </component>
         </Teleport>
-        <component :is="HostLayerOutlet" v-else-if="isAppReady" name="shell.window-controls"
-          :slot-props="{ class: 'floating-window-controls' }" />
+        <Teleport v-else-if="isAppReady" to="body">
+          <component :is="HostLayerOutlet" name="shell.window-controls"
+            :slot-props="{ class: ['floating-window-controls', { 'lyrics-open': isLyricsOpen || isLyricsTransitioning }] }" />
+        </Teleport>
       </main>
     </component>
   </PluginSurfaceBoundary>
@@ -233,7 +240,7 @@ function retryMonoConnection() { hostClient.reconnect?.(); }
   pointer-events: none;
 }
 
-.mono-window.lyrics-open:not(.lyrics-transitioning) .app-shell-content-layer > :deep(.app-shell-menu),
+.mono-window.lyrics-open.lyrics-stationary-background:not(.lyrics-transitioning) .app-shell-content-layer > :deep(.app-shell-menu),
 .mono-window.lyrics-use-home-background:not(.lyrics-transitioning) .app-shell-content-layer > :deep(.app-shell-content),
 .mono-window.lyrics-open:has(.web-wallpaper-editing) .app-shell-content-layer > :deep(.app-shell-content) {
   visibility: hidden;

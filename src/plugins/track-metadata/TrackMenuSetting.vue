@@ -9,7 +9,7 @@ function change(event: Event) {
 
 <template>
   <label class="option-row">
-    <input type="checkbox" :checked="readSetting('enableTrackMetadataEdit')" @change="change" />
+    <input type="checkbox" role="switch" :checked="readSetting('enableTrackMetadataEdit')" @change="change" />
     {{ settingsText('edit.metadata') }}
   </label>
 </template>

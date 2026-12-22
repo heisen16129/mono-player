@@ -55,7 +55,7 @@ fn policies() -> Policies {
 }
 pub(crate) fn mount(app: &tauri::AppHandle, db: &impl crate::plugin_host::repository::Catalog, life: &mut Lifecycle, registry: &mut Registry, files: ManagedDirectory) -> Result<Binding> {
     let events: Policies = [(SERVICE.into(), [("cacheChanged".into(), vec!["services.subscribe".into(), "playback.cache.read".into()])].into())].into();
-    let binding = super::remote::builtin::mount(db, life, registry, include_bytes!("manifest.json"), &serde_json::json!([contract()]), &policies(), &events, implementations(app, files))?;
+    let binding = super::remote::builtin::mount(db, life, registry, include_bytes!("package.json"), &serde_json::json!([contract()]), &policies(), &events, implementations(app, files))?;
     cache::watch_changes(app, binding.clone());
     Ok(binding)
 }

@@ -2,13 +2,11 @@
 import { Ellipsis, Plus, RefreshCw, Search } from '@lucide/vue';
 import { useNotifications } from '../../notifications/composables/useNotifications';
 import { useScrollingState } from '../../../composables/useScrollingState';
-import { hasStandalonePluginPage, standalonePluginPage } from '../utils/pluginPages';
-import { createPluginManagerPageService } from '../services/pageService';
-import { getPluginManagerPreview, resolvePackagePreview, type OpenPackageRequest } from '../services/preview';
-import { declaresHomeLayout, homeLayoutAddress } from '../../ui-slots/replacementAddress';
-import { getReplacementChoices, replacementPluginId, type ReplacementChoice } from '../../content/replacementChoices';
-import { INTERFACE_SWITCH_SERVICE } from '../../content/external-pages/interfaceSwitch';
+import { homeLayoutAddress } from '../../ui-slots/replacementAddress';
+import { getReplacementChoices, replacementPluginId } from '../../content/replacementChoices';
+import { restoreDefaultHomepage } from '../../../plugin-host/ui/homepageControl';
 import { pluginPagePackages, filterPluginPagePackages } from '../utils/pluginPageCatalog';
+import { registeredClientPageKey } from '../utils/pluginPages';
 import { pluginManagementCall } from '../../../plugin-host/management/call';
 import { usePluginContext } from '../../remote-client/vue';
 import type {} from '../../base-dialog/index';
@@ -19,18 +17,15 @@ import { getErrorMessage } from '../../../utils/error';
 import { computed, inject, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useFileSelection } from '../../storage-files/vue';
 const { selectFiles } = useFileSelection();
-import { authorizedReplacementAddress, legacyPageReplacementPermission, pageReplacementPermission } from '../../ui-slots/replacementAddress';
 import { authorizeHostPackage, disableHostPackage, installHostPackage, listHostPackages, uninstallHostPackage, type HostPackage } from '../../../plugin-host/package-management/packages';
-import PluginPackagePage from '../../../components/plugins/PluginPackagePage.vue';
 import PluginDetails from './PluginDetails.vue';
-import PluginBackBar from './PluginBackBar.vue';
+import { confirmedPermissions, selectablePermissions } from './enableReview';
 import PluginEnableSwitch from './PluginEnableSwitch.vue';
 import PluginCardIcon from './PluginCardIcon.vue';
 import PluginPageTab from './PluginPageTab.vue';
 import { SlotOutlet, useOwnedListSlot, useKeyedSlotEntry } from '../../ui-slots/renderer';
-import { activeWindowShellKey, disableWithWindowShell, ownsWindowShell, waitForPreviewClose } from '../../content/external-pages/activeWindowShell';
+import { activeWindowShellKey, disableWithWindowShell, ownsWindowShell } from '../../content/external-pages/activeWindowShell';
 import { pluginManagerFields } from '../../../components/plugins/configFields';
-import { closeLyricsPageSession } from '../../../plugin-host/pages/lyricsSession';
 import {startBackground,canStartBackground} from '../../../plugin-host/runtime-management/background';
 import { getPluginManagerState } from '../services/state';
 
@@ -45,24 +40,10 @@ const activeHomePluginId = computed(() => {
   void replacementRevision.value;
   return replacementPluginId(replacementChoices.get(homeLayoutAddress));
 });
-function replacementOptions(item: HostPackage) {
-  void replacementRevision.value;
-  if (item.desired !== 'enabled' || item.dataVersion !== item.manifest.dataVersion) return [];
-  return item.manifest.modules.filter(module => module.runtime === 'isolated-web').flatMap(module =>
-    (module.uiSlots ?? []).flatMap(spec => {
-      const pluginId = item.manifest.id;
-      const target = authorizedReplacementAddress(spec, item.grants);
-      return target ? [{ target, label: spec.label, choice: { pluginId, moduleId: module.id, slotId: spec.id } }] : [];
-    }));
-}
-function selectReplacement(target: string, choice: ReplacementChoice) {
-  try { replacementChoices.set(target, choice); }
-  catch (error) { notify(getErrorMessage(error), 'error'); }
-}
 async function restoreDefaultHome(pluginId: string) {
   if (activeHomePluginId.value !== pluginId) return;
   await act(async () => {
-    await ctx['mono.remote-client'].call(INTERFACE_SWITCH_SERVICE, 'restoreDefaultInterface', { expectedPluginId: pluginId });
+    await restoreDefaultHomepage(pluginId);
   }, '恢复 Mono 默认主页失败');
 }
 const installedVersions = computed(() => new Map(packages.value.map(item => [item.manifest.id, item.manifest.version])));
@@ -136,6 +117,13 @@ const pluginList = ref<HTMLElement>();
 const detailId = ref('');
 const detailTab = ref<'info' | 'settings'>('info');
 const detail = computed(() => pagePackages.value.find(item => item.manifest.id === detailId.value));
+const slots = ctx['mono.slots'];
+const pageRevision = ref(0);
+onScopeDispose(slots.subscribe(() => { pageRevision.value++; }));
+const detailPageKey = computed(() => {
+  void pageRevision.value;
+  return detail.value && registeredClientPageKey(detail.value, slots);
+});
 let savedScrollTop = 0;
 
 function openDetails(item: HostPackage, tab: 'info' | 'settings' = 'info') {
@@ -154,6 +142,17 @@ function closeDetails() {
   });
 }
 const visiblePackages = computed(() => filterPluginPagePackages(pagePackages.value, showExperimental.value, query.value));
+const cardPageKeys = computed(() => {
+  void pageRevision.value;
+  return new Map(visiblePackages.value.map(item => [item.manifest.id, registeredClientPageKey(item, slots, 'card')]));
+});
+const pageActionDisabled = (item: HostPackage) =>
+  busy.value || item.desired !== 'enabled' || item.dataVersion !== item.manifest.dataVersion;
+function openClientPage(item: HostPackage, placement: 'card' | 'details') {
+  if (pageActionDisabled(item)) return;
+  const key = registeredClientPageKey(item, slots, placement);
+  if (key) ctx['mono.navigation'].open(key);
+}
 const canManage = (item: HostPackage) => item.trust !== 'builtin' && !item.manifest.id.startsWith('mono.');
 const actionPanelId = (item: HostPackage) => 'plugin-actions-' + item.manifest.id;
 
@@ -183,9 +182,10 @@ function closeActionsOnScroll(event: Event) {
 const instances = computed(() => snapshot.value.instances);
 const isOnDemand=(item:HostPackage)=>item.manifest.modules.some(module=>module.runtime==='host-js');
 const instanceFor=(item:HostPackage)=>isOnDemand(item)?undefined:instances.value.find(instance=>instance.pluginId===item.manifest.id && instance.revision===item.revision);
-const isLyricsRenderer = (item: HostPackage) => item.manifest.modules.some(module => module.lyricsRenderer || module.lyricsBackground);
 const isNode = (item: HostPackage) => item.manifest.modules.some(module => module.runtime === 'node');
-const blocksRemoval = (item: HostPackage) => !!instanceFor(item) && !(isNode(item) && instanceFor(item)?.hostOwned) && !isLyricsRenderer(item) && !hasWallpaper(item);
+const blocksRemoval = (item: HostPackage) => !!instanceFor(item) && !(isNode(item) && instanceFor(item)?.hostOwned)
+  && !(canManage(item) && item.manifest.modules.some(module => module.runtime === 'client') && ctx.get('mono.client-packages.control'))
+  && !hasWallpaper(item);
 const backgroundFor=(item:HostPackage)=>isOnDemand(item)?undefined:instances.value.find(instance=>instance.hostOwned && instance.pluginId===item.manifest.id && instance.revision===item.revision);
 const selected = shallowRef<HostPackage>();
 const pendingInstallReviews: HostPackage[] = [];
@@ -200,17 +200,8 @@ const selectedDependencies = computed(() => selected.value?.manifest.modules.fla
   (module.requires ?? []).map(requirement => ({ ...requirement, moduleId: module.id }))) ?? []);
 const removing = shallowRef<HostPackage>();
 const grants = ref<string[]>([]);
-const opened = ref('');
-const openedRevision = ref('');
-const previewUsesHomeLifecycle = computed(() => packages.value.find(item => item.manifest.id === opened.value)?.manifest.modules.some(module => module.uiSlots?.some(declaresHomeLayout)) === true);
-
-const previewIsCurrent = computed(() => {
-  const item = packages.value.find(entry => entry.manifest.id === opened.value);
-  return item?.desired === 'enabled' && item.revision === openedRevision.value;
-});
-
-const previewClosures = new Map<string, Promise<void>>();
-
+const reviewPermissions = computed(() => selected.value ? selectablePermissions(selected.value) : []);
+const enableLabel = computed(() => settingsText('ui.trust.and.enable'));
 const wallpaper = shallowRef<HostPackage>();
 const wallpaperMonitors = shallowRef<Array<{ index: number; name: string | null; width: number; height: number }>>([]);
 const wallpaperMonitor = ref(0);
@@ -230,13 +221,10 @@ async function openWallpaper() {
   if (!item) return;
   await act(async () => { await wallpaperAction(item, 'open'); wallpaper.value = undefined; }, '无法开启歌词壁纸');
 }
-const page = ref<InstanceType<typeof PluginPackagePage>>();
 const acting = ref(false);
 const busy = computed(() => acting.value || (!snapshot.value.loaded && snapshot.value.loading));
 const permissionLabels: Record<string,string> = {
-  [pageReplacementPermission]:'替换清单声明的页面或组件',
-  [legacyPageReplacementPermission]:'替换「全部歌曲」页面',
-  'runtime.ui.execute':'在主界面运行宿主已审查的插件代码（与宿主相同权限）',
+  'runtime.ui.execute':'允许这个版本的插件在 Mono 主界面执行代码（与宿主共享运行环境，请仅授权信任的来源）',
   'audio.process':'处理正在播放的音频',
   'desktop.wallpaper.open':'在桌面图标后显示歌词壁纸',
   'runtime.node.memory.1g':'允许插件及其子进程合计使用最多 1 GiB 内存',
@@ -244,17 +232,18 @@ const permissionLabels: Record<string,string> = {
   'runtime.node.memory.4g':'允许插件及其子进程合计使用最多 4 GiB 内存',
   'runtime.node.memory.8g':'允许插件及其子进程合计使用最多 8 GiB 内存',
   'runtime.node.execute':'在这台电脑运行插件代码',
-  'runtime.page.loopback':'连接插件声明的本机服务',
   'runtime.host-js.execute':'在 Mono 宿主中运行 JavaScript 插件',
   'library.read':'读取本地曲库歌曲信息',
   'library.directories.remove':'移除曲库目录，并清理对应的收藏、歌单歌曲和播放队列（不删除文件）',
   'library.tracks.delete':'永久删除本地歌曲及其专属歌词、封面，并清理曲库记录',
   'playback.read':'读取播放状态与队列',
+  'playback.analysis.read':'读取当前播放的本地音轨，在设备上分析节拍',
   'playback.control':'控制播放、暂停、进度和音量',
   'playback.queue.write':'修改播放队列并切换歌曲',
   'settings.shared.read':'读取其他插件公开管理的设置',
   'settings.shared.write':'修改其他插件公开管理的设置',
   'notifications.show':'发送 Mono 通知',
+  'services.public':"信任此版本调用插件公开服务，可读取曲库、修改收藏及歌单（包括删除歌单）",
   'services.call':'调用已声明依赖的通用插件服务（全部公开方法）',
   'services.subscribe':'订阅已声明依赖的通用插件服务事件',
   'subprocess.spawn':'启动和领取此插件的本地子进程',
@@ -306,13 +295,12 @@ async function completeInstall({ pluginId, revision }: { pluginId: string; revis
 function review(item: HostPackage) {
   removing.value = undefined;
   selected.value = item;
-  grants.value = [...item.grants];
+  grants.value = selectablePermissions(item).filter(permission => item.grants.includes(permission));
 }
 async function uninstall() {
   const item = removing.value;
   if (!item) return;
   await act(async () => {
-    if (isLyricsRenderer(item)) await closeLyricsPageSession(item.manifest.id);
     const result = await uninstallHostPackage(ctx, item);
     removing.value = undefined;
     selected.value = undefined;
@@ -322,7 +310,6 @@ async function uninstall() {
 }
 async function disable(item: HostPackage) {
   await act(async () => {
-    if (isLyricsRenderer(item)) await closeLyricsPageSession(item.manifest.id);
     await disableWithWindowShell(item, activeWindowShell, () => disableHostPackage(ctx, item));
     if (selected.value?.manifest.id === item.manifest.id) selected.value = undefined;
     await refresh();
@@ -340,130 +327,31 @@ async function authorize() {
   if (!item) return;
   await act(async () => {
     try {
-      const requestedGrants = [...grants.value];
-      if (requestedGrants.includes(pageReplacementPermission) || requestedGrants.includes(legacyPageReplacementPermission)) {
-        const addresses = new Set(item.manifest.modules.filter(module => module.runtime === 'isolated-web')
-          .flatMap(module => (module.uiSlots ?? []).map(spec => authorizedReplacementAddress(spec, requestedGrants))).filter(Boolean));
-        if (addresses.size) {
-          const other = (await listHostPackages(ctx)).find(value => value.manifest.id !== item.manifest.id
-            && value.desired === 'enabled' && value.dataVersion === value.manifest.dataVersion
-            && value.manifest.modules.some(module => module.runtime === 'isolated-web'
-              && module.uiSlots?.some(spec => addresses.has(authorizedReplacementAddress(spec, value.grants)))));
-          if (other) throw new Error('请先停用正在替换同一页面或组件的插件：' + other.manifest.name);
-        }
-      }
+      const requestedGrants = confirmedPermissions(item, grants.value);
       await authorizeHostPackage(ctx, item, requestedGrants);
       selected.value = undefined;
     } finally { await refresh(); }
   });
 }
-function openPackage(item: HostPackage) {
-  if (previewClosures.has(item.manifest.id)) {
-    throw { code: 'CONFLICT', message: 'Mono 还在关闭上次的插件预览，请稍后再打开。' };
-  }
-
-  detailId.value = '';
-  savedScrollTop = pluginList.value?.scrollTop ?? 0;
-  openedRevision.value = item.revision;
-  opened.value = item.manifest.id;
-  void nextTick(() => { if (manager.value) manager.value.scrollTop = 0; });
+async function runRegisteredAction(invoke: () => Promise<void>) {
+  try { await invoke(); } catch (error) { notify(getErrorMessage(error), 'error'); }
 }
-async function openRequestedPackage(request: OpenPackageRequest) {
-  if (disposed) throw { code: 'SERVICE_UNAVAILABLE' };
-  if (!snapshot.value.loaded) await state.refresh();
-  if (disposed) throw { code: 'SERVICE_UNAVAILABLE' };
-  const item = resolvePackagePreview(packages.value, request);
-  if (busy.value) throw { code: 'CONFLICT' };
-  if (opened.value === item.manifest.id && openedRevision.value === item.revision) return;
-  if (opened.value) await closePage();
-  const current = packages.value.find(entry => entry.manifest.id === item.manifest.id);
-  if (disposed || current?.revision !== item.revision || current.desired !== 'enabled' || busy.value) throw { code: 'CONFLICT' };
-  openPackage(item);
-}
-
-const detachPreview = getPluginManagerPreview(ctx)?.attach(openRequestedPackage);
-onScopeDispose(() => detachPreview?.());
-
-const cardPageService = createPluginManagerPageService({
-  available: () => !disposed,
-  open: () => {},
-  openPackage: openRequestedPackage,
-});
-async function invokePreviewService(item: HostPackage, pageId: string) {
-  try {
-    await cardPageService.methods.openPackage.invoke({ pageId }, {
-      pluginId: item.manifest.id, title: item.manifest.name, revision: item.revision,
-    }, () => !disposed);
-  } catch (error) { notify(getErrorMessage(error), 'error'); }
-}
-function openLegacyDetailsPage(item: HostPackage) {
-  const page = standalonePluginPage(item.manifest);
-  if (page) void invokePreviewService(item, page.id);
-}
-
-async function runRegisteredAction(item: HostPackage, invoke: () => Promise<void>) {
-  try {
-    const closing = previewClosures.get(item.manifest.id);
-    if (closing) await waitForPreviewClose(closing);
-    await invoke();
-  } catch (error) { notify(getErrorMessage(error), 'error'); }
-}
-
-function closePreview(id: string, preview: InstanceType<typeof PluginPackagePage>, keepPreview: boolean) {
-  const existing = previewClosures.get(id);
-  if (existing) return existing;
-  const cleanup = preview.close(keepPreview).finally(() => {
-    if (previewClosures.get(id) === cleanup) previewClosures.delete(id);
-  });
-  previewClosures.set(id, cleanup);
-  return cleanup;
-}
-async function closePage() {
-  const id = opened.value, preview = page.value, scrollTop = savedScrollTop;
-  const cleanup = preview && id ? closePreview(id, preview, false) : undefined;
-  // Navigation should never wait on a native cleanup acknowledgment.
-  opened.value = '';
-  openedRevision.value = '';
-
-  await nextTick();
-  if (pluginList.value && !opened.value) pluginList.value.scrollTop = scrollTop;
-  if (cleanup) void cleanup.then(() => refresh()).catch(error => {
-    if (!disposed) notify('关闭插件预览失败：' + getErrorMessage(error), 'error');
-  });
-}
-watch(previewIsCurrent, current => {
-  if (!current && opened.value) {
-    void closePage();
-    notify('插件已停用或版本已变更，请重新打开新版本。', 'info');
-  }
-});
-const hasPage = (item: HostPackage) => hasStandalonePluginPage(item.manifest);
-const hasSidebarPage = (item: HostPackage) => standalonePluginPage(item.manifest)?.uiSlots?.some(
-  slot => slot.slot === 'mono.navigation-menu' && slot.kind === 'list' && slot.view === 'page',
-) === true;
 const hasManagerSettings = (item: HostPackage) => Object.keys(pluginManagerFields(item.manifest.configSchema)).length > 0;
 onScopeDispose(() => { disposed=true; });
 </script>
 
 <template>
-  <section ref="manager" class="plugin-host-manager content-page" :class="{ 'list-view': !opened && !detail, 'detail-view': !!detail || tabDetailOpen, 'package-view': !!opened }">
-    <header v-if="!opened && !detail && !tabDetailOpen">
+  <section ref="manager" class="plugin-host-manager content-page" :class="{ 'list-view': !detail, 'detail-view': !!detail || tabDetailOpen }">
+    <header v-if="!detail && !tabDetailOpen">
       <h1>{{ settingsText('ui.plugins') }}</h1>
-      <button v-if="selectedTab === 'installed'" class="install-button" type="button" :disabled="busy || !!opened" @click="install"><Plus :size="16" aria-hidden="true" />{{ settingsText('ui.install.package') }}</button>
+      <button v-if="selectedTab === 'installed'" class="install-button" type="button" :disabled="busy" @click="install"><Plus :size="16" aria-hidden="true" />{{ settingsText('ui.install.package') }}</button>
     </header>
-    <template v-if="opened">
-      <PluginBackBar :label="settingsText('ui.plugins.detail.back')" @back="closePage" />
-      <div class="package-page-scroll">
-        <PluginPackagePage :key="opened + ':' + openedRevision" ref="page" :plugin-id="opened" :expected-revision="openedRevision"
-          :require-presentation="!previewUsesHomeLifecycle" :load-timeout-ms="12000" class="package-content" />
-      </div>
-    </template>
-    <PluginDetails v-else-if="detail" :key="detail.manifest.id + ':' + detail.revision + ':' + detailTab"
+    <PluginDetails v-if="detail" :key="detail.manifest.id + ':' + detail.revision + ':' + detailTab"
       :item="detail" :initial-tab="detailTab" :permission-labels="permissionLabels"
       :toggleable="canManage(detail)" :toggle-disabled="!canToggle(detail)"
-      :can-open-page="canManage(detail) && hasPage(detail) && !hasSidebarPage(detail)"
-      :open-page-disabled="busy || detail.desired !== 'enabled' || detail.dataVersion !== detail.manifest.dataVersion"
-      @open-page="openLegacyDetailsPage(detail)" @toggle="toggle(detail)" @back="closeDetails" @saved="notify(settingsText('ui.plugins.settings.saved'), 'success')" />
+      :can-open-page="canManage(detail) && !!detailPageKey"
+      :open-page-disabled="pageActionDisabled(detail)"
+      @open-page="openClientPage(detail, 'details')" @toggle="toggle(detail)" @back="closeDetails" @saved="notify(settingsText('ui.plugins.settings.saved'), 'success')" />
     <template v-else>
       <div v-show="!tabDetailOpen" class="plugin-list-toolbar">
         <nav class="plugin-tabs" role="tablist" :aria-label="settingsText('ui.plugins')" @keydown="tabKeydown">
@@ -531,21 +419,20 @@ onScopeDispose(() => { disposed=true; });
             </div>
             <div v-if="canManage(item)" :id="actionPanelId(item)" popover class="plugin-actions mono-menu-surface"
               role="group" :aria-label="settingsText('ui.plugins.more') + ': ' + item.manifest.name" @click.stop="closeActionsOnSelect">
+            <button v-if="cardPageKeys.get(item.manifest.id)" type="button"
+              :disabled="pageActionDisabled(item)" @click="openClientPage(item, 'card')">{{ settingsText('ui.open.page') }}</button>
             <SlotOutlet name="plugins.card-actions" :entry-key="item.manifest.id"
               :slot-props="{
                 revision: item.revision,
-                disabled: busy || item.desired !== 'enabled' || item.dataVersion !== item.manifest.dataVersion,
-                runAction: (invoke: () => Promise<void>) => runRegisteredAction(item, invoke),
+                disabled: pageActionDisabled(item),
+                isActiveHomepage: activeHomePluginId === item.manifest.id,
+                runAction: runRegisteredAction,
               }" />
             <button v-if="hasManagerSettings(item)" :disabled="busy" @click="openDetails(item, 'settings')">{{ settingsText('ui.settings') }}</button>
             <button v-if="hasWallpaper(item)" :disabled="busy || item.desired !== 'enabled'" @click="selectWallpaper(item)">开启壁纸</button>
             <button v-if="hasWallpaper(item)" :disabled="busy" @click="act(async () => { await wallpaperAction(item, 'close'); })">关闭壁纸</button>
             <button v-if="activeHomePluginId === item.manifest.id" type="button" :disabled="busy"
               @click="restoreDefaultHome(item.manifest.id)">恢复 Mono 默认 · 主页</button>
-            <template v-for="{ target, label, choice } in replacementOptions(item)" :key="choice.moduleId + ':' + choice.slotId">
-              <button type="button" :disabled="busy" @click="selectReplacement(target, choice)">使用此插件 · {{ label }}</button>
-              <button type="button" :disabled="busy || replacementChoices.get(target) === 'mono'" @click="selectReplacement(target, 'mono')">恢复 Mono 默认 · {{ label }}</button>
-            </template>
             <button v-if="canStartBackground(item) && (!backgroundFor(item) || backgroundFor(item)?.state === 'failed')" :disabled="busy" @click="start(item)">重试启动</button>
             <button :disabled="busy || blocksRemoval(item)" @click="selected = undefined; removing = item">{{ settingsText('ui.uninstall') }}</button>
             </div>
@@ -587,33 +474,32 @@ onScopeDispose(() => { disposed=true; });
       </Teleport>
     </template>
       <Teleport v-if="selected" to="body">
-       <BaseDialog :title="settingsText('ui.enable') + ' ' + selected.manifest.name"
-        :label="settingsText('ui.permissions.enable')" :close-label="settingsText('ui.cancel')" :close-disabled="busy"
+       <BaseDialog :title="enableLabel + ' ' + selected.manifest.name"
+        :label="enableLabel" :close-label="settingsText('ui.cancel')" :close-disabled="busy"
         width="min(600px, calc(100vw - 32px))" max-height="calc(100vh - 40px)"
         grid-template-rows="auto minmax(0, 1fr)" overflow="hidden"
         @close="!busy && (selected = undefined)">
        <form class="permission-form" @submit.prevent="authorize">
-        <div class="permission-scroll" tabindex="0" role="region" :aria-label="settingsText('ui.permissions.enable')">
-        <p>{{ settingsText('ui.only.selected.permissions.are.granted.then.you.can.open.the.page.or.start.the.background.service') }}</p>
+        <div class="permission-scroll" tabindex="0" role="region" :aria-label="enableLabel">
         <template v-if="selectedDependencies.length">
           <h3>{{ settingsText('ui.required.plugin.services') }}</h3>
           <ul><li v-for="dependency in selectedDependencies" :key="dependency.moduleId + ':' + dependency.serviceId">
             {{ dependency.serviceId }} · {{ dependency.version }} · {{ dependency.optional ? settingsText('ui.optional') : settingsText('ui.required') }}
           </li></ul>
         </template>
-        <div v-if="selected.manifest.permissions.length" class="permission-actions">
-          <button :disabled="busy" type="button" @click="grants = [...selected.manifest.permissions]">{{ settingsText('ui.select.all') }}</button>
+        <div v-if="reviewPermissions.length" class="permission-actions">
+          <button :disabled="busy" type="button" @click="grants = [...reviewPermissions]">{{ settingsText('ui.select.all') }}</button>
           <button :disabled="busy" type="button" @click="grants = []">{{ settingsText('ui.clear.all') }}</button>
-          <span>已选 {{ grants.length }} / {{ selected.manifest.permissions.length }} 项</span>
+          <span>已选 {{ grants.length }} / {{ reviewPermissions.length }} 项</span>
         </div>
-        <label v-for="permission in selected.manifest.permissions" :key="permission">
+        <label v-for="permission in reviewPermissions" :key="permission">
           <input v-model="grants" type="checkbox" :value="permission" :disabled="busy" />{{ permission.startsWith('subprocess.') && permissionLabels[permission] ? settingsText('permission.' + permission) : permissionLabels[permission] ?? permission }}
         </label>
-        <p v-if="!selected.manifest.permissions.length">{{ settingsText('ui.this.plugin.declares.no.additional.permissions') }}</p>
+        <p v-if="!reviewPermissions.length">{{ settingsText('ui.this.plugin.declares.no.additional.permissions') }}</p>
         </div>
         <footer>
           <button :disabled="busy" type="button" @click="selected = undefined">{{ settingsText('ui.cancel') }}</button>
-          <button :disabled="busy" type="submit">{{ settingsText('ui.save.permissions.enable') }}</button>
+          <button :disabled="busy" type="submit">{{ enableLabel }}</button>
         </footer>
        </form>
        </BaseDialog>

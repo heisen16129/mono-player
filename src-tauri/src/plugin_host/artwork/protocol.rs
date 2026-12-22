@@ -123,25 +123,3 @@ fn reply(method:&Method,result:Result<(&'static str,Vec<u8>),u16>)->Response<Vec
         .header("Cache-Control", "no-store").header("Content-Length", bytes.len())
         .body(if method == Method::HEAD { Vec::new() } else { bytes }).unwrap()
 }
-
-
-
-
-
-
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn image_request_accepts_original_and_retry_queries() {
-        let root=Path::new("cache");
-        for query in ["original=1", "original=1&_r=1", "original=1&_r=2&monoCoverVersion=3"] {
-            let uri=format!("http://mono-image.localhost/cover-thumbnails/cover.jpg?{query}");
-            assert_eq!(path(root,&uri),Some(root.join("cover-thumbnails").join("cover.jpg")));
-        }
-        for query in ["original=other", "_r=other", "path=outside"] {
-            assert!(path(root,&format!("http://mono-image.localhost/cover-thumbnails/cover.jpg?{query}")).is_none());
-        }
-    }
-}

@@ -12,7 +12,7 @@ use serde_json::Value;
 pub(crate) use super::remote::builtin::Backend;
 pub(crate) const ID: &str = "mono.download-host-service";
 pub(crate) const SERVICE: &str = ID;
-const MANIFEST: &[u8] = include_bytes!("manifest.json");
+const MANIFEST: &[u8] = include_bytes!("package.json");
 pub(crate) const METHODS: &[(&str, &str)] = &[
     ("snapshot", "downloads.snapshot"),
     ("statuses", "downloads.statuses"),

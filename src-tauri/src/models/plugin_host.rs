@@ -90,8 +90,7 @@ impl std::error::Error for HostError {}
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Runtime {
     Rust,
-    TrustedWeb,
-    IsolatedWeb,
+    Client,
     Node,
     HostJs,
 }

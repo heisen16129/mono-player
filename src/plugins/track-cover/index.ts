@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { withPluginContext } from '../remote-client/vue';
 import { registerCoverUpdates } from './updates';
 import type { TrackUpdate } from '../../types/trackUpdate';
@@ -8,7 +10,7 @@ import { withArtwork } from '../../composables/useArtworkResource';
 import { withDefaultCover } from '../default-cover/vue';
 import TrackCoverThumb from './components/TrackCoverThumb.vue';
 export const name = 'mono.track-cover';
-export const inject = ['mono.default-cover', 'mono.remote-client'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   const subscribeUpdates = registerCoverUpdates(ctx);
   const component = withArtwork(withDefaultCover(TrackCoverThumb, ctx), ctx) as typeof TrackCoverThumb;

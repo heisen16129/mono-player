@@ -23,9 +23,11 @@ enum Mutation {
     #[serde(rename = "playback.queue.next")]
     Next { track: QueueTrack },
     #[serde(rename = "playback.queue.append")]
-    Append { track: QueueTrack },
+    Append { track: Option<QueueTrack>, tracks: Option<Vec<QueueTrack>> },
     #[serde(rename = "playback.queue.remove")]
     Remove { source: String },
+    #[serde(rename = "playback.queue.mode.toggle")]
+    ToggleMode {},
     #[serde(rename = "playback.queue.mode")]
     Mode {
         #[serde(rename = "playbackMode")]
@@ -74,16 +76,20 @@ pub(super) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
                         serde_json::to_value(value).map_err(|error| error.to_string())
                     })
                 }
-                Mutation::Append { track } => {
+                Mutation::Append { track: Some(track), tracks: None } => {
                     queue_commands::append(app, track).and_then(|value| {
                         serde_json::to_value(value).map_err(|error| error.to_string())
                     })
                 }
+                Mutation::Append { track: None, tracks: Some(tracks) } if (1..=4096).contains(&tracks.len()) =>
+                    queue_commands::append_many(app, tracks).map(|count| json!({"appended":count})),
+                Mutation::Append { .. } => return Err(HostError::invalid("Provide a track or a nonempty batch of at most 4096 tracks")),
                 Mutation::Remove { source } => {
                     queue_commands::remove(app, source).and_then(|value| {
                         serde_json::to_value(value).map_err(|error| error.to_string())
                     })
                 }
+                Mutation::ToggleMode {} => queue_commands::toggle_mode(app).map(|_| Value::Null),
                 Mutation::Mode { playback_mode } => {
                     queue_commands::set_mode(app, playback_mode).map(|_| Value::Null)
                 }

@@ -28,7 +28,6 @@ pub(crate) struct HostState {
     
     
     pub domains:Option<super::storage::domain::Domains>,
-    pub pages:Mutex<super::pages::PageRegistry>,
     pub plugin_actions:super::plugin_actions::ActionRegistry,
     pub trusted_ui:Mutex<super::trusted_ui::Registry>,
     pub deferred_pending:super::requests::Pending,
@@ -73,7 +72,7 @@ impl HostState {
             media_cache,
             lifecycle,
             catalog,
-            domains:Some(domains),pages:Mutex::default(),plugin_actions:Default::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
+            domains:Some(domains),plugin_actions:Default::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
 library_remote_backend:None,playback_remote_backend:None,downloads_remote_backend:None,sleep_timer_remote_backend:None,sources_remote_backend:None,track_info_remote_backend:None,local_lyrics_remote_backend:None,desktop_remote_backend:None,        })
     }
     pub fn unavailable()->Self{
@@ -82,32 +81,11 @@ library_remote_backend:None,playback_remote_backend:None,downloads_remote_backen
         let subprocess=Arc::new(super::subprocess::service::Service::default());
         super::runtime_maintenance::start_subprocess(&subprocess);
         let node_runtime=Arc::new(super::node_runtime::service::Service::new(lifecycle.clone(),&remote_services,None,subprocess.clone()));
-        Self{third_party_startup:Default::default(),subprocess,profile_watch:Mutex::default(),packages_root:None,lifecycle,node_runtime,active_profile:Mutex::default(),remote_services,remote_calls:Arc::default(),resource_references:Mutex::default(),reporting:Mutex::default(),file_targets:Mutex::default(),file_resources:Mutex::default(),file_selections:Arc::default(),media_cache:Arc::default(),catalog:Arc::default(),domains:None,pages:Mutex::default(),plugin_actions:Default::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
+        Self{third_party_startup:Default::default(),subprocess,profile_watch:Mutex::default(),packages_root:None,lifecycle,node_runtime,active_profile:Mutex::default(),remote_services,remote_calls:Arc::default(),resource_references:Mutex::default(),reporting:Mutex::default(),file_targets:Mutex::default(),file_resources:Mutex::default(),file_selections:Arc::default(),media_cache:Arc::default(),catalog:Arc::default(),domains:None,plugin_actions:Default::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
 library_remote_backend:None,playback_remote_backend:None,downloads_remote_backend:None,sleep_timer_remote_backend:None,sources_remote_backend:None,track_info_remote_backend:None,local_lyrics_remote_backend:None,desktop_remote_backend:None,        }
     }
 }
 pub(crate) fn main_window(window:&WebviewWindow)->Result<()>{if window.label()!="main"{return Err(HostError::new(ErrorCode::PermissionDenied,"Main window required"));}Ok(())}
-#[tauri::command]
-pub(crate) async fn plugin_host_start_page(window:WebviewWindow,plugin_id:Option<String>,preview:Option<bool>,settings:Option<bool>,startup:Option<bool>)->Result<super::pages::PageActivation>{
-    if !matches!(window.label(),"main"|"desktop-lyrics"){return Err(HostError::new(ErrorCode::PermissionDenied,"Page window is not permitted"));}
-    let startup = startup.unwrap_or(false);
-    if startup { main_window(&window)?; }
-    let owner_window=window.label().to_owned();let app=window.app_handle().clone();
-    tauri::async_runtime::spawn_blocking(move||{
-        let state=app.state::<HostState>();let root=state.packages_root.clone().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Package storage unavailable"))?;
-        let catalog=state.catalog.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Storage unavailable"))?;let storage=catalog.as_ref().ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Storage unavailable"))?;
-        let services={let lifecycle=state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Lifecycle unavailable"))?;state.remote_services.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Registry unavailable"))?.available(storage,&lifecycle)?};
-        let prepared=if startup {
-            super::pages::prepare_startup(storage,&root,&services,super::startup_styles::selected(&app).as_deref())?
-        } else {
-            let plugin_id=plugin_id.as_deref().ok_or_else(||HostError::invalid("Missing plugin ID"))?;
-            super::pages::prepare_with_services(storage,&root,plugin_id,&services)?
-        };
-        let mut life=state.lifecycle.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Lifecycle unavailable"))?;
-        let result=state.pages.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Pages unavailable"))?.start_page(&mut life,prepared,&owner_window,preview.unwrap_or(false),settings.unwrap_or(false));result
-    }).await.map_err(|_|HostError::new(ErrorCode::Internal,"Page activation failed"))?
-}
-
 #[tauri::command]
 pub(crate) fn plugin_host_restore_builtins(
     window: WebviewWindow,
@@ -123,7 +101,7 @@ pub(crate) async fn plugin_host_bootstrap(
     window: WebviewWindow,
     scope: Option<builtins::BuiltinScope>,
 ) -> Result<Vec<Activation>> {
-    let scope = scope.unwrap_or(builtins::BuiltinScope::Startup);
+    let scope = scope.unwrap_or(builtins::BuiltinScope::Application);
     super::windows::bootstrap(window.label(), scope)?;
     tauri::async_runtime::spawn_blocking(move || {
         let app = window.app_handle();
@@ -194,8 +172,7 @@ pub(crate) fn bootstrap_entries(app: &tauri::AppHandle, state: &HostState, scope
         let mut registry=state.remote_services.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Service registry is unavailable"))?;
         super::profile::native::mount_for_carrier(app, state, storage, &mut lifecycle, &mut registry, profile.as_ref().expect("application profile was validated"), owner.is_some())?;
         super::interface_switch_service::ensure(app, storage, &mut lifecycle, &mut registry)?;
-        if owner.is_none() { state.pages.lock().map_err(|_| HostError::new(ErrorCode::Internal,"Page resources are unavailable"))?.reset_application_pages(&mut lifecycle,"main")?;
-        state.trusted_ui.lock().map_err(|_| HostError::new(ErrorCode::Internal,"UI resources are unavailable"))?.reset(&mut lifecycle)?; }
+        if owner.is_none() { state.trusted_ui.lock().map_err(|_| HostError::new(ErrorCode::Internal,"UI resources are unavailable"))?.reset(&mut lifecycle)?; }
     }
     let activations = match owner {Some(owner)=>builtins::activate_owner(&mut lifecycle,storage,scope,profile.as_ref(),owner)?,None=>builtins::activate_profile(&mut lifecycle,storage,scope,profile.as_ref())?};
     if let Some(profile)=profile.as_ref().filter(|_|owner.is_none()){super::profile::reload::record(&mut active_profile,profile.clone(),storage,&activations)?;}

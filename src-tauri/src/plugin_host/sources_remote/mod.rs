@@ -21,7 +21,7 @@ pub(crate) fn notify_availability(app: &tauri::AppHandle) {
         }
     });
 }
-const MANIFEST:&[u8]=include_bytes!("manifest.json");
+const MANIFEST:&[u8]=include_bytes!("package.json");
 pub(crate) const METHODS:&[(&str,&str,&str)]=&[
     ("listSources","sources.providers","sources.read"),
     ("search","sources.search","sources.search"),

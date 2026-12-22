@@ -1,3 +1,6 @@
+import { provideLyricsStyleDialog } from './dialogService';
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import type {} from '../../../packages/plugin-contracts/src/settings-remote';
 import type { RemoteContext } from '../remote-client/service';
 import { mountWallpaperLibrary } from '../settings-interface-ui/services/wallpaperLibrary';
@@ -24,12 +27,13 @@ import Background from './components/LyricsBackgroundSettings.vue';
 import Font from './components/LyricsFontSettings.vue';
 
 export const name = 'mono.settings-lyrics-ui';
-export const inject = ['mono.remote-client', 'mono.ui-settings', 'mono.slots', 'mono.base.dialog', 'mono.default-cover', 'mono.storage-files'];
+export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
   await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings-host-service', methods:['read','update']});
   await mountWallpaperLibrary((ctx as RemoteContext).remote);
   const isStyleOpen = ref(false);
   const openLyricsStyle = () => { isStyleOpen.value = true; };
+  provideLyricsStyleDialog(ctx, isStyleOpen);
   const media = createBackgroundMedia(ctx);
   const withLyricsContext = (view: Component) =>
     withDefaultCover(withBaseDialog(withPluginContext(withArtwork(withBackgroundMedia(view, media), ctx), ctx), ctx), ctx);

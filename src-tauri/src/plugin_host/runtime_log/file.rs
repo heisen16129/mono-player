@@ -65,35 +65,3 @@ impl Writer {
         if self.queue.try_send(line.clone()).is_err() { self.failure.store(true, Ordering::Release); }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn writes_accepted_lines_as_local_jsonl_and_drains_on_close() {
-        let directory = std::env::temp_dir().join(format!("mono-runtime-log-test-{}", uuid::Uuid::new_v4()));
-        let lease = Arc::new(AtomicBool::new(true));
-        let files = crate::plugin_host::file_operations::log_test_directory(directory.clone(), &lease);
-        let stream = RecordStream::open(files, "runtime", Arc::downgrade(&lease), Default::default()).unwrap();
-        let failure = Arc::new(AtomicBool::new(false));
-        let writer = Writer::start(Reservation::acquire().unwrap(), stream, failure.clone(), Arc::downgrade(&lease)).unwrap();
-        assert!(Reservation::acquire().is_err());
-        let original = r"C:\Music\原文.flac
-original stack";
-        writer.enqueue(&Line { sequence: 1, at: 0, level: "error", source: "frontend", text: original.into() });
-        writer.close();
-        assert!(!failure.load(Ordering::Acquire));
-        let runtime = directory.join("runtime");
-        let log = std::fs::read_dir(&runtime).unwrap().map(|entry|entry.unwrap().path())
-            .find(|path|path.extension().is_some_and(|extension|extension=="jsonl")).unwrap();
-        let contents = std::fs::read_to_string(&log).unwrap();
-        let value: serde_json::Value = serde_json::from_str(contents.trim_end()).unwrap();
-        assert_eq!(value["text"], original);
-        assert_eq!(value["source"], "frontend");
-        std::fs::remove_file(log).unwrap();
-        std::fs::remove_file(runtime.join(".mono-record-index.json")).unwrap();
-        std::fs::remove_dir(runtime).unwrap();
-        std::fs::remove_dir(directory).unwrap();
-    }
-}

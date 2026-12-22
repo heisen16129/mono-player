@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { settingsText } from '../../ui-language/settingsText';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { ChevronRight } from '@lucide/vue';
-import AudioEqualizerDialog from './AudioEqualizerDialog.vue';
 import { useEqualizer } from '../services/equalizer';
 const { snapshot } = useEqualizer();
 import { displayEqualizerPreset, selectedEqualizerName } from './equalizerModel';
-const open = ref(false);
+defineEmits<{ open: [] }>();
 const selectedName = computed(() => {
   const name = snapshot.value ? selectedEqualizerName(snapshot.value) : '';
   return name ? displayEqualizerPreset(name) : settingsText('effects.equalizer');
@@ -15,12 +14,11 @@ const selectedName = computed(() => {
 
 <template>
     <div class="effects-options">
-      <button class="equalizer-option" @click="open = true">
+      <button class="equalizer-option" @click="$emit('open')">
         <span><strong>{{ selectedName }}</strong><small>{{ settingsText('effects.controls') }}</small></span>
         <ChevronRight :size="16" aria-hidden="true" />
       </button>
     </div>
-  <AudioEqualizerDialog v-if="open" @close="open = false" />
 </template>
 
 <style scoped>

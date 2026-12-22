@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { withBaseDialog } from '../base-dialog/vue';
 import { withPluginContext } from '../remote-client/vue';
 import type {} from '../search-input';
@@ -10,7 +12,7 @@ import type { SourceSearchUIService } from './types';
 import Overlay from './Overlay.vue';
 
 export const name = 'mono.source-search.dialog';
-export const inject = ['mono.base.dialog', 'mono.search-input', 'mono.default-cover', 'mono.slots', 'mono.remote-client'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   const DialogOverlay = withBaseDialog(Overlay, ctx);
 

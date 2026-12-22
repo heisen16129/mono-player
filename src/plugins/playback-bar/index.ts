@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/theme-layout.css?inline';
 import pluginStyle1 from './styles/player-dock.css?inline';
@@ -18,7 +20,7 @@ import { createPlaybackBarPresentation } from './presentation';
 import type { PlaybackBarPresentation } from '../../../packages/plugin-contracts/src/playback-bar';
 
 export const name = 'mono.playback-bar';
-export const inject = ['mono.spinner-icon', 'mono.default-cover', 'mono.slots', 'mono.playback'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 17 }, { css: pluginStyle1, order: 25 }, { css: pluginStyle2, order: 32 }, { css: pluginStyle3, order: 33 }]);
   const ViewWithDefaultCover = withSpinnerIcon(withDefaultCover(withPluginContext(View, ctx), ctx), ctx);

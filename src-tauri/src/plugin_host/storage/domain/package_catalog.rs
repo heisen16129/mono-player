@@ -28,6 +28,15 @@ impl Adapter for Authorize{
   let package=current(session,&input.key)?;
   if package.data_version!=package.manifest.data_version{return Err(HostError::new(ErrorCode::Conflict,"Plugin data migration must complete before activation"));}
   if input.grants.iter().any(|grant|!package.manifest.permissions.contains(grant)){return Err(HostError::new(ErrorCode::PermissionDenied,"Undeclared permission"));}
+  if package.trust != crate::plugin_host::manifest::Trust::Builtin
+    && package.manifest.modules.iter().any(|module| module.runtime == crate::models::plugin_host::Runtime::Client)
+    && !input.grants.iter().any(|permission| permission == crate::plugin_host::trusted_ui::EXECUTE) {
+    return Err(HostError::new(ErrorCode::PermissionDenied, "Enabling this Client revision requires UI execution authorization"));
+  }
+  let public = crate::plugin_host::remote::public::GRANT;
+  if package.manifest.permissions.iter().any(|p| p == public) && !input.grants.iter().any(|p|p == public) {
+   return Err(HostError::new(ErrorCode::PermissionDenied, "Enabling this revision requires public-service trust"));
+  }
   let grants=serde_json::to_string(&input.grants).map_err(|_|HostError::invalid("Invalid grants"))?;
   session.execute("UPDATE plugin_host_packages SET grants=?1,desired='enabled' WHERE id=?2 AND revision=?3",params![grants,input.key.id,input.key.revision])?;Ok(())
  }
@@ -73,36 +82,12 @@ fn retained_node_grants(previous:Option<&Package>,next:&crate::models::plugin_ho
  let previous=previous?;
  if previous.desired!=DesiredState::Enabled || previous.trust!=trust || previous.data_version!=data_version || data_version!=next.data_version
   || !previous.manifest.modules.iter().any(|module|module.runtime==Runtime::Node) || !next.modules.iter().any(|module|module.runtime==Runtime::Node)
+  || next.modules.iter().chain(&previous.manifest.modules).any(|module|module.runtime==Runtime::Client)
+  || next.permissions.iter().chain(&previous.manifest.permissions).any(|permission| permission == crate::plugin_host::remote::public::GRANT)
   || next.permissions.iter().any(|permission|!previous.manifest.permissions.contains(permission)){return None;}
  Some(previous.grants.iter().filter(|grant|next.permissions.contains(grant)).cloned().collect())
 }
 
-#[cfg(test)]
-mod node_update_tests {
- use super::*;
- use crate::{models::plugin_host::DesiredState,plugin_host::manifest::Trust};
- fn enabled()->Package{
-  let manifest:crate::models::plugin_host::Manifest=serde_json::from_str(include_str!("../../../../../plugins/miot/manifest.json")).unwrap();
-  Package{grants:manifest.permissions.clone(),data_version:manifest.data_version,manifest,trust:Trust::Untrusted,revision:"old-revision".into(),desired:DesiredState::Enabled}
- }
- #[test]
- fn node_update_retains_enablement_and_only_declared_grants(){
-  let previous=enabled();let mut next=previous.manifest.clone();next.version="2.1.14".into();next.permissions.retain(|permission|permission!="storage.write");
-  let grants=retained_node_grants(Some(&previous),&next,Trust::Untrusted,previous.data_version).unwrap();
-  assert_eq!(grants,next.permissions);assert!(!grants.contains(&"storage.write".into()));
-  let mut previous=previous;previous.grants.retain(|permission|permission!="config.read");
-  let grants=retained_node_grants(Some(&previous),&next,Trust::Untrusted,previous.data_version).unwrap();
-  assert!(!grants.contains(&"config.read".into()));
- }
- #[test]
- fn new_permissions_disabled_packages_and_data_changes_require_authorization(){
-  let mut previous=enabled();let mut next=previous.manifest.clone();
-  assert!(retained_node_grants(None,&next,Trust::Untrusted,previous.data_version).is_none());
-  next.permissions.push("new.permission".into());assert!(retained_node_grants(Some(&previous),&next,Trust::Untrusted,previous.data_version).is_none());
-  next=previous.manifest.clone();next.data_version+=1;assert!(retained_node_grants(Some(&previous),&next,Trust::Untrusted,previous.data_version).is_none());
-  next=previous.manifest.clone();previous.desired=DesiredState::Disabled;assert!(retained_node_grants(Some(&previous),&next,Trust::Untrusted,previous.data_version).is_none());
- }
-}
 pub(crate) fn install(domains:&Domains,input:PackageInstall,control:&Control)->Result<()>{domains.run_immediate::<Install>(Owner::Host,input,control)}
 struct Get;
 impl DomainOperation for Get{

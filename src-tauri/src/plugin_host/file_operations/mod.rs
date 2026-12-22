@@ -1,10 +1,6 @@
 mod platform;
 mod managed;
 pub(crate) use managed::{ManagedDirectory, ManagedFile};
-#[cfg(test)]
-pub(crate) fn log_test_directory(root: std::path::PathBuf, life: &std::sync::Arc<std::sync::atomic::AtomicBool>) -> ManagedDirectory {
-    ManagedDirectory::issued(root, std::sync::Arc::downgrade(life))
-}
 mod selections;
 mod targets;
 
@@ -25,7 +21,7 @@ fn permissions(method: &str, permission: &'static str, params: &Value) -> Vec<&'
     permissions
 }
 pub(crate) fn mount(db: &impl crate::plugin_host::repository::Catalog, life: &mut Lifecycle, registry: &mut Registry, methods: Methods) -> Result<Binding> {
-    super::remote::builtin::mount(db, life, registry, include_bytes!("manifest.json"), &serde_json::json!([contract()]), &policies(), &Policies::new(), methods)
+    super::remote::builtin::mount(db, life, registry, include_bytes!("package.json"), &serde_json::json!([contract()]), &policies(), &Policies::new(), methods)
 }
 pub(crate) fn managed_directory(root:std::path::PathBuf,life:&Lifecycle,registry:&Registry)->Result<ManagedDirectory>{
     let binding=registry.rust_provider_binding("mono.file-operations-host-service",SERVICE).ok_or_else(unavailable)?;

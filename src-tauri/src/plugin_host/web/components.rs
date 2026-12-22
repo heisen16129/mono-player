@@ -1,10 +1,10 @@
 use crate::{models::plugin_host::{Result,ErrorCode,HostError,RuntimeState,DesiredState},plugin_host::{lifecycle::Lifecycle,repository,manifest::{self,Trust}}};
 use sha2::{Digest,Sha256};
 const SOURCES:&[(&str,&[u8])]=&[
-    ("mono.web-startup",include_bytes!("startup.manifest.json")),
-    ("mono.webserver",include_bytes!("server.manifest.json")),
-    ("mono.web-connection",include_bytes!("connection.manifest.json")),
-    ("mono.web-runtime",include_bytes!("runtime.manifest.json")),
+    ("mono.web-startup",include_bytes!("startup/package.json")),
+    ("mono.webserver",include_bytes!("server/package.json")),
+    ("mono.web-connection",include_bytes!("connection/package.json")),
+    ("mono.web-runtime",include_bytes!("runtime/package.json")),
 ];
 pub(crate) fn is_component(id:&str)->bool {SOURCES.iter().any(|(key,_)|*key==id)}
 pub(crate) fn ensure_component(app:&tauri::AppHandle,life:&mut Lifecycle,id:&str)->Result<()> {

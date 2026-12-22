@@ -47,12 +47,15 @@ onUnmounted(() => stopMeasuring?.());
 
 const player=usePlayerStore();
 const configured = computed(() => appearance.mediaFor(appearance.settings.value.backgroundMode));
+const backgroundState = computed(() => lyricsBackgroundState(appearance.settings.value, configured.value.wallpaperProjectId));
 const realtime=ref(false),paused=ref(false),index=ref(1);
 const displayedCover = computed(() => realtime.value ? props.coverUrl || null : sampleCover);
 const colors = useLyricsColors(true, { coverOverride: () => displayedCover.value ?? '' });
 const sample = computed(() => [settingsText('lyrics.editor.sample.line.1'), settingsText('lyrics.editor.sample.line.2'), settingsText('lyrics.editor.sample.line.3'), settingsText('lyrics.editor.sample.line.4'), settingsText('lyrics.editor.sample.line.5')].map(text => ({ text, time: null })));
 const frozen=ref<LyricLine[]>([]),frozenIndex=ref(0);
 const lines=computed(()=>paused.value?frozen.value:realtime.value&&currentLyricsContext.value?.lines.length?currentLyricsContext.value.lines:sample.value);
+const rendererDrawsBackground = computed(() => (!realtime.value ? lines.value.length > 0 : lines.value.some(line => line.time !== null))
+  && !!props.renderer?.ownsConfiguredBackground?.(backgroundState.value));
 const active=computed(()=>paused.value?frozenIndex.value:realtime.value?currentLyricsContext.value?.activeLyricIndex??0:index.value);
 const foliaSource=computed(()=>foliaMediaSource(appearance.settings.value.backgroundMode,appearance.settings.value.backgrounds,configured.value.wallpaperProjectId));
 const background=computed(()=>foliaSource.value?{...configured.value,source:foliaSource.value}:configured.value);
@@ -73,7 +76,8 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
   const settings = appearance.settings.value;
   const activeIndex = Math.max(0, active.value);
   return {
-   background: lyricsBackgroundState(settings, configured.value.wallpaperProjectId),
+   background: backgroundState.value,
+   source: live?.trackSource,
    title: live ? player.currentTrack?.title ?? '' : settingsText('lyrics.editor.sample.title'),
    artist: live ? player.currentTrack?.artist?.join(' / ') ?? '' : settingsText('lyrics.editor.sample.artist'),
    album: live ? player.currentTrack?.album ?? '' : settingsText('lyrics.editor.sample.album'),
@@ -89,6 +93,7 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
     : activeIndex * 2.6 + (paused.value ? 0 : Math.min(2.5, (performance.now() - sampleStartedAt.value) / 1000)),
    duration: live?.duration ?? sample.value.length * 2.6,
    isPlaying: !paused.value && (live?.isPlaying ?? true),
+   liveAudio: !paused.value && live?.isPlaying === true,
    activeLyricIndex: activeIndex,
    lyricTimeOffset: live?.lyricTimeOffset ?? 0,
    typography: {
@@ -106,7 +111,7 @@ function readPreview(canReadCover: boolean, _isolated = true): LyricsStyleSnapsh
   <div class="preview-viewport" :style="viewportStyle">
   <ThemeBackground v-if="appearance.settings.value.backgroundMode==='home'" />
   <LyricsHostBackgroundOutlet v-else
-    :plugin="appearance.usesPluginBackground.value"
+    :plugin="appearance.usesPluginBackground.value || rendererDrawsBackground"
     :background="previewBackground"
     :settings="appearance.settings.value"
     :cover-url="displayedCover || ''"

@@ -1,18 +1,20 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useArtworkResources } from '../../../composables/useArtworkResource';
 import type { LyricsRendererBackgroundContext } from '../types/lyricsRenderer';
 import type { BackgroundEngine } from './paperEngine';
 import type { NomandBackgroundTuning, Theme } from './folia/types';
+import { useBackgroundVideo } from './useBackgroundVideo';
 
-const props = defineProps<{ background: LyricsRendererBackgroundContext; tuning: NomandBackgroundTuning; theme: Theme }>();
+const props = defineProps<{ background: LyricsRendererBackgroundContext; tuning: NomandBackgroundTuning; theme: Theme; suspended?: boolean }>();
 const artworkResources = useArtworkResources();
 const host = ref<HTMLElement>();
-const video = ref<HTMLVideoElement>();
 const decoded = ref<HTMLVideoElement>();
 const rendered = ref(false);
 const native = computed(() => props.background.wallpaperProjectType === 'scene' && props.background.source === 'wallpaper');
 const videoUrl = computed(() => props.background.source === 'wallpaper' && props.background.mediaKind === 'video' ? props.background.mediaUrl : null);
+const video = useTemplateRef<HTMLVideoElement>('video');
+useBackgroundVideo(video, () => videoUrl.value, () => Boolean(props.suspended));
 const sceneUrl = computed(() => native.value ? props.background.wallpaperFrameUrl : undefined);
 const key = computed(() => {
  const { overlayEnabled, overlayOpacity, ...effect } = props.tuning;
@@ -116,7 +118,7 @@ watch(video, () => { decoded.value = undefined; }, { flush: 'sync' });
 <template>
  <div class="nomand-media" :style="{ backgroundColor: native ? 'transparent' : background.source === 'color' ? background.color : theme.backgroundColor }">
   <video v-if="videoUrl" :key="videoUrl" ref="video" :src="videoUrl" :class="{ rendered }"
-   crossorigin="anonymous" autoplay loop muted playsinline @loadeddata="decoded = video" />
+   crossorigin="anonymous" loop muted playsinline @loadeddata="decoded = video ?? undefined" />
   <img v-else-if="background.source === 'wallpaper' && background.mediaUrl && !rendered && !native" :src="background.mediaUrl" alt="">
   <div ref="host" class="shader-host" />
   <div v-if="tuning.overlayEnabled" class="nomand-shade" :style="{ backgroundColor: theme.backgroundColor, opacity: tuning.overlayOpacity }" />

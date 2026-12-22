@@ -1,0 +1,42 @@
+{
+  "name": "mono.ui-slots",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "version": "1.0.0",
+      "apiVersion": 2,
+      "permissions": [],
+      "modules": [
+        {
+          "provides": [
+            {
+              "version": "1.0.0",
+              "serviceId": "mono.slots"
+            },
+            {
+              "serviceId": "mono.pages",
+              "version": "1.0.0"
+            },
+            {
+              "serviceId": "mono.slots.renderer",
+              "version": "1.0.0"
+            }
+          ],
+          "runtime": "client",
+          "required": true,
+          "id": "host",
+          "entry": "index.ts"
+        }
+      ],
+      "name": "界面插槽",
+      "minHostVersion": "0.1.0",
+      "schemaVersion": 1,
+      "dataVersion": 1,
+      "id": "mono.ui-slots"
+    },
+    "client": {
+      "inject": []
+    }
+  }
+}

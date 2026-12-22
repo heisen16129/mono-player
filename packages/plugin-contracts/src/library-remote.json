@@ -167,10 +167,6 @@
         "type": "string"
       }
     },
-    "pickAndScan": {
-      "input": { "type": "object", "additionalProperties": false },
-      "output": { "type": "null" }
-    },
     "removeFolders": {
       "input": {
         "type": "object",
@@ -199,11 +195,9 @@
               "maxLength": 32768
             },
             "minItems": 1
-          }
+          },
+          "directoryId": { "type": "string", "minLength": 36, "maxLength": 36 }
         },
-        "required": [
-          "paths"
-        ],
         "additionalProperties": false
       },
       "output": {

@@ -1,4 +1,5 @@
-import type { ConnectedPageClient } from '../../plugin-host/isolated-page/connect';
+import type { PageClient } from '../connection/client';
+import type { RemoteClient } from '../../../packages/plugin-contracts/src/remote-client';
 import { createPluginConfig } from './client';
 
 export interface StoredImage {
@@ -28,7 +29,7 @@ export function readStoredImages(value: unknown): StoredImage[] {
   } catch { return []; }
 }
 
-export async function connectStoredImages(client: Pick<ConnectedPageClient, "remote" | "request" | "subscribe" | "close">, permissions: string[], options: { single?: boolean; sources?: Array<{ kind?: string; key: string; active?: string; fallback: string }> }, scopedConfig?: Pick<ReturnType<typeof createPluginConfig>, 'get' | 'set'>) {
+export async function connectStoredImages(client: PageClient & { remote: RemoteClient }, permissions: string[], options: { single?: boolean; sources?: Array<{ kind?: string; key: string; active?: string; fallback: string }> }, scopedConfig?: Pick<ReturnType<typeof createPluginConfig>, 'get' | 'set'>) {
   if (!permissions.includes('services.call') || !permissions.includes('storage.files.read')) return;
   const canEdit = ['storage.files.write', 'storage.files.delete', 'config.read', 'config.write']
     .every(permission => permissions.includes(permission));

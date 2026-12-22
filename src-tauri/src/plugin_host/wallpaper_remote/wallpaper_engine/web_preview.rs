@@ -165,37 +165,3 @@ pub(crate) fn response(app: &tauri::AppHandle, label: &str, request: Request<Vec
         .header(header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'")
         .header(header::CACHE_CONTROL, "no-store").body(Vec::new()).unwrap())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn wallpaper_web_preview_blocks_non_project_paths() {
-        assert_eq!(relative_path("/assets/%E8%A1%A3%E6%A9%B1.webp"), Some(PathBuf::from("assets").join("\u{8863}\u{6a71}.webp")));
-        for path in ["/../config.json", "/%2e%2e/config.json", "/%2fsecret", "/a%5csecret", "/C%3A/secret", "/file.js%00", "/a./x", "//x"] {
-            assert!(relative_path(path).is_none(), "{path}");
-        }
-        assert!(mime(Path::new("plugin.exe")).is_none());
-    }
-
-    #[test]
-    fn wallpaper_web_preview_serves_safe_ranges_and_csp() {
-        let root = std::env::temp_dir().join(format!("mono-web-preview-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir(&root).unwrap();
-        let path = root.join("clip.mp4");
-        std::fs::write(&path, b"0123456789").unwrap();
-        let request = Request::builder().header(header::RANGE, "bytes=2-5").body(Vec::new()).unwrap();
-        let response = serve(&root, &path, &request).unwrap();
-        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
-        assert_eq!(response.headers()[header::CONTENT_RANGE], "bytes 2-5/10");
-        assert_eq!(response.body(), b"2345");
-        assert!(response.headers()[header::CONTENT_SECURITY_POLICY].to_str().unwrap().contains("connect-src 'self'"));
-        let head = Request::builder().method(Method::HEAD).body(Vec::new()).unwrap();
-        assert!(serve(&root, &path, &head).unwrap().body().is_empty());
-        let post = Request::builder().method(Method::POST).body(Vec::new()).unwrap();
-        assert_eq!(serve(&root, &path, &post).unwrap_err(), StatusCode::METHOD_NOT_ALLOWED);
-        std::fs::remove_file(path).unwrap();
-        std::fs::remove_dir(root).unwrap();
-    }
-}

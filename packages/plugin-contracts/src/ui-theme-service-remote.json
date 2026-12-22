@@ -48,6 +48,16 @@
         }
       }
     },
+    "nextStartupStyle": {
+      "shortcut": { "id": "next-startup-style", "label": "切换启动样式" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "object" }
+    },
+    "randomStartupStyle": {
+      "shortcut": { "id": "random-startup-style", "label": "随机启动样式" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "object" }
+    },
     "selectStartupStyle": {
       "input": {
         "type": "object",
@@ -149,6 +159,16 @@
       "output": {
         "type": "object"
       }
+    },
+    "nextTheme": {
+      "shortcut": { "id": "next-theme", "label": "切换主题", "icon": "theme" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "object" }
+    },
+    "randomTheme": {
+      "shortcut": { "id": "random-theme", "label": "随机主题", "icon": "theme" },
+      "input": { "type": "object", "additionalProperties": false },
+      "output": { "type": "object" }
     },
     "selectTheme": {
       "input": {

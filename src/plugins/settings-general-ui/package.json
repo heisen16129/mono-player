@@ -1,0 +1,37 @@
+{
+  "name": "mono.settings-general-ui",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.settings-general-ui",
+      "name": "常用设置页面",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [],
+      "modules": [
+        {
+          "id": "tab",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.ui-settings",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

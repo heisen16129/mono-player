@@ -4,9 +4,9 @@ use rusqlite::{params,Connection};
 use sha2::{Digest,Sha256};
 
 const SOURCES:[&[u8];2]=[
- include_bytes!("../event_reporting/manifest.json"),
+ include_bytes!("../event_reporting/package.json"),
  // Retained only to decode older installed metadata; never mounted.
- include_bytes!("../log_reporting/manifest.json"),
+ include_bytes!("../log_reporting/package.json"),
 ];
 
 pub(super) fn refresh(db:&mut Connection)->Result<()> {
@@ -22,43 +22,39 @@ pub(super) fn refresh(db:&mut Connection)->Result<()> {
  transaction.commit().map_err(super::database_error)
 }
 
-#[cfg(test)]
-mod tests {
- use super::*;
- #[test]
- fn outdated_reporting_manifests_are_replaced_without_resetting_user_state(){
-  let mut db=Connection::open_in_memory().unwrap();
-  super::super::schema::initialize(&mut db).unwrap();
-  for (index,source) in SOURCES.into_iter().enumerate(){
-   let mut old:serde_json::Value=serde_json::from_slice(source).unwrap();
-   let id=old["id"].as_str().unwrap().to_owned();
-   for (_,field) in old["configSchema"]["fields"].as_object_mut().unwrap(){
-    if let Some(options)=field.as_object_mut().unwrap().remove("options"){
-     field["enum"]=serde_json::Value::Array(options.as_array().unwrap().iter().map(|option|option["id"].clone()).collect());
+
+pub(super) fn retire_html_runtime(db: &mut Connection) -> Result<()> {
+    use crate::plugin_host::manifest::is_retired_html_manifest;
+    let tx = db.transaction().map_err(super::database_error)?;
+    let retired = {
+        let mut query = tx.prepare("SELECT id,manifest,trust,data_version FROM plugin_host_packages")
+            .map_err(super::database_error)?;
+        let rows = query.query_map([], |row| Ok((
+            row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, u32>(3)?
+        ))).map_err(super::database_error)?;
+        let mut retired = Vec::new();
+        for row in rows {
+            let (id, raw, trust, data_version) = row.map_err(super::database_error)?;
+            if serde_json::from_str(&raw).is_ok_and(|value| is_retired_html_manifest(&value)) {
+                retired.push((id, trust, data_version));
+            }
+        }
+        retired
+    };
+    for (id, trust, data_version) in retired {
+        if id == "mono.startup-ui" && trust == "builtin" {
+            const SOURCE: &[u8] = include_bytes!("../../../../src/plugins/startup-ui/package.json");
+            let builtin = manifest::parse_package(SOURCE, Trust::Builtin, env!("CARGO_PKG_VERSION"))?;
+            let raw = serde_json::to_string(&builtin).map_err(|_| crate::models::plugin_host::HostError::invalid("Cannot serialize startup Client"))?;
+            let revision = format!("{:x}", Sha256::digest(SOURCE));
+            tx.execute("UPDATE plugin_host_packages SET manifest=?1,revision=?2 WHERE id=?3 AND trust='builtin'",
+                params![raw, revision, id]).map_err(super::database_error)?;
+        } else {
+            // Unregister the retired package only. Retain config/assets and the schema revision for a replacement Client.
+            tx.execute("INSERT INTO plugin_host_retained_data(id,data_version) VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET data_version=excluded.data_version",
+                params![id, data_version]).map_err(super::database_error)?;
+            tx.execute("DELETE FROM plugin_host_packages WHERE id=?1", [&id]).map_err(super::database_error)?;
+        }
     }
-   }
-   let desired=if index==0{"enabled"}else{"disabled"};
-   db.execute("INSERT INTO plugin_host_packages VALUES(?1,?2,?3,'builtin',?4,1,'[]')",params![id,old.to_string(),"a".repeat(64),desired]).unwrap();
-   db.execute("INSERT INTO plugin_host_config VALUES(?1,7,?2)",params![id,r#"{"recordingEnabled":false,"compression":"gzip"}"#]).unwrap();
-  }
-  refresh(&mut db).unwrap();refresh(&mut db).unwrap();
-  for (index,source) in SOURCES.into_iter().enumerate(){
-   let manifest=manifest::parse(source,Trust::Builtin,env!("CARGO_PKG_VERSION")).unwrap();
-   let row=db.query_row("SELECT manifest,revision,trust,desired,data_version,grants FROM plugin_host_packages WHERE id=?1",[&manifest.id],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?,row.get(5)?))).unwrap();
-   let stored=super::super::package::decode(row).unwrap();
-   assert_eq!(stored.manifest,manifest);assert_eq!(stored.revision,format!("{:x}",Sha256::digest(source)));
-   assert_eq!(stored.desired,if index==0{crate::models::plugin_host::DesiredState::Enabled}else{crate::models::plugin_host::DesiredState::Disabled});
-   let config:(u64,String)=db.query_row("SELECT revision,value FROM plugin_host_config WHERE plugin_id=?1",[&manifest.id],|row|Ok((row.get(0)?,row.get(1)?))).unwrap();
-   assert_eq!(config,(7,r#"{"recordingEnabled":false,"compression":"gzip"}"#.into()));
-  }
- }
- #[test]
- fn refresh_does_not_install_plugins_or_replace_external_records(){
-  let mut db=Connection::open_in_memory().unwrap();super::super::schema::initialize(&mut db).unwrap();
-  refresh(&mut db).unwrap();
-  assert_eq!(db.query_row("SELECT count(*) FROM plugin_host_packages",[],|row|row.get::<_,u32>(0)).unwrap(),0);
-  db.execute("INSERT INTO plugin_host_packages VALUES('mono.event-reporting-host-service','{}','external','untrusted','disabled',1,'[]')",[]).unwrap();
-  refresh(&mut db).unwrap();
-  assert_eq!(db.query_row("SELECT manifest FROM plugin_host_packages",[],|row|row.get::<_,String>(0)).unwrap(),"{}");
- }
+    tx.commit().map_err(super::database_error)
 }

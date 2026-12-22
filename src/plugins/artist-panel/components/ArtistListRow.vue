@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { UserRound } from '@lucide/vue';
-import { ref } from 'vue';
 import AlbumArtwork from '../../albums-ui/AlbumArtwork.vue';
 import type { ArtistGroup } from '../../../types/library';
 
@@ -14,17 +13,10 @@ defineProps<{
 const emit = defineEmits<{
   select: [];
 }>();
-
-const rowElement = ref<HTMLButtonElement | null>(null);
-
-defineExpose({
-  rowElement,
-});
 </script>
 
 <template>
   <button
-    ref="rowElement"
     class="artist-row"
     :class="{ selected }"
     type="button"
@@ -46,7 +38,6 @@ defineExpose({
   grid-template-columns: 38px minmax(0, 1fr);
   gap: 10px;
   align-items: center;
-  min-height: 48px;
   margin-right: -12px;
   padding: 4px 8px;
   border: 0;

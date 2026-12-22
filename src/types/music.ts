@@ -1,5 +1,4 @@
 import type { Locale } from '../plugins/ui-language/types/locale';
-import type { ShortcutBindings } from '../plugins/shortcuts/types/shortcuts';
 import type { LyricsBackgroundSettings } from '../plugins/lyrics-renderers/types/background';
 import type { PlaybackQualityFallback } from '../plugins/playback/types/settings';
 import type { OnlinePlaybackFailureAction } from '../plugins/playback/types/settings';
@@ -43,7 +42,7 @@ export interface PlayerSettings {
   fadePlayback: boolean;
   crossfadePlayback: boolean;
   enableAppShortcuts: boolean;
-  appShortcuts: ShortcutBindings;
+  serviceShortcuts: import('../plugins/shortcuts/types/shortcuts').ServiceShortcut[];
 }
 
 export type {PlaybackSession} from '../../packages/plugin-contracts/src/playback';

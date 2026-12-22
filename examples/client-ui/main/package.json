@@ -1,0 +1,53 @@
+{
+  "name": "org.mono.example-client",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "org.mono.example-client",
+      "name": "Client 示例",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.12",
+      "dataVersion": 1,
+      "permissions": [
+        "runtime.ui.execute"
+      ],
+      "modules": [
+        {
+          "id": "ui",
+          "runtime": "client",
+          "entry": "ui.mjs",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "org.mono.example-client.counter",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.navigation",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.pages",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.lyrics.renderers",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

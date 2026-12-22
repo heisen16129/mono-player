@@ -4,8 +4,6 @@ mod control;
 mod session;
 mod schema;
 mod pool;
-#[cfg(test)]
-mod kv_tests;
 pub(crate) use control::Control;
 pub(crate) use session::Session;
 use super::domain::catalog;

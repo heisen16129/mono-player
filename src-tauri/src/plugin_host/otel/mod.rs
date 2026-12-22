@@ -15,7 +15,7 @@ impl Factory {
     pub(crate) fn create_event_reporter(&self,options:ReporterOptions)->Result<Arc<Reporter>>{Reporter::create(options,self.lease.clone(),true)}
 }
 pub(crate) fn ensure(db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle)->Result<Factory>{
-    let source=include_bytes!("manifest.json");let declaration=manifest::parse(source,Trust::Builtin,env!("CARGO_PKG_VERSION"))?;let revision=format!("{:x}",Sha256::digest(source));
+    let source=include_bytes!("package.json");let declaration=manifest::parse(source,Trust::Builtin,env!("CARGO_PKG_VERSION"))?;let revision=format!("{:x}",Sha256::digest(source));
     if repository::get(db,ID)?.is_some_and(|package|package.desired==DesiredState::Disabled){return Err(HostError::new(ErrorCode::PluginDisabled,"OTel service is disabled"));}
     if let Some(instance)=life.snapshot().into_iter().find(|instance|instance.plugin_id==ID){
         if instance.revision==revision && instance.state==RuntimeState::Running{return Ok(Factory{lease:instance.lease()});}

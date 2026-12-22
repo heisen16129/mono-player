@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePluginContext } from '../remote-client/vue';
+import SettingsOptionSelect from '../../components/settings/SettingsOptionSelect.vue';
 const ctx = usePluginContext();
 import { settingsText } from '../ui-language/settingsText';
 import { computed, ref, watch } from 'vue';
@@ -13,6 +14,7 @@ const chosen = ref('');
 const saving = ref(false);
 const writeError = ref('');
 const busy = computed(() => loading.value || saving.value);
+const options = computed(() => (status.value?.names ?? []).map(name => ({ id: name, name })));
 function message(failure: unknown): string {
   const code = failure && typeof failure === 'object' && 'code' in failure ? failure.code : '';
   if (code === 'CONFLICT') return settingsText('that.profile.already.exists');
@@ -38,11 +40,11 @@ async function apply() {
     <div class="profile-body">
       <template v-if="status">
         <p>{{ settingsText('running') }}：<strong>{{ status.current }}</strong></p>
-        <label>{{ settingsText('next.launch') }}
-          <select v-model="chosen" :disabled="busy" :aria-label="settingsText('plugin.profile')">
-            <option v-for="item in status.names" :key="item" :value="item">{{ item }}</option>
-          </select>
-        </label>
+        <div class="profile-select">
+          <span>{{ settingsText('next.launch') }}</span>
+          <SettingsOptionSelect :options="options" :value="chosen" :disabled="busy"
+            :label="settingsText('plugin.profile')" @change="chosen = $event" />
+        </div>
         <button type="button" :disabled="busy || chosen === status.selected" @click="apply">{{ settingsText('use.next.launch') }}</button>
         <p v-if="status.current !== status.selected" role="status">{{ settingsText('restart.the.app.to.use') }} {{ status.selected }}</p>
       </template>
@@ -58,8 +60,7 @@ async function apply() {
 .profile-body { display: grid; gap: 10px; padding: 12px; }
 p { margin: 0; font: var(--smw-font-body); overflow-wrap: anywhere; }
 strong { font-weight: var(--smw-font-weight-semibold); }
-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: var(--smw-font-body); }
-select, input { box-sizing: border-box; min-width: 0; width: 65%; padding: 7px 10px; border: 1px solid var(--smw-border); border-radius: 6px; background: var(--smw-bg-input); color: var(--smw-text-body); font: var(--smw-font-control); }
+.profile-select { display: grid; grid-template-columns: minmax(0, 35%) minmax(0, 1fr); align-items: center; gap: 12px; font: var(--smw-font-body); }
 button { padding: 7px 10px; border: 1px solid var(--smw-border); border-radius: 6px; background: var(--smw-bg-input); color: var(--smw-text-body); font: var(--smw-font-control); cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 small { color: var(--smw-text-secondary); font: var(--smw-font-caption); }

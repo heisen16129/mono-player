@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/responsive-layout.css?inline';
 import pluginStyle1 from './styles/responsive.css?inline';
@@ -7,9 +9,9 @@ import type { Context } from '@deepseek-ai/cordis';
 import ClassicLyricsPreview from './components/ClassicLyricsPreview.vue';
 import ClassicLyricsRenderer from './ClassicRenderer.vue';
 import type { LyricsRendererPlugin } from './types/lyricsRenderer';
-import { observeExternalLyricsRenderers } from './externalPackages';
+import { LyricsRendererRegistry } from './registryService';
 import type {} from '../ui-slots';
-import { DEFAULT_LYRICS_RENDERER_ID, getLyricsRenderer, listLyricsRenderers, registerLyricsRenderer } from './registry';
+import { DEFAULT_LYRICS_RENDERER_ID } from './registry';
 
 const classicLyricsRenderer: LyricsRendererPlugin = {
   id: DEFAULT_LYRICS_RENDERER_ID,
@@ -29,17 +31,16 @@ const classicLyricsRenderer: LyricsRendererPlugin = {
 };
 
 export const name = 'mono.lyrics-renderers';
-export const inject = ['mono.remote-client', 'mono.empty-state', 'mono.default-cover', 'mono.slots'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 31 }, { css: pluginStyle1, order: 34 }]);
 
-  ctx.effect(() => registerLyricsRenderer({ ...classicLyricsRenderer, component: withEmptyState(withDefaultCover(classicLyricsRenderer.component, ctx), ctx) }, true));
-  ctx.provide('mono.lyrics.renderers', { get: getLyricsRenderer, list: listLyricsRenderers });
-  ctx.effect(() => observeExternalLyricsRenderers(ctx));
+  const service = new LyricsRendererRegistry(ctx);
+  ctx.effect(() => service.register({ ...classicLyricsRenderer, component: withEmptyState(withDefaultCover(classicLyricsRenderer.component, ctx), ctx) }));
 }
 
 declare module '@deepseek-ai/cordis/lib/types/context' {
   interface Context {
-    'mono.lyrics.renderers': { get: typeof getLyricsRenderer; list: typeof listLyricsRenderers };
+    'mono.lyrics.renderers': LyricsRendererRegistry;
   }
 }

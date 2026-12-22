@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { withBaseDialog } from '../base-dialog/vue';
 import type { Context } from '@deepseek-ai/cordis';
 import type {} from '../timer';
@@ -11,7 +13,7 @@ import Action from './Action.vue';
 import Overlay from './Overlay.vue';
 
 export const name = 'mono.sleep-timer';
-export const inject = ['mono.base.dialog', 'mono.timer', 'mono.slots', 'mono.remote-client'];
+export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
   const DialogOverlay = withBaseDialog(Overlay, ctx);
 

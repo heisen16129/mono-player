@@ -1,5 +1,3 @@
-import type { ShortcutAction } from '../types/shortcuts';
-
 const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
 const KEY_LABELS: Record<string, string> = {
   ' ': 'Space',
@@ -11,28 +9,20 @@ const KEY_LABELS: Record<string, string> = {
   Delete: 'Del',
 };
 
-export const SHORTCUT_ACTIONS: ShortcutAction[] = [
-  'togglePlayback',
-  'nextTrack',
-  'previousTrack',
-  'volumeUp',
-  'volumeDown',
-  'toggleDesktopLyrics',
-  'toggleFavorite',
-  'togglePlaybackMode',
-];
-
 export function shortcutFromKeyboardEvent(event: KeyboardEvent) {
   if (MODIFIER_KEYS.has(event.key)) return '';
 
+  const key = event.code === 'Space' ? 'Space' : KEY_LABELS[event.key] ?? normalizeKey(event.key);
+  return key ? shortcutWithModifiers(event, key) : '';
+}
+
+export function shortcutWithModifiers(event: KeyboardEvent | MouseEvent, key: string) {
   const parts: string[] = [];
   if (event.ctrlKey) parts.push('Ctrl');
   if (event.altKey) parts.push('Alt');
   if (event.shiftKey) parts.push('Shift');
   if (event.metaKey) parts.push('Meta');
 
-  const key = KEY_LABELS[event.key] ?? normalizeKey(event.key);
-  if (!key) return '';
   parts.push(key);
   return parts.join('+');
 }

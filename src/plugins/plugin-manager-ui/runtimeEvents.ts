@@ -16,7 +16,7 @@ export function bindRuntimeEvents(ctx: Context, instances?: ReturnType<typeof cr
       const remote = await (ctx as RemoteContext).remote.$mount({
         namespace: 'mono.plugin-manager-host-service',
         methods: instances ? ['snapshot', 'listInstances'] : ['snapshot'],
-        events: ['changed', 'catalogChanged', 'openPackageRequested'],
+        events: ['changed', 'catalogChanged'],
       }, { signal });
       close = () => remote.$close();
       if (signal.aborted) return;
@@ -30,20 +30,10 @@ export function bindRuntimeEvents(ctx: Context, instances?: ReturnType<typeof cr
         if (!signal.aborted) ctx.emit('mono/plugins/catalog-changed');
       }, { signal });
       if (signal.aborted) return;
-      const openPackage = await remote.$subscribe('openPackageRequested', data => {
-        if (signal.aborted || !data || typeof data !== 'object') return;
-        const input = data as Record<string, unknown>;
-        if (typeof input.pluginId === 'string' && typeof input.revision === 'string' && typeof input.pageId === 'string') {
-          ctx.emit('mono/plugins/open-package-requested', {
-            pluginId: input.pluginId, revision: input.revision, pageId: input.pageId,
-          });
-        }
-      }, { signal });
-      if (signal.aborted) return;
       disconnectInstances = instances?.connect(() => remote.listInstances<HostInstance[]>({}, { signal }));
       ctx.emit('mono/plugins/runtime-changed');
       ctx.emit('mono/plugins/catalog-changed');
-      await Promise.race([subscription.done, catalog.done, openPackage.done]);
+      await Promise.race([subscription.done, catalog.done]);
     } catch (error) {
       if (error instanceof Error && 'code' in error && error.code === 'PLUGIN_DISABLED' && error.message === 'Instance is no longer current') {
         lifetime.abort();

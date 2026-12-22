@@ -49,6 +49,10 @@ struct Integrity {
 }
 
 pub(crate) fn inspect(bytes: &[u8], trust: Trust, host_version: &str) -> Result<VerifiedPackage> {
+    inspect_for_build(bytes, trust, Some(host_version))
+}
+
+pub(crate) fn inspect_for_build(bytes: &[u8], trust: Trust, host_version: Option<&str>) -> Result<VerifiedPackage> {
     if bytes.len() as u64 > MAX_ARCHIVE {
         return Err(HostError::invalid("Package exceeds size limit"));
     }
@@ -98,28 +102,6 @@ pub(crate) fn inspect(bytes: &[u8], trust: Trust, host_version: &str) -> Result<
         total += contents.len() as u64;
         files.insert(name, contents);
     }
-    let manifest = manifest::parse(
-        files
-            .get("manifest.json")
-            .ok_or_else(|| HostError::invalid("New packages require manifest.json"))?,
-        trust,
-        host_version,
-    )?;
-    for module in &manifest.modules {
-        if !files.contains_key(&module.entry) {
-            return Err(HostError::invalid("Declared module entry is missing"));
-        }
-    }
-    for art in manifest.themes.iter().filter_map(|theme| theme.artwork.as_ref()) {
-        for path in [&art.background, &art.preview] {
-            let bytes = files.get(path).ok_or_else(|| HostError::invalid("Declared theme image is missing"))?;
-            theme_artwork_mime(bytes)?;
-        }
-        if let Some(path) = &art.video {
-            let bytes = files.get(path).ok_or_else(|| HostError::invalid("Declared theme video is missing"))?;
-            theme_video_mime(path, bytes)?;
-        }
-    }
     let integrity: Integrity = serde_json::from_slice(
         files
             .get("integrity.json")
@@ -142,11 +124,38 @@ pub(crate) fn inspect(bytes: &[u8], trust: Trust, host_version: &str) -> Result<
             return Err(HostError::invalid("Package integrity check failed"));
         }
     }
-    Ok(VerifiedPackage {
+    if files.contains_key("manifest.json") {
+        return Err(HostError::invalid("Legacy manifest.json is no longer supported; rebuild the plugin with package.json"));
+    }
+    let manifest = manifest::parse_package_metadata(
+        files.get("package.json").ok_or_else(|| HostError::invalid("Plugin package requires package.json"))?,
+        trust,
+        host_version,
+    )?;
+    for module in &manifest.modules {
+        if !files.contains_key(&module.entry) {
+            return Err(HostError::invalid("Declared module entry is missing"));
+        }
+    }
+    for art in manifest.themes.iter().filter_map(|theme| theme.artwork.as_ref()) {
+        for path in [&art.background, &art.preview] {
+            let bytes = files.get(path).ok_or_else(|| HostError::invalid("Declared theme image is missing"))?;
+            theme_artwork_mime(bytes)?;
+        }
+        if let Some(path) = &art.video {
+            let bytes = files.get(path).ok_or_else(|| HostError::invalid("Declared theme video is missing"))?;
+            theme_video_mime(path, bytes)?;
+        }
+    }
+    let package = VerifiedPackage {
         manifest,
         revision: format!("{:x}", Sha256::digest(bytes)),
         files,
-    })
+    };
+    if package.manifest.modules.iter().any(|module| module.runtime == crate::models::plugin_host::Runtime::Client) {
+        super::ui_build::Build::inspect(&package)?;
+    }
+    Ok(package)
 }
 
 

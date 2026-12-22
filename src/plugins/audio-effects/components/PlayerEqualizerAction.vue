@@ -10,6 +10,12 @@ const panel = ref<HTMLElement>();
 const equalizer = ref<InstanceType<typeof AudioEqualizer> | null>(null);
 const opened = ref(false);
 
+defineExpose({
+  open: () => panel.value?.showPopover(),
+  close: () => panel.value?.hidePopover(),
+  toggle: () => panel.value?.togglePopover(),
+});
+
 function positionPanel(event: Event) {
   if ((event as ToggleEvent).newState !== 'open' || !trigger.value || !panel.value) return;
   const rect = trigger.value.getBoundingClientRect();

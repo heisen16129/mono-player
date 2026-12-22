@@ -11,9 +11,17 @@ export async function loadDesktopAppearance(ctx: RemoteContext) {
 }
 let pending: Promise<unknown> = Promise.resolve();
 export function saveDesktopAppearance(ctx: RemoteContext, value: DesktopAppearance) {
-  const settings = normalizeDesktopAppearance(value);
+  return updateDesktopAppearance(ctx, () => value, false);
+}
+
+export function updateDesktopAppearance(ctx: RemoteContext, select: (current: DesktopAppearance) => Partial<DesktopAppearance>, readCurrent = true) {
   pending = pending.catch(() => {}).then(async () => {
-    await ctx.remote['mono.settings-host-service'].update({namespace:'mono.desktop-lyrics',patch:{...settings}});
+    const patch = select(readCurrent ? await loadDesktopAppearance(ctx) : defaultDesktopAppearance);
+    const normalized = normalizeDesktopAppearance(patch);
+    const fields = Object.fromEntries(Object.keys(patch).map(key => [key, normalized[key as keyof DesktopAppearance]]));
+    if (Object.keys(fields).length) {
+      await ctx.remote['mono.settings-host-service'].update({namespace:'mono.desktop-lyrics',patch:fields});
+    }
   });
   return pending;
 }

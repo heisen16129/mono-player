@@ -8,7 +8,7 @@ use std::{collections::BTreeMap,sync::{atomic::{AtomicBool,Ordering},Arc,Weak}};
 
 // These policies are supplied by compiled host adapters, not Node metadata.
 pub(crate) type Policies=BTreeMap<String,BTreeMap<String,Vec<String>>>;
-struct Provider{binding:Binding,module:String,runtime:ProviderRuntime,version:String,methods:Value,mcp:Value,policy:BTreeMap<String,Vec<String>>,lease:Weak<AtomicBool>,events:BTreeMap<String,super::schema::Schema>,event_metadata:Value,event_policy:BTreeMap<String,Vec<String>>,native:BTreeMap<String,Arc<super::native::Endpoint>>}
+struct Provider{binding:Binding,module:String,runtime:ProviderRuntime,version:String,methods:Value,shortcuts:BTreeMap<String,Value>,mcp:Value,policy:BTreeMap<String,Vec<String>>,lease:Weak<AtomicBool>,events:BTreeMap<String,super::schema::Schema>,event_metadata:Value,event_policy:BTreeMap<String,Vec<String>>,native:BTreeMap<String,Arc<super::native::Endpoint>>}
 struct Handle{consumer:Binding,module:String,methods:BTreeMap<String,Access>,events:BTreeMap<String,Access>}
 #[derive(Default)]pub(crate) struct Registry{providers:BTreeMap<String,Arc<Provider>>,handles:BTreeMap<String,Handle>,events:super::events::Events,source_instances: Vec<(String,String)>}
 fn denied()->HostError{HostError::new(ErrorCode::PermissionDenied,"Remote service handle is not authorized")}
@@ -153,7 +153,9 @@ impl Registry{
    let events=contract::event_schemas(service)?;let event_policy=event_policies.get(id).cloned().unwrap_or_default();
    if event_policy.iter().any(|(topic,permissions)|!events.contains_key(topic) || permissions.is_empty() || permissions.len()>32 || permissions.iter().any(|permission|!crate::plugin_host::manifest::valid_name(permission))){return Err(denied());}
    if self.providers.contains_key(id){return Err(HostError::new(ErrorCode::Conflict,"Remote service already has a provider"));}
-   pending.push((id.to_string(),Arc::new(Provider{binding:binding.clone(),module:module.into(),runtime,version:service["version"].as_str().unwrap().into(),methods:service["methods"].clone(),mcp:service.get("mcp").cloned().unwrap_or_else(||json!({})),policy:policy.clone(),lease:instance.lease(),events,event_metadata:service.get("events").cloned().unwrap_or_else(||json!({})),event_policy,native:BTreeMap::new()})));
+   let shortcuts = service["methods"].as_object().into_iter().flatten().filter_map(|(method, contract)|
+       contract.get("shortcut").map(|shortcut| (method.clone(), shortcut.clone()))).collect();
+   pending.push((id.to_string(),Arc::new(Provider{binding:binding.clone(),module:module.into(),runtime,version:service["version"].as_str().unwrap().into(),methods:contract::wire_methods(&service["methods"]),shortcuts,mcp:service.get("mcp").cloned().unwrap_or_else(||json!({})),policy:policy.clone(),lease:instance.lease(),events,event_metadata:service.get("events").cloned().unwrap_or_else(||json!({})),event_policy,native:BTreeMap::new()})));
   }
   if self.providers.len()+pending.len()>128{return Err(HostError::new(ErrorCode::Conflict,"Remote service registry is full"));}
   let mut names=std::collections::HashSet::new();
@@ -166,11 +168,45 @@ impl Registry{
   }
   self.providers.extend(pending);Ok(())
  }
- pub(crate) fn resolve(&mut self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,module:&str,service:&str)->Result<Value>{
-  lifecycle.require_gateway()?;
-  self.prune();let provider=self.providers.get(service).ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Remote service is unavailable"))?;
+ fn callable_provider(&self,service:&str)->Result<&Provider>{
+  let provider=self.providers.get(service).filter(|provider|live(&provider.lease)).ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Remote service is unavailable"))?;
   // Reserved for authenticated slot clicks; there is no ordinary RPC import.
   if provider.runtime==ProviderRuntime::Node && service==format!("{}.ui-actions",provider.binding.plugin_id) {return Err(denied());}
+  Ok(provider)
+ }
+ pub(crate) fn rust_shortcuts(&self) -> Vec<(Binding, String, Value)> {
+    self.providers.iter().filter(|(_, provider)| provider.runtime == ProviderRuntime::Rust && live(&provider.lease))
+        .flat_map(|(service, provider)| provider.shortcuts.iter().filter(move |(method, _)| provider.policy.contains_key(*method))
+            .map(move |(method, shortcut)| (provider.binding.clone(), provider.module.clone(),
+                json!({"pluginId":provider.binding.plugin_id,"serviceId":service,"method":method,
+                    "input":provider.methods[method]["input"],"shortcut":shortcut}))))
+        .collect()
+ }
+ pub(crate) fn shortcut_contract(&self, owner: &Binding, module: &str, service: &str, method: &str) -> Result<(Value, Option<Value>)> {
+    let provider = self.callable_provider(service)?;
+    if !same(&provider.binding, owner) || provider.module != module || !provider.policy.contains_key(method) { return Err(denied()); }
+    Ok((provider.methods[method]["input"].clone(), provider.shortcuts.get(method).cloned()))
+ }
+ pub(crate) fn capture_shortcut(&self, db: &impl crate::plugin_host::repository::Catalog, lifecycle: &Lifecycle,
+    consumer: &Binding, module: &str, owner: &Binding, service: &str, method: &str) -> Result<Access> {
+    let provider = self.callable_provider(service)?;
+    if !same(&provider.binding, owner) { return Err(denied()); }
+    let policy = provider.policy.get(method).ok_or_else(denied)?;
+    let permissions: Vec<_> = policy.iter().map(String::as_str).collect();
+    access::authorize_shortcut(db, lifecycle, consumer, module, &provider.binding, &provider.module,
+        service, &provider.version, method, &permissions, provider.runtime)
+ }
+ pub(crate) fn capture_by_service(&self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,module:&str,service:&str,method:&str)->Result<Access>{
+  lifecycle.require_gateway()?;
+  let provider=self.callable_provider(service)?;
+  let policy=provider.policy.get(method).ok_or_else(denied)?;
+  let permissions:Vec<_>=policy.iter().map(String::as_str).collect();
+  access::authorize_runtime(db,lifecycle,consumer,module,&provider.binding,&provider.module,service,&provider.version,method,&permissions,provider.runtime)
+ }
+ pub(crate) fn resolve(&mut self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,module:&str,service:&str)->Result<Value>{
+  lifecycle.require_gateway()?;
+  self.prune();
+  let provider=self.callable_provider(service)?;
   let mut methods=BTreeMap::new();let mut metadata=serde_json::Map::new();let mut failure=None;
   for (method,permissions) in &provider.policy{
    let permissions:Vec<_>=permissions.iter().map(String::as_str).collect();
@@ -207,7 +243,15 @@ impl Registry{
   let access=if captured.is_compiled_download(){if module!="service"{return Err(denied());}access::authorize_download(db,lifecycle,consumer,&provider.binding,&provider.module,&captured.service,"readResource",provider.runtime)?}else if captured.is_compiled_playback(){if module!="service"{return Err(denied());}access::authorize_playback(db,lifecycle,consumer,&provider.binding,&provider.module,&captured.service,"readResource",provider.runtime)?}else{access::authorize_runtime(db,lifecycle,consumer,module,&provider.binding,&provider.module,&captured.service,&provider.version,"readResource",&["source.use","source.media.read"],provider.runtime)?}.preserve_resource_scope(captured);access.check()?;Ok(access)
  }
  pub(crate) fn subscribe(&mut self,consumer:&Binding,module:&str,id:&str,topic:&str,subscription_id:String,defer_activation:bool,band_count:Option<u16>)->Result<Value>{
-  let handle=self.handles.get(id).filter(|h|same(&h.consumer,consumer) && h.module==module).ok_or_else(denied)?;let access=handle.events.get(topic).ok_or_else(denied)?.clone();self.events.subscribe(consumer,module,id,topic,access,subscription_id,defer_activation,band_count)
+  let handle=self.handles.get(id).filter(|h|same(&h.consumer,consumer) && h.module==module).ok_or_else(denied)?;let access=handle.events.get(topic).ok_or_else(denied)?.clone();self.events.subscribe(consumer,module,Some(id),topic,access,subscription_id,defer_activation,band_count)
+ }
+ pub(super) fn subscribe_by_service(&mut self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,module:&str,service:&str,topic:&str,expected:Option<&super::requests::ExpectedProvider>,subscription_id:String,defer_activation:bool,band_count:Option<u16>)->Result<Value>{
+  lifecycle.require_gateway()?;
+  let provider=self.callable_provider(service)?;
+  let permissions:Vec<_>=provider.event_policy.get(topic).ok_or_else(denied)?.iter().map(String::as_str).collect();
+  let access=access::authorize_runtime(db,lifecycle,consumer,module,&provider.binding,&provider.module,service,&provider.version,topic,&permissions,provider.runtime)?;
+  if let Some(expected)=expected{expected.check(&access.binding)?;}
+  self.events.subscribe(consumer,module,None,topic,access,subscription_id,defer_activation,band_count)
  }
  pub(crate) fn bind_event_sink(&mut self,consumer:&Binding,module:&str,sink:std::sync::Arc<dyn Fn(Value)+Send+Sync>){self.events.bind_sink(consumer,module,sink);}
  pub(crate) fn activate_event(&mut self,consumer:&Binding,module:&str,id:&str)->Result<()>{self.events.activate(consumer,module,id)}
@@ -252,7 +296,3 @@ impl Registry{
   if !self.handles.get(id).is_some_and(|handle|same(&handle.consumer,consumer) && handle.module==module){return Err(denied());}self.handles.remove(id);self.events.release(id);Ok(())
  }
 }
-
-
-
-

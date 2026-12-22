@@ -15,7 +15,7 @@ pub(crate) fn attach(app: &tauri::AppHandle, carrier: &'static str) -> Result<()
         use crate::plugin_host::playback_remote as playback;
         playback::mount(app, storage, &mut life, &mut registry,
             playback::implementations(app, playback::operations::dispatch)).map_err(|error| error.message)?;
-        let bytes = include_bytes!("manifest.json");
+        let bytes = include_bytes!("package.json");
         let manifest = manifest::parse(bytes, Trust::Builtin, env!("CARGO_PKG_VERSION")).map_err(|error| error.message)?;
         let revision = format!("{:x}", Sha256::digest(bytes));
         repository::install(storage, &manifest, &revision, Trust::Builtin).map_err(|error| error.message)?;
@@ -30,7 +30,7 @@ pub(crate) fn attach(app: &tauri::AppHandle, carrier: &'static str) -> Result<()
 pub(super) fn start(app: &tauri::AppHandle, address: String, sid: String, profile: String, carrier: &'static str) -> Result<()> {
     let runtime = runtime()?;
     let listener = { let _guard = runtime.enter(); pipe::server(&address, &sid, true)? };
-    let bytes = include_bytes!("transport.manifest.json");
+    let bytes = include_bytes!("transport/package.json");
     let manifest = manifest::parse(bytes, Trust::Builtin, env!("CARGO_PKG_VERSION")).map_err(|error| error.message)?;
     let revision = format!("{:x}", Sha256::digest(bytes));
     let state = app.state::<HostState>();

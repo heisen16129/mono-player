@@ -12,7 +12,7 @@ pub(crate) enum Delivery {
  Coalesce,
  Retain,
 }
-struct Subscription{push_id:String,consumer:Binding,module:String,handle:String,topic:String,access:Access,sequence:u64,acknowledged:u64,queue:VecDeque<Value>,sink:Option<Sink>,activated:bool,sent:bool,requires_ack:bool,band_count:Option<u16>}
+struct Subscription{push_id:String,consumer:Binding,module:String,handle:Option<String>,topic:String,access:Access,sequence:u64,acknowledged:u64,queue:VecDeque<Value>,sink:Option<Sink>,activated:bool,sent:bool,requires_ack:bool,band_count:Option<u16>}
 impl Drop for Subscription{fn drop(&mut self){if self.activated{if let Some(sink)=&self.sink{sink(json!({"type":"mono.remote.event-end","session":self.consumer.instance_id,"subscriptionId":self.push_id,"error":{"code":"PLUGIN_DISABLED","message":"Remote event subscription ended"}}));}}}}
 #[derive(Default)]pub(crate) struct Events{subscriptions:BTreeMap<String,Subscription>,sinks:BTreeMap<(String,String),Sink>}
 fn denied()->HostError{HostError::new(ErrorCode::PermissionDenied,"Remote event subscription is not authorized")}
@@ -36,8 +36,8 @@ impl Events{
  pub(crate) fn activate(&mut self,consumer:&Binding,module:&str,id:&str)->Result<()>{let s=self.subscriptions.get_mut(id).filter(|s|same(&s.consumer,consumer)&&s.module==module).ok_or_else(denied)?;s.access.check()?;if s.sink.is_none(){return Err(HostError::new(ErrorCode::Unsupported,"Push transport unavailable"));}s.activated=true;deliver(id,s);Ok(())}
 
  pub(crate) fn prune(&mut self){self.subscriptions.retain(|_,s|s.access.check().is_ok());}
- pub(crate) fn release(&mut self,handle:&str){self.subscriptions.retain(|_,s|s.handle!=handle);}
- pub(crate) fn subscribe(&mut self,consumer:&Binding,module:&str,handle:&str,topic:&str,access:Access,id:String,defer_activation:bool,band_count:Option<u16>)->Result<Value>{
+ pub(crate) fn release(&mut self,handle:&str){self.subscriptions.retain(|_,s|s.handle.as_deref()!=Some(handle));}
+ pub(crate) fn subscribe(&mut self,consumer:&Binding,module:&str,handle:Option<&str>,topic:&str,access:Access,id:String,defer_activation:bool,band_count:Option<u16>)->Result<Value>{
   self.prune();access.check()?;
   let spectrum = access.service == crate::plugin_host::playback_remote::SERVICE
     && access.binding.plugin_id == crate::plugin_host::playback_remote::ID && topic == "spectrum";
@@ -54,7 +54,7 @@ impl Events{
   if self.subscriptions.contains_key(&id){return Err(HostError::new(ErrorCode::Conflict,"Subscription ID is already in use"));}
   let sink=self.sinks.remove(&(consumer.instance_id.clone(),module.into()))
    .ok_or_else(||HostError::new(ErrorCode::Unsupported,"Push transport unavailable"))?;
-  self.subscriptions.insert(id.clone(),Subscription{push_id:id.clone(),consumer:consumer.clone(),module:module.into(),handle:handle.into(),topic:topic.into(),access,sequence:0,acknowledged:0,queue:VecDeque::new(),sink:Some(sink),activated:!defer_activation,sent:false,requires_ack,band_count});
+  self.subscriptions.insert(id.clone(),Subscription{push_id:id.clone(),consumer:consumer.clone(),module:module.into(),handle:handle.map(str::to_owned),topic:topic.into(),access,sequence:0,acknowledged:0,queue:VecDeque::new(),sink:Some(sink),activated:!defer_activation,sent:false,requires_ack,band_count});
   Ok(json!({"subscriptionId":id,"requiresAck":requires_ack}))
  }
  pub(crate) fn acknowledge(&mut self,consumer:&Binding,module:&str,id:&str,sequence:u64)->Result<()>{

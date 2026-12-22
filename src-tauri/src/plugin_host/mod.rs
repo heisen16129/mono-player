@@ -1,15 +1,10 @@
 pub(crate) mod builtins;
-mod builtin_startup;
 mod startup_styles;
-#[cfg(test)]
-#[allow(dead_code)]
-mod packager;
 pub(crate) mod profile;
 pub(crate) mod archive;
 pub(crate) mod commands;
 pub(crate) mod host_operations;
 pub(crate) mod web;
-pub(crate) mod desktop_cards;
 mod catalog_management;
 
 pub(crate) mod dependencies;
@@ -36,7 +31,6 @@ pub(crate) mod lifecycle;
 pub(crate) mod manifest;
 pub(crate) mod package;
 
-pub(crate) mod pages;
 pub(crate) mod repository;
 pub(crate) mod windows;
 pub(crate) mod wallpaper_backend;
@@ -68,6 +62,7 @@ pub(crate) mod remote;
 
 pub(crate) mod desktop_presentation;
 
+mod ui_build;
 pub(crate) mod trusted_ui;
 pub(crate) mod trusted_ui_commands;
 
@@ -80,8 +75,9 @@ pub(crate) mod ui_language_service;
 
 pub(crate) mod plugin_manager_service;
 mod interface_switch_service;
-mod page_dialog_service;
 mod plugin_actions;
+mod shortcut_host;
+mod window_host;
 
 pub(crate) mod audio_output_service;
 pub(crate) mod host_js;

@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { Context, type Fiber } from '@deepseek-ai/cordis';
 import type { RemoteClient } from '../../../packages/plugin-contracts/src/remote-client';
 import { createRemoteClient } from './client';
@@ -8,7 +10,7 @@ import { Gateway } from './gateway';
 export type RemoteContext = Omit<Context, 'remote'> & { readonly remote: RemoteClient };
 
 export const name = 'mono.remote-client';
-export const inject = ['mono.connection'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   let active = true;
   const clients = new Map<Fiber, RemoteClient>();

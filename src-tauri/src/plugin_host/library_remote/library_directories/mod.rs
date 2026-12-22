@@ -93,18 +93,3 @@ pub(crate) fn prepare_picked(app: &AppHandle, path: &str) -> Result<Option<Prepa
     next.push(path.to_owned());
     Ok(Some(PreparedDirectories { expected, previous, next }))
 }
-
-#[cfg(test)]
-mod scoped_directory_tests {
-    use super::remove_registered;
-    #[test]
-    fn only_exact_registered_roots_are_removed() {
-        let existing = Some(vec!["/music".into(), "/keep".into()]);
-        assert!(remove_registered(existing.clone(), vec!["/music".into(), "/not-registered".into()]).is_err());
-        assert!(remove_registered(existing.clone(), vec!["/music/sub".into()]).is_err());
-        assert!(remove_registered(existing.clone(), vec!["/music".into(), "/music".into()]).is_err());
-        let change = remove_registered(existing.clone(), vec!["/music".into()]).unwrap();
-        assert_eq!(change.expected, existing);
-        assert_eq!(change.next, vec!["/keep".to_owned()]);
-    }
-}

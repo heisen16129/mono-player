@@ -35,7 +35,7 @@ impl Adapter for Issue{fn execute(db:&Session<'_>,input:Self::Input)->Result<Sel
 let package=super::packages::get(db,&owner.plugin_id)?.ok_or_else(unavailable)?;
 if package.revision!=owner.revision || package.desired!=DesiredState::Enabled || package.data_version!=package.manifest.data_version
 || !package.manifest.permissions.iter().any(|grant|grant=="tasks.write") || !package.grants.iter().any(|grant|grant=="tasks.write")
-|| !package.manifest.modules.iter().any(|item|item.id==module && item.runtime==Runtime::IsolatedWeb){return Err(HostError::new(ErrorCode::PermissionDenied,"Operation history access is not authorized"));}
+|| !package.manifest.modules.iter().any(|item|item.id==module && item.runtime==Runtime::Client){return Err(HostError::new(ErrorCode::PermissionDenied,"Operation history access is not authorized"));}
 let time=now()?;
             let changed=db.execute("INSERT INTO plugin_host_operations(plugin_id,revision,module,operation_id,instance_id,service_id,method,provider_revision,phase,cancel_requested,finished,created_at,updated_at)
                 SELECT ?1,?2,?3,?4,?5,?6,?7,?8,'dispatched',0,0,?9,?9 WHERE (SELECT COUNT(*) FROM plugin_host_operations)<4096 AND (SELECT COUNT(*) FROM plugin_host_operations WHERE plugin_id=?1)<256

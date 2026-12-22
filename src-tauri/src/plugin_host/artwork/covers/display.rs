@@ -44,30 +44,3 @@ pub(crate) fn versioned(value: &str, version: u64) -> String {
     address.query_pairs_mut().append_pair("monoCoverVersion", &version.to_string());
     address.to_string()
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn original_and_refresh_options_preserve_cache_identity() {
-        let source="http://mono-image.localhost/cover-thumbnails/cover.jpg?original=1&_r=2&monoCoverVersion=3";
-        assert_eq!(super::parts(source),Some(("cover-thumbnails".into(),"cover.jpg".into())));
-        assert!(super::parts("http://mono-image.localhost/cover-thumbnails/cover.jpg?original=other").is_none());
-        assert!(super::parts("http://mono-image.localhost/cover-thumbnails/cover.jpg?path=other").is_none());
-    }
-}

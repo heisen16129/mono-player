@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { withPluginContext } from '../remote-client/vue';
 import type { Context } from '@deepseek-ai/cordis';
 import { registerSettingsTab } from '../ui-settings/registerTab';
@@ -8,7 +10,7 @@ import { listRuntimeEntries } from '../../plugin-host/runtime-management/entries
 import { createProfilePanel } from './profilePanel';
 
 export const name = 'mono.settings-plugins-ui';
-export const inject = ['mono.remote-client', 'mono.ui-settings', 'mono.slots'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   const entries = createPanelSnapshot(ctx, 'plugins', {
     id: 'mono.settings-plugins-ui.entries',

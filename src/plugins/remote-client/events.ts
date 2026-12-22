@@ -1,13 +1,14 @@
 import {HostCallError,type PageClient} from '../connection/client';
 import {createRemoteId} from './id';
 
-export function createRemoteEvents(client:Pick<PageClient,'request'> & Partial<import('../../../packages/plugin-contracts/src/remote-event-push').RemoteEventTransport>,handle:string,topics:Set<string>,active:()=>boolean){
+export function createRemoteEvents(client:Pick<PageClient,'request'> & Partial<import('../../../packages/plugin-contracts/src/remote-event-push').RemoteEventTransport>,target:string | {serviceId:string},topics:Set<string> | undefined,active:()=>boolean){
+ const address=typeof target==='string'?{handle:target}:target;
  const subscriptions=new Set<(notify:boolean)=>Promise<void>>();
  return {
-  close(){for(const stop of subscriptions)void stop(false);subscriptions.clear();},
+  async close(notify=false){const pending=[...subscriptions].map(stop=>stop(notify));await Promise.allSettled(pending);},
   async subscribe(topic:string,listener:(data:unknown)=>void|Promise<void>,options?:import('../../../packages/plugin-contracts/src/gateway').GatewaySubscriptionOptions){
    if(!active())throw new HostCallError('PLUGIN_DISABLED','Remote service handle is closed');
-   if(!topics.has(topic))throw new HostCallError('PERMISSION_DENIED','Remote event is not available');
+   if(topics && !topics.has(topic))throw new HostCallError('PERMISSION_DENIED','Remote event is not available');
    if(typeof listener!=='function')throw new TypeError('Invalid remote event listener');
    const subscriptionId=createRemoteId();
    const deferActivation=options?.deferActivation===true;
@@ -49,7 +50,7 @@ export function createRemoteEvents(client:Pick<PageClient,'request'> & Partial<i
       },terminate);
       releasePush=release;
       if(closed || !active()){release();throw new HostCallError('PLUGIN_DISABLED','Remote service handle is closed');}
-      const response=await client.request<{subscriptionId:string;requiresAck:boolean}>('services.events.subscribe',{handle,topic,subscriptionId,deferActivation,...(options?.bandCount === undefined ? {} : {bandCount:options.bandCount})},options);
+      const response=await client.request<{subscriptionId:string;requiresAck:boolean}>('services.events.subscribe',{...address,topic,subscriptionId,deferActivation,...('serviceId' in address && options?.expectedProvider ? {expectedProvider:options.expectedProvider}:{}),...(options?.bandCount === undefined ? {} : {bandCount:options.bandCount})},options);
       if(response?.subscriptionId!==subscriptionId)throw new HostCallError('SERVICE_UNAVAILABLE','Invalid event subscription');
       registered=true;
       if(closed || !active())throw new HostCallError('PLUGIN_DISABLED','Remote service handle is closed');

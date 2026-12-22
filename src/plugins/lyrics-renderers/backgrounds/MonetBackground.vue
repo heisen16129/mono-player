@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import { useArtworkDominantColor } from '../../../composables/useArtworkDominantColor';
 import { useArtworkResources } from '../../../composables/useArtworkResource';
 import { buildMonetDriftTrack } from './folia/monetBackgroundDrift';
 import { getMonetPicture, monetPictureKey } from './monetPicture';
 import type { MonetBackgroundTuning,Theme } from './folia/types';
 import type { LyricsBackgroundSettings } from '../types/background';
+import { useBackgroundVideo } from './useBackgroundVideo';
 const props=defineProps<{source:string;coverUrl?:string|null;video?:boolean;solidColor?:string;tuning:MonetBackgroundTuning;theme:Theme;paused:boolean;reduced:boolean;crop?:Pick<LyricsBackgroundSettings,'positionX'|'positionY'|'scale'>}>();
 const emit=defineEmits<{error:[message:string]}>();
 const picture=ref(''),drift=ref<HTMLElement>();
+useBackgroundVideo(useTemplateRef<HTMLVideoElement>('videoElement'), () => props.video ? props.source : null, () => props.paused);
 const artworkResources = useArtworkResources();
 const coverWash = useArtworkDominantColor(() => props.coverUrl, () => props.tuning.backgroundWashColorMode === 'cover');
 const paintTuning = computed(() => props.tuning.backgroundWashColorMode === 'cover' ? {
@@ -100,7 +102,7 @@ watch([pictureSource, pictureKey], ([source, key], [previousSource], cleanup) =>
  if (timer === undefined) void loadPicture();
 }, { immediate: true });
 watch([drift,()=>props.tuning.backgroundDriftEnabled,()=>props.tuning.backgroundDriftStrength,()=>props.reduced],([node,enabled,strength,reduced],_,cleanup)=>{
- if(!node||!enabled||reduced)return;const track=buildMonetDriftTrack(strength);const animation=node.animate(track.keyframes,{duration:track.durationMs,iterations:Infinity,easing:'linear'});cleanup(()=>animation.cancel());
+ if(!node||!enabled||reduced)return;const track=buildMonetDriftTrack(strength);const animation=node.animate(track.keyframes,{duration:track.durationMs,iterations:Infinity,easing:'linear'});if(props.paused)animation.pause();cleanup(()=>animation.cancel());
 },{immediate:true});
 watch([()=>props.paused,drift,picture],()=>{for(const animation of drift.value?.getAnimations()??[])props.paused?animation.pause():animation.play();},{flush:'post'});
 onUnmounted(() => replacePicture());
@@ -110,7 +112,7 @@ onUnmounted(() => replacePicture());
   <div class="image-pane" :class="{half:tuning.backgroundLayout==='half-pane-gradient'}" :style="paneStyle">
    <div ref="drift" class="drift">
     <template v-if="video || solidColor">
-     <video v-if="video" class="wallpaper-video" :src="source" :style="filteredMediaStyle" autoplay loop muted playsinline />
+     <video v-if="video" ref="videoElement" class="wallpaper-video" :src="source" :style="filteredMediaStyle" loop muted playsinline />
      <div v-else class="solid-fill" :style="{ ...filteredMediaStyle, backgroundColor: solidColor }" />
      <div class="video-wash" :style="washStyle" />
      <div class="video-overlay" :style="overlayStyle" />

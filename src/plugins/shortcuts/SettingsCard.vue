@@ -7,5 +7,4 @@ import ShortcutSettingsPanel from './ShortcutSettingsPanel.vue';
 .shortcut-settings { min-width:0; padding:12px; border:1px solid var(--smw-border); border-radius:12px; background:var(--smw-bg-panel); }
 summary { color:var(--smw-text-primary); font: var(--smw-font-section-title);  cursor:pointer; }
 .shortcut-settings[open] > summary { margin-bottom:14px; }
-.shortcut-settings :deep(.settings-section > h2) { display:none; }
 </style>

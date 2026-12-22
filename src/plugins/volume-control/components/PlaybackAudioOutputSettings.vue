@@ -8,7 +8,7 @@ import PlaybackAudioOutputRefreshButton from './PlaybackAudioOutputRefreshButton
 
 const props = defineProps<{
   devices: AudioOutputDevices;
-  locale: import('../../ui-language/types/locale').Locale;
+
 }>();
 
 const {
@@ -41,7 +41,6 @@ const outputName = computed(() => !selectedDeviceId.value
       <p v-if="error" class="output-error" role="alert">{{ settingsText('audio.output.error') }} {{ error }}</p>
       <PlaybackAudioOutputDeviceSelect
         :devices="outputDevices"
-        :locale="locale"
         :value="selectedDeviceId"
         @change="setAudioOutputDevice"
       >
@@ -120,7 +119,7 @@ summary small {
   min-height: 60px;
   padding: 9px;
   border: 1px solid var(--smw-border);
-  border-radius: 8px;
+  border-radius: var(--button-radius, 8px);
   color: var(--smw-text-body);
   background: var(--smw-bg-panel);
   cursor: pointer;

@@ -1,5 +1,5 @@
 use std::sync::{Arc, Mutex};
-use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::atomic::AtomicU64;
 use std::time::{Duration,Instant};
 use tauri::{AppHandle, Manager};
 
@@ -11,7 +11,6 @@ pub(crate) struct ScanBatchState {
     last_publish:Arc<Mutex<Option<Instant>>>,
     pub(super) job:Arc<Mutex<Option<super::jobs::ScanJob>>>,
     pub(super) change_revision: Arc<AtomicU64>,
-    pub(crate) picker_open: Arc<AtomicBool>,
 }
 
 impl ScanBatchState {

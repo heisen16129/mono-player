@@ -90,27 +90,48 @@ pub(crate) fn append(app: &AppHandle, track: QueueTrack) -> Result<QueueSnapshot
     let state = app.state::<PlayerState>();
     let snapshot = {
         let mut backend = state.inner.lock().map_err(|error| error.to_string())?;
-        append_in(&mut backend, track)?
+        append_in(&mut backend, vec![track])?;
+        queue_snapshot_from_backend(&backend)
     };
     emit_queue_snapshot(app, "append", &snapshot);
     Ok(snapshot)
 }
 
-fn append_in(backend: &mut PlayerBackend, track: QueueTrack) -> Result<QueueSnapshot, String> {
-    let track =
-        normalize_queue_track(track).ok_or_else(|| "Queue track is not playable.".to_string())?;
-    let source_key = queue_track_source_key(&track);
-    backend
-        .queue_tracks
-        .retain(|item| queue_track_source_key(item) != source_key);
-    backend.queue_sources.retain(|item| item != &source_key);
-    backend.queue_tracks.push(track);
-    backend.queue_sources.push(source_key);
+pub(crate) fn append_many(app: &AppHandle, tracks: Vec<QueueTrack>) -> Result<usize, String> {
+    let state = app.state::<PlayerState>();
+    let (appended, snapshot) = {
+        let mut backend = state.inner.lock().map_err(|error| error.to_string())?;
+        let appended = append_in(&mut backend, tracks)?;
+        (appended, queue_snapshot_from_backend(&backend))
+    };
+    emit_queue_snapshot(app, "append", &snapshot);
+    Ok(appended)
+}
+
+fn append_in(backend: &mut PlayerBackend, tracks: Vec<QueueTrack>) -> Result<usize, String> {
+    use std::collections::HashSet;
+    let mut seen = HashSet::new();
+    let mut items = Vec::new();
+    // Match the single-append rule (the last occurrence wins) without walking
+    // or publishing the existing queue for every track. Validate before editing.
+    for track in tracks.into_iter().rev() {
+        let track = normalize_queue_track(track).ok_or_else(|| "Queue track is not playable.".to_string())?;
+        let key = queue_track_source_key(&track);
+        if seen.insert(key.clone()) { items.push((key, track)); }
+    }
+    let appended = items.len();
+    if appended == 0 { return Ok(0); }
+    backend.queue_tracks.retain(|item| !seen.contains(&queue_track_source_key(item)));
+    backend.queue_sources.retain(|key| !seen.contains(key));
+    for (key, track) in items.into_iter().rev() {
+        backend.queue_sources.push(key);
+        backend.queue_tracks.push(track);
+    }
     refresh_queue_index(backend);
     backend.queue_revision = backend.queue_revision.wrapping_add(1);
-    let snapshot = queue_snapshot_from_backend(backend);
-    Ok(snapshot)
+    Ok(appended)
 }
+
 
 pub(crate) fn remove(app: &AppHandle, source: String) -> Result<QueueSnapshot, String> {
     let state = app.state::<PlayerState>();
@@ -140,10 +161,22 @@ fn remove_in(backend: &mut PlayerBackend, source: String) -> Result<QueueSnapsho
 }
 
 pub(crate) fn set_mode(app: &AppHandle, playback_mode: String) -> Result<(), String> {
+    update_mode(app, |_| playback_mode)
+}
+
+pub(crate) fn toggle_mode(app: &AppHandle) -> Result<(), String> {
+    update_mode(app, |current| match current {
+        "shuffle" => "repeat",
+        "repeat" => "fixed",
+        _ => "shuffle",
+    }.into())
+}
+
+fn update_mode(app: &AppHandle, select: impl FnOnce(&str) -> String) -> Result<(), String> {
     let state = app.state::<PlayerState>();
     let mut backend = state.inner.lock().map_err(|err| err.to_string())?;
     let previous = (queue_playback_options(&backend).0, backend.queue_sources.clone(), backend.queue_index, backend.queued_next_source.clone());
-    set_playback_mode_backend(&mut backend, playback_mode);
+    set_playback_mode_backend(&mut backend, select(&previous.0));
     let revision = backend.queue_revision;
     drop(backend);
     if let Err(error) = session::save_mode(app) {

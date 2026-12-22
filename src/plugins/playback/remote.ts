@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import type { Context, Plugin } from '@deepseek-ai/cordis';
 import type { RemoteContext } from '../remote-client/service';
 import type { PlaybackEventMap, PlaybackEventTopic } from '../../../packages/plugin-contracts/src/playback-events';
@@ -19,7 +21,7 @@ const events = [
 export function createRemotePlaybackPlugin(): Plugin<void> {
   return {
     name: 'mono.playback',
-    inject: ['mono.remote-client'],
+    inject: clientInject(monoClientPackage),
     async apply(ctx: Context) {
       const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods, events });
       const queue = await (ctx as RemoteContext).remote.$mount({
@@ -73,7 +75,7 @@ export function createRemotePlaybackPlugin(): Plugin<void> {
         readCurrent:()=>remote.readCurrent({}),
         readPlaybackBar:()=>remote.readPlaybackBar({}),
         setMuted:async muted=>{await (await outputService()).setMuted({muted});},
-        pause: async (fade = false) => { await remote.pause({ fade }); },
+        pause: async () => { await remote.pause({}); },
         stop: async (fade = false) => { await remote.stop({ fade }); },
         seek: async seconds => { await remote.seek({ seconds }); },
         setVolume: async volume => { await (await outputService()).setVolume({ volume }); },

@@ -1,0 +1,51 @@
+{
+  "name": "mono.runtime-log",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "id": "mono.runtime-log",
+      "name": "运行日志",
+      "permissions": [
+        "services.call",
+        "services.subscribe"
+      ],
+      "modules": [
+        {
+          "id": "panel",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.ui-settings",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.log-host-service",
+          "version": "^1.0.0",
+          "optional": true
+        }
+      ]
+    }
+  }
+}

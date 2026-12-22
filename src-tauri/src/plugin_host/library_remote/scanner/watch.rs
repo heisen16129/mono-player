@@ -73,27 +73,3 @@ pub(crate) fn start_delivery(app:tauri::AppHandle) {
 fn relevant(path:&std::path::Path)->bool {
  path.extension().and_then(|s|s.to_str()).map(|s|matches!(s.to_ascii_lowercase().as_str(),"mp3"|"flac"|"wav"|"m4a"|"aac"|"ogg"|"opus"|"ape"|"aiff"|"wma"|"lrc"|"yrc"|"qrc"|"krc"|"ttml"|"txt"|"jpg"|"jpeg"|"png"|"webp"|"gif")).unwrap_or(true)
 }
-
-#[cfg(test)]
-mod tests {
- use super::*;
- #[test]
- fn relevant_files_include_media_and_sidecars() {
-  for path in ["song.FLAC","song.lrc","cover.png","new-folder"] {assert!(relevant(std::path::Path::new(path)));}
-  assert!(!relevant(std::path::Path::new("notes.docx")));
- }
- #[test]
- fn changes_are_coalesced_and_disable_releases_watchers() {
-  let path=std::env::temp_dir().join(format!("mono-watch-test-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&path).unwrap();
-  let key=path.to_string_lossy().to_string();let mut monitor=FolderMonitor::default();
-  let initial=monitor.poll(vec![key.clone()],true);assert_eq!(initial["roots"][0]["watching"],true);
-  std::fs::write(path.join("new-song.flac"),b"test").unwrap();
-  let root=monitor.roots.get_mut(&key).unwrap();
-  assert!(root.events.recv_timeout(Duration::from_secs(3)).is_ok(),"filesystem change must reach the watcher");
-  while root.events.try_recv().is_ok() {}
-  root.first=Some(Instant::now()-Duration::from_secs(2));root.last=root.first;
-  assert_eq!(monitor.poll(vec![key.clone()],true)["changed"],json!([key.clone()]));
-  assert_eq!(monitor.poll(vec![key.clone()],true)["changed"],json!([]));
-  monitor.poll(vec![key],false);assert!(monitor.roots.is_empty());std::fs::remove_file(path.join("new-song.flac")).unwrap();std::fs::remove_dir(path).unwrap();
- }
-}

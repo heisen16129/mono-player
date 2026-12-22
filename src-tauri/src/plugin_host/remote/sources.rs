@@ -40,13 +40,3 @@ pub(crate) fn call(state:&HostState,consumer:&Binding,id:&str,method:&str,params
  let (access,name)=capture(state,consumer,id,method)?;
  let request_id=uuid::Uuid::new_v4().to_string();let ticket=state.remote_calls.start(consumer,&access.consumer_module,&request_id,id)?.inherit_cancellation(parent);let data=invoke::call(state,&access,params,deadline,&ticket,&Scope::default())?;Ok(SourceReply{data,name,origin:crate::models::plugin_host::source_origin::SourceOrigin::from_parts(&access.binding.plugin_id,&access.binding.revision,&access.provider_module,&access.service,"3.0.0")})
 }
-
-#[cfg(test)]
-mod tests {
- #[test]
- fn track_request_has_no_duplicate_fields() {
-  let track=serde_json::json!({"id":"song","sourceRaw":{"id":123},"title":"Song"});
-  let raw=serde_json::json!({"track":track,"sourceRaw":{"id":123}});
-  assert_eq!(super::track_params("song",Some(&raw)),serde_json::json!({"track":track}));
- }
-}

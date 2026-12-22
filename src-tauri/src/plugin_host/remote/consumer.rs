@@ -11,7 +11,7 @@ pub(crate) fn builtin_module(db: &impl crate::plugin_host::repository::Catalog, 
     let module = &package.manifest.modules[0];
     let valid = match module.runtime {
         Runtime::Rust => instance.host_owned,
-        Runtime::TrustedWeb => !instance.host_owned,
+        Runtime::Client => !instance.host_owned,
         _ => false,
     };
     if !valid { return Err(HostError::new(ErrorCode::PermissionDenied, "Builtin service consumer runtime is invalid")); }

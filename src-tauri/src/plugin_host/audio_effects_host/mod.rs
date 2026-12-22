@@ -6,6 +6,7 @@ const SERVICE:&str="mono.audio-effects-host-service";
 const KEY:&str="audio.effectsHost";
 pub(crate) mod worker;
 mod state;
+mod stem_mix;
 use state::{State,Preferences,Registration};
 fn unavailable(error:impl ToString)->HostError{HostError::new(ErrorCode::ServiceUnavailable,error.to_string())}
 fn apply(app:&tauri::AppHandle,state:&State)->Result<()>{
@@ -23,8 +24,13 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,li
     let preferences=crate::plugin_host::storage::application::store::read_value(app,KEY).map_err(unavailable)?.map(serde_json::from_value::<Preferences>).transpose().map_err(unavailable)?.unwrap_or_default();
     let state=std::sync::Arc::new(std::sync::Mutex::new(State{preferences,..Default::default()}));
     let names=&[("listProcessors","playback.read"),("unregisterProcessor","audio.process"),("getState","playback.read"),("activate","playback.control"),("suspend","playback.control"),("selectProcessor","playback.control"),("setEnabled","playback.control"),("registerProcessor","audio.process")];
-    let policies:Policies=[(SERVICE.into(),names.iter().map(|(name,permission)|((*name).into(),vec!["services.call".into(),(*permission).into()])).collect())].into();
-    let implementations:Methods=[(SERVICE.into(),names.iter().map(|(name,_)|{
+    let policies:Policies=[(SERVICE.into(),names.iter().chain(stem_mix::METHODS.iter()).map(|(name,permission)|{
+        let mut grants=vec!["services.call".into(),(*permission).into()];
+        if matches!(*name,"loadStemMix"|"setStemGains"|"clearStemMix"){grants.push("audio.process".into());}
+        ((*name).into(),grants)
+    }).collect())].into();
+    let mixer=std::sync::Arc::new(std::sync::Mutex::new(stem_mix::State::default()));
+    let mut implementations:Methods=[(SERVICE.into(),names.iter().map(|(name,_)|{
         let app=app.clone();let name=*name;let state=state.clone();
         let method:super::remote::native::Method=std::sync::Arc::new(move|params,context|{
             let mut state=state.lock().map_err(unavailable)?;context.check()?;
@@ -65,15 +71,24 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,li
             if matches!(name,"activate"|"suspend"|"registerProcessor"|"unregisterProcessor"){Ok(Value::Null)}else{Ok(snapshot)}
         });(name.into(),method)
     }).collect())].into();
+    for (name, _) in stem_mix::METHODS {
+        let app=app.clone();
+        let mixer=mixer.clone();
+        let method:super::remote::native::Method=std::sync::Arc::new(move|params,context|
+            mixer.lock().map_err(unavailable)?.call(&app,name,params,context));
+        implementations.get_mut(SERVICE).expect("audio effects service").insert(name.into(),method);
+    }
     let events:Policies=[(SERVICE.into(),[("changed".into(),vec!["services.subscribe".into(),"playback.read".into()])].into())].into();
-    let binding=super::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&json!([spec]),&policies,&events,implementations)?;
+    let binding=super::remote::builtin::mount(db,life,registry,include_bytes!("package.json"),&json!([spec]),&policies,&events,implementations)?;
     let lease=life.snapshot().into_iter().find(|instance|instance.instance_id==binding.instance_id).expect("mounted provider").lease();
     let monitor_app=app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-            let state=state.clone();let app=monitor_app.clone();
+            let state=state.clone();let app=monitor_app.clone();let mixer=mixer.clone();
             let _=tauri::async_runtime::spawn_blocking(move || {
+                // A long cache load must not delay the rest of the audio extension monitor.
+                if let Ok(mut mixer)=mixer.try_lock(){let _=mixer.retire_revoked(&app);}
                 let Ok(mut state)=state.lock()else{return;};
                 let revoked=state.owner.as_ref().is_some_and(|access|access.check().is_err())||state.processors.values().any(|entry|entry.access.check().is_err());
                 if revoked {

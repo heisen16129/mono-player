@@ -54,10 +54,12 @@ export function useAppBootstrap({
           if (!isCurrent()) return;
           recordStartupStage('library-ready');
           recordStartupStage('queue-ready');
-          await player.prepareStartupView();
-          if (!isCurrent()) return;
           if (failedSettings?.length) player.error = `部分设置读取失败（${failedSettings.join('、')}），请打开对应设置重试。`;
           recordStartupStage('shell-ready');
+          // Statistics and artwork are supplementary; an unavailable cover must not delay the shell.
+          void player.prepareStartupView().catch(error => {
+            if (isCurrent()) console.warn('Startup artwork or library statistics unavailable', error);
+          });
         } catch (error) {
           if (isCurrent()) player.error = getErrorMessage(error);
         } finally {

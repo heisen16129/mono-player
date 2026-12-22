@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { withPluginContext } from '../remote-client/vue';
 import { registerTrackMenuSetting } from './settings-ui';
 import { withBaseDialog } from '../base-dialog/vue';
@@ -11,7 +13,7 @@ import type { Track } from '../../types/music';
 import Overlay from './Overlay.vue';
 import MenuAction from './MenuAction.vue';
 export const name = 'mono.track-metadata.dialog';
-export const inject = ['mono.base.dialog', 'mono.default-cover', 'mono.slots', 'mono.storage-files', 'mono.track-info'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   registerTrackMenuSetting(ctx);
   const DialogOverlay = withBaseDialog(Overlay, ctx);

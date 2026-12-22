@@ -15,10 +15,11 @@ pub(crate) use super::remote::builtin::Backend;
 
 pub(crate) const ID: &str = "mono.playback-host-service";
 pub(crate) const SERVICE: &str = ID;
-const MANIFEST: &[u8] = include_bytes!("manifest.json");
+const MANIFEST: &[u8] = include_bytes!("package.json");
 pub(crate) const METHODS: &[(&str, &str)] = &[
     ("playTrackById", "playback.trackById"),
     ("readCurrent", "playback.current"),
+    ("readAnalysisAudio", "playback.analysisAudio"),
     ("readPlaybackBar", "playback.bar"),
     ("isPlaying", "playback.isPlaying"),
     ("readState", "playback.state"),
@@ -28,7 +29,13 @@ pub(crate) const METHODS: &[(&str, &str)] = &[
     ("pause", "playback.pause"),
     ("stop", "playback.stop"),
     ("seek", "playback.seek"),
+    ("seekForward", "playback.seek.forward"),
+    ("seekBackward", "playback.seek.backward"),
     ("setSpeed", "playback.speed"),
+    ("speedUp", "playback.speed.up"),
+    ("speedDown", "playback.speed.down"),
+    ("toggleSpeed", "playback.speed.toggle"),
+    ("resetSpeed", "playback.speed.reset"),
     ("resume", "playback.resume"),
     ("play", "playback.play"),
     ("changeQuality", "playback.quality"),
@@ -42,9 +49,10 @@ fn policies() -> Policies {
     [(SERVICE.into(),METHODS.iter().map(|(name,_)|{
         let permissions:&[&str]=match *name {
             "readCurrent"|"readPlaybackBar"|"isPlaying"|"readState"|"readSession" => &["services.call","playback.read"],
+            "readAnalysisAudio" => &["services.call","playback.analysis.read"],
             "readBehavior" => &["services.call","settings.read"],
             "updateBehavior" => &["services.call","settings.write"],
-            "togglePlayback"|"pause"|"stop"|"seek"|"setSpeed" => &["services.call","playback.control"],
+            "togglePlayback"|"pause"|"stop"|"seek"|"seekForward"|"seekBackward"|"setSpeed"|"speedUp"|"speedDown"|"toggleSpeed"|"resetSpeed" => &["services.call","playback.control"],
             "playTrackById" => &["services.call","library.read","playback.read","playback.control","playback.queue.write"],
             "resume"|"play"|"changeQuality" => &["services.call","playback.read","playback.control","playback.queue.write"],
             _=>unreachable!("compiled playback method"),

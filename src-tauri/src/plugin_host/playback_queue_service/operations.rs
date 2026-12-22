@@ -13,7 +13,7 @@ pub(super) fn dispatch(
     context.check()?;
     let result = match request.method.as_str() {
         "playback.queue.read" => read::dispatch(app, request, context),
-        "playback.play" | "playback.start" | "playback.index" | "playback.next" | "playback.previous" => {
+        "playback.play" | "playback.start" | "playback.index" | "playback.next" | "playback.next.random" | "playback.previous" => {
             playback_transport::dispatch(app, request, context)
         }
         _ => mutations::dispatch(app, request, context),

@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { Context, Service } from '@deepseek-ai/cordis';
 import type { StorageRegistry, StorageBackend, StorageTransport, StorageOwner, PluginStorage } from '../../../packages/plugin-contracts/src/storage-kv';
 
@@ -51,6 +53,6 @@ class Storage extends Service implements StorageRegistry {
 
 }
 export const name = 'mono.storage';
-export const inject: string[] = [];
+export const inject: string[] = clientInject(monoClientPackage);
 export function apply(ctx: Context) { new Storage(ctx); }
 declare module '@deepseek-ai/cordis' { interface Context { 'mono.storage': StorageRegistry } }

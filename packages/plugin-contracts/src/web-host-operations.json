@@ -8,13 +8,20 @@
     }
   },
   "profile/list": {},
-  "page/startup": {},
-  "page/start": {
+  "client/admit": {
     "required": {
-      "pluginId": "string"
-    },
-    "optional": {
-      "mode": "string"
+      "pluginId": "string",
+      "moduleId": "string",
+      "packageRevision": "string"
+    }
+  },
+  "client/read": {
+    "required": {
+      "pluginId": "string",
+      "instanceId": "string",
+      "moduleId": "string",
+      "packageRevision": "string",
+      "name": "string"
     }
   },
   "ready": {

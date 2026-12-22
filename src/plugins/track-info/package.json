@@ -1,0 +1,66 @@
+{
+  "name": "mono.track-info",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.track-info",
+      "name": "歌曲信息",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [
+        "services.subscribe",
+        "settings.read",
+        "settings.write",
+        "services.call",
+        "tracks.metadata.read",
+        "tracks.metadata.write"
+      ],
+      "modules": [
+        {
+          "id": "service",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.track-info",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.settings-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.track-info-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.track-context-menu",
+          "version": "^1.0.0",
+          "optional": true
+        }
+      ]
+    }
+  }
+}

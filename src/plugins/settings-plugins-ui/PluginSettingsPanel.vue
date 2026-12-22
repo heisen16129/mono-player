@@ -63,7 +63,8 @@ const configuring = computed(() => configurable.value.find(item => item.manifest
 <style scoped>
 .settings-section, .plugin-settings-body { display: grid; gap: 12px; }
 .plugin-settings-group { min-width: 0; border: 1px solid var(--smw-border); border-radius: 8px; }
-.builtin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; }
+.builtin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 8px; }
+@container (max-width: 320px) { .builtin-grid { grid-template-columns: minmax(0, 1fr); } }
 .include-path { overflow-wrap: anywhere; font: var(--smw-font-caption); color: var(--smw-text-secondary); }
 p { margin: 0; font: var(--smw-font-section-title);  color: var(--smw-text-body); }
 small { color: var(--smw-text-secondary); font: var(--smw-font-caption); }

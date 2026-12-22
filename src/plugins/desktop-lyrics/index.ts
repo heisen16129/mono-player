@@ -22,7 +22,6 @@ export function createDesktopLyricsPlugin(parse: LyricsParser['parse'],backend:D
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 125 }]);
   await (ctx as RemoteContext).remote.$mount({namespace: 'mono.settings-host-service', methods:['read','update'],events:['changed']});
       await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.desktop-lyrics-host-service', methods: ['closeWindow'] });
-      await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.desktop-card', methods: ['publish'] });
       const styles = createDesktopStyles();
       await ctx.plugin(createCardLyricsPlugin(styles));
       let active=true;ctx.effect(()=>()=>{active=false;});

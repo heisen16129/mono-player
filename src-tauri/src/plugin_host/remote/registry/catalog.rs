@@ -4,10 +4,12 @@ impl Registry {
     pub(crate) fn catalog(&mut self, db: &impl crate::plugin_host::repository::Catalog, life: &Lifecycle,
         consumer: &Binding, module: &str, after: Option<&str>) -> Result<Value> {
         life.require_gateway()?;
-        life.authorize(&consumer.plugin_id, &consumer.instance_id, Some("services.call"))?;
+        let instance = life.authorize(&consumer.plugin_id, &consumer.instance_id, None)?;
         let package = repository::get(db, &consumer.plugin_id)?.ok_or_else(denied)?;
         if package.revision != consumer.revision || package.desired != DesiredState::Enabled
-            || !package.grants.iter().any(|grant| grant == "services.call") { return Err(denied()); }
+            || instance.revision != consumer.revision
+            || !["services.call", super::super::public::GRANT].iter().any(|grant|
+                package.grants.iter().any(|permission| permission == grant) && instance.permissions.contains(*grant)) { return Err(denied()); }
         let declaration = package.manifest.modules.iter().find(|entry| entry.id == module).ok_or_else(denied)?;
         self.prune();
         let mut all = BTreeMap::new();

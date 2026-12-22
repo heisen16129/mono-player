@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/base.css?inline';
 import pluginStyle1 from './styles/theme-layout.css?inline';
@@ -15,7 +17,7 @@ import { withBackgroundMedia } from '../../composables/useBackgroundResource';
 import { createDesktopActions } from './desktop';
 
 export const name = 'mono.ui-layout';
-export const inject = ['mono.slots', 'mono.remote-client', 'mono.theme-ui'];
+export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 2 }, { css: pluginStyle1, order: 18 }]);
   await (ctx as RemoteContext).remote.$mount({ namespace: 'mono.settings-host-service', methods: ['read', 'update', 'reset'], events: ['changed'] });

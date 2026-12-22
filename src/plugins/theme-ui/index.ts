@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/theme-tokens.css?inline';
 import pluginStyle1 from './pink.css?inline';
@@ -13,6 +15,7 @@ import { withFileStorage } from '../storage-files/vue';
 import { createBackgroundMedia } from '../../platform/backgroundMedia';
 import { withBackgroundMedia } from '../../composables/useBackgroundResource';
 import type { Context } from '@deepseek-ai/cordis';
+import type { NavigationService } from '../../../packages/plugin-contracts/src/navigation';
 import type { UiThemeController, ThemeSnapshot } from '../../../packages/plugin-contracts/src/ui-theme';
 import type {} from '../../../packages/plugin-contracts/src/ui-theme-service-remote';
 import type { RemoteContext } from '../remote-client/service';
@@ -20,7 +23,7 @@ import * as contract from '../../../packages/plugin-contracts/src/ui-theme-servi
 import { createUiTheme } from './model';
 
 export const name = 'mono.theme-ui';
-export const inject = ['mono.remote-client','mono.slots','mono.storage-files'];
+export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 0 }, { css: pluginStyle1, order: 1 }, { css: typography, order: 1 }, { css: pluginStyle2, order: 14 }, { css: pluginStyle3, order: 29 }]);
   const remote = await (ctx as RemoteContext).remote.$mount({namespace:contract.serviceId,methods:Object.keys(contract.methods).filter(method => method !== 'listStartupStyles' && method !== 'selectStartupStyle'),events:['changed']});
@@ -29,7 +32,13 @@ export async function apply(ctx: Context) {
   let active=true;
   ctx.effect(()=>()=>{active=false;listeners.clear();renderer.dispose();});
   let publication=Promise.resolve();
-  const service:UiThemeController={
+  const service: UiThemeController & { openTab(): void } = {
+    openTab() {
+      // Layout needs the theme controller before navigation can start.
+      const navigation = ctx.get('mono.navigation') as NavigationService | undefined;
+      if (!navigation) throw new Error('Navigation service is unavailable');
+      navigation.open('page.ui-theme', { tab: 'theme' });
+    },
     apply:selection=>{
       renderer.apply(selection);
       const appearance=captureThemeAppearance(document.documentElement);
@@ -56,5 +65,5 @@ export async function apply(ctx: Context) {
 }
 
 declare module '@deepseek-ai/cordis/lib/types/context' {
-  interface Context { 'mono.theme-ui': UiThemeController }
+  interface Context { 'mono.theme-ui': UiThemeController & { openTab(): void } }
 }

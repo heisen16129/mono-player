@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import type { LyricsRendererBackgroundContext } from '../types/lyricsRenderer';
 import MonetBackground from '../backgrounds/MonetBackground.vue';
 import NomandMediaBackground from '../backgrounds/NomandMediaBackground.vue';
 import { useBackgroundTheme } from '../backgrounds/useBackgroundTheme';
+import { useBackgroundVideo } from '../backgrounds/useBackgroundVideo';
 
 const props = defineProps<{
   background: LyricsRendererBackgroundContext;
   coverUrl: string | null;
   windowOpacity?: number;
+  suspended?: boolean;
 }>();
 const theme = useBackgroundTheme();
 
@@ -17,6 +19,7 @@ const mediaUrl = computed(() => {
   if (props.background.source === 'media' || props.background.source === 'wallpaper') return props.background.mediaUrl;
   return null;
 });
+useBackgroundVideo(useTemplateRef<HTMLVideoElement>('video'), () => mediaUrl.value, () => Boolean(props.suspended));
 const isVideo = computed(() => (
   (props.background.source === 'media' || props.background.source === 'wallpaper')
   && props.background.mediaKind === 'video'
@@ -56,6 +59,7 @@ const layerBackgroundColor = computed(() => {
       :background="background"
       :tuning="background.nomandTuning"
       :theme="theme"
+      :suspended="suspended"
     />
     <MonetBackground
       v-else-if="!isNativeScene && background.monetTuning && (mediaUrl || background.source === 'color')"
@@ -66,15 +70,15 @@ const layerBackgroundColor = computed(() => {
       :theme="theme"
       :tuning="background.monetTuning"
       :crop="background"
-      :paused="false"
+      :paused="Boolean(suspended)"
       :reduced="false"
     />
     <video
       v-else-if="isVideo"
+      ref="video"
       class="lyrics-background-media"
       :src="mediaUrl ?? undefined"
       :style="mediaStyle"
-      autoplay
       loop
       muted
       playsinline

@@ -13,7 +13,7 @@ const locale = computed(() => readSetting('locale'));
 const hasStorageExtensions = useSlotAvailable('settings.storage.extensions');
 const { notify } = useNotifications();
 const {
-  cacheUsedLabel, cacheStatus, cachePending, cacheError, cacheSnapshot, clearAudioCache,
+  cacheUsedLabel, cacheStatus, cacheError, cacheSnapshot, clearAudioCache,
 } = useAudioCacheSettings(props.remote, props.state, notify);
 </script>
 
@@ -31,7 +31,6 @@ const {
         <strong>{{ settingsText('used') }} {{ cacheUsedLabel }}</strong>
       </div>
       <small v-if="cacheSnapshot" class="cache-file-count">{{ cacheStatus.files }} {{ settingsText('cached.files') }}</small>
-      <small v-else-if="cachePending" class="cache-file-count" role="status">{{ settingsText('loading') }}</small>
       <small v-else-if="cacheError" class="cache-file-count" role="alert">{{ cacheError }}</small>
   <CacheDirectoryBreakdown :directories="cacheStatus.directories" :locale="locale" />
 

@@ -1,54 +1,16 @@
 {
   "namespace": "mono.shortcuts",
   "defaults": {
-    "enableAppShortcuts": true,
-    "appShortcuts": {
-      "togglePlayback": "Space",
-      "nextTrack": "Ctrl+Right",
-      "previousTrack": "Ctrl+Left",
-      "volumeUp": "Ctrl+Up",
-      "volumeDown": "Ctrl+Down",
-      "toggleDesktopLyrics": "Ctrl+L",
-      "toggleFavorite": "Ctrl+F",
-      "togglePlaybackMode": "Ctrl+M"
-    }
+    "serviceShortcuts": [],
+    "enableAppShortcuts": true
   },
   "schema": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
+      "serviceShortcuts": {"type":"array","items":{"type":"object","required":["serviceId","method","params","shortcut"],"properties":{"pluginId":{"type":"string"},"actionId":{"type":"string"},"serviceId":{"type":"string"},"method":{"type":"string"},"shortcut":{"type":"string"},"params":{}}}},
       "enableAppShortcuts": {
         "type": "boolean"
-      },
-      "appShortcuts": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "togglePlayback": {
-            "type": "string"
-          },
-          "nextTrack": {
-            "type": "string"
-          },
-          "previousTrack": {
-            "type": "string"
-          },
-          "volumeUp": {
-            "type": "string"
-          },
-          "volumeDown": {
-            "type": "string"
-          },
-          "toggleDesktopLyrics": {
-            "type": "string"
-          },
-          "toggleFavorite": {
-            "type": "string"
-          },
-          "togglePlaybackMode": {
-            "type": "string"
-          }
-        }
       }
     }
   }

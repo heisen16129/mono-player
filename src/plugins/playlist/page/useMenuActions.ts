@@ -31,7 +31,7 @@ export function usePlaylistMenuActions() {
   async function deletePlaylist(playlist: UserPlaylist) {
     const menu = ctx['mono.playlist'].menu, snapshot = menu.getSnapshot();
     if (await player.deletePlaylist(playlist.id) && ctx['mono.navigation'].getSnapshot().activePlaylistId === playlist.id) {
-      ctx['mono.navigation'].openLibraryView();
+      ctx['mono.navigation'].open('page.library-home');
     }
     if (menu.getSnapshot() === snapshot) menu.close();
   }

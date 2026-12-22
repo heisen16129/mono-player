@@ -50,7 +50,7 @@ pub(crate) fn build(source:&Path) -> Result<BuiltPackage> {
     let bytes = writer.finish().map_err(|_|invalid("Cannot finish package archive"))?.into_inner();
     // Packaging can describe privileged Node modules, but establishes no trust
     // or execution grant. Installation separately checks the compiled pins.
-    let inspected = package::inspect(&bytes,manifest::Trust::TrustedExternal,env!("CARGO_PKG_VERSION"))?;
+    let inspected = package::inspect_for_build(&bytes,manifest::Trust::TrustedExternal,None)?;
     Ok(BuiltPackage {plugin_id:inspected.manifest.id,revision:inspected.revision,bytes})
 }
 

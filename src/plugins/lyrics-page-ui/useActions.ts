@@ -2,9 +2,9 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { usePluginService } from '../remote-client/useService';
 import { initialLyricsPageActions } from './actions';
 export function useLyricsPageActions(){
-  const service=usePluginService('mono.lyrics-page-ui.actions');
+  const service=usePluginService('mono.lyrics-page-ui.presentation');
   const snapshot=shallowRef(initialLyricsPageActions);
-  watch(service,(current,_previous,cleanup)=>{const sync=()=>{snapshot.value=current?.getSnapshot()??initialLyricsPageActions;};if(current)cleanup(current.subscribe(sync));sync();},{immediate:true,flush:'sync'});
+  watch(service,(current,_previous,cleanup)=>{const sync=()=>{snapshot.value=current?.getActionsSnapshot()??initialLyricsPageActions;};if(current)cleanup(current.subscribeActions(sync));sync();},{immediate:true,flush:'sync'});
   if(typeof document!=='undefined'){
     const refresh=()=>{void service.value?.refreshFullscreen().catch(console.warn);};document.addEventListener('fullscreenchange',refresh);onScopeDispose(()=>document.removeEventListener('fullscreenchange',refresh));
   }

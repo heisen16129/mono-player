@@ -4,7 +4,6 @@ import { computed } from 'vue';
 import SettingsOptionSelect from '../../../components/settings/SettingsOptionSelect.vue';
 const props = defineProps<{
   devices: { id: string; name: string; isDefault: boolean }[];
-  locale: import('../../ui-language/types/locale').Locale;
   value: string;
 }>();
 const emit = defineEmits<{ change: [value: string] }>();
@@ -15,7 +14,7 @@ const options = computed(() => [
 </script>
 
 <template>
-  <SettingsOptionSelect :options="options" :locale="locale" :value="value" :label="settingsText('output.devices')" @change="emit('change', $event)">
+  <SettingsOptionSelect :options="options" :value="value" :label="settingsText('output.devices')" @change="emit('change', $event)">
     <slot />
   </SettingsOptionSelect>
 </template>

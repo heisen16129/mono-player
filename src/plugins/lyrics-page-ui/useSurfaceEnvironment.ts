@@ -5,11 +5,11 @@ import type { LyricsPresentation } from '../../../packages/plugin-contracts/src/
 import { wallpaperEngineRuntime } from './composables/useWallpaperEngineBackground';
 import { useLyricsWindowTransparency } from './composables/useLyricsWindowTransparency';
 
-export function useSurfaceEnvironment(getPresentation: () => LyricsPresentation, isOpen: () => boolean) {
+export function useSurfaceEnvironment(getPresentation: () => LyricsPresentation, isFullyOpen: () => boolean) {
 
   const transparent = computed(() => {
     const background = readSetting('lyricsBackground');
-    return isOpen() && !followsHomeLyricsBackground.value && (background.windowOpacity < 1 || (background.source === 'color' && background.opacity < 1));
+    return isFullyOpen() && !followsHomeLyricsBackground.value && (background.windowOpacity < 1 || (background.source === 'color' && background.opacity < 1));
   });
   useLyricsWindowTransparency(() => transparent.value);
   watch([getPresentation, transparent], ([service, enabled], _previous, cleanup) => {

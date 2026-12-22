@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import TableMenu from './TableMenu.vue';
 import type {} from '../track-table';
 import { listenForMenuDismiss } from '../base-context-menu/dismiss';
@@ -8,7 +10,7 @@ import type {} from '../ui-slots';
 import Overlay from './Overlay.vue';
 import {createMenu,type MenuService} from './model';
 export const name='mono.track-context-menu';
-export const inject=['mono.base-context-menu', 'mono.slots'];
+export const inject=clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   ctx.inject(['mono.track-table'],child=>child.effect(()=>child['mono.track-table'].slots.whenDeclared('track-table.context-menu',slot=>slot.register({kind:'chain',priority:-100,component:withPluginContext(TableMenu,child),select:props=>(props.request as import('../track-table/types/contextMenu').TableMenuRequest)?.context==='tracks'?{}:null}))));
   const service = createMenu();

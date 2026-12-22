@@ -11,7 +11,7 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl crate::plugin_host::repositor
  let names=&[("updateSearchHistory","history.write")];
  let policies:Policies=[(SERVICE.into(),names.iter().map(|(name,permission)|((*name).into(),vec!["services.call".into(),(*permission).into()])).collect())].into();
  let implementations:Methods=[(SERVICE.into(),names.iter().map(|(name,_)|{let app=app.clone();let name=*name;let method:super::remote::native::Method=std::sync::Arc::new(move|params,context|{context.check()?;let value=dispatch(&app,name,&params)?;context.check()?;Ok(value)});(name.into(),method)}).collect())].into();
- super::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&json!([spec]),&policies,&Policies::new(),implementations)
+ super::remote::builtin::mount(db,life,registry,include_bytes!("package.json"),&json!([spec]),&policies,&Policies::new(),implementations)
 }
 fn decode<T:serde::de::DeserializeOwned>(value:&Value)->Result<T>{serde_json::from_value(value.clone()).map_err(|_|HostError::invalid("Invalid business request"))}
 fn response<T:serde::Serialize>(response:crate::api_response::ApiResponse<T>)->Result<Value>{if response.code!=1{return Err(HostError::new(ErrorCode::ServiceUnavailable,response.message));}serde_json::to_value(response.data).map_err(|_|HostError::new(ErrorCode::Internal,"Cannot encode response"))}

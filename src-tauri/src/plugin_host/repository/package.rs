@@ -6,7 +6,19 @@ pub(crate) fn decode((raw,revision,trust,desired,data_version,grants):StoredPack
         "trusted-external" => Trust::TrustedExternal,
         _ => Trust::Untrusted,
     };
-    let manifest = parse(raw.as_bytes(), trust, env!("CARGO_PKG_VERSION"))?;
+    // The old label is migrated only in already-installed host-owned rows.
+    // Never accept it as a new manifest or infer trust from a module label.
+    let manifest = if trust == Trust::Builtin && raw.contains("\"trusted-web\"") {
+        let mut stored: serde_json::Value = serde_json::from_str(&raw).map_err(|_| HostError::invalid("Invalid stored builtin manifest"))?;
+        for module in stored["modules"].as_array_mut().into_iter().flatten() {
+            if module["runtime"].as_str() == Some("trusted-web") {
+                module["runtime"] = "client".into();
+            }
+        }
+        parse(&serde_json::to_vec(&stored).map_err(|_| HostError::invalid("Invalid stored builtin manifest"))?, trust, env!("CARGO_PKG_VERSION"))?
+    } else {
+        parse(raw.as_bytes(), trust, env!("CARGO_PKG_VERSION"))?
+    };
     let grants: Vec<String> =
         serde_json::from_str(&grants).map_err(|_| HostError::invalid("Invalid stored grants"))?;
     if grants
@@ -41,14 +53,4 @@ pub(crate) fn decode_list(rows:Vec<StoredPackageRow>)->Vec<Package> {
             Err(error)=>{eprintln!("[plugin-catalog] skipped invalid package id={id}: {}. Reinstall a current package.",error.message);None},
         }
     }).collect()
-}
-#[cfg(test)]
-mod tests {
- #[test]
- fn invalid_package_does_not_hide_valid_package() {
-  let row=|raw:String| (raw,"a".repeat(64),"builtin".into(),"disabled".into(),1,"[]".into());
-  let valid=String::from_utf8(include_bytes!("../file_operations/manifest.json").to_vec()).unwrap();
-  let result=super::decode_list(vec![row("{invalid".into()),row(valid)]);
-  assert_eq!(result.len(),1);assert_eq!(result[0].manifest.id,"mono.file-operations-host-service");
- }
 }

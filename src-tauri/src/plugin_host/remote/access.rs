@@ -6,9 +6,10 @@ use std::time::Instant;
 #[derive(Clone)]struct ResourceScope{lease:Weak<AtomicBool>,expires:Instant}
 
 fn denied()->HostError{HostError::new(ErrorCode::PermissionDenied,"Remote service access is not authorized")}
-#[derive(Clone)]pub(crate) struct Access{consumer:Weak<AtomicBool>,provider:Weak<AtomicBool>,gateway:Option<Weak<AtomicBool>>,resource:Option<ResourceScope>,compiled_playback:bool,compiled_download:bool,pub(crate) consumer_binding:Binding,pub(crate) consumer_module:String,pub(crate) permissions:Vec<String>,pub(crate) binding:Binding,pub(crate) provider_module:String,pub(crate) service:String,pub(crate) method:String,pub(crate) runtime:ProviderRuntime}
+#[derive(Clone)]pub(crate) struct Access{consumer:Weak<AtomicBool>,provider:Weak<AtomicBool>,gateway:Option<Weak<AtomicBool>>,resource:Option<ResourceScope>,public_service:bool,compiled_playback:bool,compiled_download:bool,pub(crate) consumer_binding:Binding,pub(crate) consumer_module:String,pub(crate) permissions:Vec<String>,pub(crate) binding:Binding,pub(crate) provider_module:String,pub(crate) service:String,pub(crate) method:String,pub(crate) runtime:ProviderRuntime}
 impl Access{
  pub(crate) fn check_gateway(&self)->Result<()>{if self.gateway.as_ref().is_some_and(|lease|!lease.upgrade().is_some_and(|lease|lease.load(Ordering::Acquire))){return Err(HostError::new(ErrorCode::ServiceUnavailable,"Service gateway generation was revoked"));}Ok(())}
+ pub(crate) fn is_public_service(&self)->bool{self.public_service}
  pub(crate) fn is_compiled_playback(&self)->bool{self.compiled_playback}
  pub(crate) fn is_compiled_download(&self)->bool{self.compiled_download}
  pub(crate) fn allows_resource(&self)->bool{self.compiled_playback || self.compiled_download || self.permissions.iter().any(|permission|permission=="source.use")}
@@ -48,21 +49,27 @@ pub(crate) fn authorize_action_handler(lifecycle: &Lifecycle, parent: &Access, o
  if provider.revision != owner.revision || !provider.host_owned || provider.state != RuntimeState::Running { return Err(denied()); }
  Ok(Access {
     consumer: parent.consumer_lease(), provider: provider.lease(), gateway: lifecycle.gateway_lease(),
-    resource: None, compiled_playback: false, compiled_download: false,
+    resource: None, public_service: false, compiled_playback: false, compiled_download: false,
     consumer_binding: parent.consumer_binding.clone(), consumer_module: parent.consumer_module.clone(),
     permissions: Vec::new(), binding: owner.clone(), provider_module: module.into(),
     service: service.into(), method: method.into(), runtime: ProviderRuntime::Node,
  })
 }
 
-enum Requirements{Declared,SourceBroker,CompiledPlayback,CompiledDownload}
+pub(super) fn authorize_shortcut(db:&impl repository::Catalog, lifecycle:&Lifecycle, consumer:&Binding, module:&str,
+ provider:&Binding, provider_module:&str, service:&str, version:&str, method:&str, permissions:&[&str], runtime:ProviderRuntime)->Result<Access>{
+ if consumer.plugin_id != "mono.shortcuts" || module != "tab" ||
+    repository::get(db,&consumer.plugin_id)?.is_none_or(|package|package.trust != Trust::Builtin) { return Err(denied()); }
+ authorize_inner(db,lifecycle,consumer,module,provider,provider_module,service,version,method,permissions,runtime,Requirements::Shortcut)
+}
+enum Requirements{Shortcut,Declared,SourceBroker,CompiledPlayback,CompiledDownload}
 pub(crate) fn authorize_playback(db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,provider:&Binding,module:&str,service:&str,method:&str,runtime:ProviderRuntime)->Result<Access>{
  use sha2::{Digest,Sha256};
  if !matches!(method,"qualities"|"resolve"|"readResource"){return Err(denied());}
  let (bytes, consumer_module, host_owned): (&[u8], _, _) = match consumer.plugin_id.as_str() {
-  "mono.playback" => (include_bytes!("../../../../src/plugins/playback/manifest.json"), "service", false),
+  "mono.playback" => (include_bytes!("../../../../src/plugins/playback/package.json"), "service", false),
   #[cfg(windows)]
-  "mono.cli" => (include_bytes!("../../cli/manifest.json"), "commands", true),
+  "mono.cli" => (include_bytes!("../../cli/package.json"), "commands", true),
   _ => return Err(denied()),
  };
  let expected=crate::plugin_host::manifest::parse(bytes,Trust::Builtin,env!("CARGO_PKG_VERSION"))?;
@@ -99,22 +106,23 @@ fn authorize_inner(db:&impl crate::plugin_host::repository::Catalog,lifecycle:&L
  if let Some(modules)=provider_declaration.private_services.get(service) {
     if consumer.plugin_id!=provider.plugin_id || consumer.revision!=provider.revision
       || !modules.iter().any(|module|module==consumer_module){return Err(denied());}
- } else if provider_package.manifest.modules.iter().any(|module|
-    module.runtime==crate::models::plugin_host::Runtime::IsolatedWeb
-      && module.requires.iter().any(|dependency| dependency.service_id==service)) {
-    // In-package pages must explicitly scope the package services they depend on.
-    return Err(denied());
  }
  if !provider_declaration.provides.iter().any(|export|export.service_id==service && export.version==version){return Err(denied());}
- if matches!(requirements,Requirements::Declared){let requirement=consumer_declaration.requires.iter().find(|requirement|requirement.service_id==service).ok_or_else(denied)?;let range=semver::VersionReq::parse(&requirement.version).map_err(|_|denied())?;if !range.matches(&semver::Version::parse(version).map_err(|_|denied())?){return Err(HostError::new(ErrorCode::Unsupported,"Remote service version is incompatible"));}}
+ if matches!(requirements,Requirements::Declared) {let requirement=consumer_declaration.requires.iter().find(|requirement|requirement.service_id==service).ok_or_else(denied)?;let range=semver::VersionReq::parse(&requirement.version).map_err(|_|denied())?;if !range.matches(&semver::Version::parse(version).map_err(|_|denied())?){return Err(HostError::new(ErrorCode::Unsupported,"Remote service version is incompatible"));}}
  let consumer_instance=lifecycle.authorize(&consumer.plugin_id,&consumer.instance_id,None)?;
  let provider_instance=lifecycle.authorize(&provider.plugin_id,&provider.instance_id,runtime.execute_permission())?;
  if consumer_instance.revision!=consumer.revision || provider_instance.revision!=provider.revision || (!provider_instance.host_owned || provider_instance.state!=RuntimeState::Running){return Err(denied());}
- for permission in permissions{
+ const PUBLIC: &str = super::public::GRANT;
+ let public_service = matches!(requirements, Requirements::Declared)
+    && !provider_declaration.private_services.contains_key(service)
+    && super::public::allows(runtime,service,method,permissions)
+    && consumer_package.grants.iter().any(|grant| grant == PUBLIC)
+    && lifecycle.authorize(&consumer.plugin_id,&consumer.instance_id,Some(PUBLIC)).is_ok();
+ for permission in if public_service { &[][..] } else { permissions } {
   if !consumer_package.grants.iter().any(|grant|grant==permission){return Err(denied());}
   lifecycle.authorize(&consumer.plugin_id,&consumer.instance_id,Some(permission))?;
  }
- let access=Access{consumer:consumer_instance.lease(),provider:provider_instance.lease(),gateway:lifecycle.gateway_lease(),resource:None,compiled_playback:matches!(requirements,Requirements::CompiledPlayback),compiled_download:matches!(requirements,Requirements::CompiledDownload),consumer_binding:consumer.clone(),consumer_module:consumer_module.into(),permissions:permissions.iter().map(|p|p.to_string()).collect(),binding:provider.clone(),provider_module:provider_module.into(),service:service.into(),method:method.into(),runtime};access.check()?;Ok(access)
+ let access=Access{consumer:consumer_instance.lease(),provider:provider_instance.lease(),gateway:lifecycle.gateway_lease(),resource:None,public_service,compiled_playback:matches!(requirements,Requirements::CompiledPlayback),compiled_download:matches!(requirements,Requirements::CompiledDownload),consumer_binding:consumer.clone(),consumer_module:consumer_module.into(),permissions:permissions.iter().map(|p|p.to_string()).collect(),binding:provider.clone(),provider_module:provider_module.into(),service:service.into(),method:method.into(),runtime};access.check()?;Ok(access)
 }
 #[derive(Clone,Copy)]pub(crate) enum SourceRole{Catalog,Search,Qualities,Lyrics,Covers,Resolve,Download}
 impl SourceRole{fn permission(self)->&'static str{match self{Self::Catalog=>"sources.read",Self::Search=>"sources.search",Self::Qualities=>"sources.qualities",Self::Lyrics=>"sources.lyrics",Self::Covers=>"sources.covers.read",Self::Resolve=>"source.media.read",Self::Download=>"downloads.enqueue"}}}

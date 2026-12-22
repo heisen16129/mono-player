@@ -1,15 +1,28 @@
 import { Context, Service } from '@deepseek-ai/cordis';
-import type { PageClient, RequestOptions } from './client';
-import { connectionTransport } from '../../plugin-host/transports/context';
+import type { RequestOptions } from './client';
+import { connectionTransport, type ConnectionTransport } from '../../plugin-host/transports/context';
 import { isCleanupRequest, lateCapabilityRelease } from './late-capability';
 
-export type ConnectionService = Pick<PageClient, 'request'> & Partial<import('../../../packages/plugin-contracts/src/remote-event-push').RemoteEventTransport>;
+export type ConnectionService = ConnectionTransport;
 
 class Connection extends Service implements ConnectionService {
   private state = { active: true };
   constructor(ctx: Context) {
     super(ctx, 'mono.connection');
     ctx.effect(() => () => { this.state.active = false; });
+  }
+  async watchOwnConfig(changed: () => void) {
+    const ctx = this.ctx;
+    const transport = connectionTransport(ctx);
+    if (!transport.watchOwnConfig) throw Object.assign(new Error('Configuration events unavailable'), { code: 'UNSUPPORTED' });
+    let active = true;
+    let stop: (() => void) | undefined;
+    const dispose = ctx.effect(() => () => { active = false; stop?.(); });
+    try {
+      stop = await transport.watchOwnConfig(() => { if (active) changed(); });
+      if (!active) { stop(); throw Object.assign(new Error('Configuration consumer stopped'), { code: 'PLUGIN_DISABLED' }); }
+      return () => { if (active) void dispose(); };
+    } catch (error) { await dispose(); throw error; }
   }
   async receiveRemoteEvents(listener: Parameters<import('../../../packages/plugin-contracts/src/remote-event-push').RemoteEventTransport['receiveRemoteEvents']>[0], closed: (error?: unknown)=>void) {
     const transport=connectionTransport(this.ctx);

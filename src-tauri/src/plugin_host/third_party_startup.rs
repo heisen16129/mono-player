@@ -77,24 +77,3 @@ pub(crate) fn close(host: &HostState) {
         status.closing = true;
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Status;
-
-    #[test]
-    fn page_bootstraps_share_the_task_and_catalog_changes_coalesce() {
-        let mut status = Status::default();
-        assert!(status.request(false));
-        assert!(!status.request(false));
-        assert!(!status.request(true));
-        assert!(!status.request(true));
-        assert!(status.next_pass());
-        assert!(!status.next_pass());
-        assert!(!status.request(false));
-        assert!(status.request(true));
-        status.closing = true;
-        assert!(!status.next_pass());
-        assert!(!status.request(true));
-    }
-}

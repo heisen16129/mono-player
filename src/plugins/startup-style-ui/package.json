@@ -1,0 +1,58 @@
+{
+  "name": "mono.startup-style-ui",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.startup-style-ui",
+      "name": "启动样式页面",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [
+        "services.call",
+        "themes.read",
+        "themes.write"
+      ],
+      "modules": [
+        {
+          "id": "host",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.startup-style-ui",
+              "version": "1.0.0"
+            },
+            { "serviceId": "mono.startup.views", "version": "1.0.0" }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.navigation",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.ui-theme-host-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

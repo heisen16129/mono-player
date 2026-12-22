@@ -74,11 +74,6 @@ pub(crate) fn normalize(input: Value) -> Value {
         number(&mut background, key, min, max, &background_defaults[key], false);
     }
     result["lyricsBackground"] = background;
-    let mut shortcuts = defaults["appShortcuts"].clone();
-    for key in defaults["appShortcuts"].as_object().unwrap().keys() {
-        if let Some(value) = result["appShortcuts"][key].as_str() { shortcuts[key] = json!(value.trim()); }
-    }
-    result["appShortcuts"] = shortcuts;
     for key in ["playlists", "recentPlayedTrackIds", "lastAddedMusicDir", "lastAddedTrackIds"] { result.as_object_mut().unwrap().remove(key); }
     result
 }

@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerPluginStyles } from '../../plugin-host/ui/styles';
 import pluginStyle0 from './styles/theme-layout.css?inline';
 import NavigationEntry from './NavigationEntry.vue';
@@ -11,13 +13,20 @@ import PackageSlotView from '../content/PackageSlotView.vue';
 import View from './SettingsPage.vue';
 import { createSettingsTabs, type SettingsTabsService } from './model';
 
+const SETTINGS_PAGE = 'settings.page';
 export const name = 'mono.ui-settings';
-export const inject = ['mono.slots', 'mono.navigation'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) {
   registerPluginStyles(ctx, [{ css: pluginStyle0, order: 11 }]);
-  ctx.effect(() => ctx['mono.navigation'].registerMainView('settings.page', () => ctx['mono.navigation'].openSettingsView()));
+  const navigation = ctx['mono.navigation'];
+  ctx.effect(() => ctx['mono.pages'].register({
+    key: SETTINGS_PAGE,
+    navigation: { kind: 'state', state: { isSettingsOpen: true } },
+    resolve: (_context, props) => ({ key: SETTINGS_PAGE, props }),
+  }));
+  ctx.provide('mono.ui-settings.page', { open: () => navigation.open(SETTINGS_PAGE) });
   ctx.effect(() => ctx['mono.slots'].whenDeclared('navigation.account-actions', target => target.register({
-    kind: 'list', id: name, order: 0, component: NavigationEntry, bindings: { navigation: ctx['mono.navigation'] },
+    kind: 'list', id: name, order: 0, component: NavigationEntry, bindings: { open: () => navigation.open(SETTINGS_PAGE) },
   })));
   const tabs = createSettingsTabs();
   ctx.provide('mono.ui-settings', tabs);
@@ -31,3 +40,7 @@ export function apply(ctx: Context) {
 }
 
 declare module '@deepseek-ai/cordis/lib/types/context' { interface Context { 'mono.ui-settings': SettingsTabsService } }
+
+declare module '@deepseek-ai/cordis/lib/types/context' {
+  interface Context { 'mono.ui-settings.page': { open(): void } }
+}

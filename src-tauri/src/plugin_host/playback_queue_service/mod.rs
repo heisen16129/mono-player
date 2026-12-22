@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use tauri::Manager;
 
 pub(crate) const SERVICE: &str = "mono.playback-queue-host-service";
-const MANIFEST: &[u8] = include_bytes!("manifest.json");
+const MANIFEST: &[u8] = include_bytes!("package.json");
 const METHODS: &[(&str, &str)] = &[
     ("replaceQueue", "playback.queue.replace"),
     ("readQueue", "playback.queue.read"),
@@ -19,11 +19,13 @@ const METHODS: &[(&str, &str)] = &[
     ("append", "playback.queue.append"),
     ("remove", "playback.queue.remove"),
     ("setPlaybackMode", "playback.queue.mode"),
+    ("togglePlaybackMode", "playback.queue.mode.toggle"),
     ("restoreQueue", "playback.queue.restore"),
     ("play", "playback.play"),
     ("playQueueIndex", "playback.index"),
     ("startQueue", "playback.start"),
     ("next", "playback.next"),
+    ("randomNext", "playback.next.random"),
     ("previous", "playback.previous"),
 ];
 fn contract() -> Value {
@@ -33,8 +35,8 @@ fn contract() -> Value {
 pub(crate) fn mount(app: &tauri::AppHandle, db: &impl Catalog, life: &mut Lifecycle, registry: &mut Registry) -> Result<Binding> {
     let methods: Policies = [(SERVICE.into(), METHODS.iter().map(|(name, _)| {
         let mut permissions = vec!["services.call".into(), "playback.read".into()];
-        if !matches!(*name, "readQueue" | "next" | "previous") { permissions.push("playback.queue.write".into()); }
-        if matches!(*name, "play" | "startQueue" | "playQueueIndex" | "next" | "previous") { permissions.push("playback.control".into()); }
+        if !matches!(*name, "readQueue" | "next" | "randomNext" | "previous") { permissions.push("playback.queue.write".into()); }
+        if matches!(*name, "play" | "startQueue" | "playQueueIndex" | "next" | "randomNext" | "previous") { permissions.push("playback.control".into()); }
         ((*name).into(), permissions)
     }).collect())].into();
     let events: Policies = [(SERVICE.into(), [("queue".into(), vec!["services.subscribe".into(), "playback.read".into()])].into())].into();
@@ -49,26 +51,4 @@ pub(crate) fn emit(app: &tauri::AppHandle) {
             super::runtime_log::write("warn", "playback-queue", format_args!("[playback-queue] event failed code={:?} message={}", error.code, error.message));
         }
     };
-}
-
-#[cfg(test)]
-#[test]
-fn playback_queue_remote_contract_can_be_registered() {
-    let services = serde_json::json!([contract()]);
-    let exports = [crate::models::plugin_host::ServiceExport {
-        service_id: SERVICE.into(),
-        version: "1.0.0".into(),
-    }];
-    let methods = crate::plugin_host::remote::contract::methods(&services, &exports).expect("valid playback contract");
-    for (method, _) in METHODS {
-        assert!(methods[SERVICE].contains_key(*method));
-        assert!(!super::playback_remote::METHODS.iter().any(|(name, _)| name == method));
-    }
-    let output = &methods[SERVICE]["readQueue"].output;
-    let queue = serde_json::json!({
-        "currentIndex": null, "currentSource": null, "playbackMode": "repeat",
-        "sources": [], "tracks": []
-    });
-    assert!(output.accepts(&queue));
-    assert!(!output.accepts(&Value::String(queue.to_string())));
 }

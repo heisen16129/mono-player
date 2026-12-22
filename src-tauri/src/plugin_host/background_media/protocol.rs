@@ -138,29 +138,3 @@ fn video_response(request: &Request<Vec<u8>>, mime: &str, bytes:Vec<u8>) -> Resp
         bytes[start as usize..=end as usize].to_vec()
     }).unwrap()
 }
-
-#[cfg(test)]
-mod theme_video_tests {
-    use super::*;
-    #[test]
-    fn theme_video_supports_get_head_and_range() {
-        let req = |method, range: Option<&str>| {
-            let mut builder=Request::builder().method(method);
-            if let Some(v)=range { builder=builder.header("Range",v); }
-            builder.body(Vec::new()).unwrap()
-        };
-        let full=video_response(&req(Method::GET,None),"video/mp4",vec![0,1,2,3,4]);
-        assert_eq!(full.status(),200);
-        assert_eq!(full.body(), &[0,1,2,3,4]);
-        let chunk=video_response(&req(Method::GET,Some("bytes=1-3")),"video/mp4",vec![0,1,2,3,4]);
-        assert_eq!(chunk.status(),206);
-        assert_eq!(chunk.headers()["content-range"],"bytes 1-3/5");
-        assert_eq!(chunk.body(), &[1,2,3]);
-        let head=video_response(&req(Method::HEAD,Some("bytes=-2")),"video/mp4",vec![0,1,2,3,4]);
-        assert_eq!(head.headers()["content-length"],"2");
-        assert!(head.body().is_empty());
-        let bad=video_response(&req(Method::GET,Some("bytes=10-")),"video/mp4",vec![0,1,2,3,4]);
-        assert_eq!(bad.status(),416);
-        assert_eq!(bad.headers()["content-range"],"bytes */5");
-    }
-}

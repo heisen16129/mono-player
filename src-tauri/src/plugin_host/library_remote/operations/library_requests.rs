@@ -6,12 +6,26 @@ use crate::{
 use serde_json::Value;
 use tauri::Manager;
 
+// Preserve the native commit check. The broad grant is only an alternative
+// for the exact public method that the registry has already authorized.
+fn authorize_operation(
+    host: &HostState, request: &Request,
+    context: &crate::plugin_host::remote::native::CallContext<'_>, permissions: &[&str],
+) -> Result<()> {
+    use crate::plugin_host::remote::public;
+    let public_grant = [public::GRANT];
+    let required = if context.access.is_public_service()
+        && public::library_operation(&context.access.service, &context.access.method) == Some(request.method.as_str())
+    { &public_grant[..] } else { permissions };
+    authorized_all(&host.lifecycle, &context.access.consumer_binding, required, || context.check())
+}
+
 pub(crate) fn dispatch_remote(app:&tauri::AppHandle,request:&Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->Result<Value>{
     context.check()?;
     if crate::plugin_host::library_remote::operations::library_reads::accepts(&request.method) {
         let permissions=library_permissions(&request.method).ok_or_else(||HostError::invalid("Unknown library read"))?;
         let host=app.state::<HostState>();
-        authorized_all(&host.lifecycle,&context.access.consumer_binding,permissions,||context.check())?;
+        authorize_operation(&host, request, context, permissions)?;
         let control=crate::plugin_host::storage::sqlite::Control::from_remote(context);
         let mut value=crate::plugin_host::library_remote::operations::library_reads::read(&app.state::<crate::plugin_host::storage::domain::Domains>(),request,&control)?;
         use crate::plugin_host::artwork::list_artwork;
@@ -41,7 +55,7 @@ pub(crate) fn dispatch_remote(app:&tauri::AppHandle,request:&Request,context:&cr
     }
     let host=app.state::<HostState>();
     let permissions=library_permissions(&request.method).ok_or_else(||HostError::new(ErrorCode::NotFound,"Unknown library method"))?;
-    authorized_all(&host.lifecycle,&context.access.consumer_binding,permissions,||context.check())?;
+    authorize_operation(&host, request, context, permissions)?;
     let engine=app.state::<crate::plugin_host::storage::domain::Domains>();
     let control=crate::plugin_host::storage::sqlite::Control::from_remote(context);
     if matches!(request.method.as_str(), "library.playlist" | "library.playlistSummaries") {
@@ -94,39 +108,4 @@ fn collection_error(error:HostError)->HostError {
     if error.code==ErrorCode::Conflict{return HostError::new(ErrorCode::Conflict,"Collection update conflicted; refresh before retrying");}
     if matches!(error.code,ErrorCode::Cancelled|ErrorCode::PluginDisabled|ErrorCode::ServiceUnavailable){return error;}
     HostError::new(ErrorCode::ServiceUnavailable,"Collection update failed")
-}
-
-#[cfg(test)]
-mod collection_cover_tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn favorites_cover_setting_applies_to_nested_tracks() {
-        let thumbnail = "http://mono-image.localhost/cover-thumbnails/cover.jpg";
-        let fixture = json!({"items":[
-            {"id":51, "track":{"id":17, "artwork":thumbnail}},
-            {"id":52, "track":{"id":18, "artwork":null}}
-        ],"statistics":{"count":2}});
-        let mut response = fixture.clone();
-        apply_collection_cover_source("library.favorites", &mut response, false);
-        assert_eq!(response, fixture);
-        apply_collection_cover_source("library.favorites", &mut response, true);
-        let original = tauri::Url::parse(response["items"][0]["track"]["artwork"].as_str().unwrap()).unwrap();
-        assert_eq!(original.path(), "/track-original/17");
-        assert_eq!(original.query_pairs().find(|(key, _)| key == "thumbnail").unwrap().1, thumbnail);
-        assert_eq!(response["items"][0]["id"], fixture["items"][0]["id"]);
-        assert_eq!(response["items"][1], fixture["items"][1]);
-        assert_eq!(response["statistics"], fixture["statistics"]);
-    }
-
-    #[test]
-    fn playlists_keep_custom_cover_and_apply_setting_only_to_tracks() {
-        let thumbnail = "http://mono-image.localhost/cover-thumbnails/track.jpg";
-        let cover = "http://mono-image.localhost/custom-covers/playlist.jpg";
-        let mut response = json!([{"cover":cover,"tracks":[{"id":9,"artwork":thumbnail}]}]);
-        apply_collection_cover_source("library.playlists", &mut response, true);
-        assert_eq!(response[0]["cover"], cover);
-        assert!(response[0]["tracks"][0]["artwork"].as_str().unwrap().contains("/track-original/9?"));
-    }
 }

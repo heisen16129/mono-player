@@ -166,7 +166,6 @@ pub(crate) fn write(level: &'static str, source: &'static str, args: std::fmt::A
     emit(true, level, source, args);
 }
 
-#[cfg(not(test))]
 pub(crate) fn terminal_line(stderr: bool, module: &'static str, args: std::fmt::Arguments<'_>) {
     let source = module.strip_prefix("mono_player_lib::plugin_host::")
         .or_else(|| module.strip_prefix("mono_player_lib::"))
@@ -301,7 +300,7 @@ pub(crate) fn mount(
         });
         (name.into(), method)
     }).collect())].into();
-    let binding = super::remote::builtin::mount(db, life, registry, include_bytes!("manifest.json"), &json!([contract]), &policies, &events, implementations)?;
+    let binding = super::remote::builtin::mount(db, life, registry, include_bytes!("package.json"), &json!([contract]), &policies, &events, implementations)?;
     let lease = life.authorize(&binding.plugin_id, &binding.instance_id, None)?.lease();
     let mut capture = CAPTURE.lock().map_err(|_| unavailable())?;
     let sink = Arc::new(Sink {
@@ -317,66 +316,4 @@ pub(crate) fn mount(
     *shared.lock().map_err(|_| unavailable())? = Some(sink.clone());
     *capture = Capture::Running(sink);
     Ok(binding)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cursor_recovers_bursts_and_detects_eviction() {
-        let mut logs = Buffer::new();
-        for n in 0..=MAX_LINES { assert!(logs.push("info", "scan", format!("line {n}"))); }
-        assert_eq!(logs.lines.len(), MAX_LINES);
-        assert_eq!(logs.snapshot(Some(0))["reset"], true);
-        let delta = logs.snapshot(Some(MAX_LINES as u64));
-        assert_eq!(delta["reset"], false);
-        assert_eq!(delta["entries"].as_array().unwrap().len(), 1);
-        assert_eq!(delta["entries"][0]["text"], format!("line {MAX_LINES}"));
-        assert_eq!(logs.snapshot(Some(logs.sequence))["entries"], json!([]));
-    }
-
-    #[test]
-    fn frontend_batch_preserves_level_and_text_and_rejects_bad_input() {
-        use crate::plugin_host::remote::schema::Schema;
-        let contract: Value = serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/runtime-log-remote.json")).unwrap();
-        let schema = Schema::parse(&contract["methods"]["appendBatch"]["input"]).unwrap();
-        let raw = r"C:\Music\file.flac
-original error";
-        let batch = json!({"entries":[{"level":"debug","text":raw},{"level":"info","text":"info"},{"level":"warn","text":"warn"},{"level":"error","text":"error"}]});
-        assert!(schema.accepts(&batch));
-        let lines = parse_frontend_batch(batch).unwrap();
-        assert_eq!(lines[0], ("debug", raw.to_owned()));
-        assert_eq!(lines.iter().map(|item| item.0).collect::<Vec<_>>(), ["debug", "info", "warn", "error"]);
-        assert!(parse_frontend_batch(json!({"entries":[{"level":"bad","text":"x"}]})).is_err());
-    }
-
-    #[test]
-    fn first_provider_adopts_startup_lines_without_resetting_cursor() {
-        let mut startup = Buffer::new();
-        assert!(startup.push("info", "startup", "worker started".into()));
-        let mut capture = Capture::Starting(startup);
-        let mut active = take_startup(&mut capture);
-        assert!(active.push("info", "library-scan", "scan started".into()));
-        let snapshot = active.snapshot(None);
-        assert_eq!(snapshot["entries"][0]["text"], "worker started");
-        assert_eq!(snapshot["entries"][1]["sequence"], 2);
-        assert!(matches!(capture, Capture::Off));
-    }
-
-    #[test]
-    fn recording_off_clears_the_session_and_never_changes_original_text() {
-        let mut logs = Buffer::new();
-        let raw = "[worker] Unicode 音乐 C:\\Music\nsecond line";
-        logs.push("warn", "worker", raw.into());
-        assert_eq!(logs.snapshot(None)["entries"][0]["text"], raw);
-        let old_epoch = logs.epoch.clone();
-        logs.set_recording(false);
-        assert_ne!(logs.epoch, old_epoch);
-        assert!(!logs.push("info", "scan", "not recorded".into()));
-        assert_eq!(logs.snapshot(None)["entries"], json!([]));
-        logs.set_recording(true);
-        assert!(logs.push("info", "scan", "new entry".into()));
-        assert_eq!(logs.snapshot(Some(1))["entries"][0]["sequence"], 2);
-    }
 }

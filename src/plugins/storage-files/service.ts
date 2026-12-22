@@ -1,3 +1,5 @@
+import monoClientPackage from './package.json';
+import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { Context, type Fiber } from '@deepseek-ai/cordis';
 import { Operations } from '../file-operations-service/service';
 import type { FileStorage, FileBucket, FileArea } from '../../../packages/plugin-contracts/src/storage-files';
@@ -100,6 +102,6 @@ export class Files extends Operations implements FileStorage {
 }
 
 export const name = 'mono.storage-files';
-export const inject = ['mono.storage', 'mono.remote-client', 'mono.timer'];
+export const inject = clientInject(monoClientPackage);
 export function apply(ctx: Context) { new Files(ctx); }
 declare module '@deepseek-ai/cordis' { interface Context { 'mono.storage-files': FileStorage } }

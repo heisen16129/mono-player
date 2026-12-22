@@ -1,6 +1,6 @@
 import type { RemoteClient } from '../../../packages/plugin-contracts/src/remote-client';
 
-export type StartupStyle = { id: string; title: string; builtin: boolean; previewUrl?: string };
+export type StartupStyle = { id: string; title: string; builtin: boolean; client?: boolean; previewUrl?: string };
 export type StartupStyleSnapshot = { selectedId: string; styles: StartupStyle[] };
 
 export function createStartupStyleAccess(remote: () => RemoteClient) {

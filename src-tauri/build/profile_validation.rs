@@ -11,7 +11,7 @@ include!("../src/plugin_host/builtin_core_services.in");
 pub(super) fn validate(platform: &str, profiles: &[(String, String)]) {
     let sources: &[&[u8]] = include!("../src/plugin_host/application_manifests.in");
     let manifests: HashMap<String, Value> = sources.iter()
-        .map(|source| serde_json::from_slice::<Value>(source).expect("builtin manifest JSON"))
+        .map(|source| builtin_client(source))
         .filter(|manifest| platform != "web" || !matches!(manifest["id"].as_str(),
             Some("mono.desktop-lyrics" | "mono.window-controls-ui")))
         .map(|manifest| (manifest["id"].as_str().unwrap().to_owned(), manifest))
@@ -78,6 +78,31 @@ pub(super) fn validate(platform: &str, profiles: &[(String, String)]) {
             }
         }
     }
+}
+
+fn builtin_client(source: &[u8]) -> Value {
+    let package: Value = serde_json::from_slice(source).expect("builtin package.json");
+    let mut declaration = package["mono"]["plugin"].clone();
+    assert_eq!(package["name"], declaration["id"], "builtin package identity");
+    let client = &package["mono"]["client"];
+    let requirements: Vec<_> = rows(&client["inject"]).chain(rows(&client["hostRequires"]))
+        .filter(|requirement| requirement["host"] != false)
+        .map(|requirement| {
+            let service = requirement.as_str().or_else(|| requirement["serviceId"].as_str())
+                .expect("builtin Client service ID");
+            serde_json::json!({
+                "serviceId": service,
+                "version": requirement["version"].as_str().unwrap_or("*"),
+                "optional": requirement["optional"].as_bool().unwrap_or(false),
+            })
+        })
+        .collect();
+    let modules = declaration["modules"].as_array_mut().expect("builtin modules");
+    assert_eq!(modules.len(), 1, "builtin Client package must have one module");
+    assert_eq!(modules[0]["runtime"], "client", "expected a builtin Client");
+    assert!(rows(&modules[0]["requires"]).next().is_none(), "duplicate builtin dependencies");
+    modules[0]["requires"] = Value::Array(requirements);
+    declaration
 }
 
 fn check_keys(value: &Value, allowed: &[&str], label: &str) {

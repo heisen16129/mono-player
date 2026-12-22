@@ -7,7 +7,7 @@ import { t } from '../../ui-language/i18n';
 import { SlotOutlet } from '../../ui-slots/renderer';
 
 const ctx = usePluginContext();
-const openLibrary = () => (ctx.get('mono.navigation') as NavigationService).openLibraryView();
+const openLibrary = () => (ctx.get('mono.navigation') as NavigationService).open('page.library-home');
 defineProps<{
   summary: string;
   title: string;

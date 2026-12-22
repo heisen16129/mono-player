@@ -11,7 +11,7 @@ use serde_json::Value;
 
 pub(crate) const ID: &str = "mono.library-host-service";
 pub(crate) const SERVICE: &str = "mono.library-host-service";
-const MANIFEST: &[u8] = include_bytes!("manifest.json");
+const MANIFEST: &[u8] = include_bytes!("package.json");
 pub(crate) const METHODS: &[(&str, &str)] = &[
     ("list", "library.list"), ("latest", "library.latest"), ("recent", "library.recent"),
     ("listArtistTracks", "library.listArtistTracks"),
@@ -21,7 +21,7 @@ pub(crate) const METHODS: &[(&str, &str)] = &[
     ("overview", "library.overview"), ("folderSummaries", "library.folderSummaries"),
     ("search", "library.search"), ("statistics", "library.statistics"),
     ("directories", "library.directories.read"), ("setDirectories", "library.directories.write"),
-    ("removeFolders", "library.directories.remove"), ("pickAndScan", "library.scan.pick"),
+    ("removeFolders", "library.directories.remove"),
     ("startScan", "library.scan.start"), ("scanResult", "library.scan.result"),
     ("cancelScan", "library.scan.cancel"), ("scanState", "library.scan.state"), ("watchFolders", "library.scan.watch"),
 ];

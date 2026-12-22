@@ -18,6 +18,7 @@ import PluginCardIcon from '../plugin-manager-ui/components/PluginCardIcon.vue';
 import { usePluginContext } from '../remote-client/vue';
 import { useNotifications } from '../notifications/composables/useNotifications';
 import { NOTIFICATIONS_SERVICE } from '../../plugin-host/ui/context';
+import { installMarketPackage } from '../../plugin-host/package-management/packages';
 import { hostClient } from '../../platform/host';
 import { settingsText } from '../ui-language/settingsText';
 import { marketAction } from './version';
@@ -125,13 +126,13 @@ async function download(entry: Entry) {
     await installFromMarket(readyToInstall(entry), {
       download: () => withDownload(async () => {
         setTask(entry, 'download');
-        const handle = await gateway.resolve('mono.plugin-manager-host-service');
+        const downloadGateway = gateway;
         const tracking = new AbortController();
         let timer: ReturnType<typeof setTimeout> | undefined;
         async function poll() {
           if (tracking.signal.aborted) return;
           try {
-            const next = await handle.call<PackageProgress | null>('marketDownloadProgress', { pluginId: entry.id }, {
+            const next = await downloadGateway.call<PackageProgress | null>('mono.plugin-manager-host-service', 'marketDownloadProgress', { pluginId: entry.id }, {
               signal: tracking.signal, timeoutMs: 2_000,
             });
             if (next && !tracking.signal.aborted) setTask(entry, 'download', next);
@@ -142,14 +143,13 @@ async function download(entry: Entry) {
           }
         }
         try {
-          const pending = handle.call<{ fileName: string }>('downloadMarketPackage', params, { timeoutMs: 30_000 });
+          const pending = downloadGateway.call<{ fileName: string }>('mono.plugin-manager-host-service', 'downloadMarketPackage', params, { timeoutMs: 30_000 });
           timer = setTimeout(() => void poll(), 150);
           await pending;
           readyPackages.value = new Set([...readyPackages.value, fileKey(entry)]);
         } finally {
           tracking.abort();
           if (timer !== undefined) clearTimeout(timer);
-          await handle.close().catch(() => {});
         }
       }),
       install() {
@@ -157,7 +157,7 @@ async function download(entry: Entry) {
         return withInstall(async () => {
           installing = true;
           setTask(entry, 'install');
-          const result = await gateway.call<Installed>('mono.plugin-manager-host-service', 'installMarketPackage', params, { timeoutMs: 30_000 });
+          const result = await installMarketPackage(ctx, params);
           await props.completeInstall?.(result);
           return result;
         });

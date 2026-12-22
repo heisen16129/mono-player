@@ -1,0 +1,60 @@
+{
+  "name": "mono.local-lyrics-ui",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.local-lyrics-ui",
+      "name": "本地歌词",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [
+        "services.subscribe",
+        "lyrics.local.read",
+        "services.call",
+        "settings.read",
+        "settings.write"
+      ],
+      "modules": [
+        {
+          "id": "source",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.local-lyrics-ui",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.local-lyrics-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.settings-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0",
+          "optional": true
+        }
+      ]
+    }
+  }
+}

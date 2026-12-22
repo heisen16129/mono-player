@@ -26,7 +26,7 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,li
             serde_json::to_value(result).map_err(|e|HostError::new(ErrorCode::Internal,e.to_string()))
         });(name.into(),method)
     }).collect())].into();
-    let binding=super::remote::builtin::mount(db,life,registry,include_bytes!("manifest.json"),&json!([spec]),&policies,&Policies::new(),implementations)?;
+    let binding=super::remote::builtin::mount(db,life,registry,include_bytes!("package.json"),&json!([spec]),&policies,&Policies::new(),implementations)?;
     let lease=life.snapshot().into_iter().find(|instance|instance.instance_id==binding.instance_id).expect("mounted provider").lease();
     let monitor=owner.clone();let monitor_app=app.clone();
     tauri::async_runtime::spawn(async move {

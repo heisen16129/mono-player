@@ -2,7 +2,6 @@
 export const HOST_API_VERSION = 2 as const;
 export { SUBPROCESS_SERVICE, SUBPROCESS_VERSION, SUBPROCESS_METHOD_PERMISSIONS, SUBPROCESS_LIMITS } from './subprocess';
 export type { ProcessRef, ProcessStream, OutputPolicy, ProcessEnvironment, SpawnSpec, SpawnRequest, RestartPolicy, RestartState, StreamStats, ProcessState, OutputChunk, ReadOutputRequest, ProcessEventMap, SubprocessMethods, SubprocessReason } from './subprocess';
-export type { DesktopCardSnapshot, DesktopCardAction } from './desktop-card';
 export type { LyricsStyleSnapshot } from './lyrics-style';
 export type {RemoteServiceDescriptor} from './remote';
 export type {RemoteExportDeclaration,RemoteExporter,RemoteMethodContract} from './remote-export';
@@ -14,7 +13,7 @@ export type {LayoutService,LayoutSnapshot,LibraryPanelService,LibraryPanelSnapsh
 export type {NavigationService,NavigationSnapshot,AppView,LibraryCollection,LibraryFilter} from './navigation';
 export type {ConfigChangedEvent,EventAcknowledgement} from './events';
 
-export type Runtime = 'rust' | 'trusted-web' | 'isolated-web' | 'node' | 'host-js';
+export type Runtime = 'rust' | 'client' | 'node' | 'host-js';
 export type DesiredState = 'enabled' | 'disabled';
 export type RuntimeState = 'starting' | 'waiting' | 'running' | 'stopping' | 'stopped' | 'failed';
 export type HostErrorCode = 'CANCELLED' | 'INVALID_ARGUMENT' | 'UNSUPPORTED' | 'PERMISSION_DENIED'

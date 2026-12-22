@@ -27,7 +27,6 @@ pub(crate) fn transition(caller:&Caller,state:&HostState,plugin:&str,instance:&s
         },
         Transition::Stopped=>{
             life.window_stopped(plugin,instance)?;
-            state.pages.lock().map_err(|_|HostError::new(ErrorCode::Internal,"Page resources unavailable"))?.release(instance);
             state.trusted_ui.lock().map_err(|_|HostError::new(ErrorCode::Internal,"UI resources unavailable"))?.release(instance);
         },
     }

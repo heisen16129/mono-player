@@ -1,4 +1,4 @@
-import { DEFAULT_NAVIGATION, type AppView, type NavigationService, type NavigationSnapshot } from '../../../packages/plugin-contracts/src/navigation';
+import { DEFAULT_NAVIGATION, type NavigationService, type NavigationSnapshot } from '../../../packages/plugin-contracts/src/navigation';
 
 /** Framework-neutral navigation state owned by the navigation plugin instance. */
 export function createNavigationService(libraryHome: NavigationService['libraryHome'], beginNavigation: () => void = () => {}, openPage: (key: string, params: import('../../../packages/plugin-contracts/src/ui-slots').SlotProps) => void = () => { throw new Error('Page navigation is unavailable'); }): NavigationService & { dispose(): void } {
@@ -11,14 +11,6 @@ export function createNavigationService(libraryHome: NavigationService['libraryH
     if (Object.entries(patch).every(([key, value]) => snapshot[key as keyof NavigationSnapshot] === value)) return;
     snapshot = Object.freeze({ ...snapshot, ...patch });
     for (const listener of [...listeners]) listener();
-  }
-  function move(view: AppView, patch: Partial<NavigationSnapshot> = {}) {
-    if (!active) throw new Error('Navigation service has stopped');
-    beginNavigation();
-    libraryHome.selectAlbums(false);
-    libraryHome.selectFilter('all');
-    update({ activeView: view, activeCollection: 'all', isLibraryPanelMode: false,
-      activeFolderPath: null, activePlaylistId: null, activeArtistName: null, ...patch });
   }
   return {
     libraryHome,
@@ -38,16 +30,6 @@ export function createNavigationService(libraryHome: NavigationService['libraryH
       if ('activeView' in patch) beginNavigation();
       update(patch);
     },
-    openLibraryView() { libraryHome.openLibrary(snapshot, move); },
-    openDiscoverView: () => move('discover'),
-    openFavoritesView: () => move('library', { activeCollection: 'favorites' }),
-    openFolder: path => move('library', { isLibraryPanelMode: true, activeFolderPath: path }),
-    openArtistsView(defaultArtist = null) { libraryHome.rememberLocation(snapshot); move('artists', { activeArtistName: defaultArtist }); },
-    openSettingsView() { if (!active) throw new Error('Navigation service has stopped'); beginNavigation(); update({ isSettingsOpen: true }); },
-    openThemeView: () => move('themes'),
-    openPluginsView: () => move('plugins'),
-    openDownloadsView: () => move('downloads'),
-    openPlaylistView: id => move('library', { activePlaylistId: id }),
     selectArtist: name => update({ activeArtistName: name }),
     dispose() { active = false; mainViews.clear(); listeners.clear(); },
   };

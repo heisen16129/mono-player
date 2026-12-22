@@ -56,17 +56,170 @@ fn reserved_windows_name(part: &str) -> bool {
     })
 }
 
+pub(crate) fn is_retired_html_manifest(value: &serde_json::Value) -> bool {
+    let manifest = value.pointer("/mono/plugin").unwrap_or(value);
+    manifest["modules"].as_array().is_some_and(|modules|
+        modules.iter().any(|module| module["runtime"].as_str() == Some("isolated-web")))
+}
+
+fn structure_error(bytes: &[u8], standard: &str) -> HostError {
+    if serde_json::from_slice::<serde_json::Value>(bytes).is_ok_and(|value| is_retired_html_manifest(&value)) {
+        HostError::new(ErrorCode::Unsupported, "This HTML plugin runtime was removed; install a Client version of the package")
+    } else { HostError::invalid(standard) }
+}
+
 pub(crate) fn parse(bytes: &[u8], trust: Trust, host_version: &str) -> Result<Manifest> {
     if bytes.len() > 256 * 1024 {
         return Err(HostError::invalid("Manifest exceeds size limit"));
     }
+    if trust == Trust::Builtin && serde_json::from_slice::<serde_json::Value>(bytes).is_ok_and(|value| has_package_metadata(&value)) {
+        return parse_package(bytes, trust, host_version);
+    }
     let manifest: Manifest = serde_json::from_slice(bytes)
-        .map_err(|_| HostError::invalid("Invalid manifest structure"))?;
+        .map_err(|_| structure_error(bytes, "Invalid manifest structure"))?;
     validate(&manifest, trust, host_version)?;
     Ok(manifest)
 }
 
+#[derive(serde::Deserialize)]
+struct PluginPackage {
+    name: String,
+    version: Option<String>,
+    mono: PackageMetadata,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PackageMetadata {
+    plugin: Manifest,
+    client: Option<ClientDependencies>,
+    host: Option<HostDependencies>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ClientDependencies {
+    inject: Vec<PackageRequirement>,
+    #[serde(default)]
+    host_requires: Vec<PackageRequirement>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HostDependencies {
+    requires: Option<Vec<PackageRequirement>>,
+    modules: Option<std::collections::BTreeMap<String, Vec<PackageRequirement>>>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum PackageRequirement {
+    Id(String),
+    Detail(PackageRequirementDetail),
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PackageRequirementDetail {
+    service_id: String,
+    #[serde(default = "any_version")]
+    version: String,
+    #[serde(default)]
+    optional: bool,
+    #[serde(default = "include_in_host")]
+    host: bool,
+}
+
+fn any_version() -> String { "*".into() }
+fn include_in_host() -> bool { true }
+
+impl PackageRequirement {
+    fn parts(self) -> PackageRequirementDetail {
+        match self {
+            Self::Id(service_id) => PackageRequirementDetail {
+                service_id, version: any_version(), optional: false, host: true,
+            },
+            Self::Detail(detail) => detail,
+        }
+    }
+}
+
+fn lower_requirements(
+    entries: impl IntoIterator<Item = (PackageRequirement, bool)>,
+    scoped: bool, builtin: bool,
+) -> Result<Vec<crate::models::plugin_host::ServiceRequirement>> {
+    use crate::models::plugin_host::ServiceRequirement;
+    let mut seen = HashSet::new();
+    let mut result = Vec::new();
+    for (entry, cordis) in entries {
+        let PackageRequirementDetail { service_id, version, optional, host } = entry.parts();
+        if !valid_name(&service_id) || semver::VersionReq::parse(&version).is_err()
+            || !seen.insert(service_id.clone()) || seen.len() > 128
+            || (!host && !(scoped && cordis && builtin))
+            || (scoped && !builtin && cordis == optional) {
+            return Err(HostError::invalid("Invalid or duplicate package dependency"));
+        }
+        if host { result.push(ServiceRequirement { service_id, version, optional }); }
+    }
+    Ok(result)
+}
+
+pub(crate) fn has_package_metadata(value: &serde_json::Value) -> bool {
+    value.get("mono").and_then(|mono| mono.get("plugin")).is_some()
+}
+
+/// Decode the authoring document into the same validated model used by the
+/// catalogue. Trust always belongs to the caller, never to package.json.
+pub(crate) fn parse_package(bytes: &[u8], trust: Trust, host_version: &str) -> Result<Manifest> {
+    parse_package_metadata(bytes, trust, Some(host_version))
+}
+
+pub(crate) fn parse_package_metadata(bytes: &[u8], trust: Trust, host_version: Option<&str>) -> Result<Manifest> {
+    if bytes.len() > 256 * 1024 {
+        return Err(HostError::invalid("Package metadata exceeds size limit"));
+    }
+    let PluginPackage { name, version, mono } = serde_json::from_slice(bytes)
+        .map_err(|_| structure_error(bytes, "Invalid Mono package.json"))?;
+    let PackageMetadata { mut plugin, client, host } = mono;
+    if name != plugin.id || version.as_ref().is_some_and(|version| version != &plugin.version) {
+        return Err(HostError::invalid("Package name or version differs from Mono declaration"));
+    }
+    let client_count = plugin.modules.iter().filter(|module| module.runtime == Runtime::Client).count();
+    if let Some(client) = client {
+        if client_count != 1 { return Err(HostError::invalid("Client declaration requires one Client module")); }
+        let module = plugin.modules.iter_mut().find(|module| module.runtime == Runtime::Client).unwrap();
+        if !module.requires.is_empty() { return Err(HostError::invalid("Client dependencies must be defined only once")); }
+        module.requires = lower_requirements(client.inject.into_iter().map(|spec| (spec, true))
+            .chain(client.host_requires.into_iter().map(|spec| (spec, false))), true, trust == Trust::Builtin)?;
+    } else if client_count > 0 {
+        return Err(HostError::invalid("Missing mono.client dependency declaration"));
+    }
+
+    let hosts: Vec<_> = plugin.modules.iter_mut().filter(|module|
+        matches!(module.runtime, Runtime::Rust | Runtime::Node | Runtime::HostJs)).collect();
+    if let Some(host) = host {
+        let mut declarations = match (host.requires, host.modules) {
+            (Some(list), None) if hosts.len() == 1 => [(hosts[0].id.clone(), list)].into(),
+            (None, Some(list)) if !hosts.is_empty() && hosts.len() == list.len() => list,
+            _ => return Err(HostError::invalid("Host dependencies must cover exactly the Host modules")),
+        };
+        for module in hosts {
+            let list = declarations.remove(&module.id).ok_or_else(|| HostError::invalid("Missing Host module dependencies"))?;
+            if !module.requires.is_empty() { return Err(HostError::invalid("Host dependencies must be defined only once")); }
+            module.requires = lower_requirements(list.into_iter().map(|spec| (spec, false)), false, false)?;
+        }
+    } else if !hosts.is_empty() {
+        return Err(HostError::invalid("Missing mono.host dependency declaration"));
+    }
+    validate_metadata(&plugin, trust, host_version)?;
+    Ok(plugin)
+}
+
 pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) -> Result<()> {
+    validate_metadata(manifest, trust, Some(host_version))
+}
+
+fn validate_metadata(manifest: &Manifest, trust: Trust, host_version: Option<&str>) -> Result<()> {
     if manifest.author.as_ref().is_some_and(|author|
         author.trim().is_empty() || author.chars().count() > 128 || author.chars().any(char::is_control)) {
         return Err(HostError::invalid("Invalid plugin author"));
@@ -147,13 +300,18 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
         }
     }
     version(&manifest.version)?;
-    if version(host_version)? < version(&manifest.min_host_version)? {
-        return Err(HostError::new(
-            ErrorCode::Unsupported,
-            "Host version is too old",
-        ));
+    let min_host_version = version(&manifest.min_host_version)?;
+    if let Some(host_version) = host_version {
+        if version(host_version)? < min_host_version {
+            return Err(HostError::new(
+                ErrorCode::Unsupported,
+                "Host version is too old",
+            ));
+        }
     }
-    if manifest.modules.is_empty()
+    let data_only_language_pack = manifest.language_pack.is_some()
+        && manifest.permissions.is_empty();
+    if (manifest.modules.is_empty() && !data_only_language_pack)
         || manifest.modules.len() > 32
         || manifest.permissions.len() > 128
     {
@@ -189,118 +347,11 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
                 return Err(HostError::invalid("Invalid private service scope"));
             }
         }
-        if let Some(connection) = &module.loopback_connection {
-            if module.runtime != Runtime::IsolatedWeb || connection.port < 1024
-                || ![LOOPBACK_CONNECT, "services.call"].iter().all(|permission| manifest.permissions.iter().any(|declared| declared == permission))
-                || !module.requires.iter().any(|dependency| dependency.service_id == connection.service_id && !dependency.optional)
-                || !manifest.modules.iter().any(|provider| provider.runtime == Runtime::Node
-                    && provider.private_services.get(&connection.service_id)
-                        .is_some_and(|consumers| consumers.contains(&module.id)))
-            {
-                return Err(HostError::invalid("Loopback connections require a same-package private Node service and explicit permission"));
-            }
-        }
-        if let Some(presentation) = &module.lyrics_presentation {
-            if module.lyrics_renderer != Some(true)
-                || presentation.thumbnail_accent.as_ref().is_some_and(|color|
-                    color.len() != 7 || !color.starts_with('#') || !color.bytes().skip(1).all(|b| b.is_ascii_hexdigit()))
-                || presentation.animation_fields.as_ref().is_some_and(|fields| {
-                    let mut keys = HashSet::new();
-                    fields.len() > 96 || fields.iter().any(|key| !keys.insert(key)
-                        || !manifest.config_schema.as_ref().is_some_and(|schema| schema.fields.contains_key(key)))
-                })
-            {
-                return Err(HostError::invalid("Invalid lyrics presentation declaration"));
-            }
-        }
-        if module.desktop_wallpaper == Some(true)
-            && (module.runtime != Runtime::IsolatedWeb || manifest.modules.len() != 1
-                || !module.entry.to_ascii_lowercase().ends_with(".html")
-                || !["desktop.wallpaper.open", "desktop.presentation.read", "services.call"].iter()
-                    .all(|permission| manifest.permissions.iter().any(|item| item == permission)))
+        if module.loopback_connection.is_some() || module.lyrics_presentation.is_some()
+            || module.lyrics_renderer == Some(true) || module.lyrics_background == Some(true)
+            || module.desktop_wallpaper == Some(true) || module.desktop_card.is_some() || !module.lyrics_styles.is_empty()
         {
-            return Err(HostError::invalid("Invalid desktop wallpaper module"));
-        }
-        let mut style_ids = HashSet::new();
-        let mut style_variants = HashSet::new();
-        let mut storage_keys = HashSet::new();
-        if module.lyrics_styles.len() > 32 || (!module.lyrics_styles.is_empty() && module.lyrics_renderer != Some(true)) {
-            return Err(HostError::invalid("Invalid lyrics style declarations"));
-        }
-        for style in &module.lyrics_styles {
-            if !valid_name(&style.id) || (style.id != manifest.id && !style.id.starts_with(&format!("{}.", manifest.id)))
-                || !style_ids.insert(&style.id) || !style_variants.insert(style.variant)
-                || !storage_keys.insert(&style.storage_key) || style.variant >= 32
-                || style.name.trim().is_empty() || style.name.chars().count() > 128
-                || style.thumbnail_webp.as_ref().is_some_and(|encoded| encoded.len() > 24_000
-                    || !STANDARD.decode(encoded).is_ok_and(|bytes| bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP")))
-                || style.fields.len() > 96 || style.private_fields.len() > 16
-                || !manifest.config_schema.as_ref().and_then(|schema| schema.fields.get(&style.storage_key))
-                    .is_some_and(|field| matches!(field, crate::models::plugin_host::config::ConfigField::String { options: None, .. }))
-            {
-                return Err(HostError::invalid("Invalid lyrics style declaration"));
-            }
-            let mut field_keys = HashSet::new();
-            let valid_field_key = |key: &str| !key.is_empty() && key.len() <= 64 && key.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == 95);
-            for field in &style.fields {
-                let key = field["key"].as_str().filter(|key| valid_field_key(key));
-                let label = field["label"].as_str().filter(|label| !label.trim().is_empty() && label.chars().count() <= 128);
-                let default = &field["defaultValue"];
-                let valid_type = match field["type"].as_str() {
-                    Some("switch") => default.is_boolean(),
-                    Some("number" | "range") => default.is_number(),
-                    Some("text" | "select" | "radio" | "color") => default.is_string(),
-                    _ => false,
-                };
-                let valid_placement = field.get("placement").is_none_or(|value| value.as_str() == Some("background"));
-                let valid_condition = field.get("visibleWhen").is_none_or(|condition| {
-                    condition["key"].as_str().is_some_and(|controller| Some(controller) != key
-                        && style.fields.iter().any(|candidate| {
-                            if candidate["key"].as_str() != Some(controller) { return false; }
-                            let expected = &condition["equals"];
-                            match candidate["type"].as_str() {
-                                Some("switch") => expected.is_boolean(),
-                                Some("select" | "radio") => expected.is_string()
-                                    && candidate["options"].as_array().is_some_and(|options|
-                                        options.iter().any(|option| &option["value"] == expected)),
-                                _ => false,
-                            }
-                        }))
-                });
-                if !valid_type || !valid_placement || !valid_condition || label.is_none() || !key.is_some_and(|key| field_keys.insert(key)) {
-                    return Err(HostError::invalid("Invalid lyrics style field"));
-                }
-            }
-            let mut image_keys = HashSet::new();
-            for control in &style.image_controls {
-                let valid_label = |label: &str| !label.trim().is_empty() && label.chars().count() <= 128;
-                let valid_source = control.source.as_ref().is_none_or(|source| style.fields.iter().any(|field| {
-                    field["key"].as_str() == Some(&source.key)
-                        && source.custom != source.fallback
-                        && field["options"].as_array().is_some_and(|options| {
-                            [&source.custom, &source.fallback].iter().all(|value|
-                                options.iter().any(|option| option["value"].as_str() == Some(value.as_str())))
-                        })
-                }));
-                if style.image_controls.len() > 8 || control.storage_key == style.storage_key
-                    || !image_keys.insert((&control.storage_key, &control.kind))
-                    || !valid_label(&control.group) || !valid_label(&control.label)
-                    || control.kind.as_deref().is_some_and(|kind| !valid_field_key(kind))
-                    || control.preview_slots.is_some_and(|slots| !(1..=16).contains(&slots))
-                    || !valid_source
-                    || control.enabled_by.as_ref().is_some_and(|key| !style.fields.iter().any(|field|
-                        field["key"].as_str() == Some(key) && field["defaultValue"].is_boolean()))
-                    || !manifest.config_schema.as_ref().and_then(|schema| schema.fields.get(&control.storage_key))
-                        .is_some_and(|field| matches!(field, crate::models::plugin_host::config::ConfigField::String { options: None, .. }))
-                {
-                    return Err(HostError::invalid("Invalid lyrics image control"));
-                }
-            }
-            if style.deferred_fields.iter().any(|key| !field_keys.contains(key.as_str()))
-                || style.private_fields.iter().any(|key| !valid_field_key(key) || !field_keys.insert(key))
-            {
-                return Err(HostError::invalid("Invalid lyrics style field binding"));
-            }
+            return Err(HostError::new(ErrorCode::Unsupported, "Legacy HTML contributions are not supported; register the component as a Client plugin"));
         }
         let mut slot_ids = HashSet::new();
         let mut default_background_styles = HashSet::new();
@@ -308,6 +359,15 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
             return Err(HostError::invalid("Too many UI slot contributions"));
         }
         for slot in &module.ui_slots {
+            let client_home = module.runtime == Runtime::Client && slot.slot == "shell.home-layout"
+                && slot.kind == PackageSlotKind::Keyed && slot.key.as_deref() == Some("home")
+                && slot.view == PackageSlotView::Page && slot.requires_background != Some(true);
+
+            let client_startup = module.runtime == Runtime::Client && slot.slot == "startup.page"
+                && slot.kind == PackageSlotKind::Single && slot.view == PackageSlotView::Page
+                && slot.requires_background != Some(true)
+                && module.requires.iter().any(|dep| dep.service_id == "mono.startup.views" && (!dep.optional || trust == Trust::Builtin));
+
             if !valid_name(&slot.id) || !valid_name(&slot.slot) || !slot_ids.insert(&slot.id)
                 || slot.label.trim().is_empty() || slot.label.chars().count() > 128
                 || slot.key.as_deref().is_some_and(|key| !valid_name(key))
@@ -346,8 +406,7 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
                 || (slot.requires_background == Some(true) && !manifest.modules.iter().any(|module| module.runtime == Runtime::Node))
                 || (slot.slot == "startup.page" && (slot.kind != PackageSlotKind::Single
                     || slot.view != PackageSlotView::Page || slot.requires_background == Some(true)))
-                || (matches!(slot.view, PackageSlotView::Page | PackageSlotView::PageDialog) && (module.runtime != Runtime::IsolatedWeb
-                    || manifest.modules.iter().filter(|module| module.runtime == Runtime::IsolatedWeb).count() != 1))
+                || (matches!(slot.view, PackageSlotView::Page | PackageSlotView::PageDialog) && !client_home && !client_startup)
             {
                 return Err(HostError::invalid("Invalid UI slot contribution"));
             }
@@ -368,11 +427,13 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
             Runtime::Rust if trust != Trust::Builtin => {
                 return Err(HostError::new(ErrorCode::PermissionDenied, "Rust modules must be compiled into the host"))
             }
-            Runtime::TrustedWeb if trust == Trust::Untrusted || (trust == Trust::TrustedExternal && !manifest.permissions.iter().any(|permission|permission=="runtime.ui.execute")) => {
-                return Err(HostError::new(
-                    ErrorCode::PermissionDenied,
-                    "Main context requires host-reviewed trust and an explicit UI execution declaration",
-                ))
+            Runtime::Client if trust != Trust::Builtin
+                && (module.entry != "ui.mjs"
+                    || !manifest.permissions.iter().any(|permission| permission == super::ui_build::EXECUTE)
+                    || manifest.modules.iter().filter(|entry| entry.runtime == Runtime::Client).count() != 1
+                    || manifest.modules.iter().any(|entry| !matches!(entry.runtime, Runtime::Client | Runtime::Node))) =>
+            {
+                return Err(HostError::invalid("Client packages need one ui.mjs module, optional Node modules, and runtime.ui.execute"));
             }
             Runtime::HostJs if !supports_host_js(manifest) => {
                 return Err(HostError::invalid("Unsupported host-js plugin declaration"));
@@ -381,30 +442,6 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
                 return Err(HostError::invalid("Node modules must declare runtime.node.execute"));
             }
             _ => {}
-        }
-        if module.lyrics_renderer == Some(true)
-            && (manifest.modules.len() != 1 || module.runtime != Runtime::IsolatedWeb || module.desktop_card.is_some()
-                || ![".html", ".htm"].iter().any(|ext| module.entry.to_ascii_lowercase().ends_with(ext))
-                || !["playback.read", "lyrics.read"].iter().all(|permission| manifest.permissions.iter().any(|p| p == permission))) {
-            return Err(HostError::invalid("Lyrics renderers require an isolated HTML page and lyrics playback permissions"));
-        }
-        if module.lyrics_background == Some(true)
-            && (manifest.modules.len() != 1 || module.runtime != Runtime::IsolatedWeb
-                || module.desktop_card.is_some() || module.lyrics_renderer == Some(true)
-                || ![".html", ".htm"].iter().any(|ext| module.entry.to_ascii_lowercase().ends_with(ext))
-                || !manifest.permissions.iter().any(|p| p == "playback.read")) {
-            return Err(HostError::invalid("Lyrics backgrounds require an isolated HTML page and playback.read"));
-        }
-        if let Some(card) = &module.desktop_card {
-            if manifest.modules.len() != 1 || module.runtime != Runtime::IsolatedWeb
-                || card.name.trim().is_empty() || card.name.len() > 128
-                || !(200..=1200).contains(&card.width) || !(100..=1200).contains(&card.height)
-                || !manifest.permissions.iter().any(|p|p=="playback.read")
-                || !manifest.permissions.iter().any(|p|p=="lyrics.read")
-                || !manifest.permissions.iter().any(|p|p=="services.call")
-                || !module.requires.iter().any(|r|r.service_id=="mono.desktop-card" && !r.optional) {
-                return Err(HostError::invalid("Invalid desktop card contribution"));
-            }
         }
         let mut requirements = HashSet::new();
         for requirement in &module.requires {
@@ -432,7 +469,6 @@ pub(crate) fn validate(manifest: &Manifest, trust: Trust, host_version: &str) ->
 
 
 
-pub(crate) const LOOPBACK_CONNECT: &str = "runtime.page.loopback";
 
 pub(crate) const EXECUTE: &str = "runtime.host-js.execute";
 pub(crate) fn supports_host_js(manifest: &Manifest) -> bool {
@@ -448,74 +484,4 @@ pub(crate) fn supports_host_js(manifest: &Manifest) -> bool {
                 };
                 export.version == expected
             }))
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-#[cfg(test)]
-mod experimental_metadata_tests {
-    use super::*;
-    use serde_json::{json, Value};
-
-    #[test]
-    fn experimental_is_optional_metadata_for_builtin_and_external_plugins() {
-        for (id, trust) in [("mono.experimental-test", Trust::Builtin), ("org.test.experimental", Trust::Untrusted)] {
-            let mut input = json!({
-                "schemaVersion": 1, "apiVersion": API_VERSION, "id": id, "name": "Test",
-                "version": "1.0.0", "minHostVersion": "0.1.0", "dataVersion": 1, "permissions": [],
-                "modules": [{"id": "page", "runtime": "isolated-web", "entry": "index.html", "required": true}]
-            });
-            let read = |value: &Value| parse(&serde_json::to_vec(value).unwrap(), trust, "0.1.5");
-            assert_eq!(read(&input).unwrap().experimental, None);
-            for value in [true, false] {
-                input["experimental"] = json!(value);
-                let parsed = read(&input).unwrap();
-                assert_eq!(parsed.experimental, Some(value));
-                assert_eq!(serde_json::to_value(parsed).unwrap()["experimental"], json!(value));
-            }
-            input["experimental"] = json!("true");
-            assert!(read(&input).is_err());
-        }
-    }
 }

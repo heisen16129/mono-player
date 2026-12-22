@@ -44,6 +44,9 @@ export interface LyricsRendererContext {
   lyricGlowColor?: string;
   coverUrl: string | null;
   background: LyricsRendererBackgroundContext;
+  backgroundState?: import('../../../../packages/plugin-contracts/src/lyrics-style').LyricsBackgroundState;
+  trackKey?: string;
+  trackSource?: string;
   isLoading: boolean;
   emptyMessage: string;
   loadingText: string;
@@ -65,7 +68,11 @@ export interface LyricsRendererPlugin {
   description: string;
   component: Component;
   ownsSurface?: boolean;
+  /** Use the host playback controls around the plugin renderer. */
+  hostSurface?: boolean | 'inset';
   defaultBackgroundConfigKey?: string;
+  /** True only if the plugin draws this configured background itself. */
+  ownsConfiguredBackground?: (background: import('../../../../packages/plugin-contracts/src/lyrics-style').LyricsBackgroundState) => boolean;
   expandedSettings?: boolean;
   coverThumbnail?: boolean;
   thumbnailAccent?: string;
@@ -75,9 +82,15 @@ export interface LyricsRendererPlugin {
   defaultConfig?: PluginConfig;
   previewComponent?: Component;
   animationSettingsComponent?: Component;
+  /** Built-in controls replaced by this renderer's own settings component. */
+  animationSettingsFields?: readonly string[];
+  /** Place the shared image controls with the custom component's images slot. */
+  animationSettingsOwnsImageLayout?: boolean;
   thumbnailUrl?: string;
+  withImages?: import('../lyricsImages').ClientLyricsImages;
   packageConfig?: {
     read: () => Promise<PluginConfig>;
     write: (config: PluginConfig) => Promise<PluginConfig>;
+    subscribe?: (changed: (config: PluginConfig) => void) => () => void;
   };
 }

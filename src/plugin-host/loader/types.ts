@@ -6,6 +6,7 @@ export interface Activation {
   optional?: boolean;
   instanceId: string;
   packageRevision: string;
+  installOrder?: number;
   entryId?: string;
   includePaths?: string[];
   config?: Record<string, unknown>;

@@ -4,7 +4,7 @@ use crate::models::plugin_host::{DesiredState, ErrorCode, HostError, Result, Run
 use sha2::{Digest, Sha256};
 
 pub(crate) const ID: &str = "mono.node-runtime";
-const MANIFEST: &[u8] = include_bytes!("manifest.json");
+const MANIFEST: &[u8] = include_bytes!("package.json");
 
 pub(crate) fn ensure(db: &impl crate::plugin_host::repository::Catalog, lifecycle: &mut Lifecycle) -> Result<Binding> {
     dependency(lifecycle)?;

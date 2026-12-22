@@ -47,17 +47,19 @@ pub(crate) fn start(app:&AppHandle,context:&crate::plugin_host::remote::native::
     start_job(app,context.access,SCAN_PERMISSIONS,paths,None,&||context.check())
 }
 
-/// Only the native picker callback can supply this directory; it never comes from RPC input.
-pub(crate) fn start_picked(app: &AppHandle, access: &crate::plugin_host::remote::access::Access, path: String) -> Result<()> {
-    let permissions = crate::plugin_host::gateway::library_permissions("library.scan.pick").expect("configured picker permissions");
+/// A new root is registered only from a native selection issued to this activation.
+pub(crate) fn start_selected(app: &AppHandle, context: &crate::plugin_host::remote::native::CallContext<'_>, id: &str) -> Result<serde_json::Value> {
+    const PERMISSIONS: &[&str] = &["library.scan.read", "library.scan.write", "files.select"];
+    let access = context.access;
     let host = app.state::<HostState>();
-    authorized_all(&host.lifecycle,&access.consumer_binding,permissions,||access.check())?;
+    authorized_all(&host.lifecycle,&access.consumer_binding,PERMISSIONS,||context.check())?;
+    let path = host.file_targets.lock().map_err(|_| unavailable())?.selected_directory(id, &access.consumer_binding)?;
     let normalized = crate::plugin_host::library_remote::library_directories::normalize(vec![path]).map_err(HostError::invalid)?;
     let path = normalized.into_iter().next().ok_or_else(||HostError::invalid("Selected folder is empty"))?;
     let canonical = crate::plugin_host::storage_files::local::canonicalize(&path)
         .map_err(|_|HostError::invalid("Selected folder is unavailable"))?;
     if !crate::plugin_host::storage_files::local::is_dir(&canonical){return Err(HostError::invalid("Selected path is not a directory"));}
-    start_job(app,access,permissions,vec![(path.clone(),canonical)],Some(&path),&||access.check()).map(|_|())
+    start_job(app,access,PERMISSIONS,vec![(path.clone(),canonical)],Some(&path),&||context.check())
 }
 
 fn start_job(app: &AppHandle, access: &crate::plugin_host::remote::access::Access, permissions: &'static [&'static str],

@@ -18,6 +18,7 @@ const settingsGroups: Record<string, readonly string[]> = {
   interface: ['mono.track-cover', 'mono.track-metadata.dialog', 'mono.change-cover.dialog', 'mono.track-info'],
   playback: ['mono.playback', 'mono.sleep-timer'],
   system: ['mono.playback'],
+  plugins: [],
   lyrics: ['mono.lyrics-page-ui', 'mono.background-media', 'mono.playback-bar', 'mono.local-lyrics-service', 'mono.online-search', 'mono.lyrics-search'],
 };
 watch(activeTab, tab => {
@@ -50,7 +51,7 @@ function selectSettingsTab(tab: string | null) {
     <SettingsHeader :title="t(locale, 'preferences')" :locale="locale" @close="$emit('close')" />
     <div class="settings-body">
       <SettingsTabs class="settings-tab-bar" :label="t(locale, 'settings')" :items="settingsTabItems" :model-value="activeTab" @select="selectSettingsTab" />
-      <div class="settings-content">
+      <div class="settings-content" :class="{ 'native-settings': Object.hasOwn(settingsGroups, activeTab) }">
         <SlotOutlet v-if="activeTab" name="settings.tab" :entry-key="activeTab" />
         <p v-else role="status">{{ translations.scope('mono.settings-ui').t('no.tabs', locale === 'zh-CN' ? '暂无可用的设置页面。' : 'No settings tabs available.') }}</p>
       </div>
@@ -60,6 +61,7 @@ function selectSettingsTab(tab: string | null) {
 
 <style scoped>
 @import './settingsFolds.css';
+@import './preferenceControls.css';
 
 .settings-view {
   --button-min-height: 32px;
@@ -97,164 +99,12 @@ function selectSettingsTab(tab: string | null) {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: transparent;
+  background: var(--smw-bg-workspace);
 }
 
 .settings-content {
   min-width: 0;
-  padding: 16px 0 20px;
+  padding: 12px 0 20px;
 }
 
-.settings-section {
-  display: grid;
-  gap: 12px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--smw-border);
-}
-
-.settings-section h2 {
-  margin: 0;
-  font: var(--smw-font-section-title);
-}
-
-.settings-content :deep(.settings-section) {
-  gap: 12px;
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.settings-content > :deep(.settings-section > h2) {
-  display: none;
-  margin: 0 0 2px;
-  font: var(--smw-font-section-title);
-  color: var(--smw-text-secondary);
-}
-
-.settings-content :deep(.settings-section > .setting-group) {
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--smw-border);
-  border-radius: 12px;
-  background: var(--smw-bg-panel);
-}
-
-.settings-content :deep(.setting-group > p) {
-  font: var(--smw-font-section-title);
-}
-
-.settings-content :deep(.option-list),
-.settings-content :deep(.inline-options) {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.settings-content :deep(.option-row) {
-  position: relative;
-  display: inline-flex;
-  flex: 1 1 0;
-  justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: 36px;
-  box-sizing: border-box;
-  padding: 8px 12px;
-  border: 1px solid var(--smw-border);
-  border-radius: 8px;
-  background: var(--smw-bg-input);
-  color: var(--smw-text-body);
-  font: var(--smw-font-control);
-  text-align: center;
-  cursor: pointer;
-  transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.settings-content :deep(.option-row input:is([type='radio'], [type='checkbox'])) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.settings-content :deep(.option-row:hover) {
-  background: var(--smw-bg-hover);
-  color: var(--smw-text-primary);
-}
-
-.settings-content :deep(.option-row:has(input:checked)),
-.settings-content :deep(.toggle-button[aria-pressed='true']),
-.settings-content :deep(.source-action.active) {
-  z-index: 1;
-  border-color: var(--smw-border-strong);
-  background: var(--smw-bg-selected);
-  color: var(--smw-text-primary);
-  font-weight: var(--smw-font-weight-medium);
-  box-shadow: none;
-}
-
-.settings-view .settings-content :deep(button[aria-pressed='true']) {
-  font-weight: var(--smw-font-weight-medium);
-}
-
-.settings-content :deep(.option-row:has(input:focus-visible)) {
-  z-index: 2;
-  outline: 2px solid var(--smw-button-primary);
-  outline-offset: 2px;
-}
-
-.settings-content :deep(.option-row:has(input[type='checkbox'])) {
-  justify-content: center;
-  text-align: center;
-}
-
-.settings-content :deep(.option-list:has(input[type='checkbox'])),
-.settings-content :deep(.inline-options:has(input[type='checkbox'])) {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.settings-content :deep(.option-row:has(input[type='checkbox']):last-child:nth-child(odd)) {
-  grid-column: 1 / -1;
-}
-
-.settings-content :deep(.option-list:has(input[type='radio'])),
-.settings-content :deep(.inline-options:has(input[type='radio'])) {
-  gap: 0;
-  border: 1px solid var(--smw-border);
-  border-radius: 8px;
-  background: var(--smw-bg-input);
-}
-
-.settings-content :deep(.option-list .option-row:has(input[type='radio'])),
-.settings-content :deep(.inline-options .option-row:has(input[type='radio'])) {
-  border-radius: 0;
-  border-color: transparent;
-}
-
-.settings-content :deep(.option-row:has(input[type='radio']):first-child) {
-  border-radius: 7px 0 0 7px;
-}
-
-.settings-content :deep(.option-row:has(input[type='radio']):last-child) {
-  border-radius: 0 7px 7px 0;
-}
-
-.settings-content :deep(.option-row:has(input[type='radio']:checked)) {
-  border-color: var(--smw-border-strong);
-}
-
-.settings-content :deep(.shortcut-row) {
-  grid-template-columns: minmax(100px, 1fr) minmax(0, 1.2fr);
-  gap: 12px;
-}
-
-@media (max-width: 400px) {
-  .settings-content :deep(.shortcut-row) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 </style>

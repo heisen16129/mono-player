@@ -27,15 +27,14 @@ pub(super) fn routes(state:&State,routes:axum::Router<State>)->Result<axum::Rout
         validate_entry(bytes)?;
         validate_assets(bytes.unwrap(),|name|state.app.asset_resolver().get(name.into()).is_some())?;
     }
-    let pages=axum::Router::new().route("/api/mono/resource/{owner}/{token}",axum::routing::get(super::connection::image))
-        .route("/api/mono/plugin/{owner}/{token}/{*path}",axum::routing::get(super::connection::plugin)).fallback(serve);
+    let pages=axum::Router::new().route("/api/mono/resource/{owner}/{token}",axum::routing::get(super::connection::image)).fallback(serve);
     super::components::registered(&state.app,"mono.web-runtime").map_err(|error|error.message)?;
     let leases=super::components::leases_for(&state.app,&["mono.web-runtime"]);
     state.app.manage(RuntimeLease(leases.clone()));
     Ok(routes.merge(gate(pages,leases)))
 }
 fn check_development(origin:&str)->Result<(),String> {
-    let response=reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(3)).redirect(reqwest::redirect::Policy::none()).build().map_err(|_|"Cannot initialize frontend check")?
+    let response=reqwest::blocking::Client::builder().no_proxy().timeout(std::time::Duration::from_secs(3)).redirect(reqwest::redirect::Policy::none()).build().map_err(|_|"Cannot initialize frontend check")?
         .get(origin).send().map_err(|_|"Development frontend is not ready; start Vite first")?;
     if !response.status().is_success(){return Err("Development frontend returned an error".into());}
     if !response.headers().get("content-type").and_then(|value|value.to_str().ok()).is_some_and(|value|value.starts_with("text/html")){return Err("Development frontend did not return HTML".into());}

@@ -233,26 +233,31 @@ export function useNativeWindowPanels(registry: SlotRegistry, accountProps: () =
     void revision.value;
     return appOwner && registry.has('lyrics.page') ? registry.resolve(appOwner, 'lyrics.page')[0] : undefined;
   });
-  const plugins = computed(() => {
-    if (!root.value || !registry.has('shell.content') || !registry.has('main.page', 'page.ui-plugin-manager')) return;
-    const content = registry.resolve(root.value.owner, 'shell.content')[0];
-    return content ? registry.resolve(content.owner, 'main.page', {}, 'page.ui-plugin-manager')[0] : undefined;
+  const content = computed(() => {
+    if (!root.value || !registry.has('shell.content')) return;
+    return registry.resolve(root.value.owner, 'shell.content')[0];
   });
-  const playlistDialogs = computed(() => {
-    void revision.value;
-    return appOwner && registry.kindOf('shell.dialogs') === 'list'
-      ? registry.resolve(appOwner, 'shell.dialogs').filter(entry =>
-        entry.id === 'mono.playlist.add.dialog' || entry.id === 'mono.playlist.edit.dialog' || entry.id === 'mono.playlist.cover-crop.dialog')
-      : [];
+  const plugins = computed(() => {
+    if (!content.value || !registry.has('main.page', 'page.ui-plugin-manager')) return;
+    return registry.resolve(content.value.owner, 'main.page', {}, 'page.ui-plugin-manager')[0];
   });
   const outlet = (entry: typeof settings) => defineComponent({ setup: () => () =>
     entry.value ? cells(registry, [entry.value])[0] : null });
+  const ContentScope = defineComponent({
+    props: { owner: { type: Object as PropType<SlotOwner>, required: true } },
+    setup(props, { slots }) {
+      provide(contextKey, { registry, owner: props.owner });
+      return () => slots.default?.();
+    },
+  });
   return {
     hasSettings: computed(() => Boolean(settings.value)),
     hasPlugins: computed(() => Boolean(plugins.value)),
     hasLyrics: computed(() => Boolean(lyrics.value)),
     hasSettingsAction: computed(() => Boolean(settingsAction.value)),
     SettingsAction: outlet(settingsAction), PluginsPanel: outlet(plugins),
-    hasPlaylistDialogs: computed(() => playlistDialogs.value.length === 3),
+    ContentSlots: defineComponent({ setup: (_, { slots }) => () => content.value
+      ? h(ContentScope, { owner: content.value.owner, key: content.value.owner.token }, slots)
+      : null }),
   };
 }

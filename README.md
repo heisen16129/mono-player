@@ -191,6 +191,7 @@ npm run tauri:build
 
 ## 相关文档
 
+- [插件设置面板样式规范](docs/plugin-settings-panel-style.md) 当前 Mono 面板布局、主题与接入方式。
 - [docs/multiprocess-architecture.md](docs/multiprocess-architecture.md)：多进程 worker 架构说明
 - [docs/multiprocess-system-steps.md](docs/multiprocess-system-steps.md)：多进程改造记录和验证记录
 - [docs/mcp-development-steps.md](docs/mcp-development-steps.md)：MCP HTTP API 开发记录
