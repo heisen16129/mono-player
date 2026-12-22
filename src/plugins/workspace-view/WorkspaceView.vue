@@ -12,6 +12,8 @@ import { usePluginContext } from '../remote-client/vue';
 import { useArtworkResources } from '../../composables/useArtworkResource';
 import ReplacementOutlet from '../ui-slots/ReplacementOutlet';
 import { useTrackTableActions } from '../track-table/composables/useTrackTableActions';
+import type { QueueOrigin } from '../../../packages/plugin-contracts/src/playback';
+import { useNavigationState } from '../navigation/useState';
 
 import type { TrackTableController } from '../track-table/types/trackTable';
 
@@ -28,6 +30,15 @@ const pages = usePluginContext()['mono.pages'];
 const pageAddress = computed(() => props.folderCollection ? 'page.folder' : props.workspacePageKey);
 const listAddress = computed(() => pageAddress.value ? pageAddress.value + '#track-list' : undefined);
 const player = usePlayerStore();
+const { activeFolderPath } = useNavigationState();
+const queueOrigin = computed<QueueOrigin>(() => {
+  const query = props.modelValue;
+  if (props.activePlaylistId) return { type: 'playlist', id: props.activePlaylistId, query };
+  if (props.activeCollection === 'favorites') return { type: 'favorites', query };
+  if (props.folderCollection && activeFolderPath.value) return { type: 'folder', path: activeFolderPath.value, query };
+  const type = props.libraryFilter === 'recentPlayed' ? 'recent' : props.libraryFilter === 'recentAdded' ? 'latest' : 'all';
+  return { type, query };
+});
 
 const locale = computed(() => readSetting('locale'));
 const activePlaylistCover = computed(() => {
@@ -58,6 +69,7 @@ const workspaceTrackListProps = computed<WorkspaceTrackListProps>(() => ({
   isPlaying: props.isPlaying,
   isWideCollection: isWideCollection.value,
   preparingTrackId: props.preparingTrackId ?? null,
+  queueOrigin: queueOrigin.value,
   tracks: props.tracks,
 }));
 
@@ -67,7 +79,7 @@ async function acquireTrackArtwork(track: WorkspaceTrackListProps['tracks'][numb
   const source = track.associatedArtwork || track.artwork;
   return source && artwork ? artwork.acquire(source, track.coverVersion, track.id, false, signal) : null;
 }
-const defaultPlayback = useTrackTableActions(() => props.tracks, () => {});
+const defaultPlayback = useTrackTableActions(() => props.tracks, () => {}, () => queueOrigin.value);
 const replacementBindings = computed(() => ({
   ...workspaceTrackListProps.value,
   query: props.modelValue,

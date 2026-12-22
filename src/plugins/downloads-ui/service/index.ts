@@ -31,6 +31,7 @@ export async function registerDownloadState(ctx: Context, backend: CoreDownloads
   const mutate = async <T>(operation: () => Promise<T>) => { const result = await run(operation); await run(() => state.refreshIfOpen()); return result; };
   ctx.provide('mono.downloads',{
     state: state.controller,
+    play:input=>run(()=>backend.play(input)),
     snapshot:()=>run(()=>state.controller.refresh()),
     statuses:keys=>run(()=>backend.statuses(keys)),
     enqueue:request=>mutate(()=>backend.enqueue(request)),

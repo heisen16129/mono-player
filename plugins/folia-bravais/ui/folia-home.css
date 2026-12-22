@@ -1,0 +1,285 @@
+/* Folia BravaisSeamHomeTools: 40px columns, 8px gaps, compact 36px column. */
+/* Keep the rail itself edge-to-edge. Only the home content owns top/bottom spacing. */
+#scene:not(.detail) #seam:has(> #seam-content.is-folia-home-adapter:not([hidden])) { padding:0; }
+#seam-content.is-folia-home-adapter {
+  --folia-dock-size:40px; --folia-dock-gap:8px; --folia-home-gap:18px; --folia-home-pad-top:16px;
+  color:var(--text-primary,#f7f4ee);
+  gap:var(--folia-home-gap); overflow:hidden;
+  padding:var(--folia-home-pad-top) 10px calc(70px + clamp(38px,7vh,64px));
+}
+#seam-content .folia-home-nav {
+  display:flex; flex:1 100 auto; min-height:0; width:100%; flex-direction:column;
+  overflow-y:auto; overflow-x:hidden; scrollbar-width:none; overscroll-behavior:contain;
+}
+#seam-content .folia-home-nav-body {
+  display:flex; flex:1 0 auto; flex-direction:column; align-items:center; width:100%;
+}
+#seam-content .folia-home-head { display:flex; flex-direction:column; align-items:center; flex:none; gap:8px; }
+#seam-content .folia-home-head #spine { flex:none; margin:0; }
+#seam-content .folia-home-middle {
+  display:flex; flex:1 0 auto; width:100%; flex-direction:column; align-items:center; padding-top:var(--folia-home-gap);
+}
+#seam-content .folia-home-section-slot { display:flex; justify-content:center; align-items:center; flex:1 0 auto; width:100%; }
+#seam-content .folia-home-middle #routes { gap:2px; }
+#seam-content .folia-home-jumps { display:flex; flex:none; justify-content:center; width:100%; padding-top:var(--folia-home-gap); }
+#seam-content .folia-home-middle .all-label {
+  font-size:11px; font-weight:500; line-height:1.3; color:var(--bravais-seam-ink-soft);
+  width:max-content; max-width:100%; white-space:nowrap; position:relative;
+}
+#seam-content .folia-home-middle .all-label::before {
+  content:""; height:1px; width:20px; background:currentColor; opacity:.25;
+  position:absolute; top:-6px; left:calc(50% - 10px);
+}
+#seam-content .folia-home-dock { z-index:2; position:relative; flex:none; width:100%; }
+#seam-content .folia-home-dock #tools {
+  display:grid; grid-template-columns:repeat(2,var(--folia-dock-size)); gap:var(--folia-dock-gap);
+  width:max-content; padding:0; margin:0;
+}
+#seam-content .folia-home-dock #tools::before { display:none; }
+#seam-content .folia-home-dock #tools .bravais-seam-icon {
+  width:var(--folia-dock-size); height:var(--folia-dock-size); min-width:0;
+  padding:0; border-radius:12px; display:grid; place-items:center;
+}
+#seam-content .folia-home-dock #tools .bravais-seam-icon[data-bravais-seam-action=more] { grid-column:2; }
+#seam-content .folia-home-dock #tools svg { width:18px; height:18px; }
+#seam-content .folia-home-menu {
+  position:absolute; z-index:3; bottom:calc(100% + 8px); top:auto; left:50%;
+  transform:translateX(-50%); width:max-content; max-width:100%; padding:5px;
+  background:color-mix(in srgb, var(--bravais-seam-surface, #30252c) 68%, #211a22);
+  border:1px solid #fff2; border-radius:12px; overflow:hidden;
+}
+#seam-content .folia-home-menu:not([hidden]) { display:grid; gap:3px; animation:folia-home-pop 140ms ease-out both; }
+#seam-content .folia-home-menu button {
+  width:100%; display:flex; gap:4px; align-items:center; justify-content:center;
+  font-size:10px; white-space:nowrap;
+}
+#seam-content .folia-home-menu svg { width:13px; height:13px; flex:none; }
+@keyframes folia-home-pop { from { opacity:0; transform:translate(-50%,5px) scale(.95); } }
+@media(max-width:650px) {
+  #seam-content.is-folia-home-adapter { --folia-dock-size:36px; --folia-dock-gap:6px; }
+  #seam-content .folia-home-dock #tools { grid-template-columns:var(--folia-dock-size); }
+  #seam-content .folia-home-dock #tools .bravais-seam-icon[data-bravais-seam-action=more] { grid-column:1; }
+  #seam-content .folia-home-menu svg { display:none; }
+}
+@media(prefers-reduced-motion:reduce) { #seam-content .folia-home-menu:not([hidden]) { animation:none; } }
+
+/* Folia BravaisSeamHome uses the transparent FoldHorizontal control, not a selected home tab. */
+#scene #home-seam-fold { display:grid; place-items:center; width:36px; height:36px; padding:0; border:1px solid transparent; border-radius:12px; background:transparent; }
+#scene #home-seam-fold svg { width:16px; height:16px; }
+#scene #home-seam-fold:hover { border-color:color-mix(in srgb,currentColor 26%,transparent); background:color-mix(in srgb,currentColor 16%,transparent); }
+/* Bravais source switch and collection placeholders use the existing wall geometry. */
+/* Folia Bravais source tabs: the labels stay put; only the active pill fades in. */
+#seam-content .folia-source-tabs { display:flex; flex-direction:column; align-items:center; gap:4px; }
+#seam-content .folia-source-tabs .bravais-seam-home-tab {
+  display:block; position:relative; isolation:isolate; min-width:0;
+  padding:9px 4px; border:1px solid transparent; border-radius:14px;
+  color:var(--bravais-seam-ink-soft,#ddd2d3b0); background:none;
+  font-size:14px; font-weight:700; line-height:1.15; letter-spacing:.18em;
+  white-space:nowrap; writing-mode:vertical-rl;
+}
+#seam-content .folia-source-tabs .bravais-seam-home-tab::before {
+  position:absolute; z-index:-1; inset:-1px; border-radius:inherit;
+  background:color-mix(in srgb,currentColor 14%,transparent);
+  content:''; opacity:0; pointer-events:none; transition:opacity 180ms ease;
+}
+#seam-content .folia-source-tabs .bravais-seam-home-tab.is-active { color:var(--text-primary,#f7f4ee); }
+#seam-content .folia-source-tabs .bravais-seam-home-tab.is-active::before { opacity:1; }
+#seam-content .folia-source-tabs .bravais-seam-home-tab:hover:not(.is-active) { color:var(--text-primary,#f7f4ee); }
+@media (max-width:650px) {
+  #seam-content .folia-source-tabs .bravais-seam-home-tab { padding:7px 3px; font-size:12px; letter-spacing:.1em; }
+}
+#seam-content #title.folia-source-heading {
+  position:absolute; width:1px; height:1px; min-height:0; padding:0;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+#wall-scroll .poster[data-collection-kind="playlist"]:not(.is-see-through) { background:linear-gradient(145deg,#4a4740,#24222a 72%); }
+#wall-scroll .poster[data-collection-kind="favorites"]:not(.is-see-through) { background:linear-gradient(145deg,#5c613a,#242a20 72%); }
+#wall-scroll .poster[data-collection-kind="favorites"] .lattice-poster-badge { color:#e6edff; background:#3f5573; }
+
+/* Home batch mode opens the seam, retaining the original tile sizes. */
+#folia-home-directory {
+  position:absolute; z-index:6; inset:0; overflow:hidden;
+  display:grid; grid-template-rows:auto auto auto auto minmax(0,1fr) auto auto; gap:10px;
+  padding:22px 22px clamp(70px,17vh,128px);
+  background:transparent;
+  color:var(--text-primary,#f7f4ee); text-align:left;
+}
+#folia-home-directory header { justify-content:flex-start; }
+#folia-home-directory [data-fold] { margin-inline-start:auto; }
+#folia-home-directory h2 { margin:0; }
+#folia-home-directory [data-count] { margin:8px 0 0; }
+#folia-home-directory .bravais-dir-select { position:relative; }
+#folia-home-directory .bravais-dir-select input {
+  position:absolute; inset-inline-start:0; top:50%; transform:translateY(-50%);
+  width:18px; height:18px; margin:0; opacity:0;
+}
+#folia-home-directory .bravais-dir-select input:focus-visible + .bravais-dir-check { outline:2px solid var(--text-accent,currentColor); outline-offset:2px; }
+#folia-home-directory .bravais-dir-check svg { display:none; width:12px; height:12px; }
+#folia-home-directory input:checked + .bravais-dir-check { border-color:var(--text-primary,#fff); color:var(--bg-color,#070707); background:var(--text-primary,#fff); }
+#folia-home-directory input:indeterminate + .bravais-dir-check { border-color:var(--text-accent,currentColor); color:var(--text-accent,currentColor); background:color-mix(in srgb,var(--text-accent,currentColor) 20%,transparent); }
+#folia-home-directory input:checked:not(:indeterminate) + .bravais-dir-check .is-check,
+#folia-home-directory input:indeterminate + .bravais-dir-check .is-minus { display:block; }
+#folia-home-directory input:disabled + .bravais-dir-check { opacity:.25; }
+#folia-home-directory [data-rows] { overflow:auto; overscroll-behavior:contain; }
+#folia-home-directory .folia-directory-row { min-height:48px; content-visibility:auto; contain-intrinsic-size:auto 48px; }
+#folia-home-directory .folia-directory-indent { width:24px; flex:none; }
+#folia-home-directory .bravais-dir-toggle svg { width:14px; height:14px; }
+#folia-home-directory .bravais-seam-actions { align-content:start; min-width:0; gap:3px 5px; }
+#folia-home-directory .bravais-chrome-button { min-width:0; min-height:36px; padding:0 10px; border-radius:12px; font-size:12px; font-weight:650; gap:6px; }
+#folia-home-directory .bravais-chrome-button svg { width:14px; height:14px; }
+#folia-home-directory [data-secondary] { flex-basis:100%; display:flex; flex-wrap:wrap; gap:5px; }
+#folia-home-directory [data-create-form] { display:flex; align-items:center; flex-wrap:wrap; gap:4px; font-size:12px; }
+#folia-home-directory [data-create-form] input { width:125px; border:1px solid color-mix(in srgb,currentColor 26%,transparent); background:transparent; padding:5px; border-radius:5px; }
+
+/* A directory replaces the home seam contents; inert alone still paints them. */
+#scene.is-directory-batch #seam-content { display:none; }
+/* Folia shares theme paper and the two tint layers between its seam and folded edge tab.
+   Keep the photo-specific album/artist poster surfaces on their own backgrounds. */
+#scene {
+  --folia-info-paper:var(--bravais-seam-paper);
+  --folia-info-tint-fill:linear-gradient(145deg,
+    color-mix(in srgb,var(--bg-color,#070707) 78%,var(--text-accent,#fd5c47)),
+    color-mix(in srgb,var(--bg-color,#070707) 84%,var(--text-secondary,#6a48ff)));
+}
+#scene:is([data-light=soft],[data-light=clear]) {
+  --folia-info-paper:color-mix(in srgb,var(--bravais-seam-paper) 80%,transparent);
+}
+#scene:not(.album-mode,.artist-mode) #seam,#scene #seam-recenter {
+  --folia-info-tint:0; color:var(--text-primary,#f7f4ee);
+  background:var(--folia-info-paper);
+  isolation:isolate;
+}
+#scene.has-poster-tint:not(.has-clear-seam,.is-lights-out,[data-light=clear],.album-mode,.artist-mode,.is-source-search)
+  #seam:not(:hover,:has(:focus-visible),:has(.folia-home-menu:not([hidden]),#folia-home-directory [data-create-form]:not([hidden]))),
+#scene.has-poster-tint:not(.has-clear-seam,.is-lights-out,[data-light=clear]) #seam-recenter:not(:hover,:focus-visible) {
+  --folia-info-tint:var(--lattice-poster-tint-effective-opacity);
+}
+#scene:not(.album-mode,.artist-mode) #seam::before,
+#scene:not(.album-mode,.artist-mode) #seam::after,
+#scene #seam-recenter::before,#scene #seam-recenter::after {
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  background:var(--folia-info-tint-fill); transition:opacity 260ms ease;
+}
+#scene :is(#seam,#seam-recenter)::before {
+  z-index:-1;
+  opacity:calc(1 - (1 - var(--folia-info-tint,0)) / (1 - min(var(--folia-info-tint,0), .35)));
+}
+#scene :is(#seam,#seam-recenter)::after { z-index:7; opacity:min(var(--folia-info-tint,0), .35); }
+@media(prefers-reduced-motion:reduce) {
+  #scene :is(#seam,#seam-recenter)::before,#scene :is(#seam,#seam-recenter)::after { transition:none; }
+}
+#scene .poster.is-directory-dimmed { filter:grayscale(1); opacity:.35; transition:filter 200ms ease,opacity 200ms ease; }
+#scene .poster.is-directory-selected { box-shadow:inset 0 0 0 1px #0009; }
+#scene .poster.is-directory-selected::before {
+  content:''; position:absolute; z-index:3; inset:0; pointer-events:none;
+  border:3px solid var(--text-primary,#fff); box-shadow:inset 0 0 0 1px #0006;
+}
+@media(prefers-reduced-motion:reduce) { #scene .poster.is-directory-dimmed { transition:none; } }
+
+#seam-content .folia-home-library-tools {
+  flex:none; display:grid; grid-template-columns:repeat(2,var(--folia-dock-size)); justify-content:center; gap:var(--folia-dock-gap);
+}
+#seam-content .folia-home-library-tools:has([data-bravais-seam-action=import-folder][hidden]) { grid-template-columns:var(--folia-dock-size); }
+#seam-content[data-folia-home-kind]:not([data-folia-home-kind=playlists]) .folia-home-dock::before {
+  content:''; position:absolute; top:calc(-.5 * var(--folia-home-gap)); left:50%; width:calc(100% - 12px);
+  height:1px; transform:translateX(-50%); background:color-mix(in srgb,currentColor 12%,transparent);
+}
+#seam-content .folia-home-library-tools .bravais-seam-icon {
+  width:var(--folia-dock-size); height:var(--folia-dock-size); min-width:0; padding:0; display:grid; place-items:center;
+  border:1px solid transparent; border-radius:12px; color:var(--text-primary,#f7f4ee); background:transparent;
+}
+#seam-content .folia-home-library-tools .bravais-seam-icon svg { width:18px; height:18px; stroke-width:2; }
+#seam-content .folia-home-library-tools .bravais-seam-icon:hover:not(:disabled) {
+  border-color:color-mix(in srgb,currentColor 26%,transparent); background:color-mix(in srgb,currentColor 16%,transparent);
+}
+#seam-content .folia-home-library-tools .bravais-seam-icon[aria-expanded=true] {
+  color:var(--text-accent,currentColor); background:color-mix(in srgb,currentColor 16%,transparent);
+}
+#seam-content .folia-home-library-tools .bravais-seam-icon:disabled { opacity:.3; cursor:default; }
+@media(max-width:650px) {
+  #seam-content.is-folia-home-adapter { --folia-home-gap:12px; --folia-home-pad-top:14px; padding-inline:8px; }
+  #seam-content .folia-home-library-tools { grid-template-columns:36px; gap:6px; }
+}
+@media(max-height:620px) {
+  #seam-content.is-folia-home-adapter { --folia-home-gap:12px; padding-bottom:72px; }
+}
+
+/* Folia BravaisSeamCrumbs: one back control, using the current panel's ink. */
+#scene #seam button.bravais-seam-back {
+  display:grid; place-items:center; width:32px; min-width:32px; height:32px; min-height:32px;
+  flex:0 0 32px; padding:0; border:0; border-radius:50%;
+  color:inherit; background:color-mix(in srgb,currentColor 8%,transparent);
+}
+#scene #seam button.bravais-seam-back:hover { background:color-mix(in srgb,currentColor 16%,transparent); }
+#scene #seam button.bravais-seam-back svg { width:16px; height:16px; }
+
+/* Reuse the upstream seam tokens rather than applying Mono's generic button hover. */
+#seam-content .folia-home-middle #routes .bravais-seam-section {
+  gap:6px; padding:8px; border-radius:10px; color:var(--bravais-seam-ink-soft); background:transparent;
+}
+#seam-content .folia-home-middle #routes .bravais-seam-section svg { width:16px; height:16px; }
+#seam-content .folia-home-middle #routes .bravais-seam-section .is-label {
+  font-size:12px; font-weight:700; line-height:1.15; letter-spacing:.14em;
+}
+#seam-content .folia-home-middle #routes .bravais-seam-section.is-active { color:var(--text-accent,var(--text-primary,#f7f4ee)); }
+#seam-content .folia-home-middle #routes .bravais-seam-section:hover,
+#seam-content .folia-home-middle .all-label:hover {
+  color:var(--text-primary,#f7f4ee); background:color-mix(in srgb,currentColor 8%,transparent);
+}
+#seam-content .folia-home-dock #tools .bravais-seam-icon:hover:not(:disabled) {
+  border-color:color-mix(in srgb,currentColor 26%,transparent); background:color-mix(in srgb,currentColor 16%,transparent);
+}
+#seam-content .folia-home-dock #tools .bravais-seam-icon.is-pressed {
+  color:var(--text-accent,currentColor); background:color-mix(in srgb,currentColor 16%,transparent);
+}
+@media(max-width:650px) {
+  #seam-content .folia-home-middle #routes .bravais-seam-section { padding:7px 6px; }
+  #seam-content .folia-home-middle #routes .bravais-seam-section .is-label { font-size:11px; letter-spacing:.08em; }
+  #seam-content .folia-home-middle .all-label { font-size:10px; }
+}
+
+/* Shared right-hand column; each control keeps its own size. */
+:root {
+  --folia-dock-right:20px; --folia-dock-bottom:32px; --folia-dock-button-size:38px;
+  --folia-dock-column-gap:6px; --folia-dock-row-gap:8px; --folia-locator-size:40px;
+}
+/* This is a Folia-drawn control; the native shell owns the modal. */
+:is(#folia-manager-entry,#folia-lattice-gear) {
+  position:fixed; z-index:21; bottom:var(--folia-dock-bottom); right:var(--folia-dock-right);
+  width:var(--folia-dock-button-size); height:var(--folia-dock-button-size);
+  display:grid; place-items:center; border-radius:50%; padding:0; color:#fcf6fb; cursor:pointer;
+}
+:is(#folia-manager-entry,#folia-lattice-gear),
+#scene #bravais-locate, #mono-lattice > .lattice-back.mono-lattice-locate {
+  border:1px solid #fff2; background:rgb(255 255 255 / 8%); backdrop-filter:blur(8px);
+  box-shadow:0 10px 30px rgb(0 0 0 / 24%);
+}
+:is(#folia-manager-entry,#folia-lattice-gear):hover,
+#scene #bravais-locate:hover, #mono-lattice > .lattice-back.mono-lattice-locate:hover {
+  background:rgb(255 255 255 / 16%);
+}
+#folia-lattice-gear { right:calc(var(--folia-dock-right) + var(--folia-dock-button-size) + var(--folia-dock-column-gap)); }
+#folia-manager-entry:disabled { opacity:.55; cursor:default; }
+:is(#folia-manager-entry,#folia-lattice-gear) svg { width:17px; height:17px; }
+#folia-lattice-gear svg { stroke-width:2; }
+@media(max-width:650px) {
+  :root { --folia-dock-right:11px; --folia-dock-bottom:67px; --folia-dock-button-size:34px; --folia-dock-column-gap:4px; }
+}
+
+/* The wall's paper and its gap's paper are independent. Leave the backdrop
+   open only through the seam rather than fading every tile or the transport. */
+#scene[data-folia-cutout] { background:transparent; isolation:isolate; }
+#scene[data-folia-cutout]::before { content:''; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:var(--bravais-wall-surface); mask-image:var(--folia-cutout-mask); }
+#scene[data-folia-cutout]::after { mask-image:var(--folia-cutout-mask); }
+#scene.has-clear-seam:not(.album-mode,.artist-mode) #seam,
+#scene.has-clear-seam #seam-recenter,
+#scene:not(.has-clear-seam,[data-bravais-seam-style=paper],.album-mode,.artist-mode) #seam,
+#scene:not(.has-clear-seam,[data-bravais-seam-style=paper]) #seam-recenter {
+  background:var(--bravais-seam-surface); backdrop-filter:none;
+}
+#scene.has-clear-seam #seam > #all-songs-list-panel,
+#scene:not([data-bravais-seam-style=paper]) #seam > #all-songs-list-panel { background:transparent; }
+#scene:is([data-bravais-seam-style=white],[data-bravais-seam-style=black]) :is(#seam,#seam-recenter) {
+  --muted:var(--bravais-seam-print-ink-soft); color:var(--bravais-seam-print-ink);
+}

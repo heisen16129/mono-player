@@ -1,4 +1,5 @@
 use super::*;
+use super::queue_source::{CollectionGuard, QueueOrigin};
 use crate::models::plugin_host::time::MediaSeconds;
 
 #[derive(Deserialize)]
@@ -20,6 +21,8 @@ pub(crate) enum Operation {
         #[serde(rename = "startPosition")]
         start_position: MediaSeconds,
     },
+    #[serde(rename = "playback.restartCollection")]
+    RestartCollection {},
     #[serde(rename = "playback.next")]
     Next {},
     #[serde(rename = "playback.next.random")]
@@ -52,23 +55,39 @@ pub(crate) struct Prepared {
     pub(crate) position: f64,
     pub(crate) generation: u64,
     revision: u64,
+    collection_request: Option<u64>,
     online: bool,
     preferred_quality: Option<String>,
 }
 
-pub(crate) fn select(app: &AppHandle, operation: Operation) -> Result<Prepared, String> {
+pub(crate) fn select_for_collection(
+    app: &AppHandle,
+    mut operation: Operation,
+    guard: Option<CollectionGuard>,
+    origin: Option<QueueOrigin>,
+) -> Result<Prepared, String> {
+    let tracks = match &mut operation {
+        Operation::Start { tracks, .. } => queue_library::store_tracks(app, std::mem::take(tracks).into_iter().filter_map(normalize_queue_track).collect())?,
+        _ => Vec::new(),
+    };
     let state = app.state::<PlayerState>();
     let mut live = state.inner.lock().map_err(|error| error.to_string())?;
-    select_in(&mut live, operation)
+    if guard.is_some_and(|guard| guard.request != live.collection_request
+        || guard.version.is_some_and(|version| version != (live.playback_generation, live.queue_revision))) {
+        return Err("Playback request was replaced.".into());
+    }
+    let mut prepared = select_in(&mut live, operation, tracks, origin)?;
+    prepared.collection_request = guard.map(|guard| guard.request);
+    Ok(prepared)
 }
 
-fn select_in(live: &mut PlayerBackend, operation: Operation) -> Result<Prepared, String> {
+fn select_in(live: &mut PlayerBackend, operation: Operation, tracks: Vec<StoredQueueTrack>, origin: Option<QueueOrigin>) -> Result<Prepared, String> {
     let mut queue = live.clone();
     let keep_direct_track = matches!(&operation, Operation::Play { .. } | Operation::Resume {} | Operation::Quality { .. });
     let mut preferred_quality = None;
     let (source, index, position) = match operation {
         Operation::Start {
-            tracks,
+            tracks: _,
             requested_source,
             playback_mode,
             seamless_playback,
@@ -85,7 +104,12 @@ fn select_in(live: &mut PlayerBackend, operation: Operation) -> Result<Prepared,
                 crossfade_playback,
                 crossfade_duration_ms,
             );
+            queue.queue_source = origin;
             select_queue_playback(&queue, requested_source.as_deref(), start_position)?
+        }
+        Operation::RestartCollection {} => {
+            let (source, index) = initial_queue_source(&queue, None).ok_or("No playable queue source.")?;
+            (source, Some(index), 0.0)
         }
         Operation::Next {} => {
             let (source, index) =
@@ -103,8 +127,9 @@ fn select_in(live: &mut PlayerBackend, operation: Operation) -> Result<Prepared,
         Operation::Play { track } => {
             let track = normalize_queue_track(track).ok_or("No playable queue source.")?;
             let source = queue_track_source_key(&track);
+            let index = queue_order_index_for_source(&queue, &source);
             queue.direct_track = Some(track);
-            (source, None, 0.0)
+            (source, index, 0.0)
         }
         Operation::Previous {} => {
             let private = Arc::new(Mutex::new(queue));
@@ -164,6 +189,7 @@ fn select_in(live: &mut PlayerBackend, operation: Operation) -> Result<Prepared,
     queue.queue_index = index;
     Ok(Prepared {
         revision: live.queue_revision,
+        collection_request: None,
         queue: Arc::new(Mutex::new(queue)),
         online: is_plugin_queue_source(&source) || is_rust_playable_url(&source),
         source,
@@ -185,11 +211,14 @@ fn select_queue_playback(
 }
 
 impl Prepared {
+    pub(crate) fn committed_version(&self) -> (u64, u64) {
+        (self.generation, self.revision.wrapping_add(1))
+    }
     pub(super) fn selected(app:&AppHandle,source:String,index:Option<usize>,position:f64,generation:Option<u64>,preferred_quality:Option<String>)->Result<Self,String>{
         let state=app.state::<PlayerState>();let live=state.inner.lock().map_err(|error|error.to_string())?;
         if generation.is_some_and(|value|value!=live.playback_generation){return Err("Playback request was replaced.".into());}
         let mut queue=live.clone();queue.current_source=Some(source.clone());queue.queue_index=index;
-        Ok(Self{queue:Arc::new(Mutex::new(queue)),online:is_plugin_queue_source(&source)||is_rust_playable_url(&source),source,index,position,generation:live.playback_generation,revision:live.queue_revision,preferred_quality})
+        Ok(Self{queue:Arc::new(Mutex::new(queue)),online:is_plugin_queue_source(&source)||is_rust_playable_url(&source),source,index,position,generation:live.playback_generation,revision:live.queue_revision,collection_request:None,preferred_quality})
     }
 
     pub(super) fn next_transition(app:&AppHandle)->Result<Option<Self>,String>{
@@ -198,10 +227,11 @@ impl Prepared {
         let mut queue=live.clone();
         let Some((source,index))=next_queue_source_from_backend(&mut queue)else{return Ok(None);};
         queue.current_source=Some(source.clone());queue.queue_index=Some(index);
-        Ok(Some(Self{queue:Arc::new(Mutex::new(queue)),source:source.clone(),index:Some(index),position:0.0,generation:live.playback_generation,revision:live.queue_revision,online:is_plugin_queue_source(&source)||is_rust_playable_url(&source),preferred_quality:None}))
+        Ok(Some(Self{queue:Arc::new(Mutex::new(queue)),source:source.clone(),index:Some(index),position:0.0,generation:live.playback_generation,revision:live.queue_revision,collection_request:None,online:is_plugin_queue_source(&source)||is_rust_playable_url(&source),preferred_quality:None}))
     }
     fn check_in(&self, live: &PlayerBackend) -> Result<(), String> {
-        if live.playback_generation != self.generation || live.queue_revision != self.revision {
+        if live.playback_generation != self.generation || live.queue_revision != self.revision
+            || self.collection_request.is_some_and(|request| request != live.collection_request) {
             return Err("Playback request was replaced.".into());
         }
         Ok(())
@@ -325,8 +355,23 @@ pub(crate) fn resumed(app: &AppHandle, generation: u64) {
 
 
 fn queue_contents_changed(before: &PlayerBackend, after: &PlayerBackend) -> Result<bool, String> {
-    Ok(before.queue_sources != after.queue_sources
+    if before.queue_sources != after.queue_sources
+        || before.queue_source != after.queue_source
         || queue_playback_options(before).0 != queue_playback_options(after).0
-        || serde_json::to_value(&before.queue_tracks).map_err(|error| error.to_string())?
-            != serde_json::to_value(&after.queue_tracks).map_err(|error| error.to_string())?)
+        || before.queue_tracks.len() != after.queue_tracks.len()
+    {
+        return Ok(true);
+    }
+    for (before, after) in before.queue_tracks.iter().zip(&after.queue_tracks) {
+        let equal = match (before, after) {
+            (StoredQueueTrack::Local { id: left, source: left_source }, StoredQueueTrack::Local { id: right, source: right_source }) =>
+                left == right && left_source == right_source,
+            (StoredQueueTrack::Inline(left), StoredQueueTrack::Inline(right)) =>
+                serde_json::to_value(left).map_err(|error| error.to_string())?
+                    == serde_json::to_value(right).map_err(|error| error.to_string())?,
+            _ => false,
+        };
+        if !equal { return Ok(true); }
+    }
+    Ok(false)
 }

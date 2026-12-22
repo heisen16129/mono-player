@@ -22,6 +22,7 @@ defineExpose({ getActionState, playAll, locateCurrentTrack });
       class="artist-track-table"
       :label="label"
       :tracks="tracks"
+      :queue-origin="queueOrigin"
       :active-track="activeTrack"
       :favorite-track-ids="favoriteTrackIds"
       :is-playing="isPlaying"

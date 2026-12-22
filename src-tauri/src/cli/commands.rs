@@ -86,7 +86,7 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
             .find(|entry| entry["id"].as_str() == Some(id)).cloned()
             .ok_or_else(|| format!("Playlist {id} was not found"))
     };
-    match command {
+    let mut result = match command {
         Command::Plugins { operation } => super::plugins::dispatch(app, operation),
         Command::Status => {
             let bar = playback(app, "readPlaybackBar", json!({}))?;
@@ -246,7 +246,23 @@ pub(super) fn dispatch(app: &AppHandle, command: Command, profile: &str) -> Resu
             super::services::call(app, crate::plugin_host::audio_output_service::SERVICE, "setVolume", json!({"volume":f64::from(percent)/100.0})).map_err(|error| error.message),
         Command::Volume { .. } => Err("Volume must be between 0 and 100".into()),
         Command::Seek { seconds } => playback(app, "seek", json!({"seconds":seconds})),
+    }?;
+    // CLI queue output has historically included song metadata, including in JSON mode.
+    if result["sources"].is_array() {
+        if let Some(entries) = result.get_mut("tracks").and_then(Value::as_array_mut) {
+            let ids: Vec<_> = entries.iter().filter_map(Value::as_i64).collect();
+            if !ids.is_empty() {
+                let mut tracks: std::collections::HashMap<_, _> = library_domain::playback::playback_tracks(&domains, ids, &control)
+                    .map_err(|error| error.message)?.into_iter().map(|track| (track.id, player::model_track_to_queue_track(track))).collect();
+                for entry in entries {
+                    if let Some(track) = entry.as_i64().and_then(|id| tracks.remove(&id)) {
+                        *entry = serde_json::to_value(track).map_err(|error| error.to_string())?;
+                    }
+                }
+            }
+        }
     }
+    Ok(result)
 }
 
 fn playback_summary(bar: &Value) -> Value {

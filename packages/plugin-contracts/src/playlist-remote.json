@@ -2,6 +2,18 @@
   "serviceId": "mono.playlist-host-service",
   "version": "1.0.0",
   "methods": {
+    "play": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": { "type": "object" },
+          "track": { "type": "object" },
+          "query": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "output": { "type": "null" }
+    },
     "playlistSummaries": {
       "input": { "type": "object", "properties": {}, "additionalProperties": false },
       "output": { "type": "array" }

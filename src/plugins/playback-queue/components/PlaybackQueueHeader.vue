@@ -3,11 +3,12 @@ import { LocateFixed } from '@lucide/vue';
 import { songCount, t } from '../../ui-language/i18n';
 import type { Locale } from '../../ui-language/types/locale';
 import type { Track } from '../../../types/music';
+import type { PlaybackQueueEntry } from '../../../../packages/plugin-contracts/src/playback';
 
 const props = defineProps<{
   activeTrack: Track | null;
   locale: Locale;
-  queueTracks: readonly Track[];
+  queueTracks: readonly PlaybackQueueEntry[];
 }>();
 
 const emit = defineEmits<{
@@ -22,7 +23,7 @@ const emit = defineEmits<{
       <button
         class="queue-locate-button"
         type="button"
-        :disabled="!activeTrack || !props.queueTracks.some((track) => track.id === activeTrack?.id)"
+        :disabled="!activeTrack || !props.queueTracks.some((entry) => (typeof entry === 'number' ? entry : entry.id) === activeTrack?.id)"
         :aria-label="t(locale, 'locateCurrentTrack')"
         :title="t(locale, 'locateCurrentTrack')"
         @click="emit('locate')"

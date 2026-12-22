@@ -1,5 +1,6 @@
 use crate::plugin_host::downloads_remote::models::download_record::DownloadRecord;
 mod records;
+pub(crate) mod playback;
 mod control;
 pub(crate) use control::{identity,prepare_control,check_control,commit_control,acknowledge_control};
 mod clear;

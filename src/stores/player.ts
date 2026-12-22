@@ -5,7 +5,7 @@ import type { PlaylistService } from '../plugins/playlist/service/types';
 import { useLibrarySearch } from '../plugins/library/composables/useLibrarySearch';
 import { useLibraryStatistics } from '../plugins/library/composables/useLibraryStatistics';
 import { defineStore } from 'pinia';
-import { ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import type { LibraryService } from '../plugins/library/types';
 import type { PlaybackService } from '../plugins/playback/types';
 import type { RemoteContext } from '../plugins/remote-client/service';
@@ -48,6 +48,7 @@ export const usePlayerStore = defineStore('player', () => {
   const readLibraryTracks = () => requireLibrary().list();
   const tracks = shallowRef<Track[]>([]);
   bindLibraryProjection(libraryService, tracks);
+  const tracksById = computed(() => new Map(tracks.value.map(track => [track.id, track])));
   const { currentTrack, queue, currentSource } = createPlayerPlaybackState(playbackService);
   const customThemes = shallowRef<CustomTheme[]>([]);
   const theme=ref<AppTheme>('blueWhite');
@@ -104,6 +105,7 @@ export const usePlayerStore = defineStore('player', () => {
     customThemes,
     theme,
     tracks,
+    findLibraryTrack: (id: number) => tracksById.value.get(id),
     libraryStatistics,
     loadStartupTheme,
     reloadFavorites,

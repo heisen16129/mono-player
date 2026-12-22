@@ -34,6 +34,7 @@ impl Backend {
         crate::plugin_host::repository::initialize(&mut db)?;
         crate::plugin_host::repository::operations::initialize(&db)?;
         schema::validate(&db)?;
+        crate::plugin_host::library_remote::repository::collection_count::register_functions(&db).map_err(sql_error)?;
         let path=db.path().filter(|path|!path.is_empty()).map(std::path::PathBuf::from);
         let pool=pool::Pool::new(Arc::new(Mutex::new(Some(db))),path.as_deref())?;
         Ok(Self{inner:Arc::new(Inner{pool,closed:Arc::new(AtomicBool::new(false))})})

@@ -118,7 +118,6 @@ export function createPlaybackPlugin(backend:CorePlayback, behavior: PlaybackBeh
       replaceQueue:options=>run(()=>backend.replaceQueue(options)),
       play:options=>run(()=>backend.play(options)),
       playTrackById:trackId=>run(()=>backend.playTrackById(trackId)),
-      startQueue:options=>playQueue(()=>backend.startQueue(options)),
       changeQuality:options=>playQueue(()=>backend.changeQuality(options)),
       readSession:()=>run(()=>backend.readSession()),
       on,

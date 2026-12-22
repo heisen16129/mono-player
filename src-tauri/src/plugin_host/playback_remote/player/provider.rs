@@ -26,16 +26,16 @@ pub(super) fn resolve(app:&AppHandle,queue:&Arc<Mutex<PlayerBackend>>,track:&Que
  let items = if direct {
   let item = queue.direct_track.as_mut().unwrap();
   item.source_provider_id = Some(selected.clone());
-  std::slice::from_mut(item)
+  vec![item]
  } else {
   if selected!=provider{rebind(&mut queue,provider,&selected,&origin);}
-  queue.queue_tracks.as_mut_slice()
+  queue.queue_tracks.iter_mut().filter_map(StoredQueueTrack::inline_mut).collect()
  };
  for item in items{if item.source_provider_id.as_deref()==Some(&selected) && item.source_id.as_deref()==Some(track_id){item.quality=Some(serde_json::from_value(resolved.metadata["quality"].clone()).map_err(|_|"Invalid playback quality")?);item.path=source.clone();if let Some(title)=resolved.metadata["title"].as_str(){item.title=title.into();}if let Some(artists)=resolved.metadata["artists"].as_array(){item.artist=Some(artists.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" / "));}if let Some(album)=resolved.metadata["album"].as_str(){item.album=Some(album.into());}if let Some(duration)=resolved.metadata["duration"].as_f64(){item.duration=Some(duration);}if let Some(artwork)=resolved.metadata["artwork"].as_str(){item.artwork=Some(artwork.into());}item.source_raw=Some(origin.stamp(item.source_raw.as_ref()));}}}
  Ok(ResolvedPlaybackSource{source,cache_identity:None,provider_asset:None,provider_origin:Some(resolved.source)})
 }
 fn rebind(queue:&mut PlayerBackend,previous:&str,next:&str,origin:&crate::models::plugin_host::source_origin::SourceOrigin){
- use crate::models::plugin_host::source_origin::SourceOrigin;let mut changes=std::collections::HashMap::new();for item in &mut queue.queue_tracks{if item.source_provider_id.as_deref()!=Some(previous) || SourceOrigin::from_raw(item.source_raw.as_ref()).as_ref()!=Some(origin){continue;}let Some(old)=queue_track_plugin_source_key(item)else{continue;};item.source_provider_id=Some(next.into());if let Some(new)=queue_track_plugin_source_key(item){changes.insert(old,new);}}
+ use crate::models::plugin_host::source_origin::SourceOrigin;let mut changes=std::collections::HashMap::new();for item in queue.queue_tracks.iter_mut().filter_map(StoredQueueTrack::inline_mut){if item.source_provider_id.as_deref()!=Some(previous) || SourceOrigin::from_raw(item.source_raw.as_ref()).as_ref()!=Some(origin){continue;}let Some(old)=queue_track_plugin_source_key(item)else{continue;};item.source_provider_id=Some(next.into());if let Some(new)=queue_track_plugin_source_key(item){changes.insert(old,new);}}
  for source in &mut queue.queue_sources{if let Some(next)=changes.get(source){*source=next.clone();}}
  for source in [&mut queue.queued_next_source,&mut queue.current_source].into_iter().flatten(){if let Some(next)=changes.get(source){*source=next.clone();}}
 }

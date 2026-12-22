@@ -1,4 +1,5 @@
 pub(crate) mod collections_domain;
+pub(crate) mod collection_count;
 pub(crate) mod favorites;
 pub(crate) mod library_directories;
 pub(crate) mod library_domain;

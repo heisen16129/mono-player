@@ -26,7 +26,7 @@ export function createRemotePlaybackPlugin(): Plugin<void> {
       const remote = await (ctx as RemoteContext).remote.$mount({ namespace: contract.serviceId, methods, events });
       const queue = await (ctx as RemoteContext).remote.$mount({
         namespace: queueContract.serviceId,
-        methods: ['readQueue', 'insertNext', 'append', 'remove', 'restoreQueue', 'replaceQueue', 'startQueue'],
+        methods: ['readQueue', 'insertNext', 'append', 'remove', 'restoreQueue', 'replaceQueue'],
         events: ['queue'],
       });
       const mountOutput = () => (ctx as RemoteContext).remote.$mount({
@@ -87,7 +87,6 @@ export function createRemotePlaybackPlugin(): Plugin<void> {
         replaceQueue: async options => { await queue.replaceQueue(options); },
         play: async options => { await remote.play(options, { timeoutMs: 30000 }); },
         playTrackById: async trackId => { await remote.playTrackById({ trackId }, { timeoutMs: 30000 }); },
-        startQueue: options => queue.startQueue(options, { timeoutMs: 30000 }),
         changeQuality: options => remote.changeQuality(options, { timeoutMs: 30000 }),
         readSession: () => remote.readSession({}),
       }, remote, createSpectrumSubscription(remote)));

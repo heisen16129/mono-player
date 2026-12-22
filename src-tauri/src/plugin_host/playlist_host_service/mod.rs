@@ -9,6 +9,7 @@ use tauri::Manager;
 pub(crate) const SERVICE: &str = "mono.playlist-host-service";
 const MANIFEST: &[u8] = include_bytes!("package.json");
 pub(crate) const METHODS: &[(&str, &str)] = &[
+    ("play", "library.playlist.play"),
     ("playlists", "library.playlists"),
     ("playlistSummaries", "library.playlistSummaries"),
     ("playlist", "library.playlist"),

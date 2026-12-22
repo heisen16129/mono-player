@@ -1,4 +1,5 @@
 use crate::models::{deserialize_artist_string, serialize_artist_names, TrackLyrics};
+use super::queue_source::QueueOrigin;
 use serde::{Deserialize, Serialize};
 use std::{
     sync::{
@@ -14,15 +15,18 @@ static RANDOM_COUNTER: AtomicU64 = AtomicU64::new(1);
 pub(super) struct PlayerBackend {
     pub(super) direct_track: Option<QueueTrack>,
     pub(super) current_source: Option<String>,
-    pub(super) queue_tracks: Vec<QueueTrack>,
+    pub(super) queue_tracks: Vec<StoredQueueTrack>,
+    pub(super) queue_source: Option<QueueOrigin>,
     pub(super) queue_sources: Vec<String>,
     pub(super) queue_index: Option<usize>,
     pub(super) queued_next_source: Option<String>,
     pub(super) playback_generation: u64,
     pub(super) queue_revision: u64,
+    pub(super) collection_request: u64,
     pub(super) session_position: f64,
     pub(super) session_source: Option<String>,
     pub(super) session_initialized: bool,
+    pub(super) pending_audio_restore: Option<u64>,
     playback_mode: String,
     crossfade_playback: bool,
     crossfade_duration: Duration,
@@ -56,11 +60,62 @@ pub(crate) struct QueueTrack {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct QueueSnapshot {
-    tracks: Vec<QueueTrack>,
+    tracks: Vec<QueueEntry>,
     sources: Vec<String>,
     current_source: Option<String>,
     current_index: Option<usize>,
     pub(crate) playback_mode: String,
+    pub(crate) queue_source: Option<QueueOrigin>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(untagged)]
+pub(crate) enum QueueEntry {
+    LibraryId(i64),
+    Inline(Box<QueueTrack>),
+}
+
+#[derive(Clone)]
+pub(super) enum StoredQueueTrack {
+    Local { id: i64, source: String },
+    Inline(Box<QueueTrack>),
+}
+
+impl StoredQueueTrack {
+    pub(super) fn inline(&self) -> Option<&QueueTrack> {
+        match self {
+            Self::Inline(track) => Some(track),
+            Self::Local { .. } => None,
+        }
+    }
+
+    pub(super) fn inline_mut(&mut self) -> Option<&mut QueueTrack> {
+        match self {
+            Self::Inline(track) => Some(track),
+            Self::Local { .. } => None,
+        }
+    }
+
+    pub(super) fn path(&self) -> &str {
+        match self {
+            Self::Local { source, .. } => source,
+            Self::Inline(track) => &track.path,
+        }
+    }
+
+    pub(super) fn source_key(&self) -> String {
+        match self {
+            Self::Local { source, .. } => source.clone(),
+            Self::Inline(track) => queue_track_source_key(track),
+        }
+    }
+
+    pub(super) fn entry(&self) -> QueueEntry {
+        match self {
+            Self::Local { id, .. } => QueueEntry::LibraryId(*id),
+            Self::Inline(track) => QueueEntry::Inline(track.clone()),
+        }
+    }
 }
 
 pub(super) fn restore_queue_backend(backend: &mut PlayerBackend, prepared: PlayerBackend) {
@@ -72,6 +127,7 @@ pub(super) fn replace_queue_backend(backend: &mut PlayerBackend, prepared: Playe
     backend.direct_track = prepared.direct_track;
     backend.current_source = prepared.current_source;
     backend.queue_tracks = prepared.queue_tracks;
+    backend.queue_source = prepared.queue_source;
     backend.queue_sources = prepared.queue_sources;
     backend.queue_index = prepared.queue_index;
     backend.queued_next_source = prepared.queued_next_source;
@@ -87,14 +143,17 @@ impl Default for PlayerBackend {
             session_position: 0.0,
             session_source: None,
             session_initialized: false,
+            pending_audio_restore: None,
             direct_track: None,
             current_source: None,
             queue_tracks: Vec::new(),
+            queue_source: None,
             queue_sources: Vec::new(),
             queue_index: None,
             queued_next_source: None,
             playback_generation: 0,
             queue_revision: 0,
+            collection_request: 0,
             playback_mode: "repeat".to_string(),
             crossfade_playback: false,
             crossfade_duration: Duration::from_millis(3000),
@@ -104,7 +163,7 @@ impl Default for PlayerBackend {
 
 pub(super) fn set_queue_backend(
     backend: &mut PlayerBackend,
-    tracks: Vec<QueueTrack>,
+    tracks: Vec<StoredQueueTrack>,
     current_source: Option<&str>,
     playback_mode: String,
     _seamless_playback: bool,
@@ -113,10 +172,9 @@ pub(super) fn set_queue_backend(
 ) {
     backend.queue_revision = backend.queue_revision.wrapping_add(1);
     let mut seen = std::collections::HashSet::new();
-    let next_queue_tracks: Vec<QueueTrack> = tracks
+    let next_queue_tracks: Vec<StoredQueueTrack> = tracks
         .into_iter()
-        .filter_map(normalize_queue_track)
-        .filter(|track| seen.insert(queue_identity(track)))
+        .filter(|track| seen.insert(queue_entry_identity(track)))
         .collect();
     let next_playback_mode = normalize_playback_mode(playback_mode);
     let active_source = current_source
@@ -134,6 +192,7 @@ pub(super) fn set_queue_backend(
         &next_playback_mode,
     );
     backend.queue_tracks = next_queue_tracks;
+    backend.queue_source = None;
     backend.queue_sources = next_queue_sources;
     backend.playback_mode = next_playback_mode;
     backend.crossfade_playback = crossfade_playback;
@@ -276,11 +335,47 @@ pub(super) fn queue_snapshot(state: &Arc<Mutex<PlayerBackend>>) -> Result<QueueS
 
 pub(super) fn queue_snapshot_from_backend(backend: &PlayerBackend) -> QueueSnapshot {
     QueueSnapshot {
-        tracks: backend.queue_tracks.clone(),
+        tracks: backend.queue_tracks.iter().map(StoredQueueTrack::entry).collect(),
         sources: backend.queue_sources.clone(),
         current_source: backend.current_source.clone(),
         current_index: backend.queue_index,
         playback_mode: backend.playback_mode.clone(),
+        queue_source: backend.queue_source.clone(),
+    }
+}
+
+#[cfg(test)]
+mod queue_entries_tests {
+    use super::*;
+    use serde_json::{json, to_value};
+
+    #[test]
+    fn compact_snapshot_preserves_order_and_only_replaces_matching_local_tracks() {
+        let track = |id, path, provider| {
+            serde_json::from_value::<QueueTrack>(json!({
+                "id": id, "path": path, "title": "Track", "sourceProviderId": provider
+            })).unwrap()
+        };
+        let library_paths = [(1, "D:/Music/a.flac".into()), (3, "D:/Music/other.flac".into())].into();
+        let backend = PlayerBackend {
+            queue_tracks: vec![
+                track(1, "D:/Music/a.flac", None),
+                track(2, "https://example.com/b", Some("provider")),
+                track(3, "D:/Downloads/c.flac", None),
+            ].into_iter().map(|track| super::super::queue_library::store_track(track, &library_paths)).collect(),
+            queue_sources: vec!["https://example.com/b".into(), "D:/Music/a.flac".into(), "D:/Downloads/c.flac".into()],
+            current_source: Some("https://example.com/b".into()),
+            queue_index: Some(0),
+            playback_mode: "shuffle".into(),
+            ..PlayerBackend::default()
+        };
+        assert!(matches!(backend.queue_tracks[0], StoredQueueTrack::Local { id: 1, .. }));
+        let snapshot = to_value(queue_snapshot_from_backend(&backend)).unwrap();
+        assert_eq!(snapshot["tracks"][0], json!(1));
+        assert_eq!(snapshot["tracks"][1]["sourceProviderId"], "provider");
+        assert_eq!(snapshot["tracks"][2]["path"], "D:/Downloads/c.flac");
+        assert_eq!(snapshot["sources"], json!(backend.queue_sources));
+        assert_eq!(snapshot["currentIndex"], 0);
     }
 }
 
@@ -293,6 +388,9 @@ pub(super) fn queue_playback_options(backend: &PlayerBackend) -> (String, bool, 
 }
 
 pub(super) fn refresh_queue_index(backend: &mut PlayerBackend) {
+    if backend.queue_tracks.is_empty() {
+        backend.queue_source = None;
+    }
     if let Some(index) = backend.queue_index {
         let current=backend.current_source.as_deref().and_then(|source|queue_source_key_for_source(&backend.queue_tracks,source));
         if current.as_ref().is_some_and(|key|backend.queue_sources.get(index)==Some(key)) { return; }
@@ -303,6 +401,7 @@ pub(super) fn refresh_queue_index(backend: &mut PlayerBackend) {
         .and_then(|source| queue_order_index_for_source(backend, source));
 }
 
+
 pub(super) fn normalize_queue_source(source: &str) -> Option<String> {
     let source = source.trim();
     if is_rust_playable_source(source) {
@@ -312,8 +411,8 @@ pub(super) fn normalize_queue_source(source: &str) -> Option<String> {
     }
 }
 
-fn queue_identity(track: &QueueTrack) -> String {
-    let key = queue_track_source_key(track);
+fn queue_entry_identity(track: &StoredQueueTrack) -> String {
+    let key = track.source_key();
     if is_rust_playable_url(&key) || is_plugin_queue_source(&key) { key }
     else { crate::plugin_host::library_remote::repository::track_mapping::normalized_track_path(&key) }
 }
@@ -399,13 +498,13 @@ pub(super) fn queue_track_plugin_source_key(track: &QueueTrack) -> Option<String
 }
 
 pub(super) fn build_play_order_sources(
-    tracks: &[QueueTrack],
+    tracks: &[StoredQueueTrack],
     active_source: Option<&str>,
     playback_mode: &str,
 ) -> Vec<String> {
     let mut sources = tracks
         .iter()
-        .map(queue_track_source_key)
+        .map(StoredQueueTrack::source_key)
         .collect::<Vec<_>>();
     if playback_mode != "shuffle" || sources.len() <= 1 {
         return sources;
@@ -425,20 +524,20 @@ pub(super) fn build_play_order_sources(
     sources
 }
 
-pub(super) fn queue_source_key_for_source(tracks: &[QueueTrack], source: &str) -> Option<String> {
+pub(super) fn queue_source_key_for_source(tracks: &[StoredQueueTrack], source: &str) -> Option<String> {
     let source = source.trim();
     if source.is_empty() {
         return None;
     }
 
     tracks.iter().find_map(|track| {
-        let key = queue_track_source_key(track);
-        (key == source || track.path == source || (!key.contains("://") && !source.contains("://")
+        let key = track.source_key();
+        (key == source || track.path() == source || (!key.contains("://") && !source.contains("://")
             && crate::plugin_host::library_remote::repository::track_mapping::normalized_track_path(&key) == crate::plugin_host::library_remote::repository::track_mapping::normalized_track_path(source))).then_some(key)
     })
 }
 
-fn queue_order_index_for_source(backend: &PlayerBackend, source: &str) -> Option<usize> {
+pub(super) fn queue_order_index_for_source(backend: &PlayerBackend, source: &str) -> Option<usize> {
     let source_key = queue_source_key_for_source(&backend.queue_tracks, source)
         .unwrap_or_else(|| source.to_string());
     backend
@@ -448,15 +547,17 @@ fn queue_order_index_for_source(backend: &PlayerBackend, source: &str) -> Option
 }
 
 pub(super) fn queue_track_for_source(backend: &PlayerBackend, source: &str) -> Option<QueueTrack> {
+    stored_track_for_source(backend, source).and_then(StoredQueueTrack::inline).cloned()
+}
+
+pub(super) fn stored_track_for_source<'a>(backend: &'a PlayerBackend, source: &str) -> Option<&'a StoredQueueTrack> {
     backend
         .queue_tracks
         .iter()
         .find(|track| {
-            queue_track_source_key(track) == source
-                || track.path == source
-                || queue_track_plugin_source_key(track).as_deref() == Some(source)
+            track.path() == source
+                || track.inline().is_some_and(|track| queue_track_plugin_source_key(track).as_deref() == Some(source))
         })
-        .cloned()
 }
 
 pub(super) fn plugin_queue_source_for_identity(
@@ -471,7 +572,7 @@ pub(super) fn plugin_queue_source_for_identity(
     }
 
     let plugin_source = format!("plugin://{provider_id}/{source_id}");
-    let track = backend.queue_tracks.iter().find(|track| {
+    let track = backend.queue_tracks.iter().filter_map(StoredQueueTrack::inline).find(|track| {
         track.source_provider_id.as_deref().map(str::trim) == Some(provider_id)
             && track.source_id.as_deref().map(str::trim) == Some(source_id)
     })?;
@@ -497,7 +598,7 @@ pub(super) fn ensure_plugin_queue_track_for_backend(
         return Some((source, queue_index));
     }
 
-    backend.queue_tracks.push(track);
+    backend.queue_tracks.push(StoredQueueTrack::Inline(Box::new(track)));
     backend.queue_sources.push(plugin_source.clone());
     Some((plugin_source, backend.queue_sources.len().checked_sub(1)))
 }
@@ -553,6 +654,7 @@ pub(super) fn current_plugin_queue_source_for_backend(
             backend
                 .queue_tracks
                 .get(queue_index)
+                .and_then(StoredQueueTrack::inline)
                 .and_then(queue_track_plugin_source_key)
         })
         .map(|source| (source, Some(queue_index)))

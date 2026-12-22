@@ -35,6 +35,7 @@ defineProps<{
     scrollable
     :show-favorite-action="showFavoriteAction"
     :tracks="tracks"
+    :queue-origin="{ type: 'downloads' }"
     :track-key="downloadTrackIdentityKey"
     wide
   >

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
 import { useTrackTableVirtualScroll } from '../../track-table/composables/useTrackTableVirtualScroll';
 import { t } from '../../ui-language/i18n';
 import type { Locale } from '../../ui-language/types/locale';
 import type { Track } from '../../../types/music';
+import type { PlaybackQueueEntry } from '../../../../packages/plugin-contracts/src/playback';
+import { usePlayerStore } from '../../../stores/player';
 import PlaybackQueueTrackRow from './PlaybackQueueTrackRow.vue';
 
 const props = defineProps<{
@@ -11,7 +13,7 @@ const props = defineProps<{
   isPlaying: boolean;
   isPreparingActiveTrack: boolean;
   locale: Locale;
-  queueTracks: readonly Track[];
+  queueTracks: readonly PlaybackQueueEntry[];
   showTrackCovers: boolean;
   showTrackNumbers: boolean;
 }>();
@@ -24,6 +26,9 @@ const emit = defineEmits<{
 const rowHeight = 48;
 const { setRowsElement, visibleTracks, startIndex, paddingTop, paddingBottom, scrollToTrack } =
   useTrackTableVirtualScroll({ tracks: () => props.queueTracks, rowHeight });
+const player = usePlayerStore();
+const visibleRows = computed(() => visibleTracks.value.map(entry =>
+  typeof entry === 'number' ? player.findLibraryTrack(entry) : entry));
 onMounted(() => emit('setLocator', scrollToTrack));
 onBeforeUnmount(() => emit('setLocator', undefined));
 </script>
@@ -32,19 +37,21 @@ onBeforeUnmount(() => emit('setLocator', undefined));
   <div v-show="queueTracks.length > 0" class="queue-list">
     <div :ref="setRowsElement" class="queue-rows"
       :style="{ '--queue-row-height': rowHeight + 'px', paddingTop: paddingTop + 'px', paddingBottom: paddingBottom + 'px' }">
-      <PlaybackQueueTrackRow
-        v-for="(track, index) in visibleTracks"
-        :key="`${track.id}-${startIndex + index}`"
-        :active="activeTrack?.id === track.id"
-        :index="startIndex + index"
-        :is-loading="isPreparingActiveTrack && activeTrack?.id === track.id"
-        :is-playing="isPlaying"
-        :locale="locale"
-        :show-track-covers="showTrackCovers"
-        :show-track-numbers="showTrackNumbers"
-        :track="track"
-        @play-track="emit('playTrack', $event)"
-      />
+      <template v-for="(track, index) in visibleRows" :key="startIndex + index">
+        <PlaybackQueueTrackRow
+          v-if="track"
+          :active="activeTrack?.id === track.id"
+          :index="startIndex + index"
+          :is-loading="isPreparingActiveTrack && activeTrack?.id === track.id"
+          :is-playing="isPlaying"
+          :locale="locale"
+          :show-track-covers="showTrackCovers"
+          :show-track-numbers="showTrackNumbers"
+          :track="track"
+          @play-track="emit('playTrack', $event)"
+        />
+        <div v-else class="queue-placeholder" aria-hidden="true" />
+      </template>
     </div>
   </div>
 
@@ -69,5 +76,9 @@ onBeforeUnmount(() => emit('setLocator', undefined));
   padding: 30px 16px;
   color: var(--smw-text-secondary);
   text-align: center;
+}
+
+.queue-placeholder {
+  height: var(--queue-row-height);
 }
 </style>

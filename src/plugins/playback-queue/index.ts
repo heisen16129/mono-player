@@ -2,9 +2,8 @@ import monoClientPackage from './package.json';
 import { clientInject } from '../../../packages/plugin-contracts/src/client-dependencies.mjs';
 import { registerQueueState } from './state';
 import type {} from '../playback';
+import { beginPreparingPlayback } from '../playback/preparing';
 import { usePlayerStore } from '../../stores/player';
-import { startTracks } from '../playback/startTracks';
-import { isRemoteTrack } from '../playback/utils/playback';
 import { withPluginContext } from '../remote-client/vue';
 import QueueMenuAction from './QueueMenuAction.vue';
 import type { Context } from '@deepseek-ai/cordis';
@@ -19,34 +18,20 @@ import PlaybackModeAction from './PlaybackModeAction.vue';
 import TransportAction from './TransportAction.vue';
 import { navigateQueue } from './queueNavigation';
 import { createPlaybackMode } from './mode';
-import type { PlaybackQueueSnapshot } from '../../../packages/plugin-contracts/src/playback';
 import type { RemoteContext } from '../remote-client/service';
 
 export const name = 'mono.playback-queue';
 export const inject = clientInject(monoClientPackage);
 export async function apply(ctx: Context) {
-  const playback = (ctx as RemoteContext).remote;
-  const remote = await playback.$mount({
-    namespace: 'mono.playback-queue-host-service', methods: ['readQueue', 'play', 'setPlaybackMode', 'next', 'previous'], events: ['queue'],
+  const playback = ctx['mono.playback'];
+  const remote = await (ctx as RemoteContext).remote.$mount({
+    namespace: 'mono.playback-queue-host-service', methods: ['play', 'setPlaybackMode', 'next', 'previous'],
   });
-  const readQueue = () => remote.readQueue<PlaybackQueueSnapshot>({});
   const mode = createPlaybackMode({
-    async on(topic, listener) {
-      let active = true, revision = 0;
-      const subscription = await remote.$subscribe(topic, async () => {
-        const request = ++revision;
-        const snapshot = await readQueue();
-        if (active && request === revision) listener(snapshot);
-      });
-      void subscription.done.catch(error => { if (active) console.warn('Queue subscription failed', error); });
-      return () => {
-        active = false;
-        void subscription.close().catch(() => {});
-      };
-    },
-    readQueue,
+    on: playback.on,
+    readQueue: playback.readQueue,
     setPlaybackMode: async playbackMode => { await remote.setPlaybackMode({ playbackMode }); },
-  }, snapshot => ctx['mono.playback'].receiveQueueSnapshot(snapshot));
+  }, playback.receiveQueueSnapshot);
   ctx.effect(() => () => mode.dispose());
   await mode.initialize();
   ctx.effect(() => ctx['mono.slots'].whenDeclared('track.menu.actions', target => target.register({
@@ -61,19 +46,19 @@ export async function apply(ctx: Context) {
   let elements: QueueElements;
   const switchTrack = async (action: 'next' | 'previous') => {
     if (!active) return;
-    const queue = ctx['mono.playback'].current.getSnapshot().queue;
-    await navigateQueue(queue, action === 'next' ? 1 : -1, async () => {
+    const queue = playback.current.getSnapshot().queue;
+    await navigateQueue(queue, action === 'next' ? 1 : -1, usePlayerStore().findLibraryTrack, async () => {
       await remote[action]({}, { timeoutMs: 30000 });
     });
   };
   const service = createPlaybackQueueService(() => elements.locate(), reportQueueError, async track => {
-    if (!isRemoteTrack(track)) {
+    if (!active) return;
+    const finishPreparing = beginPreparingPlayback(track);
+    try {
       await remote.play({ track }, { timeoutMs: 30000 });
-      return;
+    } finally {
+      finishPreparing();
     }
-    const queue = await readQueue();
-    const current = queue.tracks.find(item => item.id === track.id && item.path === track.path);
-    if (active && current) await startTracks(usePlayerStore(), queue.tracks, current);
   }, mode.controller, switchTrack);
   elements = createQueueElements(service);
   ctx.provide('mono.playback-queue', service);

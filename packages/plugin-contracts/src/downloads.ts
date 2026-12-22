@@ -42,6 +42,7 @@ export interface DownloadSnapshot {
   downloaded:DownloadItem[];downloading:DownloadItem[];downloadedKeys:string[];pendingKeys:string[];
 }
 export interface CoreDownloads {
+  play(input: import('./playback').CollectionPlayback<import('./playback').DownloadsQueueSource>): Promise<void>;
   enqueue(request:DownloadRequest):Promise<{taskId:string}>;
   snapshot():Promise<DownloadSnapshot>;
   statuses(keys: string[]): Promise<Record<string, string>>;

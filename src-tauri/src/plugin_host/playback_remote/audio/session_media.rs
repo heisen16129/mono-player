@@ -7,6 +7,8 @@ pub(super) struct PlaySessionPayload {
     pub source_id: String,
     #[serde(default)] pub fade: bool,
     pub fade_duration_ms: Option<u64>,
+    #[serde(default)]
+    pub paused_position: Option<crate::models::plugin_host::time::MediaSeconds>,
 }
 
 

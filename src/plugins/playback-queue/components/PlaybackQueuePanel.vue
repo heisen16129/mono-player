@@ -2,6 +2,7 @@
 import { t } from '../../ui-language/i18n';
 import type { Locale } from '../../ui-language/types/locale';
 import type { Track } from '../../../types/music';
+import type { PlaybackQueueEntry } from '../../../../packages/plugin-contracts/src/playback';
 import PlaybackQueueHeader from './PlaybackQueueHeader.vue';
 import PlaybackQueueList from './PlaybackQueueList.vue';
 
@@ -12,7 +13,7 @@ defineProps<{
   isPlaying: boolean;
   isPreparingActiveTrack: boolean;
   locale: Locale;
-  queueTracks: readonly Track[];
+  queueTracks: readonly PlaybackQueueEntry[];
   showTrackCovers: boolean;
   showTrackNumbers: boolean;
 }>();

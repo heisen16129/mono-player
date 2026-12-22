@@ -6,18 +6,17 @@ use crate::plugin_host::library_remote::models::collections::TrackStatistics;
 
 
 pub(crate) fn matches_query(track: &Track, query: &str) -> bool {
+    matches_metadata(&track.title, track.artist.as_deref(), track.album.as_deref(), query)
+}
+
+pub(super) fn matches_metadata(title: &str, artist: Option<&str>, album: Option<&str>, query: &str) -> bool {
     query.is_empty()
-        || track.title.to_lowercase().contains(query)
-        || artist_names(track.artist.as_deref().unwrap_or(""))
+        || title.to_lowercase().contains(query)
+        || artist_names(artist.unwrap_or(""))
             .join(" & ")
             .to_lowercase()
             .contains(query)
-        || track
-            .album
-            .as_deref()
-            .unwrap_or("")
-            .to_lowercase()
-            .contains(query)
+        || album.unwrap_or("").to_lowercase().contains(query)
 }
 
 

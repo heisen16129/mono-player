@@ -1,0 +1,105 @@
+/* Folia Bravais corner tools adapted for Mono's direct tile elements. */
+.poster { container-type: inline-size; }
+.poster .bravais-tile-quick {
+  position: absolute; top: 12px; right: 12px; z-index: 5; display: flex; gap: 6px;
+  opacity: 0; pointer-events: none;
+  filter: drop-shadow(0 1px 2px #000a) drop-shadow(0 2px 8px #0008);
+  transition: opacity .15s ease;
+}
+.poster.is-expanded .bravais-tile-quick { top: 18px; right: 18px; }
+@media (hover: hover) {
+  .poster:hover .bravais-tile-quick { opacity: 1; pointer-events: auto; }
+}
+.poster .bravais-tile-quick:focus-within { opacity: 1; pointer-events: auto; }
+.poster.is-expanded .bravais-tile-quick[data-beside="more"] { right: 68px; }
+.poster .bravais-focus-more { z-index: 5; }
+/* Reuse Folia's menu surface, outside the card's scaled and tilted layer. */
+.bravais-focus-menu.is-screen-menu {
+  position:fixed; z-index:52; width:max-content; min-width:136px; max-width:calc(100vw - 16px);
+  box-sizing:border-box; transform:none; color:#fff;
+  box-shadow:0 0 0 1px #ffffff17,0 10px 26px #0006;
+}
+.bravais-focus-menu.is-screen-menu[hidden] { display:none; }
+.bravais-focus-menu.is-screen-menu button {
+  max-width:100%; font-size:13px; line-height:18px; text-shadow:none;
+}
+.poster .bravais-tile-quick .bravais-chrome-button { width: 32px; min-height: 32px; padding: 0; }
+.poster.is-expanded .bravais-tile-quick .bravais-chrome-button { width: 44px; min-height: 44px; }
+.poster .bravais-tile-quick svg { width: 16px; height: 16px; }
+.poster.is-expanded .bravais-tile-quick svg,
+.poster .bravais-focus-more-toggle svg { width: 18px; height: 18px; }
+.poster .bravais-focus-menu button:disabled { opacity: .35; cursor: default; }
+@container (width < 120px) { .poster .bravais-tile-quick { display: none; } }
+@media (hover: none) { .poster.is-expanded .bravais-tile-quick { opacity: 1; pointer-events: auto; } }
+@media (prefers-reduced-motion: reduce) { .poster .bravais-tile-quick { transition: none; } }
+.bravais-song-playlists {
+  --picker-ink:#f4f4f5; --picker-muted:color-mix(in srgb,var(--picker-ink) 62%,transparent);
+  --picker-line:color-mix(in srgb,var(--picker-ink) 8%,transparent);
+  --picker-fill:color-mix(in srgb,var(--picker-ink) 7%,transparent);
+  --picker-accent:#90b0ff;
+  box-sizing:border-box; width:min(600px,calc(100vw - 32px)); max-height:min(720px,calc(100dvh - 32px));
+  margin:auto; padding:0; border:0; border-radius:16px; overflow:hidden; background:#1a1a1d; color:var(--picker-ink);
+  box-shadow:0 36px 90px #0009,0 0 0 1px #ffffff29; font-size:14px; text-align:left;
+}
+.bravais-song-playlists[open] { display:flex; flex-direction:column; }
+.bravais-song-playlists::backdrop { background:rgb(0 0 0 / 52%); }
+.bravais-song-playlists [hidden] { display:none !important; }
+.bravais-song-playlists header { display:flex; align-items:center; justify-content:space-between; padding:16px 16px 0 24px; }
+.bravais-song-playlists h2 { font-size:16px; font-weight:600; line-height:32px; margin:0; }
+.bravais-song-playlists :is(input,button) { font:inherit; color:inherit; }
+.bravais-song-playlists button { border:0; background:none; cursor:pointer; }
+.bravais-song-playlists button:disabled { cursor:default; opacity:.55; }
+.bravais-song-playlists svg { width:16px; height:16px; flex:none; }
+.bravais-song-playlists .folia-picker-close { display:grid; place-items:center; width:32px; height:32px; padding:0; color:var(--picker-muted); border-radius:8px; }
+.bravais-song-playlists .folia-picker-close:hover:not(:disabled) { background:var(--picker-fill); color:var(--picker-ink); }
+.folia-picker-body { padding:12px 24px 20px; display:flex; flex-direction:column; min-height:0; }
+.folia-picker-subject { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+.folia-picker-thumb { position:relative; display:grid; place-items:center; width:40px; height:40px; flex:none; border-radius:8px; overflow:hidden; background:#3b3b3f; color:#f4f4f56b; }
+.folia-picker-thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.folia-picker-thumb svg { width:18px; height:18px; }
+.folia-picker-subject .folia-picker-thumb { width:48px; height:48px; }
+.folia-picker-thumb.is-liked { background:color-mix(in srgb,var(--picker-accent) 18%,transparent); color:var(--picker-accent); }
+.folia-picker-copy { display:grid; flex:1; min-width:0; line-height:20px; }
+.folia-picker-copy :is(strong,small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.folia-picker-copy small { font-size:12px; line-height:18px; color:var(--picker-muted); }
+.folia-picker-list { min-height:0; overflow:auto; border-radius:12px; background:#232327; box-shadow:0 0 0 1px var(--picker-line); }
+.bravais-song-playlists .folia-picker-row { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; text-align:left; padding:8px 12px; }
+.bravais-song-playlists .folia-picker-row + .folia-picker-row { border-top:1px solid var(--picker-line); }
+.bravais-song-playlists .folia-picker-row:not(:disabled):hover { background:var(--picker-fill); }
+.folia-picker-row:not([data-playlist-picker-item=liked]) strong { font-weight:400; }
+.folia-picker-note { display:flex; align-items:center; color:var(--picker-muted); font-size:12px; }
+.folia-picker-note.is-reveal { opacity:0; }
+.folia-picker-row:is(:hover,:focus-visible) .is-reveal { opacity:1; }
+.folia-picker-status { margin:0; padding:20px 0; text-align:center; color:var(--picker-muted); font-size:13px; }
+.bravais-song-playlists .folia-picker-create { display:flex; justify-content:center; align-items:center; gap:8px; height:40px; flex:none; margin-top:12px; font-size:13px; color:var(--picker-muted); border:1px dashed var(--picker-line); border-radius:12px; }
+.bravais-song-playlists .folia-picker-create:hover:not(:disabled) { background:var(--picker-fill); color:var(--picker-ink); }
+.folia-picker-draft,.folia-picker-search { display:flex; align-items:center; gap:8px; }
+.folia-picker-draft { margin-top:12px; }
+.folia-picker-search { margin-bottom:10px; padding:0 12px; background:var(--picker-fill); border-radius:8px; }
+.bravais-song-playlists input { min-width:0; flex:1; height:36px; padding:0 12px; border:1px solid transparent; border-radius:8px; background:var(--picker-fill); font-size:13px; }
+.bravais-song-playlists .folia-picker-search input { padding:0; background:transparent; }
+.bravais-song-playlists input:focus-visible,.bravais-song-playlists button:focus-visible { outline:1px solid var(--picker-accent); outline-offset:-1px; }
+.bravais-song-playlists .folia-picker-draft button { padding:0 12px; height:32px; border-radius:8px; font-size:13px; background:var(--picker-accent); color:#17171a; }
+@media (prefers-reduced-motion:no-preference) {
+  .bravais-song-playlists[open] { animation:folia-playlist-in .20s cubic-bezier(.22,1,.36,1) both; }
+  @keyframes folia-playlist-in { from { opacity:0; transform:translateY(8px) scale(.985); } }
+}
+
+/* Expanded cover only: the top actions keep their own contrast;
+   the playback row stays unboxed over Folia's bottom shade. */
+#wall-scroll .poster .bravais-focus-shade { opacity: 0; pointer-events: none; }
+#wall-scroll .poster.is-expanded .bravais-focus-shade {
+  opacity: 1; z-index: 1;
+  background: linear-gradient(0deg, #090a0bf0 0%, #090a0bc4 14%, #090a0b63 30%, transparent 50%);
+}
+#wall-scroll .poster.is-expanded .bravais-tile-quick { opacity: 1; pointer-events: auto; }
+#wall-scroll .poster.is-expanded :is(.bravais-tile-quick .bravais-chrome-button,.bravais-focus-more-toggle) {
+  background: #121315d1; border: 1px solid #ffffff20; border-radius: 9px; color: #fff;
+}
+#wall-scroll .poster.is-expanded :is(.bravais-tile-quick .bravais-chrome-button,.bravais-focus-more-toggle):is(:hover,:focus-visible,[aria-expanded=true]) {
+  background: #313236f2; border-color: #ffffff71;
+}
+#wall-scroll .poster.is-expanded :is(.bravais-focus-actions,.bravais-focus-links) {
+  color: #fff; text-shadow: 0 1px 3px #000, 0 1px 8px #000b;
+}
+#wall-scroll .poster.is-expanded .bravais-focus-actions .bravais-chrome-button:disabled { opacity: .85; }

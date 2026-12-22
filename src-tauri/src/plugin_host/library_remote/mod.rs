@@ -13,6 +13,7 @@ pub(crate) const ID: &str = "mono.library-host-service";
 pub(crate) const SERVICE: &str = "mono.library-host-service";
 const MANIFEST: &[u8] = include_bytes!("package.json");
 pub(crate) const METHODS: &[(&str, &str)] = &[
+    ("play", "library.play"),
     ("list", "library.list"), ("latest", "library.latest"), ("recent", "library.recent"),
     ("listArtistTracks", "library.listArtistTracks"),
     ("listAlbumTracks", "library.listAlbumTracks"),

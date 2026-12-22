@@ -1,5 +1,6 @@
 import type { LibraryCollection, LibraryFilter } from '../../navigation/composables/useLibraryNavigation';
 import type { Track } from '../../../types/music';
+import type { QueueOrigin } from '../../../../packages/plugin-contracts/src/playback';
 
 export interface WorkspaceViewProps {
   workspacePageKey?: string;
@@ -31,6 +32,7 @@ export interface WorkspaceTrackListProps {
   isPlaying: boolean;
   isWideCollection: boolean;
   preparingTrackId: number | null;
+  queueOrigin?: QueueOrigin;
   tracks: Track[];
 }
 

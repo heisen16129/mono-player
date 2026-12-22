@@ -1,17 +1,20 @@
-use super::{queue::*, PlayerState};
+use super::{queue::*, queue_library, PlayerState};
+use super::queue_source::{QueueOrigin, QueueSource};
 use crate::{plugin_host::playback_remote::repository::playback_domain,plugin_host::{storage::{domain::{Domains},sqlite::{Control}},requests::Deadline}};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct PlaybackSession {
-    current_track: Option<QueueTrack>,
-    queue_tracks: Vec<QueueTrack>,
+pub(crate) struct PlaybackSession<T = QueueEntry> {
+    current_track: Option<T>,
+    queue_tracks: Vec<T>,
     #[serde(default)]
     queue_sources: Vec<String>,
     current_time: f64,
     playback_mode: String,
+    #[serde(default)]
+    queue_source: Option<QueueOrigin>,
 }
 
 fn write(app: &AppHandle, session: &PlaybackSession, control: &Control) -> Result<(), String> {
@@ -39,7 +42,7 @@ pub(crate) fn save_mode(app: &AppHandle) -> Result<(), String> {
     let mode = queue_playback_options(&backend).0;
     let control = Control::new(Deadline::after(std::time::Duration::from_secs(5)));
     let mut session = read(app, &control)?.unwrap_or(PlaybackSession {
-        current_track: None, queue_tracks: Vec::new(), queue_sources: Vec::new(), current_time: 0.0, playback_mode: mode.clone(),
+        current_track: None, queue_tracks: Vec::new(), queue_sources: Vec::new(), current_time: 0.0, playback_mode: mode.clone(), queue_source: None,
     });
     session.playback_mode = mode;
     write(app, &session, &control)
@@ -53,13 +56,14 @@ fn snapshot(backend: &PlayerBackend) -> Option<PlaybackSession> {
     let current_track = backend
         .current_source
         .as_deref()
-        .and_then(|source| queue_track_for_source(backend, source))
+        .and_then(|source| stored_track_for_source(backend, source))
         .or_else(|| {
             backend
                 .queue_index
                 .and_then(|index| backend.queue_sources.get(index))
-                .and_then(|source| queue_track_for_source(backend, source))
-        });
+                .and_then(|source| stored_track_for_source(backend, source))
+        })
+        .map(StoredQueueTrack::entry);
     Some(PlaybackSession {
         current_time: if current_track.is_some() && backend.current_source == backend.session_source
         {
@@ -68,9 +72,10 @@ fn snapshot(backend: &PlayerBackend) -> Option<PlaybackSession> {
             0.0
         },
         current_track,
-        queue_tracks: backend.queue_tracks.clone(),
+        queue_tracks: backend.queue_tracks.iter().map(StoredQueueTrack::entry).collect(),
         queue_sources: backend.queue_sources.clone(),
         playback_mode: queue_playback_options(backend).0,
+        queue_source: backend.queue_source.clone(),
     })
 }
 
@@ -112,24 +117,35 @@ pub(crate) fn read(app: &AppHandle,control:&Control) -> Result<Option<PlaybackSe
     let payload = playback_domain::read(&app.state::<Domains>(),control)
         .map_err(|error|error.to_string())?;
     let session = payload.map(|raw| serde_json::from_str(&raw).map_err(|e|e.to_string())).transpose()?;
-    Ok(session.map(normalize))
+    Ok(session.map(normalize_options))
 }
 
 pub(crate) fn restore(app: &AppHandle, select_first_track: bool) -> Result<(), String> {
     let control = Control::new(Deadline::after(std::time::Duration::from_secs(5)));
-    let mut session = read(app, &control)?.unwrap_or_else(|| PlaybackSession {
+    let saved = read(app, &control)?.unwrap_or_else(|| PlaybackSession {
         current_track: None,
         queue_tracks: Vec::new(),
         queue_sources: Vec::new(),
         current_time: 0.0,
         playback_mode: "repeat".into(),
+        queue_source: None,
+    });
+    let (queue_tracks, current_track) = queue_library::restore_tracks(app, saved.queue_tracks, saved.current_track, &control)?;
+    let mut session = normalize_tracks(PlaybackSession {
+        queue_tracks,
+        current_track,
+        queue_sources: saved.queue_sources,
+        current_time: saved.current_time,
+        playback_mode: saved.playback_mode,
+        queue_source: saved.queue_source,
     });
     if session.current_track.is_none() && select_first_track {
-        use crate::plugin_host::library_remote::repository::library_domain;
-        session.queue_tracks = library_domain::read(&app.state::<Domains>(), library_domain::List::All, &control)
+        use crate::plugin_host::library_remote::repository::library_domain::playback::library_queue_order;
+        session.queue_tracks = library_queue_order(&app.state::<Domains>(), &control)
             .map_err(|error| error.message)?
             .into_iter()
-            .map(super::model_track_to_queue_track)
+            .filter(|(_, path)| !path.is_empty() && !path.contains("://"))
+            .map(|(id, source)| StoredQueueTrack::Local { id, source })
             .collect();
         session.current_track = session.queue_tracks.first().cloned();
         session.current_time = 0.0;
@@ -139,39 +155,53 @@ pub(crate) fn restore(app: &AppHandle, select_first_track: bool) -> Result<(), S
     }
     let behavior = crate::plugin_host::playback_remote::behavior::read(app).map_err(|error| error.message)?;
     let version = super::restore::version(app)?;
-    let options = serde_json::from_value(serde_json::json!({
-        "tracks": session.queue_tracks,
-        "queueSources": session.queue_sources,
-        "currentSource": session.current_track.as_ref().map(queue_track_source_key),
-        "currentTime": session.current_time,
-        "playbackMode": session.playback_mode,
-        "seamlessPlayback": behavior["seamlessPlayback"],
-        "crossfadePlayback": behavior["crossfadePlayback"],
-        "crossfadeDurationMs": 3000
-    })).map_err(|error| error.to_string())?;
-    let prepared = super::restore::prepare(app, options)?;
-    super::restore::commit(app, prepared, version).map(|_| ())
+    let options = super::restore::RestoreOptions {
+        tracks: session.queue_tracks,
+        queue_sources: session.queue_sources,
+        current_source: session.current_track.as_ref().map(StoredQueueTrack::source_key),
+        current_time: crate::models::plugin_host::time::MediaSeconds::try_from(session.current_time)
+            .map_err(|error| error.to_string())?,
+        playback_mode: session.playback_mode,
+        seamless_playback: behavior["seamlessPlayback"].as_bool().ok_or("Invalid seamless playback setting")?,
+        crossfade_playback: behavior["crossfadePlayback"].as_bool().ok_or("Invalid crossfade playback setting")?,
+        crossfade_duration_ms: 3000,
+        only_if_empty: false,
+        queue_source: session.queue_source,
+    };
+    let prepared = super::restore::prepare_stored(app, options)?;
+    let load_audio = select_first_track && prepared.has_local_source();
+    super::restore::commit(app, prepared, version)?;
+    if load_audio {
+        let state = app.state::<PlayerState>();
+        let mut backend = state.inner.lock().map_err(|error| error.to_string())?;
+        backend.pending_audio_restore = Some(backend.playback_generation);
+    }
+    save_logged(app);
+    Ok(())
 }
 
-fn normalize(mut session: PlaybackSession) -> PlaybackSession {
-    session.queue_tracks = session
-        .queue_tracks
-        .into_iter()
-        .filter_map(normalize_queue_track)
-        .collect();
-    session.current_track = session.current_track.and_then(normalize_queue_track);
+fn normalize_tracks(mut session: PlaybackSession<StoredQueueTrack>) -> PlaybackSession<StoredQueueTrack> {
     if let Some(track) = &session.current_track {
-        let key = queue_track_source_key(track);
+        let key = track.source_key();
         if !session
             .queue_tracks
             .iter()
-            .any(|item| queue_track_source_key(item) == key)
+            .any(|item| item.source_key() == key)
         {
             session.queue_tracks.insert(0, track.clone());
         }
     }
     if session.current_track.is_none() {
         session.current_track = session.queue_tracks.first().cloned();
+    }
+    session
+}
+
+fn normalize_options(mut session: PlaybackSession) -> PlaybackSession {
+    // Keep the tracks from sessions saved with the retired source variants.
+    if session.queue_source.as_ref().is_some_and(|origin|
+        matches!(origin.source, QueueSource::OnlineSearch { .. })) {
+        session.queue_source = None;
     }
     if crate::models::plugin_host::time::MediaSeconds::try_from(session.current_time).is_err() {
         session.current_time = 0.0;

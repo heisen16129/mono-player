@@ -9,7 +9,7 @@ import * as contract from '../../../../packages/plugin-contracts/src/playlist-re
 export async function registerPlaylistService(ctx: Context, actions: Pick<PlaylistService, 'openAdd' | 'menu'>) {
   const remote = await (ctx as RemoteContext).remote.$mount({
     namespace: contract.serviceId,
-    methods: ['playlists', 'playlistSummaries', 'playlist', 'createPlaylist', 'renamePlaylist', 'updatePlaylistCover', 'deletePlaylist', 'editPlaylistTracks'],
+    methods: ['play', 'playlists', 'playlistSummaries', 'playlist', 'createPlaylist', 'renamePlaylist', 'updatePlaylistCover', 'deletePlaylist', 'editPlaylistTracks'],
     events: ['playlistsChanged'],
   });
   let active = true;
@@ -26,6 +26,7 @@ export async function registerPlaylistService(ctx: Context, actions: Pick<Playli
     ...actions,
     state: state.controller,
     playlists: () => state.controller.refresh(),
+    play: input => run(async () => { await remote.play(input, { timeoutMs: 30000 }); }),
     playlistSummaries: () => run(() => remote.playlistSummaries<LibraryPlaylist[]>({})),
     playlist: id => run(() => remote.playlist<LibraryPlaylist | null>({ id })),
     createPlaylist: (name, tracks, cover) => state.update(() => run(() => remote.createPlaylist({ name, tracks, cover: cover ?? null }))),

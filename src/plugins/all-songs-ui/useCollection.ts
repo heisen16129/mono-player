@@ -9,7 +9,7 @@ import { trackStatistics } from '../library/utils/search';
 export function useCollection() {
   const player = usePlayerStore(), { activeFolderPath } = useNavigationState();
   const { tracks, error } = useLibraryGroupTracks(
-    () => activeFolderPath.value || undefined, (library, path, query) => library.listFolderTracks(path, query),
+    () => activeFolderPath.value || undefined, (library, path) => library.listFolderTracks(path, ''),
   );
   return computed<WorkspaceCollectionData>(() => {
     const path = activeFolderPath.value;

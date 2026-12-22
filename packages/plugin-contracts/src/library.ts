@@ -40,6 +40,7 @@ export interface CoreLibrary {
   scanState():Promise<LibraryScanProgress>;
   onScanProgress(listener:(progress:LibraryScanProgress)=>void, closed?:(error:unknown)=>void):Promise<()=>void>;
   on(topic:LibraryEventTopic, listener:(payload: { scanRevision: number } | null)=>void):Promise<()=>void>;
+  play(input: import('./playback').CollectionPlayback<import('./playback').LibraryQueueSource>): Promise<void>;
   list():Promise<LibraryTrack[]>;
   listArtistTracks(name: string | null, query: string): Promise<LibraryTrack[]>;
   listAlbumTracks(name: string, query: string): Promise<LibraryTrack[]>;

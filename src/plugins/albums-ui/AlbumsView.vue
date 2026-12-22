@@ -33,7 +33,7 @@ const albums = computed(() => player.libraryStatistics.albums);
 
 const selected = computed(() => albums.value.find(album => album.name === selectedName.value) ?? albums.value[0]);
 const { tracks, error } = useLibraryGroupTracks(
-  () => selected.value?.name, (library, name, query) => library.listAlbumTracks(name, query),
+  () => selected.value?.name, (library, name) => library.listAlbumTracks(name, ''),
 );
 const trackTableRef = ref<InstanceType<typeof TrackTable> | null>(null);
 const actionState = computed(() => trackTableRef.value?.getActionState?.() ?? { canPlayAll: false, canLocateCurrentTrack: false });
@@ -107,6 +107,7 @@ const { setAlbumList, visibleAlbums, listStyle } = useAlbumListVirtualScroll(() 
           ref="trackTableRef"
           :label="selected.name"
           :tracks="tracks"
+          :queue-origin="{ type: 'album', name: selected.name, query: modelValue }"
           :active-track="activeTrack"
           :favorite-track-ids="favoriteTrackIds"
           :is-playing="isPlaying"

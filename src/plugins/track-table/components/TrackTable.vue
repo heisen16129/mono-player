@@ -59,7 +59,7 @@ const {
   rowHeight,
   tracks: () => props.tracks,
 });
-const { playTrack, playAll, locateCurrentTrack, getActionState } = useTrackTableActions(() => props.tracks, scrollToTrack);
+const { playTrack, playAll, locateCurrentTrack, getActionState } = useTrackTableActions(() => props.tracks, scrollToTrack, () => props.queueOrigin);
 const {
   isFavoriteTrack,
 } = useTrackTableRowState({

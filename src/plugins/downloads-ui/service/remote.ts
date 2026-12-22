@@ -34,6 +34,7 @@ export async function registerDownloadService(ctx: Context) {
       }
       return () => { active = false; close(status); close(progress); };
     },
+    play: async input => { await remote.play(input, { timeoutMs: 30000 }); },
     snapshot: () => remote.snapshot({}), statuses: keys => remote.statuses({ keys }), enqueue,
     pause: async id => { await remote.pause({ id }); }, resume: async id => { await remote.resume({ id }); },
     retry: async id => { await remote.retry({ id }); }, clearRecord: async id => { await remote.clearRecord({ id }); },

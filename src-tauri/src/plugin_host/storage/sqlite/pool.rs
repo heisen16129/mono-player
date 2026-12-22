@@ -28,6 +28,7 @@ impl Pool {
                 let db=Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_ONLY|OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(sql_error)?;
                 db.busy_timeout(Duration::from_millis(25)).map_err(sql_error)?;
                 db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA query_only=ON;").map_err(sql_error)?;
+                crate::plugin_host::library_remote::repository::collection_count::register_functions(&db).map_err(sql_error)?;
                 idle.push(db);
             }
             Some(Mutex::new(Readers{total:idle.len(),idle}))

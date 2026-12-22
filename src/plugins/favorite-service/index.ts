@@ -8,7 +8,7 @@ import * as contract from '../../../packages/plugin-contracts/src/favorite-remot
 export async function registerFavoriteService(ctx: Context) {
   const remote = await (ctx as RemoteContext).remote.$mount({
     namespace: contract.serviceId,
-    methods: ['favorites', 'addFavorite', 'removeFavorite'],
+    methods: ['play', 'favorites', 'addFavorite', 'removeFavorite'],
     events: ['favoritesChanged'],
   });
   let active = true;
@@ -24,6 +24,7 @@ export async function registerFavoriteService(ctx: Context) {
   ctx.provide('mono.favorite', {
     state: state.controller,
     favorites: () => state.controller.refresh(),
+    play: input => run(async () => { await remote.play(input, { timeoutMs: 30000 }); }),
     addFavorite: track => state.update(() => run(() => remote.addFavorite({ track }))),
     removeFavorite: id => state.update(() => run(() => remote.removeFavorite({ id }))),
     async onChanged(listener) {

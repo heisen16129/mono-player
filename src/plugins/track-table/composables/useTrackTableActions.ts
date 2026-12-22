@@ -1,14 +1,15 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import type { Track } from '../../../types/music';
+import type { QueueOrigin } from '../../../../packages/plugin-contracts/src/playback';
 import type { TrackTableActionState } from '../types/trackTable';
 import { usePlaybackTrack } from '../../playback/useTrack';
 import { useTrackPlayback } from '../../playback/useTrackPlayback';
 import { isSameQueueSource } from '../../playback/utils/queueSource';
 
-export function useTrackTableActions(tracks: MaybeRefOrGetter<Track[]>, scrollToTrack: (id: number) => unknown) {
+export function useTrackTableActions(tracks: MaybeRefOrGetter<Track[]>, scrollToTrack: (id: number) => unknown, getOrigin?: () => QueueOrigin | undefined) {
   const { currentPlaybackTrack } = usePlaybackTrack();
   const playableTracks = computed(() => toValue(tracks).filter(track => Boolean(track.path)));
-  const { play: playTrack } = useTrackPlayback(() => playableTracks.value);
+  const { play: playTrack } = useTrackPlayback(() => playableTracks.value, getOrigin);
   const locatedTrack = computed(() => {
     const current = currentPlaybackTrack.value;
     return current ? playableTracks.value.find(track => isSameQueueSource(track, current)) : undefined;

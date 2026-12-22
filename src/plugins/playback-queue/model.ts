@@ -35,13 +35,14 @@ export function createPlaybackQueueService(locate: () => Promise<void>, report: 
     async locate() { if (active && state.isOpen) await locate(); },
     async play(track) {
       if (!active || !track.path) return;
-      const current = state.context?.queueTracks.find(item => item.id === track.id && item.path === track.path);
-      if (!current) return;
+      const current = state.context?.queueTracks.find(item => typeof item === 'number'
+        ? item === track.id : item.id === track.id && item.path === track.path);
+      if (current === undefined) return;
       const owner = generation;
-      try { await play(current); } catch (error) { if (active && generation === owner) report(error); }
+      try { await play(typeof current === 'number' ? track : current); } catch (error) { if (active && generation === owner) report(error); }
     },
     updateContext(context: PlaybackQueueContext) {
-      if (active) publish({ context: Object.freeze({ ...context, queueTracks: Object.freeze([...context.queueTracks]) }) });
+      if (active) publish({ context: Object.freeze({ ...context }) });
     },
     dispose() { if (!active) return; active = false; generation++; listeners.clear(); state = Object.freeze({ isOpen: false, context: null }); },
   };

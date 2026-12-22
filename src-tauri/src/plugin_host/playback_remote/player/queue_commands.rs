@@ -1,4 +1,5 @@
-use super::{emit_queue_snapshot, queue::*, session, PlayerState};
+use super::{emit_queue_snapshot, queue::*, queue_library::store_tracks, session, PlayerState};
+use super::queue_source::{CollectionGuard, QueueOrigin};
 use tauri::{AppHandle, Manager};
 
 #[cfg(windows)]
@@ -20,7 +21,7 @@ pub(crate) fn edit_positions(app: &AppHandle, positions: Option<(usize, Option<u
             Some(_) => return Err("Queue position was not found".into()),
             None => backend.queue_sources.retain(|source| Some(source) == selected.as_ref()),
         }
-        backend.queue_tracks = backend.queue_sources.iter().filter_map(|source| queue_track_for_source(&backend, source)).collect();
+        backend.queue_tracks = backend.queue_sources.iter().filter_map(|source| stored_track_for_source(&backend, source).cloned()).collect();
         refresh_queue_index(&mut backend);
         backend.queue_revision = backend.queue_revision.wrapping_add(1);
         queue_snapshot_from_backend(&backend)
@@ -31,6 +32,7 @@ pub(crate) fn edit_positions(app: &AppHandle, positions: Option<(usize, Option<u
 }
 
 pub(crate) fn replace(app: &AppHandle, tracks: Vec<QueueTrack>, mode: String, crossfade: bool, duration: u64) -> Result<(), String> {
+    let tracks = store_tracks(app, tracks.into_iter().filter_map(normalize_queue_track).collect())?;
     let state = app.state::<PlayerState>();
     let snapshot = {
         let mut backend = state.inner.lock().map_err(|error| error.to_string())?;
@@ -46,23 +48,62 @@ pub(crate) fn replace(app: &AppHandle, tracks: Vec<QueueTrack>, mode: String, cr
     Ok(())
 }
 
-pub(crate) fn insert_next(app: &AppHandle, track: QueueTrack) -> Result<QueueSnapshot, String> {
+pub(crate) struct PreparedCollection(Vec<StoredQueueTrack>);
+
+pub(crate) fn prepare_collection(app: &AppHandle, tracks: Vec<QueueTrack>) -> Result<PreparedCollection, String> {
+    store_tracks(app, tracks.into_iter().filter_map(normalize_queue_track).collect()).map(PreparedCollection)
+}
+
+pub(crate) fn replace_collection(
+    app: &AppHandle,
+    tracks: PreparedCollection,
+    origin: QueueOrigin,
+    guard: CollectionGuard,
+    selected_source: Option<&str>,
+) -> Result<QueueSnapshot, String> {
     let state = app.state::<PlayerState>();
     let snapshot = {
         let mut backend = state.inner.lock().map_err(|error| error.to_string())?;
-        insert_next_in(&mut backend, track)?
+        if guard.request != backend.collection_request
+            || guard.version != Some((backend.playback_generation, backend.queue_revision)) {
+            return Err("Playback request was replaced.".into());
+        }
+        let mut replacement = backend.clone();
+        let (mode, crossfade, duration) = queue_playback_options(&backend);
+        set_queue_backend(&mut replacement, tracks.0, selected_source, mode, false, crossfade, duration);
+        // Provider resolution may have replaced the current URL. Use the
+        // selected track's stable queue identity to carry its playback index.
+        if let Some(source) = selected_source {
+            replacement.queue_index = queue_order_index_for_source(&replacement, source);
+        }
+        replacement.queue_source = Some(origin);
+        replace_queue_backend(&mut backend, replacement);
+        queue_snapshot_from_backend(&backend)
+    };
+    Ok(snapshot)
+}
+
+pub(crate) fn publish_collection(app: &AppHandle, snapshot: &QueueSnapshot) {
+    emit_queue_snapshot(app, "replace_collection", snapshot);
+}
+
+pub(crate) fn insert_next(app: &AppHandle, track: QueueTrack) -> Result<QueueSnapshot, String> {
+    let track = normalize_queue_track(track).ok_or("Queue track is not playable.")?;
+    let mut tracks = store_tracks(app, vec![track])?;
+    let state = app.state::<PlayerState>();
+    let snapshot = {
+        let mut backend = state.inner.lock().map_err(|error| error.to_string())?;
+        insert_next_in(&mut backend, tracks.remove(0))?
     };
     emit_queue_snapshot(app, "insert_next", &snapshot);
     Ok(snapshot)
 }
 
-fn insert_next_in(backend: &mut PlayerBackend, track: QueueTrack) -> Result<QueueSnapshot, String> {
-    let track =
-        normalize_queue_track(track).ok_or_else(|| "Queue track is not playable.".to_string())?;
-    let source_key = queue_track_source_key(&track);
+fn insert_next_in(backend: &mut PlayerBackend, track: StoredQueueTrack) -> Result<QueueSnapshot, String> {
+    let source_key = track.source_key();
     backend
         .queue_tracks
-        .retain(|item| queue_track_source_key(item) != source_key);
+        .retain(|item| item.source_key() != source_key);
     backend.queue_sources.retain(|item| item != &source_key);
     let insert_index = backend
         .queue_index
@@ -72,7 +113,7 @@ fn insert_next_in(backend: &mut PlayerBackend, track: QueueTrack) -> Result<Queu
         .queue_tracks
         .iter()
         .position(|item| {
-            backend.queue_sources.get(insert_index) == Some(&queue_track_source_key(item))
+            backend.queue_sources.get(insert_index) == Some(&item.source_key())
         })
         .unwrap_or_else(|| insert_index.min(backend.queue_tracks.len()));
     backend.queue_tracks.insert(track_insert_index, track);
@@ -87,10 +128,11 @@ fn insert_next_in(backend: &mut PlayerBackend, track: QueueTrack) -> Result<Queu
 }
 
 pub(crate) fn append(app: &AppHandle, track: QueueTrack) -> Result<QueueSnapshot, String> {
+    let tracks = append_tracks(app, vec![track])?;
     let state = app.state::<PlayerState>();
     let snapshot = {
         let mut backend = state.inner.lock().map_err(|error| error.to_string())?;
-        append_in(&mut backend, vec![track])?;
+        append_in(&mut backend, tracks)?;
         queue_snapshot_from_backend(&backend)
     };
     emit_queue_snapshot(app, "append", &snapshot);
@@ -98,6 +140,7 @@ pub(crate) fn append(app: &AppHandle, track: QueueTrack) -> Result<QueueSnapshot
 }
 
 pub(crate) fn append_many(app: &AppHandle, tracks: Vec<QueueTrack>) -> Result<usize, String> {
+    let tracks = append_tracks(app, tracks)?;
     let state = app.state::<PlayerState>();
     let (appended, snapshot) = {
         let mut backend = state.inner.lock().map_err(|error| error.to_string())?;
@@ -108,20 +151,26 @@ pub(crate) fn append_many(app: &AppHandle, tracks: Vec<QueueTrack>) -> Result<us
     Ok(appended)
 }
 
-fn append_in(backend: &mut PlayerBackend, tracks: Vec<QueueTrack>) -> Result<usize, String> {
+fn append_tracks(app: &AppHandle, tracks: Vec<QueueTrack>) -> Result<Vec<StoredQueueTrack>, String> {
+    let tracks = tracks.into_iter()
+        .map(|track| normalize_queue_track(track).ok_or_else(|| "Queue track is not playable.".to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    store_tracks(app, tracks)
+}
+
+fn append_in(backend: &mut PlayerBackend, tracks: Vec<StoredQueueTrack>) -> Result<usize, String> {
     use std::collections::HashSet;
     let mut seen = HashSet::new();
     let mut items = Vec::new();
     // Match the single-append rule (the last occurrence wins) without walking
     // or publishing the existing queue for every track. Validate before editing.
     for track in tracks.into_iter().rev() {
-        let track = normalize_queue_track(track).ok_or_else(|| "Queue track is not playable.".to_string())?;
-        let key = queue_track_source_key(&track);
+        let key = track.source_key();
         if seen.insert(key.clone()) { items.push((key, track)); }
     }
     let appended = items.len();
     if appended == 0 { return Ok(0); }
-    backend.queue_tracks.retain(|item| !seen.contains(&queue_track_source_key(item)));
+    backend.queue_tracks.retain(|item| !seen.contains(&item.source_key()));
     backend.queue_sources.retain(|key| !seen.contains(key));
     for (key, track) in items.into_iter().rev() {
         backend.queue_sources.push(key);
@@ -149,7 +198,7 @@ fn remove_in(backend: &mut PlayerBackend, source: String) -> Result<QueueSnapsho
     let source_key = queue_source_key_for_source(&backend.queue_tracks, &source).unwrap_or(source);
     backend
         .queue_tracks
-        .retain(|item| queue_track_source_key(item) != source_key);
+        .retain(|item| item.source_key() != source_key);
     backend.queue_sources.retain(|item| item != &source_key);
     if backend.queued_next_source.as_deref() == Some(source_key.as_str()) {
         backend.queued_next_source = None;

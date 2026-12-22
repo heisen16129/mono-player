@@ -1,9 +1,9 @@
 import type { LibraryTrack } from './library';
-import type { PlaybackMode } from './playback';
+import type { PlaybackMode, PlaybackQueueEntry } from './playback';
 
 export interface PlaybackQueueContext {
   readonly activeTrack: LibraryTrack | null;
-  readonly queueTracks: readonly LibraryTrack[];
+  readonly queueTracks: readonly PlaybackQueueEntry[];
   readonly isPlaying: boolean;
   readonly isPreparingActiveTrack: boolean;
   readonly locale: string;

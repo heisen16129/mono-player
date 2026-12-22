@@ -68,6 +68,7 @@ export function createLibraryPlugin(backend:CoreLibrary):Plugin<void> {
         runScan:(paths,current,started)=>runLibraryScan(scan,paths,()=>active && current(),started),
         watchFolders:enabled=>run(()=>backend.watchFolders(enabled)),
         scanState:()=>run(()=>backend.scanState()),
+        play: input => run(() => backend.play(input)),
         overview: () => run(() => backend.overview()),
         folderSummaries: directories => run(() => backend.folderSummaries(directories)),
         list:() => read('list'),latest:() => read('latest'),

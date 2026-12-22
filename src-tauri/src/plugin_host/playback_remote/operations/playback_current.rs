@@ -8,6 +8,11 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
  // Waiting for the player lock and serializing a queue do not hold lifecycle.
  let unavailable=|_|HostError::new(ErrorCode::ServiceUnavailable,"Current playback is unavailable");
  let value=if request.method=="playback.bar" {
+     if binding.plugin_id == "mono.playback" {
+         if let Err(error) = crate::plugin_host::playback_remote::player::restore::load_pending_audio(app) {
+             eprintln!("[playback-session] unable to load restored audio: {error}");
+         }
+     }
      crate::plugin_host::playback_remote::player::current::bar(app).map_err(unavailable)?
  } else {
      let snapshot=crate::plugin_host::playback_remote::player::current::read(app).map_err(unavailable)?;

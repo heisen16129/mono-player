@@ -110,7 +110,8 @@ export async function loadAdmittedClient(
         });
         for (const [serviceId, methods] of Object.entries(exports.shortcuts ?? {})) {
           if (!provides.has(serviceId)) throw Error('Shortcut service is not declared by this Client');
-          const service = ctx.get(serviceId);
+          // The Client has provided its services, but its fiber is still applying.
+          const service = ctx.get(serviceId, false);
           for (const [method, contract] of Object.entries(methods)) {
             if (!contract.shortcut) continue;
             if (!service || !Object.hasOwn(service, method) || typeof service[method] !== 'function') {

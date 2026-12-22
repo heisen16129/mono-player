@@ -6,7 +6,7 @@ import type { CoreLibrary, LibraryDirectorySnapshot, LibraryScanProgress } from 
 import * as contract from '../../../packages/plugin-contracts/src/library-remote.json';
 import { createLibraryPlugin } from './index';
 
-const methods = ["overview", "folderSummaries", "list", "listArtistTracks", "listAlbumTracks", "listFolderTracks", "latest", "recent", "search", "statistics", "directories", "setDirectories", "startScan", "scanResult", "cancelScan", "scanState", "watchFolders"] as const satisfies readonly (keyof typeof contract.methods)[];
+const methods = ["play", "overview", "folderSummaries", "list", "listArtistTracks", "listAlbumTracks", "listFolderTracks", "latest", "recent", "search", "statistics", "directories", "setDirectories", "startScan", "scanResult", "cancelScan", "scanState", "watchFolders"] as const satisfies readonly (keyof typeof contract.methods)[];
 type DataMethod = typeof methods[number];
 type LocalBackend = Omit<CoreLibrary, DataMethod | 'on' | 'onScanProgress'>;
 
@@ -31,6 +31,7 @@ export function createRemoteLibraryPlugin(backend: LocalBackend): Plugin<void> {
         on: (topic, listener) => subscribe(topic, payload => listener(payload as { scanRevision: number } | null)),
         onScanProgress: (listener, closed) => subscribe('scanProgress', payload => listener(payload as LibraryScanProgress), closed),
         watchFolders: enabled => remote.watchFolders({enabled}),
+        play: async input => { await remote.play(input, { timeoutMs: 30000 }); },
         directories: () => remote.directories({}),
         setDirectories: async paths => JSON.parse(await remote.setDirectories<string>({ paths })) as LibraryDirectorySnapshot,
         startScan: paths => remote.startScan({ paths }), scanResult: jobId => remote.scanResult({ jobId }),

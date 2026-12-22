@@ -23,10 +23,9 @@ export interface CorePlayback {
   remove(source:string):Promise<PlaybackQueueSnapshot>;
   restoreQueue(options:PlaybackQueueRestore):Promise<PlaybackQueueSnapshot>;
   resume():Promise<void>;
-  replaceQueue(options: Pick<PlaybackQueueStart, 'tracks' | 'playbackMode' | 'crossfadePlayback' | 'crossfadeDurationMs'>): Promise<void>;
+  replaceQueue(options: PlaybackQueueReplacement): Promise<void>;
   play(options: { track: LibraryTrack }): Promise<void>;
   playTrackById(trackId: number): Promise<void>;
-  startQueue(options:PlaybackQueueStart):Promise<PlaybackQueueSnapshot>;
   changeQuality(options:PlaybackQualityChange):Promise<PlaybackQueueSnapshot>;
   readSession():Promise<PlaybackSession | null>;
   on:PlaybackEventSubscription;
@@ -44,15 +43,15 @@ export interface PlaybackCacheStatus {
 }
 export type PlaybackMode = 'shuffle' | 'repeat' | 'fixed';
 export interface PlaybackSession {
-  currentTrack:LibraryTrack | null;queueTracks:LibraryTrack[];currentTime:number;playbackMode:PlaybackMode;
+  currentTrack:PlaybackQueueEntry | null;queueTracks:PlaybackQueueEntry[];currentTime:number;playbackMode:PlaybackMode;
   queueSources?: string[];
+  queueSource: QueueOrigin | null;
 }
 export interface PlaybackQualityChange {
   quality:string;startPosition:number;providerId?:string | null;sourceId?:string | null;track?:LibraryTrack | null;
 }
-export interface PlaybackQueueStart {
-  tracks:LibraryTrack[];requestedSource:string | null;startPosition:number;playbackMode:string;
-  seamlessPlayback:boolean;crossfadePlayback:boolean;crossfadeDurationMs:number;
+export interface PlaybackQueueReplacement {
+  tracks:LibraryTrack[];playbackMode:string;crossfadePlayback:boolean;crossfadeDurationMs:number;
 }
 export interface PlaybackQueueRestore {
   onlyIfEmpty?:boolean;
@@ -61,6 +60,23 @@ export interface PlaybackQueueRestore {
   seamlessPlayback:boolean;crossfadePlayback:boolean;crossfadeDurationMs:number;
 }
 export interface AudioOutputDevice {id:string;name:string;isDefault:boolean}
+export type PlaybackQueueEntry = number | LibraryTrack;
+export type LibraryQueueSource =
+  | { type: 'all' | 'latest' | 'recent' }
+  | { type: 'album'; name: string }
+  | { type: 'artist'; name: string | null }
+  | { type: 'folder'; path: string };
+export type FavoriteQueueSource = { type: 'favorites' };
+export type DownloadsQueueSource = { type: 'downloads' };
+export type PlaylistQueueSource = { type: 'playlist'; id: string };
+export type QueueSource = LibraryQueueSource | FavoriteQueueSource | PlaylistQueueSource | DownloadsQueueSource;
+export type QueueOrigin = QueueSource & { query?: string };
+export type CollectionPlayback<S extends QueueSource> = {
+  source?: S;
+  track?: LibraryTrack;
+  query?: string;
+};
 export interface PlaybackQueueSnapshot {
-  tracks:LibraryTrack[];sources:string[];currentSource:string | null;currentIndex:number | null;playbackMode:string;
+  tracks:PlaybackQueueEntry[];sources:string[];currentSource:string | null;currentIndex:number | null;playbackMode:string;
+  queueSource: QueueOrigin | null;
 }

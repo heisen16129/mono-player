@@ -1,7 +1,7 @@
 import type { PlaybackAdvanced } from '../../../packages/plugin-contracts/src/playback-events';
 import type { TrackUpdate } from '../../types/trackUpdate';
 import { applyTrackUpdate } from '../track-info/utils/trackUpdate';
-import type { CorePlayback, PlaybackQueueSnapshot } from '../../../packages/plugin-contracts/src/playback';
+import type { CorePlayback, PlaybackQueueSnapshot, PlaybackQueueEntry } from '../../../packages/plugin-contracts/src/playback';
 import type { Track } from '../../types/music';
 import { isSameQueueSource, queueSourceKey } from './utils/queueSource';
 import { isTrackOriginalResource } from '../../platform/resources';
@@ -13,7 +13,7 @@ export interface CurrentPlaybackController {
 }
 export function createCurrentPlayback(backend: Pick<CorePlayback, 'on'>) {
   let active = true, revision = 0, currentRevision = 0;
-  let tracks: Track[] = [];
+  let tracks: PlaybackQueueEntry[] = [];
   const patches = new Map<string, Partial<Track>>();
   const merge = (track: Track) => {
     const patch = patches.get(queueSourceKey(track));
@@ -38,7 +38,8 @@ export function createCurrentPlayback(backend: Pick<CorePlayback, 'on'>) {
   }
   function receiveQueue(queue: PlaybackQueueSnapshot) {
     if (!active) return;
-    tracks = queue.tracks.map(merge); queueSnapshot = { ...queue, tracks };
+    tracks = patches.size ? queue.tracks.map(entry => typeof entry === 'number' ? entry : merge(entry)) : queue.tracks;
+    queueSnapshot = { ...queue, tracks };
     if (snapshot.track) {
       const key = queueSourceKey(snapshot.track), index = queue.sources.indexOf(key);
       queueSnapshot = { ...queueSnapshot, currentSource: key, currentIndex: index >= 0 ? index : null };
@@ -74,7 +75,7 @@ export function createCurrentPlayback(backend: Pick<CorePlayback, 'on'>) {
         return next;
       };
       if (update.track) remember(update.track);
-      tracks = tracks.map(remember);
+      tracks = tracks.map(entry => typeof entry === 'number' ? entry : remember(entry));
       if (queueSnapshot) queueSnapshot = { ...queueSnapshot, tracks };
       publish(snapshot.track ? applyTrackUpdate(snapshot.track, update) : null, snapshot.position, false);
     },

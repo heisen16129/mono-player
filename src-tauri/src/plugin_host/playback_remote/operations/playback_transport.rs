@@ -4,6 +4,7 @@ use crate::models::plugin_host::Request;
 use crate::models::plugin_host::Result;
 use crate::plugin_host::playback_remote::player::transport;
 use crate::plugin_host::playback_remote::player::transport::Operation;
+use crate::plugin_host::playback_remote::player::queue_source::{CollectionGuard, QueueOrigin};
 use crate::plugin_host::commands::HostState;
 use crate::plugin_host::requests::authorized_all;
 use crate::plugin_host::playback_remote::audio::AudioWorkerState;
@@ -60,6 +61,17 @@ impl Drop for WatchRecovery<'_> {
 }
 
 pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->Result<Value>{
+    dispatch_collection(app, request, context, None, None, None).map(|(value, _)| value)
+}
+
+pub(crate) fn dispatch_collection(
+    app: &tauri::AppHandle,
+    request: &Request,
+    context: &crate::plugin_host::remote::native::CallContext<'_>,
+    origin: Option<QueueOrigin>,
+    guard: Option<CollectionGuard>,
+    operation: Option<Operation>,
+) -> Result<(Value, Option<(u64, u64)>)> {
     let binding=&context.access.consumer_binding;
     let toggle = request.method == "playback.toggle";
     let behavior = crate::plugin_host::playback_remote::behavior::read(app)?;
@@ -74,9 +86,11 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
             fields.entry(key).or_insert(fallback);
         }
     }
-    let operation: Operation =
-        serde_json::from_value(json!({"method":if toggle { "playback.resume" } else { &request.method },"params":params}))
-            .map_err(|_| HostError::invalid("Invalid playback transport parameters"))?;
+    let operation: Operation = match operation {
+        Some(operation) => operation,
+        None => serde_json::from_value(json!({"method":if toggle { "playback.resume" } else { &request.method },"params":params}))
+            .map_err(|_| HostError::invalid("Invalid playback transport parameters"))?,
+    };
     let host = app.state::<HostState>();
     let permissions: &[&str] = if toggle {
         &["playback.control"]
@@ -145,17 +159,17 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
                     let _ = crate::plugin_host::service_events::emit(app, "state", &snapshot);
                 }
             }
-            return Ok(Value::Null);
+            return Ok((Value::Null, None));
         }
     }
-    let switching_track = matches!(&operation, Operation::Start { .. } | Operation::Play { .. } | Operation::Next {} | Operation::RandomNext {} | Operation::Previous {} | Operation::Index { .. });
-    let returns_queue = !matches!(&operation, Operation::Resume {} | Operation::Play { .. } | Operation::Next {} | Operation::RandomNext {} | Operation::Previous {});
+    let switching_track = matches!(&operation, Operation::Start { .. } | Operation::RestartCollection {} | Operation::Play { .. } | Operation::Next {} | Operation::RandomNext {} | Operation::Previous {} | Operation::Index { .. });
+    let returns_queue = !matches!(&operation, Operation::Resume {} | Operation::RestartCollection {} | Operation::Play { .. } | Operation::Next {} | Operation::RandomNext {} | Operation::Previous {});
     let mut prepared = authorized_all(&host.lifecycle, binding, permissions, || {
         context.check()?;
         if let Some(generation) = expected_resume_generation {
             transport::check_generation(app, generation).map_err(failed)?;
         }
-        transport::select(app, operation).map_err(failed)
+        transport::select_for_collection(app, operation, guard, origin).map_err(failed)
     })?;
     let generation = prepared.generation;
     let mut recovery = WatchRecovery {
@@ -193,11 +207,12 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
             Ok(snapshot) => {
                 recovery.armed = false;
                 crate::plugin_host::playback_remote::player::session::save_logged(app);
-                return if returns_queue {
-                    serde_json::to_value(snapshot).map_err(|_| failed("Invalid playback snapshot".into()))
+                let value = if returns_queue {
+                    serde_json::to_value(snapshot).map_err(|_| failed("Invalid playback snapshot".into()))?
                 } else {
-                    Ok(Value::Null)
+                    Value::Null
                 };
+                return Ok((value, Some(prepared.committed_version())));
             }
             Err(error) => {
                 if error.code == ErrorCode::Conflict {

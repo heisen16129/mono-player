@@ -1,4 +1,5 @@
 import type { Track } from '../../../types/music';
+import type { QueueOrigin } from '../../../../packages/plugin-contracts/src/playback';
 
 export type TrackTableRowClass = (track: Track) => string | Record<string, boolean> | null | undefined;
 export type TrackTableTrackKey = (track: Track) => string | number;
@@ -28,6 +29,7 @@ export interface TrackTableProps {
   label: string;
   highlightClass?: string;
   preparingTrackId?: number | null;
+  queueOrigin?: QueueOrigin;
   recent?: boolean;
   tracks: Track[];
   scrollable?: boolean;

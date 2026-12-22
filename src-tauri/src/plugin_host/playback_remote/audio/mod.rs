@@ -249,7 +249,15 @@ pub(crate) fn handle_request(runtime: &mut AudioWorkerRuntime, request: WorkerRe
                 .map_err(|_| "Invalid audio session command".to_string())?;
             let source_id = payload.source_id;
             let decoder = session_media::decode(payload.file)?;
-            runtime.backend.start_local_decoder(decoder, source_id, payload.fade, payload.fade_duration_ms)
+            let paused = payload.paused_position.is_some();
+            runtime.backend.start_local_decoder(decoder, source_id, payload.fade && !paused, payload.fade_duration_ms, paused)?;
+            if let Some(position) = payload.paused_position.filter(|position| f64::from(*position) > 0.0) {
+                if let Err(error) = runtime.backend.seek(position.into()) {
+                    runtime.backend.stop(false);
+                    return Err(error);
+                }
+            }
+            Ok(())
         }),
         methods::PLAYER_PLAY_URL => response_from_result(request.id, || {
             let payload = serde_json::from_value::<PlayUrlPayload>(request.payload)
@@ -408,7 +416,7 @@ impl Default for AudioBackend {
 }
 
 impl AudioBackend {
-    fn start_local_decoder<S>(&mut self, decoder: S, source_id: String, fade: bool, fade_duration_ms: Option<u64>) -> Result<(), String>
+    fn start_local_decoder<S>(&mut self, decoder: S, source_id: String, fade: bool, fade_duration_ms: Option<u64>, paused: bool) -> Result<(), String>
     where S: Source<Item = f32> + Send + 'static {
         let duration = source_total_duration(&decoder, "local-file");
         let decoder = pcm_buffer::PcmBuffer::new(decoder).map_err(|error|error.to_string())?;
@@ -430,8 +438,10 @@ impl AudioBackend {
             sink.set_volume(self.volume);
         }
         sink.set_speed(self.speed);
+        if paused {
+            sink.pause();
+        }
         sink.append(source);
-        sink.play();
 
         self.transition_to_sink(&sink, fade, fade_duration_ms);
 

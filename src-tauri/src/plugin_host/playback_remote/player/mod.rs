@@ -14,6 +14,8 @@ use tauri::{AppHandle, Manager};
 pub(crate) use crate::plugin_host::cache_host_service::files as cache;
 
 mod queue;
+pub(crate) mod queue_source;
+mod queue_library;
 mod recent_playback;
 mod resume;
 pub(crate) mod restore;
@@ -96,7 +98,7 @@ impl PlayerState {
             match self.inner.lock() {
                 Ok(mut backend) => {
                     let mut updated = false;
-                    for track in &mut backend.queue_tracks {
+                    for track in backend.queue_tracks.iter_mut().filter_map(StoredQueueTrack::inline_mut) {
                         if track.path.trim().replace('\\', "/").to_ascii_lowercase()
                             == normalized_path
                         {
@@ -285,7 +287,7 @@ pub(crate) fn remove_library_queue_sources(
 
         backend
             .queue_tracks
-            .retain(|item| !source_keys.contains(&queue_track_source_key(item)));
+            .retain(|item| !source_keys.contains(&item.source_key()));
         backend
             .queue_sources
             .retain(|source| !source_keys.contains(source));
@@ -317,6 +319,23 @@ pub(crate) fn player_snapshot(app: &AppHandle) -> Result<PlayerSnapshot, String>
 pub(crate) fn read_queue_snapshot(app: &AppHandle) -> Result<QueueSnapshot, String> {
     let state = app.state::<PlayerState>();
     queue_snapshot(&state.inner)
+}
+
+pub(crate) fn queue_origin_version(app: &AppHandle) -> Result<(Option<queue_source::QueueOrigin>, (u64, u64), String, usize), String> {
+    let state = app.state::<PlayerState>();
+    let backend = state.inner.lock().map_err(|error| error.to_string())?;
+    Ok((backend.queue_source.clone(), (backend.playback_generation, backend.queue_revision), queue_playback_options(&backend).0, backend.queue_tracks.len()))
+}
+
+pub(crate) fn begin_collection_request(app: &AppHandle) -> Result<u64, String> {
+    let state = app.state::<PlayerState>();
+    let mut backend = state.inner.lock().map_err(|error| error.to_string())?;
+    backend.collection_request = backend.collection_request.wrapping_add(1);
+    Ok(backend.collection_request)
+}
+
+pub(crate) fn collection_track_source(track: &QueueTrack) -> String {
+    queue_track_source_key(track)
 }
 
 pub(crate) fn is_current_plugin_queue_track(
@@ -622,7 +641,9 @@ fn retry_current_queue_track_from_plugin(
         let current_track = queue_track_for_source(&backend, current_source).or_else(|| {
             backend
                 .queue_index
-                .and_then(|index| backend.queue_tracks.get(index).cloned())
+                .and_then(|index| backend.queue_tracks.get(index))
+                .and_then(StoredQueueTrack::inline)
+                .cloned()
         });
         let is_plugin_track = current_track.as_ref().is_some_and(|track| {
             track
@@ -847,14 +868,24 @@ fn playback_advanced_track(
     is_online: bool,
     playback_duration: Option<f64>,
 ) -> Result<Option<QueueTrack>, String> {
-    let mut track = {
+    let entry = {
         let backend = state.lock().map_err(|err| err.to_string())?;
-        backend.direct_track.as_ref().filter(|track| queue_track_source_key(track) == source || track.path == source).cloned()
-            .or_else(|| queue_track_for_source(&backend, source)).or_else(|| {
+        backend.direct_track.as_ref().filter(|track| queue_track_source_key(track) == source || track.path == source)
+            .map(|track| QueueEntry::Inline(Box::new(track.clone())))
+            .or_else(|| stored_track_for_source(&backend, source).map(StoredQueueTrack::entry)).or_else(|| {
             queue_index
                 .and_then(|index| backend.queue_sources.get(index))
-                .and_then(|queue_source| queue_track_for_source(&backend, queue_source))
+                .and_then(|queue_source| stored_track_for_source(&backend, queue_source))
+                .map(StoredQueueTrack::entry)
         })
+    };
+    let mut track = match entry {
+        Some(QueueEntry::LibraryId(id)) => queue_library::resolve_track(app, id)?.map(|mut track| {
+            track.path = source.to_string();
+            track
+        }),
+        Some(QueueEntry::Inline(track)) => Some(*track),
+        None => None,
     };
 
     let Some(current_track) = track.as_mut() else {

@@ -1,11 +1,14 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
-import type { Track } from '../../../types/music';
 import { useFixedDurationScroll } from '../../../composables/useFixedDurationScroll';
 
 const BUFFER_ROWS = 8;
 
-export function useTrackTableVirtualScroll(options: {
-  tracks: MaybeRefOrGetter<readonly Track[]>;
+function trackId(track: number | { id: number } | undefined) {
+  return typeof track === 'number' ? track : track?.id;
+}
+
+export function useTrackTableVirtualScroll<T extends number | { id: number }>(options: {
+  tracks: MaybeRefOrGetter<readonly T[]>;
   rowHeight: MaybeRefOrGetter<number>;
 }) {
   const { scrollTo, cancel } = useFixedDurationScroll();
@@ -46,9 +49,9 @@ export function useTrackTableVirtualScroll(options: {
     scrollTo(scroller, top);
     measure();
   }
-  async function scrollToTrack(trackId: number) {
+  async function scrollToTrack(id: number) {
     await nextTick();
-    const index = toValue(options.tracks).findIndex(track => track.id === trackId);
+    const index = toValue(options.tracks).findIndex(track => trackId(track) === id);
     if (index >= 0) scrollToIndex(index, true);
   }
 
@@ -66,7 +69,7 @@ export function useTrackTableVirtualScroll(options: {
   });
   watch(() => toValue(options.tracks), (tracks, previous) => {
     // Keep the position for metadata updates and appended search results.
-    if (tracks.length < previous.length || tracks[0]?.id !== previous[0]?.id) {
+    if (tracks.length < previous.length || trackId(tracks[0]) !== trackId(previous[0])) {
       cancel();
       scrollTarget?.scrollTo({ top: 0, behavior: 'instant' });
     }

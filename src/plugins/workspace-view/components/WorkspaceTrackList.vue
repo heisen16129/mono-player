@@ -32,6 +32,7 @@ defineExpose({
       ref="trackTableRef"
       label="Songs"
       :tracks="tracks"
+      :queue-origin="queueOrigin"
       :active-track="activeTrack"
       :favorite-track-ids="favoriteTrackIds"
       :preparing-track-id="preparingTrackId"

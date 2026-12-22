@@ -40,7 +40,7 @@ const { tracks, error } = useLibraryGroupTracks(
     const artist = selectedArtist.value;
     return artist ? (artist.unknown ? null : artist.name) : undefined;
   },
-  (library, name, query) => library.listArtistTracks(name, query),
+  (library, name) => library.listArtistTracks(name, ''),
 );
 
 const artistHeroTitle = computed(() => {
@@ -56,6 +56,7 @@ const artistTrackListProps = computed<ArtistTrackListProps>(() => ({
   favoriteTrackIds: props.favoriteTrackIds,
   isPlaying: props.isPlaying,
   label: t(readSetting('locale'), 'artistSongs'),
+  queueOrigin: selectedArtist.value ? { type: 'artist', name: selectedArtist.value.unknown ? null : selectedArtist.value.name, query: props.modelValue } : undefined,
   tracks: selectedArtist.value ? tracks.value : null,
 }));
 

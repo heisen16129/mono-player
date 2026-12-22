@@ -18,10 +18,7 @@ pub(crate) fn init_table(db: &Connection) -> rusqlite::Result<()> {
 }
 
 pub(crate) fn identity_key(track: &Track) -> String {
-    let remote = track.path.starts_with("plugin://")
-        || track.path.to_ascii_lowercase().starts_with("http://")
-        || track.path.to_ascii_lowercase().starts_with("https://");
-    if remote {
+    if is_remote_path(&track.path) {
         let provider = track
             .source_provider_id
             .as_deref()
@@ -33,9 +30,21 @@ pub(crate) fn identity_key(track: &Track) -> String {
                 return serde_json::json!(["source", provider, id]).to_string();
             }
         }
-        return serde_json::json!(["url", track.path]).to_string();
     }
-    let path = track.path.replace('\\', "/");
+    library_identity_key(&track.path)
+}
+
+fn is_remote_path(path: &str) -> bool {
+    path.starts_with("plugin://")
+        || path.to_ascii_lowercase().starts_with("http://")
+        || path.to_ascii_lowercase().starts_with("https://")
+}
+
+pub(super) fn library_identity_key(path: &str) -> String {
+    if is_remote_path(path) {
+        return serde_json::json!(["url", path]).to_string();
+    }
+    let path = path.replace('\\', "/");
     let path = path
         .strip_prefix("//?/")
         .unwrap_or(&path)

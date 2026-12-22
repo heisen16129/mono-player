@@ -61,7 +61,7 @@ impl Staging {
         } else {
             let descriptor=source.file.ok_or("Local playback requires a file session")?;
             let decoder=super::session_media::decode(descriptor)?;
-            backend.start_local_decoder(decoder,source.source,source.fade,source.fade_duration_ms)?;
+            backend.start_local_decoder(decoder,source.source,source.fade,source.fade_duration_ms,false)?;
         }
         let position = f64::from(source.position);
         if position > 0.0 {

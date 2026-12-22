@@ -1,0 +1,108 @@
+/* Adapted from Folia's bravaisAlbumPoster.css (AGPL-3.0). */
+#wall-scroll .poster .mono-bravais-album-art {
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate; pointer-events: none;
+}
+#wall-scroll .poster .mono-bravais-album-art > img {
+  inset: auto;
+  width: var(--album-art-size); height: var(--album-art-size);
+  left: var(--album-art-x); top: var(--album-art-y);
+  object-fit: cover; filter: none;
+}
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard] {
+  background: var(--bravais-album-accent, #ad7869);
+}
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard] > img {
+  filter: grayscale(1) contrast(2.2) brightness(1.3); mix-blend-mode: multiply;
+}
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard]::before,
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard]::after {
+  content: ""; position: absolute; inset: 0; transition: opacity 260ms ease;
+}
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard]::before {
+  background: var(--bravais-album-block, #413532); mix-blend-mode: lighten;
+}
+#wall-scroll .poster .mono-bravais-album-art[data-album-art=shard]::after {
+  background-image: radial-gradient(rgb(0 0 0 / 24%) 1.1px, transparent 1.5px);
+  background-size: 6px 6px; mix-blend-mode: multiply;
+}
+#wall-scroll .poster:is(:hover, :focus-visible, .is-current, .is-expanded) .mono-bravais-album-art[data-album-art=shard] > img {
+  filter: none; mix-blend-mode: normal;
+}
+#wall-scroll .poster:is(:hover, :focus-visible, .is-current, .is-expanded) .mono-bravais-album-art[data-album-art=shard]::before,
+#wall-scroll .poster:is(:hover, :focus-visible, .is-current, .is-expanded) .mono-bravais-album-art[data-album-art=shard]::after { opacity: 0; }
+.mono-bravais-cover-flight {
+  position: fixed; top: 0; left: 0; z-index: 2147483000;
+  transform-origin: 0 0; will-change: transform; pointer-events: none;
+  background: #20191a;
+}
+.mono-bravais-cover-flight > canvas { width: 100%; height: 100%; display: block; object-fit: cover; }
+.mono-bravais-flight-target > img,
+.mono-bravais-flight-target::before { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  #wall-scroll .poster .mono-bravais-album-art::before,
+  #wall-scroll .poster .mono-bravais-album-art::after { transition: none; }
+}
+
+/* The large Bravais album information poster: a small sticker above the paper title,
+   with commands on the darker lower block. Other walls and posters keep their layout. */
+#album-poster {
+  --bravais-poster-pad: clamp(25px, 10.5cqw, 66px);
+  --bravais-local-button-shadow: var(--album-ink);
+}
+#album-poster .bravais-poster-top {
+  padding: clamp(22px, 7.5cqh, 78px) var(--bravais-poster-pad) 0;
+  align-items: center;
+}
+#album-poster .bravais-seam-crumbs,
+#album-poster .bravais-album-crumbs { display: flex; align-items: center; min-width: 0; gap: 5px; }
+#album-poster .bravais-album-crumbs { font-size: 11px; color: var(--bravais-seam-ink-soft); white-space: nowrap; }
+#album-library { padding:0; border:0; background:none; color:inherit; cursor:pointer; font:inherit; }
+#album-library:is(:hover,:focus-visible) { text-decoration:underline; }
+#album-crumb { overflow:hidden; text-overflow:ellipsis; }
+#album-poster .bravais-album-stage {
+  position:absolute; top:clamp(63px, 15cqh, 145px); inset-inline:0;
+  min-height:0; max-height:none;
+  padding:0 var(--bravais-poster-pad) 0 calc(var(--bravais-poster-pad) + 12px);
+  flex-direction:column; align-items:flex-start; gap:10px;
+}
+#album-poster .bravais-album-cover { width:clamp(38px, min(22cqw, 13cqh), 112px); }
+#album-poster .bravais-album-cover::before { transform:translate(8px,8px); }
+#album-poster .bravais-album-tape { top:-4px; width:36%; height:10px; }
+#album-poster .bravais-album-kicker { padding:4px 10px; }
+#album-poster .bravais-album-scrap {
+  top: -5px; right: var(--bravais-poster-pad); bottom:auto; max-height:15cqh;
+  display:flex; flex-direction:column; gap:4px;
+  writing-mode:vertical-rl; text-orientation:upright; overflow:hidden;
+  font-size:clamp(9px, 2.25cqw, 13px); letter-spacing:.12em;
+}
+#album-poster .bravais-album-scrap-kind { margin-block-start:3px; }
+#album-poster .bravais-album-title-block {
+  position:absolute; inset-inline:0; top:31cqh; height:17cqh; margin:0;
+  display:flex; flex-direction:column; justify-content:flex-end; align-items:flex-start;
+}
+#album-poster .bravais-album-title { font-size:clamp(23px, min(15cqw, 11.5cqh), 86px); max-width:100%; line-height:.96; }
+#album-poster .bravais-album-underline { margin-top:8px; height:6px; flex:none; }
+#album-poster .bravais-album-bottom {
+  position:absolute; inset-inline:0; top:52cqh; margin:0; gap:12px;
+  padding:0 var(--bravais-poster-pad);
+}
+#album-poster .bravais-album-ghost[data-side] {
+  inset-inline: auto 0; bottom:clamp(46px, 14cqh, 126px);
+  font-size:min(340px, 47cqh); opacity:.62;
+}
+#album-poster .bravais-album-dots {
+  right:-9%; bottom:clamp(54px, 18cqh, 166px); width:62%; height:29%; opacity:.75;
+}
+#album-poster .bravais-poster-actions { gap:12px; align-items:flex-start; }
+#album-poster .bravais-album-tools { display:flex; gap:10px; }
+#album-poster #album-retry[hidden] { display:none; }
+@container (max-height: 560px) {
+  #album-poster .bravais-poster-top { padding-top:16px; }
+  #album-poster .bravais-album-stage { top:14cqh; gap:6px; }
+  #album-poster .bravais-album-title { font-size:clamp(19px, min(13cqw, 10cqh), 65px); }
+  #album-poster .bravais-album-bottom { gap:8px; }
+}
+@container (max-width: 330px) {
+  #album-poster .bravais-poster-top { gap:4px; }
+  #album-poster .bravais-album-crumbs { font-size:10px; gap:3px; }
+}
