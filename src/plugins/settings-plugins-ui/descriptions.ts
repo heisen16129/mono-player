@@ -34,7 +34,6 @@ const descriptions: Record<string, readonly [string, string]> = {
   'mono.storage-memory': ['在后端内存中保存临时数据，退出后清空。', 'Stores temporary data in host memory until shutdown.'],
   'mono.storage-json': ['以独立 JSON 文件保存插件数据。', 'Stores plugin data in separate JSON files.'],
   'mono.storage-sqlite': ['以 SQLite 保存插件数据并处理事务。', 'Stores plugin data in SQLite transactions.'],
-  'mono.otel-host-service': ['按需创建独立的 OpenTelemetry 上报通道。', 'Creates independent OpenTelemetry channels on demand.'],
   'mono.event-reporting': ['记录产品事件并按配置上报。', 'Records product events and optionally exports them.'],
   'mono.event-reporting-host-service': ['校验事件身份与字段，保存 JSONL 并独立上报。', 'Validates event identity and fields, writes JSONL and exports independently.'],
   'mono.file-operations-ui': ['打开目录，选择文件和文件夹。', 'Opens directories and selects files or folders.'],

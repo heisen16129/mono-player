@@ -41,7 +41,11 @@ impl Registry{
   let mut endpoints=BTreeMap::new();
   for (id,methods) in implementations{
    let declared=contracts.get(&id).ok_or_else(||HostError::invalid("Undeclared Rust service"))?;
-   if methods.len()!=declared.len() || methods.keys().any(|name|!declared.contains_key(name)){return Err(HostError::invalid("Rust service methods do not match their contracts"));}
+   if methods.len()!=declared.len() || methods.keys().any(|name|!declared.contains_key(name)){
+    let missing:Vec<_>=declared.keys().filter(|name|!methods.contains_key(*name)).cloned().collect();
+    let extra:Vec<_>=methods.keys().filter(|name|!declared.contains_key(*name)).cloned().collect();
+    return Err(HostError::invalid(format!("Rust service {id} methods do not match its contract (missing: {}; extra: {})",missing.join(", "),extra.join(", "))));
+   }
    endpoints.insert(id,methods.into_iter().map(|(name,method)|{let contract=declared[&name].clone();(name,Arc::new(super::native::Endpoint::new(method,contract)))}).collect());
   }
   self.publish_runtime(db,lifecycle,binding,module,services,policies,event_policies,runtime)?;

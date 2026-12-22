@@ -1,6 +1,6 @@
 [package]
 name = "mono-player"
-version = "1.0.0"
+version = "1.0.1"
 description = "Local Mono Player built with Tauri, Vue 3, TypeScript, and Rust"
 authors = ["you"]
 edition = "2021"
@@ -23,11 +23,6 @@ tauri-codegen = "=2.4.0"
 tauri-utils = "=2.7.0"
 
 [dependencies]
-opentelemetry = { version = "=0.32.0", default-features = false, features = ["logs"] }
-opentelemetry_sdk = { version = "=0.32.0", default-features = false, features = ["logs"] }
-opentelemetry-otlp = { version = "=0.32.0", default-features = false, features = ["logs", "http-json", "gzip-http"] }
-opentelemetry-http = { version = "=0.32.0", default-features = false }
-opentelemetry-proto = { version = "=0.32.0", default-features = false, features = ["logs", "gen-tonic-messages", "with-serde"] }
 async-trait = "0.1"
 flate2 = "1"
 regex = "1"

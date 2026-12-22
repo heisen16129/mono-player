@@ -3,7 +3,7 @@ mod policy;
 mod worker;
 
 use crate::models::plugin_host::{ErrorCode,HostError,Result,Runtime};
-use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::{Methods,CallContext},registry::{Policies,Registry}},commands::HostState,otel::Factory,repository};
+use super::{gateway::Binding,lifecycle::Lifecycle,remote::{native::{Methods,CallContext},registry::{Policies,Registry}},commands::HostState,repository};
 use config::Config;
 use policy::Policy;
 use worker::{Writer,Guard,Proof,alive};
@@ -18,33 +18,29 @@ impl Kind {
     pub(crate) fn service(self)->&'static str{self.plugin()}
     pub(crate) fn permission(self)->&'static str{"events.record"}
     fn purpose(self)->&'static str{"events"}
-    fn headers_env(self)->&'static str{"MONO_EVENT_REPORTING_HEADERS"}
     fn manifest(self)->&'static [u8]{include_bytes!("event_reporting/package.json")}
     fn contract(self)->Value{serde_json::from_slice(include_bytes!("../../../packages/plugin-contracts/src/event-reporting-remote.json")).expect("compiled reporting contract")}
 }
-pub(crate) struct Adapter {config:Config,policy:Policy,writer:Writer,lease:Weak<AtomicBool>,network_configuration_error:bool}
+pub(crate) struct Adapter {config:Config,policy:Policy,writer:Writer,lease:Weak<AtomicBool>}
 impl Adapter {
-    fn start(kind:Kind,config:Config,stream:Option<super::storage_files::RecordStream>,factory:Option<Factory>,lease:Weak<AtomicBool>,lifecycle:Arc<Mutex<Lifecycle>>)->Result<Arc<Self>>{
-        config.validate()?;let policy=Policy::new(kind,&config)?;let mut network_configuration_error=false;
-        let reporter=if config.recording_enabled && config.reporting_enabled{
-            match config.reporter(kind).and_then(|options|{let factory=factory.ok_or_else(unavailable)?;factory.create_event_reporter(options)}){Ok(channel)=>Some(channel),Err(_)=>{network_configuration_error=true;None}}
-        }else{None};
-        let writer=Writer::start(kind,&config,stream,reporter,lease.clone(),lifecycle)?;
-        Ok(Arc::new(Self{config,policy,writer,lease,network_configuration_error}))
+    fn start(kind:Kind,config:Config,stream:Option<super::storage_files::RecordStream>,lease:Weak<AtomicBool>,lifecycle:Arc<Mutex<Lifecycle>>)->Result<Arc<Self>>{
+        config.validate()?;
+        let policy = Policy::new(kind, &config)?;
+        let writer = Writer::start(kind, &config, stream, lease.clone(), lifecycle)?;
+        Ok(Arc::new(Self { config, policy, writer, lease }))
     }
     fn record(&self,input:Value,source:&Value,guard:Guard)->Result<Value>{
         guard.check()?;if !alive(&self.lease){return Err(unavailable());}
         if !self.config.recording_enabled{return Ok(self.writer.filtered(true));}
         match self.policy.prepare(input,source)?{Some(record)=>self.writer.record(record,guard),None=>Ok(self.writer.filtered(false))}
     }
-    fn status(&self)->Value{json!({"available":alive(&self.lease)&&self.writer.accepting(),"configurationError":self.network_configuration_error,"recordingEnabled":self.config.recording_enabled,"reportingEnabled":self.config.reporting_enabled,"pipeline":self.writer.status()})}
+    fn status(&self)->Value{json!({"available":alive(&self.lease)&&self.writer.accepting(),"configurationError":false,"recordingEnabled":self.config.recording_enabled,"reportingEnabled":false,"pipeline":self.writer.status()})}
     fn shutdown(&self,timeout:Duration)->Result<Value>{self.writer.shutdown(timeout)}
 }
 fn unavailable()->HostError{HostError::new(ErrorCode::ServiceUnavailable,"Reporting service unavailable")}
 pub(crate) fn bootstrap(app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry){
-    let factory=super::otel::ensure(db,life).ok();
     let root=match crate::paths::data(app.path()){Ok(root)=>root.join("logs"),Err(_)=>return};
-    if let Err(error) = super::event_reporting::mount(app,db,life,registry,root,factory) {
+    if let Err(error) = super::event_reporting::mount(app,db,life,registry,root) {
         if error.code != ErrorCode::PluginDisabled {
             eprintln!("[{}] optional reporting bootstrap unavailable", Kind::Event.plugin());
         }
@@ -60,7 +56,7 @@ fn metadata_from(db:&impl crate::plugin_host::repository::Catalog,binding:&Bindi
     Ok((json!({"pluginId":binding.plugin_id,"instanceId":binding.instance_id,"packageRevision":binding.revision,"moduleId":module,"runtime":declaration.runtime,"pluginVersion":package.manifest.version}),declaration.runtime.clone()))
 }
 fn required(kind:Kind,method:&str)->&'static str{match method{"record"=>kind.permission(),"status"=>"telemetry.status.read","flush"=>"telemetry.flush",_=>unreachable!()}}
-pub(crate) fn mount(kind:Kind,app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry,root:PathBuf,factory:Option<Factory>)->Result<Binding>{
+pub(crate) fn mount(kind:Kind,app:&tauri::AppHandle,db:&impl crate::plugin_host::repository::Catalog,life:&mut Lifecycle,registry:&mut Registry,root:PathBuf)->Result<Binding>{
     let shared:Arc<Mutex<Option<Arc<Adapter>>>>=Arc::default();
     let policies:Policies=[(kind.service().into(),["record","status","flush"].into_iter().map(|method|(method.into(),vec!["services.call".into(),required(kind,method).into()])).collect())].into();
     let methods:Methods=[(kind.service().into(),["record","status","flush"].into_iter().map(|method|{
@@ -89,7 +85,7 @@ pub(crate) fn mount(kind:Kind,app:&tauri::AppHandle,db:&impl crate::plugin_host:
         let snapshot=snapshot?;if !snapshot.valid{return Err(unavailable());}
         let config:Config=serde_json::from_value(snapshot.value).map_err(|_|HostError::invalid("Invalid reporting configuration"))?;config.validate()?;
         let stream=if config.recording_enabled{Some(super::storage_files::open_record_stream(root,kind.purpose(),config.stream(),life,registry)?)}else{None};
-        Adapter::start(kind,config,stream,factory,life.authorize(&binding.plugin_id,&binding.instance_id,None)?.lease(),Arc::clone(&app.state::<HostState>().lifecycle))
+        Adapter::start(kind,config,stream,life.authorize(&binding.plugin_id,&binding.instance_id,None)?.lease(),Arc::clone(&app.state::<HostState>().lifecycle))
     })();
     match initialize{
         Ok(adapter)=>{let host=app.state::<HostState>();let mut instances=host.reporting.lock().map_err(|_|unavailable())?;instances.retain(|entry|entry.upgrade().is_some_and(|adapter|alive(&adapter.lease)));instances.push(Arc::downgrade(&adapter));*shared.lock().map_err(|_|unavailable())?=Some(adapter);},

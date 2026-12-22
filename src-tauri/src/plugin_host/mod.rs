@@ -37,7 +37,6 @@ pub(crate) mod wallpaper_backend;
 pub(crate) mod uninstaller;
 pub(crate) mod storage;
 pub(crate) mod storage_files;
-pub(crate) mod otel;
 pub(crate) mod reporting;
 pub(crate) mod event_reporting;
 /// Removed builtins may still be named in older profiles or stored package rows.
