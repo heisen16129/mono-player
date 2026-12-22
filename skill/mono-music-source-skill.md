@@ -9,7 +9,7 @@ description: 根据 Mono 当前契约接入或修改 Host JS 音源、歌词与�
 
 ## 开始前核对
 
-先读仓库根目录的 [音源与歌词插件开发文档](../../../docs/music-lyrics-plugin.md)，再核对：
+先读仓库根目录的 [音源与歌词插件开发文档](../docs/music-lyrics-plugin.md)，再核对：
 
 - `packages/plugin-contracts/schemas/music-provider.json`
 - `packages/plugin-contracts/schemas/lyrics-provider.json`

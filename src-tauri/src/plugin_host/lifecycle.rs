@@ -78,14 +78,6 @@ impl Lifecycle {
         self.start_owned(plugin_id,revision,permissions,true,false,false,None,false)
     }
 
-    pub(super) fn start_preview(&mut self, plugin_id:&str, revision:&str, permissions:BTreeSet<String>)->Result<Instance>{
-        self.start_owned(plugin_id,revision,permissions,false,true,false,None,false)
-    }
-
-    pub(super) fn start_settings(&mut self, plugin_id:&str, revision:&str, permissions:BTreeSet<String>)->Result<Instance>{
-        self.start_owned(plugin_id,revision,permissions,false,false,true,None,false)
-    }
-
     fn start_owned(&mut self,plugin_id:&str,revision:&str,permissions:BTreeSet<String>,host_owned:bool,preview:bool,settings:bool,owner:Option<&str>,desktop_window:bool)->Result<Instance>{
         if self.instances.values().any(|instance| instance.plugin_id == plugin_id
             && ((instance.host_owned == host_owned && instance.preview == preview && instance.settings == settings && instance.owner.as_deref()==owner && instance.desktop_window==desktop_window) || instance.revision != revision)) {
