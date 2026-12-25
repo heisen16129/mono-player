@@ -193,17 +193,20 @@ fn emit(stderr: bool, level: &'static str, source: &'static str, args: std::fmt:
     if changed { sink.notify(); }
 }
 
-fn parse_frontend_batch(input: Value) -> Result<Vec<(&'static str, String)>> {
-    let invalid = || HostError::invalid("Invalid frontend log batch");
-    let entries = input["entries"].as_array().filter(|items| items.len() <= 32).ok_or_else(invalid)?;
-    entries.iter().map(|item| {
-        let level = match item["level"].as_str() {
-            Some("debug") => "debug", Some("info") => "info", Some("warn") => "warn", Some("error") => "error",
-            _ => return Err(invalid()),
-        };
-        let text = item["text"].as_str().filter(|text| text.len() <= 8192).ok_or_else(invalid)?;
-        Ok((level, text.to_owned()))
-    }).collect()
+fn parse_line(input: &Value) -> Result<(&'static str, &str)> {
+    let invalid = || HostError::invalid("Invalid runtime log entry");
+    let level = match input["level"].as_str() {
+        Some("debug") => "debug", Some("info") => "info", Some("warn") => "warn", Some("error") => "error",
+        _ => return Err(invalid()),
+    };
+    let text = input["text"].as_str().filter(|text| text.len() <= 8192).ok_or_else(invalid)?;
+    Ok((level, text))
+}
+
+fn parse_frontend_batch(input: &Value) -> Result<Vec<(&'static str, &str)>> {
+    let entries = input["entries"].as_array().filter(|items| items.len() <= 32)
+        .ok_or_else(|| HostError::invalid("Invalid frontend log batch"))?;
+    entries.iter().map(parse_line).collect()
 }
 
 fn unavailable() -> HostError {
@@ -218,7 +221,7 @@ pub(crate) fn mount(
     let contract: Value = serde_json::from_slice(include_bytes!("../../../../packages/plugin-contracts/src/runtime-log-remote.json")).expect("compiled log contract");
     use tauri::Manager;
     let logs_root = crate::paths::data(app.path()).map_err(|_| unavailable())?.join("logs");
-    let methods = ["snapshot", "setRecording", "appendBatch", "setFileWriting"];
+    let methods = ["write", "snapshot", "setRecording", "appendBatch", "setFileWriting"];
     let policies: Policies = [(SERVICE.into(), methods.into_iter().map(|name| (name.into(), vec!["services.call".into()])).collect())].into();
     let events: Policies = [(SERVICE.into(), [("changed".into(), vec!["services.subscribe".into()])].into())].into();
     let implementations: Methods = [(SERVICE.into(), methods.into_iter().map(|name| {
@@ -226,6 +229,15 @@ pub(crate) fn mount(
         let registry = Arc::downgrade(&state.remote_services);
         let life = Arc::downgrade(&state.lifecycle);
         let method: Method = Arc::new(move |input, context| {
+            if name == "write" {
+                context.check()?;
+                let (level, text) = parse_line(&input)?;
+                let plugin = &context.access.consumer_binding.plugin_id;
+                let module = &context.access.consumer_module;
+                let record = json!({ "plugin": plugin, "module": module, "level": level, "text": text });
+                write(level, "plugin", format_args!("[plugin-log] {record}"));
+                return Ok(json!(true));
+            }
             // Requires the first-party log panel, not just a generic services.call grant.
             if context.access.consumer_binding.plugin_id != CONSUMER || context.access.consumer_module != "panel" {
                 return Err(HostError::new(ErrorCode::PermissionDenied, "Runtime log requires the developer panel"));
@@ -233,12 +245,12 @@ pub(crate) fn mount(
             context.check()?;
             let sink = shared.lock().map_err(|_| unavailable())?.clone().filter(|value| value.live()).ok_or_else(unavailable)?;
             if name == "appendBatch" {
-                let lines = parse_frontend_batch(input)?;
+                let lines = parse_frontend_batch(&input)?;
                 let mut buffer = sink.buffer.lock().map_err(|_| unavailable())?;
                 context.check()?;
                 let mut accepted = 0;
                 for (level, text) in lines {
-                    if buffer.push(level, "frontend", text) {
+                    if buffer.push(level, "frontend", text.to_owned()) {
                         sink.enqueue(buffer.lines.back());
                         accepted += 1;
                     }

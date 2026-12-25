@@ -1,5 +1,5 @@
 //! File-driven configuration trees. This layer never resolves executable code.
-use super::{invalid, Entry, NodeEntry, Patch, Profile, ProfileFiles};
+use super::{invalid, Entry, Patch, Profile, ProfileFiles};
 use crate::models::plugin_host::Result;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -67,7 +67,7 @@ fn rows(path: &Path, text: &str) -> Result<Vec<Row>> {
 
 enum Source<'a> {
     Desktop(&'a ProfileFiles),
-    Bundle { files: &'a BTreeMap<String,Vec<u8>>, prefix: &'a str, owner: &'a str, revision: &'a str },
+    Bundle { files: &'a BTreeMap<String,Vec<u8>>, prefix: &'a str },
 }
 impl Source<'_> {
     fn read(&self, path:&Path)->Result<(PathBuf,String)> {
@@ -85,9 +85,7 @@ impl Source<'_> {
         let path=path.to_string_lossy().replace('\\',"/");
         match self { Self::Desktop(_)=>path,Self::Bundle{prefix,..}=>format!("{prefix}/{path}") }
     }
-    fn own_revision(&self,name:&str)->Option<String> {
-        match self {Self::Bundle{owner,revision,..} if *owner==name=>Some((*revision).into()),_=>None}
-    }
+
 }
 
 struct Expansion<'a> {
@@ -139,7 +137,7 @@ impl Expansion<'_> {
                     continue;
                 }
                 if !self.packages.insert(row.name.clone()) { return Err(invalid(format!("Singleton plugin configured more than once: {}",row.name))); }
-                if profile.document.patches.iter().any(|patch|patch.id==row.name) || profile.document.hosts.iter().any(|patch|patch.id==row.name) || profile.document.nodes.iter().any(|node|node.id==row.name) {
+                if profile.document.patches.iter().any(|patch|patch.id==row.name) || profile.document.hosts.iter().any(|patch|patch.id==row.name) {
                     return Err(invalid(format!("Root override cannot target nested plugin {}",row.name)));
                 }
                 let entry: Option<&mut Entry> = profile.entries.iter_mut().chain(profile.host_entries.iter_mut()).find(|entry|entry.id==row.name);
@@ -151,8 +149,7 @@ impl Expansion<'_> {
                     let entry = profile.entries.iter_mut().chain(profile.host_entries.iter_mut()).find(|entry|entry.id==row.name).unwrap();
                     entry.disabled=disabled; entry.config=row.config;
                 } else {
-                    if row.name.starts_with("mono.") || row.config.is_some() { return Err(invalid(format!("Unknown or unsupported plugin: {}",row.name))); }
-                    profile.nodes.push(NodeEntry{id:row.name.clone(),revision:row.revision.or_else(||self.source.own_revision(&row.name)).ok_or_else(||invalid("Node entry requires a pinned revision"))?,disabled});
+                    return Err(invalid(format!("Unknown or unsupported profile plugin: {}",row.name)));
                 }
                 profile.placements.push(Placement{package_id:row.name,entry_id:child_id,source:source.clone()});
             }
@@ -166,7 +163,7 @@ pub(super) fn expand(mut profile: Profile, files: &ProfileFiles) -> Result<Profi
     let mut state = Expansion{source:Source::Desktop(files),stack:HashSet::new(),packages:HashSet::new(),hashes:Vec::new(),count:0,bytes:0,rows:0};
     let mut ids=HashSet::new();
     for reference in profile.document.includes.clone() {
-        if ["host", "node", "installed"].contains(&reference.id.as_str()) { return Err(invalid("Root Include id is reserved for a host runtime")); }
+        if ["host", "installed"].contains(&reference.id.as_str()) { return Err(invalid("Root Include id is reserved for a host runtime")); }
         if !ids.insert(reference.id.clone()) { return Err(invalid("Duplicate root Include id")); }
         state.file(&mut profile,&reference,"include",Path::new(""),1,false)?;
     }
@@ -176,7 +173,6 @@ pub(super) fn expand(mut profile: Profile, files: &ProfileFiles) -> Result<Profi
 }
 
 fn validate_paths(profile:&Profile)->Result<()> {
-    super::validate_nodes(&profile.nodes)?;
     let mut paths:HashSet<_> = profile.includes.iter().map(|entry|entry.entry_id.clone()).collect();
     for entry in &profile.placements { if !paths.insert(entry.entry_id.clone()) { return Err(invalid("Duplicate configuration tree identity")); } }
     for entry in &profile.entries {
@@ -189,7 +185,7 @@ pub(super) fn append_bundle(profile:&mut Profile, files:&BTreeMap<String,Vec<u8>
     if !super::include::id(id) {return Err(invalid("Invalid bundle entry id"));}
     let prefix=format!("bundle:{owner}@{revision}");
     let hashes=profile.snapshot["files"].as_array().cloned().unwrap_or_default();
-    let mut state=Expansion{source:Source::Bundle{files,prefix:&prefix,owner,revision},stack:HashSet::new(),
+    let mut state=Expansion{source:Source::Bundle{files,prefix:&prefix},stack:HashSet::new(),
         packages:profile.placements.iter().map(|entry|entry.package_id.clone()).collect(),
         count:hashes.len(),bytes:hashes.iter().filter_map(|value|value["bytes"].as_u64()).sum::<u64>() as usize,
         rows:hashes.iter().filter_map(|value|value["rows"].as_u64()).sum::<u64>() as usize,hashes};

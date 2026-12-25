@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 const SERVICE: &str = "mono.plugin-manager-host-service";
 
@@ -47,11 +47,6 @@ pub(super) fn dispatch(app: &AppHandle, action: Action) -> Result<Value, String>
             };
             if permissions.iter().any(|permission| !requested.contains(permission)) {
                 return Err("Cannot grant permissions that the plugin does not declare".into());
-            }
-            if item["manifest"]["modules"].as_array().into_iter().flatten().any(|module| module["runtime"] == "node") {
-                let state = app.state::<crate::plugin_host::commands::HostState>();
-                let life = state.lifecycle.lock().map_err(|_| "Plugin lifecycle is unavailable")?;
-                crate::plugin_host::node_runtime::lifecycle::lease(&life).map_err(|_| "The current CLI profile does not provide the Node runtime")?;
             }
             call("authorize", json!({"pluginId":id,"revision":item["revision"],"permissions":permissions}))?;
             Ok(json!({"pluginId":id,"enabled":true}))

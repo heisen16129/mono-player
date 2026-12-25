@@ -92,7 +92,7 @@ impl ActionRegistry {
 
 fn callback_owner(manifest: &Manifest, callback: &Callback) -> bool {
     callback.service == format!("{}.ui-actions", manifest.id)
-        && manifest.modules.iter().any(|module| module.id == callback.module && module.runtime == Runtime::Node
+        && manifest.modules.iter().any(|module| module.id == callback.module && module.runtime == Runtime::HostJs
             && module.provides.iter().any(|service| service.service_id == callback.service && service.version == "1.0.0"))
 }
 

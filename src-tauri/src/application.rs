@@ -37,7 +37,6 @@ pub(crate) fn initialize_with_library_lock(
             plugin_host.track_info_remote_backend = Some(crate::plugin_host::track_info_remote::operations::track_info::dispatch);
             plugin_host.local_lyrics_remote_backend = Some(crate::plugin_host::local_lyrics_remote::operations::dispatch);
             plugin_host.desktop_remote_backend = Some(crate::plugin_host::desktop_remote::operations::dispatch);
-            plugin_host.node_runtime.bind_gateway(app.handle().clone());
             app.manage(plugin_host);
             before_workers(app.handle())?;
             plugin_host::downloads_remote::repository::downloads_domain::recover(&app.state::<plugin_host::storage::domain::Domains>(),&plugin_host::storage::sqlite::Control::new(plugin_host::requests::Deadline::after(std::time::Duration::from_secs(30)))).map_err(std::io::Error::other)?;
@@ -68,7 +67,9 @@ pub(crate) fn initialize_with_library_lock(
 
 /// Both carriers release the same business host in the same order.
 pub(crate) fn shutdown(app:&tauri::AppHandle) {
-                plugin_host::third_party_startup::close(&app.state::<plugin_host::commands::HostState>());
+                let host = app.state::<plugin_host::commands::HostState>();
+                plugin_host::third_party_startup::close(&host);
+                host.http.stop();
                 plugin_host::reporting::shutdown(app);
                 player::session::save_on_shutdown(app);
                 plugin_host::playback_remote::audio::shutdown(app);

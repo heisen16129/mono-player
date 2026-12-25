@@ -93,7 +93,13 @@ fn import(stage: &Path, roaming: &Path, local: &Path) -> io::Result<()> {
 }
 
 pub(super) fn select(install: &Path, roaming: &Path, local: &Path) -> io::Result<Option<PathBuf>> {
-    let root = install.join("data");
+    select_root(&install.join("data"), roaming, local)
+}
+
+/// The development carrier may use a stable, per-identifier directory outside target/.
+pub(super) fn select_root(root: &Path, roaming: &Path, local: &Path) -> io::Result<Option<PathBuf>> {
+    let root = root.to_owned();
+    let install = root.parent().ok_or_else(|| Error::other("缺少数据目录父路径"))?;
     if root.try_exists()? {
         if !checked(&root)?.is_dir() || !root.join(MARKER).try_exists()? {
             return Ok(None);
@@ -162,4 +168,28 @@ pub(super) fn select(install: &Path, roaming: &Path, local: &Path) -> io::Result
         return Err(error);
     }
     Ok(Some(root))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn stable_development_data_import_preserves_original() {
+        let fixture=std::env::temp_dir().join(format!("mono-data-migration-test-{}",Uuid::new_v4()));
+        let roaming=fixture.join("old-roaming");let local=fixture.join("old-local");let parent=fixture.join("project-data");
+        for dir in [&roaming.join("plugin-packages"),&local.join("mono-cache"),&parent]{fs::create_dir_all(dir).unwrap();}
+        let old_db=roaming.join("mono.sqlite");
+        let db=rusqlite::Connection::open(&old_db).unwrap();db.execute_batch("CREATE TABLE fixture(value TEXT); INSERT INTO fixture VALUES('preserved')").unwrap();drop(db);
+        fs::write(roaming.join("plugin-packages/fixture.mono-plugin"),b"fixture").unwrap();
+        fs::write(local.join("mono-cache/entry"),b"cache").unwrap();
+        let destination=parent.join("com.local.mono-player");
+        assert_eq!(select_root(&destination,&roaming,&local).unwrap(),Some(destination.clone()));
+        let copied=rusqlite::Connection::open(destination.join("database/mono.sqlite")).unwrap();
+        let value:String=copied.query_row("SELECT value FROM fixture",[],|row|row.get(0)).unwrap();assert_eq!(value,"preserved");drop(copied);
+        assert!(old_db.is_file());assert!(roaming.join("plugin-packages/fixture.mono-plugin").is_file());
+        assert!(destination.join("plugin-packages/fixture.mono-plugin").is_file());
+        assert!(destination.join("cache/mono-cache/entry").is_file());
+        assert_eq!(select_root(&destination,&roaming,&local).unwrap(),Some(destination));
+        fs::remove_dir_all(fixture).unwrap();
+    }
 }

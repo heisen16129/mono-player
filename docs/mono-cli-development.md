@@ -165,4 +165,4 @@ src/plugin-host/boot/profiles/
 | `mono-cli plugins disable PLUGIN_ID` | 停用插件并保留安装包 |
 | `mono-cli plugins uninstall PLUGIN_ID` | 确认后卸载插件包，保留用户数据。脚本可显式传入 `--yes` |
 
-安装不自动授予新权限。插件声明了权限时，直接运行 `enable` 会列出所需权限。内置插件通过启动方案管理，插件命令只修改第三方插件。启用 Node 插件需要带 Node 运行时的方案，例如 `all`。`offline` 仍可列出、安装、禁用和卸载这些包。
+安装不自动授予新权限。插件声明了权限时，直接运行 `enable` 会列出所需权限。内置插件通过启动方案管理，插件命令只修改第三方插件。CLI 插件后端使用 Host JS（QuickJS）或内置 Rust 服务，不支持 Node 运行时。`offline` 仍可管理支持的插件包。

@@ -11,7 +11,6 @@ pub(crate) fn start(app:&tauri::AppHandle)->Result<(),String> {
     let config=super::startup::provide(app)?;
     if !config.enabled {return Ok(());}
     let address=config.address;
-    let listener=super::server::bind(address)?;
     let origin=format!("http://{address}");
     let frontend=config.frontend.clone();
     let leases=super::components::mount(app).map_err(|error|error.message)?;
@@ -25,7 +24,7 @@ pub(crate) fn start(app:&tauri::AppHandle)->Result<(),String> {
         Ok(routes)=>routes.with_state(state.clone()),
         Err(error)=>{super::components::retire(app,&leases);return Err(error);},
     };
-    if let Err(error)=super::server::start(app,listener,routes,state,leases.clone()) {
+    if let Err(error)=super::server::start_browser(app,routes,state,leases.clone()) {
         super::components::retire(app,&leases);
         return Err(error);
     }

@@ -30,7 +30,7 @@ mod provider_media;
 pub(crate) mod session_media;
 mod lifecycle;
 mod restart;
-mod stem_mix;
+mod track_mix;
 pub(crate) use lifecycle::shutdown;
 const PLAY_FADE_DURATION: Duration = Duration::from_millis(700);
 const PAUSE_FADE_DURATION: Duration = Duration::from_millis(450);
@@ -218,8 +218,11 @@ pub(crate) fn handle_request(runtime: &mut AudioWorkerRuntime, request: WorkerRe
             )),
             error: None,
         },
-        method if method.starts_with("audio.stemMix.") => response_with_payload(request.id, || {
-            stem_mix::handle(&runtime.backend, method, request.payload).map(Some)
+        method if method.starts_with("audio.trackMix.") => response_with_payload(request.id, || {
+            track_mix::handle(&runtime.backend, method, request.payload).map(Some)
+        }),
+        "audio.currentPcmCache" => response_with_payload(request.id, || {
+            runtime.backend.current_pcm_cache(request.payload["expectedSource"].as_str().ok_or("Missing current audio guard")?).map(Some)
         }),
         methods::PLAYER_OUTPUT_DEVICES => match crate::plugin_host::audio_output_service::devices::list_output_devices_backend() {
             Ok(devices) => WorkerMessage::Response {
@@ -368,7 +371,7 @@ struct OutputDevicePayload {
 }
 
 struct AudioBackend {
-    stem_mix: Arc<stem_mix::Mixer>,
+    track_mix: Arc<track_mix::Mixer>,
     pending_transition: Option<transition::Pending>,
     completed_transition: Option<String>,
     transition_error: Option<String>,
@@ -400,7 +403,7 @@ impl Default for AudioBackend {
             fading_out: None,
             output_device_id: None,
             stream_device_id: None,
-            stem_mix: Arc::default(),
+            track_mix: Arc::default(),
             current_source: None,
             current_duration: None,
             current_cache_path: None,
@@ -423,7 +426,7 @@ impl AudioBackend {
         let source = AudioFrameSource::new(
             decoder,
             Arc::clone(&self.audio_frame),
-        ).with_stem_mix(Arc::clone(&self.stem_mix), source_id.clone());
+        ).with_track_mix(Arc::clone(&self.track_mix), source_id.clone());
         let stream = match self.ensure_output_stream() {
             Ok(stream) => stream,
             Err(error) => {
@@ -515,7 +518,7 @@ impl AudioBackend {
         let source = AudioFrameSource::new(
             decoder,
             Arc::clone(&self.audio_frame),
-        );
+        ).with_track_mix(Arc::clone(&self.track_mix), url.clone());
         let stream = match self.ensure_output_stream() {
             Ok(stream) => stream,
             Err(error) => {
@@ -742,6 +745,16 @@ impl AudioBackend {
         }
     }
 
+    // Internal read-only metadata snapshot for the host's independent decoder.
+    // Does not ask StreamingHttpReader for bytes and never initiates HTTP.
+    fn current_pcm_cache(&self, expected: &str) -> Result<Value, String> {
+        if self.current_source.as_deref() != Some(expected) { return Err("Current audio changed".into()); }
+        let Some(shared) = &self.current_stream_state else { return Ok(json!({"available":false})); };
+        let state = shared.0.lock().map_err(|_| "Audio cache state unavailable")?;
+        Ok(json!({"available":state.error.is_none(),"path":state.cache_path,"ranges":state.cached_ranges,
+            "length":state.content_length,"completed":state.is_fully_cached()}))
+    }
+
     fn current_stream_status(&self) -> Option<StreamingStatus> {
         self.current_stream_state
             .as_ref()
@@ -844,7 +857,7 @@ struct AudioFrameSource<S> {
     output_frame: Vec<f32>,
     frame_position: usize,
     audio_extension: crate::workers::audio_extension::Endpoint,
-    stem_mix: Option<stem_mix::StemFrame>,
+    track_mix: Option<track_mix::MixFrame>,
     inner: S,
     audio_frame: Arc<Mutex<crate::plugin_host::playback_remote::player::AudioFrameSnapshot>>,
     mono_samples: Vec<f32>,
@@ -871,7 +884,7 @@ where
             inner,
             audio_frame,
             audio_extension: crate::workers::audio_extension::Endpoint::new(sample_rate, channels),
-            stem_mix: None,
+            track_mix: None,
             output_frame: vec![0.;channels as usize],
             frame_position: channels as usize,
             mono_samples: Vec::with_capacity(AUDIO_FRAME_SAMPLES),
@@ -882,8 +895,8 @@ where
         }
     }
 
-    fn with_stem_mix(mut self, mixer: Arc<stem_mix::Mixer>, source: String) -> Self {
-        self.stem_mix = Some(stem_mix::StemFrame::new(mixer, source, self.sample_rate));
+    fn with_track_mix(mut self, mixer: Arc<track_mix::Mixer>, source: String) -> Self {
+        self.track_mix = Some(track_mix::MixFrame::new(mixer, source, self.sample_rate));
         self
     }
 }
@@ -898,7 +911,7 @@ where
         let sample = match catch_unwind(AssertUnwindSafe(|| {
             if self.frame_position == self.output_frame.len() {
                 for sample in &mut self.output_frame { *sample = self.inner.next()?; }
-                if let Some(mix) = &mut self.stem_mix { mix.apply(&mut self.output_frame); }
+                if let Some(mix) = &mut self.track_mix { mix.apply(&mut self.output_frame); }
                 self.audio_extension.frame(&mut self.output_frame);
                 self.frame_position = 0;
             }
@@ -969,7 +982,7 @@ where
         };
         if result.is_ok() {
             self.audio_extension.reset();
-            if let Some(mix) = &mut self.stem_mix { mix.seek(pos); }
+            if let Some(mix) = &mut self.track_mix { mix.seek(pos); }
             self.frame_position = self.output_frame.len();
             self.mono_samples.clear();
             self.channel_sum = 0.0;

@@ -6,7 +6,7 @@ const SERVICE:&str="mono.audio-effects-host-service";
 const KEY:&str="audio.effectsHost";
 pub(crate) mod worker;
 mod state;
-mod stem_mix;
+mod track_mix;
 use state::{State,Preferences,Registration};
 fn unavailable(error:impl ToString)->HostError{HostError::new(ErrorCode::ServiceUnavailable,error.to_string())}
 fn apply(app:&tauri::AppHandle,state:&State)->Result<()>{
@@ -24,12 +24,12 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,li
     let preferences=crate::plugin_host::storage::application::store::read_value(app,KEY).map_err(unavailable)?.map(serde_json::from_value::<Preferences>).transpose().map_err(unavailable)?.unwrap_or_default();
     let state=std::sync::Arc::new(std::sync::Mutex::new(State{preferences,..Default::default()}));
     let names=&[("listProcessors","playback.read"),("unregisterProcessor","audio.process"),("getState","playback.read"),("activate","playback.control"),("suspend","playback.control"),("selectProcessor","playback.control"),("setEnabled","playback.control"),("registerProcessor","audio.process")];
-    let policies:Policies=[(SERVICE.into(),names.iter().chain(stem_mix::METHODS.iter()).map(|(name,permission)|{
+    let policies:Policies=[(SERVICE.into(),names.iter().chain(track_mix::METHODS.iter()).map(|(name,permission)|{
         let mut grants=vec!["services.call".into(),(*permission).into()];
-        if matches!(*name,"loadStemMix"|"setStemGains"|"clearStemMix"){grants.push("audio.process".into());}
+        if matches!(*name,"loadMix"|"setMixGains"|"clearMix"){grants.push("audio.process".into());}
         ((*name).into(),grants)
     }).collect())].into();
-    let mixer=std::sync::Arc::new(std::sync::Mutex::new(stem_mix::State::default()));
+    let mixer=std::sync::Arc::new(std::sync::Mutex::new(track_mix::State::default()));
     let mut implementations:Methods=[(SERVICE.into(),names.iter().map(|(name,_)|{
         let app=app.clone();let name=*name;let state=state.clone();
         let method:super::remote::native::Method=std::sync::Arc::new(move|params,context|{
@@ -71,7 +71,7 @@ pub(crate) fn mount(app:&tauri::AppHandle,db:&impl super::repository::Catalog,li
             if matches!(name,"activate"|"suspend"|"registerProcessor"|"unregisterProcessor"){Ok(Value::Null)}else{Ok(snapshot)}
         });(name.into(),method)
     }).collect())].into();
-    for (name, _) in stem_mix::METHODS {
+    for (name, _) in track_mix::METHODS {
         let app=app.clone();
         let mixer=mixer.clone();
         let method:super::remote::native::Method=std::sync::Arc::new(move|params,context|

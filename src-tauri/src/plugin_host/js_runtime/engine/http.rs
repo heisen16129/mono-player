@@ -1,5 +1,5 @@
 use reqwest::{
-    header::{HeaderMap, HeaderName, HeaderValue, CONTENT_LENGTH, CONTENT_TYPE},
+    header::{HeaderMap, HeaderName, HeaderValue, CONTENT_LENGTH, CONTENT_TYPE, LOCATION, SET_COOKIE},
     redirect::Policy,
     Client, Method, Url,
 };
@@ -19,11 +19,12 @@ struct RequestOptions {
     headers: BTreeMap<String, String>,
     body: Option<String>,
     binary: bool,
+    timeout_ms: Option<u64>,
 }
 
 impl Default for RequestOptions {
     fn default() -> Self {
-        Self { method: "GET".into(), headers: BTreeMap::new(), body: None, binary: false }
+        Self { method: "GET".into(), headers: BTreeMap::new(), body: None, binary: false, timeout_ms: None }
     }
 }
 
@@ -148,6 +149,9 @@ async fn request_text_inner(client: &Client, url: Url, options: RequestOptions) 
     }
 
     let mut request = client.request(method, url).headers(headers);
+    if let Some(ms) = options.timeout_ms {
+        request = request.timeout(Duration::from_millis(ms.clamp(1, 120_000)));
+    }
     if let Some(body) = options.body {
         request = request.body(body);
     }
@@ -158,10 +162,17 @@ async fn request_text_inner(client: &Client, url: Url, options: RequestOptions) 
     })?;
 
     let status = response.status().as_u16();
+    let location = response.headers().get(LOCATION).and_then(|value| value.to_str().ok());
+    let cookies = response.headers().get_all(SET_COOKIE).iter()
+        .filter_map(|value| value.to_str().ok()).collect::<Vec<_>>();
     let response_headers = json!({
         "content-type": response.headers().get(CONTENT_TYPE).and_then(|value| value.to_str().ok()),
         "content-length": response.headers().get(CONTENT_LENGTH).and_then(|value| value.to_str().ok()),
     });
+    // Login redirects and cookies are returned to the script separately from
+    // diagnostic headers. Each follow-up request goes through authorization.
+    let location = location.map(str::to_owned);
+    let cookies: Vec<String> = cookies.into_iter().map(str::to_owned).collect();
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|error| {
         if error.is_timeout() { "HTTP response timed out" }
@@ -174,10 +185,10 @@ async fn request_text_inner(client: &Client, url: Url, options: RequestOptions) 
     }
 
     if options.binary {
-        return Ok(json!({ "status": status, "headers": response_headers, "bytes": bytes }).to_string());
+        return Ok(json!({ "status": status, "headers": response_headers, "location": location, "setCookies": cookies, "bytes": bytes }).to_string());
     }
     let body = String::from_utf8(bytes).map_err(|_| "HTTP response is not UTF-8")?;
-    Ok(json!({ "status": status, "headers": response_headers, "body": body }).to_string())
+    Ok(json!({ "status": status, "headers": response_headers, "location": location, "setCookies": cookies, "body": body }).to_string())
 }
 
 fn http_error(message: &'static str) -> Error {

@@ -64,3 +64,6 @@ __pycache__/
 
 /plugin/
 /plugins/
+
+# Portable development application data (database, plugin packages, cache)
+/data/

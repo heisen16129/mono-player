@@ -6,37 +6,26 @@ owning plugin's key. Buttons do not replace a single or chain slot. A slot
 that is not mounted yet is resolved when its existing declaration appears.
 No additional flag is needed on the slot declaration.
 
-The plugin's Node module imports `mono.plugin-actions-host-service` and
-declares its own `<plugin-id>.ui-actions` service in `provides`. It exports the
-handler with an input containing `interactionId` and a null result. This
-reserved service cannot be imported through ordinary plugin RPC.
+The plugin's Host JS module declares its dependency on
+`mono.plugin-actions-host-service`, provides its own
+`<plugin-id>.ui-actions` service, and includes the service contract in the
+module's `remoteContract` JSON. The reserved service cannot be imported
+through ordinary plugin RPC. Its handler receives a single-use
+`interactionId` and declares a null result.
 
-```js
-const serviceId = "org.example.plugin.ui-actions";
-ctx.provide(serviceId, {
-  async openPage() {
-    await pages.openPackage({ pageId: "page" });
-    return null;
-  },
-});
-ctx.remote.expose({
-  namespace: serviceId, service: serviceId, version: "1.0.0",
-  methods: { openPage: {
-    input: { type: "object", properties: {
-      interactionId: { type: "string", minLength: 36, maxLength: 36 },
-    }, required: ["interactionId"], additionalProperties: false },
-    output: { type: "null" },
-  } },
-});
-const actions = await ctx.remote.$mount({
-  namespace: "mono.plugin-actions-host-service", methods: ["registerAction"],
-});
-await actions.registerAction({
-  slot: "plugins.card-actions",
-  id: "open",
-  label: "Open page",
-  handler: { serviceId, method: "openPage" },
-});
+Use the Host JS Remote call interface to call
+`mono.plugin-actions-host-service.registerAction` with:
+
+```json
+{
+  "slot": "plugins.card-actions",
+  "id": "open",
+  "label": "Open page",
+  "handler": {
+    "serviceId": "org.example.plugin.ui-actions",
+    "method": "openPage"
+  }
+}
 ```
 
 The slot and method are independent. Other existing slots, such as

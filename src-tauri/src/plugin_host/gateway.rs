@@ -2,6 +2,8 @@ use super::lifecycle::Lifecycle;
 use crate::models::plugin_host::{ErrorCode, HostError, Request, Result, API_VERSION};
 use serde_json::{json, Value};
 
+pub(crate) mod media;
+
 // Created by the host after verifying an activation; never deserialized from a request.
 #[derive(Debug,Clone)]
 pub(crate) struct Binding {

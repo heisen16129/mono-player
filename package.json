@@ -17,8 +17,7 @@
     "plugins:ui:build": "node scripts/build-trusted-ui.mjs",
     "plugins:rebuild:pack": "node scripts/pack-plugin.mjs",
     "plugins:rebuild:example": "node scripts/build-plugin-example.mjs",
-    "plugins:rebuild:gdstudio:build": "node scripts/build-gdstudio-provider.mjs",
-    "plugins:rebuild:node:prepare": "node scripts/prepare-plugin-node-runtime.mjs"
+    "plugins:rebuild:gdstudio:build": "node scripts/build-gdstudio-provider.mjs"
   },
   "dependencies": {
     "@deepseek-ai/cordis": "4.0.5",

@@ -40,7 +40,7 @@ await refreshStatistics()
 | Remote 服务 | 中文名称 | 方法数 | 事件数 |
 | --- | --- | ---: | ---: |
 | `mono.artwork-host-service` | 封面资源 | 4 | 0 |
-| `mono.audio-effects-host-service` | 音效处理宿主 | 8 | 1 |
+| `mono.audio-effects-host-service` | 音效处理宿主 | 12 | 1 |
 | `mono.audio-effects-control-host-service` | 均衡器和音效 | 4 | 0 |
 | `mono.audio-output-host-service` | 音频输出 | 5 | 2 |
 | `mono.background-media-host-service` | 背景媒体资源 | 4 | 0 |
@@ -54,7 +54,7 @@ await refreshStatistics()
 | `mono.favorite-host-service` | 收藏 | 3 | 1 |
 | `mono.local-lyrics-host-service` | 本地歌词 | 2 | 0 |
 | `mono.log-host-service` | 本地运行日志 | 4 | 1 |
-| `mono.playback-host-service` | 播放控制 | 15 | 8 |
+| `mono.playback-host-service` | 播放控制 | 24 | 8 |
 | `mono.playback-queue-host-service` | 播放队列 | 11 | 1 |
 | `mono.plugin-manager-host-service` | 插件管理 | 1 | 1 |
 | `mono.settings-host-service` | 插件设置 | 5 | 1 |
@@ -271,16 +271,20 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | `beginSelection` | 开始文件选择 | `kind`、`multiple`、`title?`、`filters?` | 打开系统文件或目录选择器，返回选择任务标识 |
 | `readSelection` | 读取选择结果 | `selectionId` | 查询选择任务的当前状态和所选条目 |
 | `cancelSelection` | 取消文件选择 | `selectionId` | 按任务标识取消选择 |
-| `stat` | 读取文件属性 | `id` | 查询指定条目的类型与元数据 |
-| `listDirectory` | 列出目录内容 | `id`、`offset`、`limit` | 按偏移和数量分页读取目录条目 |
-| `readChunk` | 分块读取文件 | `id`、`offset`、`maxBytes` | 从指定字节偏移读取文件 |
-| `writeChunk` | 分块写入文件 | `id`、`offset`、`dataBase64`、`truncate` | 从指定字节偏移写入 Base64 数据，可指定截断 |
-| `createFile` | 创建文件 | `id`、`name` | 在目录句柄下以指定名称创建文件 |
-| `createDirectory` | 创建子目录 | `id`、`name` | 在目录句柄下以指定名称创建子目录 |
-| `rename` | 重命名条目 | `id`、`name` | 修改文件或目录名称 |
-| `remove` | 删除条目 | `id`、`recursive` | 删除文件或目录，按需递归 |
+| `stat` | 读取文件属性 | `path` | 查询指定条目的类型与元数据 |
+| `listDirectory` | 列出目录内容 | `path`、`offset`、`limit` | 按偏移和数量分页读取目录条目 |
+| `readChunk` | 分块读取文件 | `path`、`offset`、`maxBytes` | 从指定字节偏移读取文件 |
+| `writeChunk` | 分块写入文件 | `path`、`offset`、`dataBase64`、`truncate` | 从指定字节偏移写入 Base64 数据，可指定截断 |
+| `createFile` | 创建文件 | `path`、`name` | 在目录路径下以指定名称创建文件 |
+| `createDirectory` | 创建子目录 | `path`、`name` | 在目录路径下以指定名称创建子目录 |
+| `rename` | 重命名条目 | `path`、`name` | 修改文件或目录名称 |
+| `remove` | 删除条目 | `path`、`recursive` | 删除文件或目录，按需递归 |
 | `releaseEntry` | 释放条目句柄 | `id` | 回收文件或目录访问句柄 |
 | `revealFile` | 定位文件 | `path` | 在系统文件管理器中显示指定文件 |
+
+`stat({ path })` 返回 `path`、`name`、`kind`、`size`、`createdMs` 和 `modifiedMs`，两个时间字段是 Unix 毫秒，不支持时返回 `null`。常规文件操作不再传选择条目 ID；`readSelection` 仍返回带 `id` 的条目，用于曲库导入和文件资源授权，`releaseEntry` 一并保留。
+
+操作范围由 Rust 检查：用户选中的文件或目录及其内部路径；已导入的本地曲库文件在同时具有 `library.read` 与 `files.read` 时可直接调用 `stat` / `readChunk`，不授权其父目录或写入删除权限。音频内部标签仍由曲目信息服务解析。
 
 ### 事件
 
@@ -643,3 +647,62 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 ### 事件
 
 此服务未声明 Remote 事件。
+
+## 通用多轨混音（由第三方插件提供 PCM）
+
+同一 `mono.audio-effects-host-service` 面向任意获得授权的插件。Mono 负责时间对齐、混合与输出，不要求某个 AI 模型、固定轨道名称或固定轨道数量。混音发生在均衡器及后续音频效果处理之前。
+
+### 方法与权限
+
+| 方法 | 参数 / 行为 | 权限 |
+| --- | --- | --- |
+| `getMix({})` | 当前 `source`、`provider`、`tracks`、`format`、按 ID 的 `gains`、`bypass`、实时 `streamSession/segments` | `services.call`、`playback.read` |
+| `loadMix({source,cache,tracks,format,appendOnly?,bypass?})` | 提交调用插件自己生成的多轨 PCM，首次开启或显式更换提供者；`appendOnly: true` 只追加到同一有效会话/相同格式，防止过期后台抢占 | `services.call`、`audio.process`、`playback.control` |
+| `setMixGains({source,gains,bypass?})` | 调节任意现有轨道 ID，增益 0–2；普通增益调整启用混音，`bypass: true` 原曲旁路，保留已载入缓存；`gains: {}` 可单独切换旁路 | 同上 |
+| `clearMix({streamSession?})` | 关闭当前混音。后台清理自己的实时会话才传会话 ID，不能误清别的提供者 | 同上 |
+
+`source` 必须等于当前实际加载的播放服务音源标识（本地或在线）；宿主从调用者身份派生它自己的数据根目录及提供者实例。其他授权插件可以调节已有混音，也能提交自己生成的多轨 PCM；提供者关闭或撤销时由宿主释放其数据。混音不会调用播放、切歌或拖动接口。
+
+### PCM 与实时片段格式
+
+- `tracks`：1–16 个 `{id,name}`，唯一稳定 ID（英文字母、数字、`-._`），名称自由定义；没有固定人声、鼓或其他轨道要求。
+- `format`：`{sampleRate,channels,sampleFormat}`，采样率 8–192 kHz、1 或 2 声道、`f32le`（有限浮点 PCM，归一化 ±1，允许 ±32 预留混音余量）或 `s16le`（标准有符号 PCM ÷32768）。轨道采用统一 PCM 格式；每一采样帧按声明顺序交错存储各轨的各声道。帧字节数 = 轨数 × 声道数 × 单样本字节数。
+- `cache`：调用插件数据目录下 `output/track-mix-v1/<UUID>/<index>.pcm`；索引 `0` 对应歌曲 0–4 秒，`1` 对应 4–8 秒，依次类推。每片段最多 `sampleRate*4` 帧，尾段可短。已写完的不可变片段原子提交，后续片段使用同一会话，`appendOnly: true`。小型完整混音可使用 `output/track-mix-v1/<UUID>/mix.pcm`（不超过 128 MiB）；大型/实时音频应分段。
+- 音频线程只从内存读 PCM，根据源播放时间和提供者 PCM 采样率取样。按总样本字节预算 128 MiB 淘汰最旧片段（另限制最多 64 段），不依赖固定六轨缓存大小。当前片段缺失时自动播放原曲，有数据后平滑混合。各轨默认增益 1，默认输出提供者合成的混音；若要明确播放原曲须 `bypass: true`。
+
+例如自定义双轨提供者：
+
+```ts
+await remote.call('mono.audio-effects-host-service', 'loadMix', {
+  source: currentPlaybackSource,
+  tracks: [{ id: 'voice', name: '人声' }, { id: 'backing', name: '伴奏' }],
+  format: { sampleRate: 48000, channels: 2, sampleFormat: 'f32le' },
+  cache: `output/track-mix-v1/${sessionId}/0.pcm`,
+})
+await remote.call('mono.audio-effects-host-service', 'setMixGains', {
+  source: currentPlaybackSource, gains: { voice: 0, backing: 0.8 },
+})
+```
+
+插件通过 `mono.playback-host-service.readState()` 或已有播放事件获得源时间，决定下一段先处理哪里；读取当前 `getMix().segments` 可以知道哪些片段仍在内存。Mono 不负责插件侧的算法推理。需要当前歌曲 PCM 的插件应调用下面的播放服务，不自行读取歌曲路径或网络地址。
+
+### 读取当前播放歌曲的 PCM 窗口
+
+`mono.playback-host-service.readCurrentPcm()` 只处理宿主已经加载并授权的当前播放源，权限为 `services.call`、`playback.analysis.read`。不会请求其他歌曲、不自行重新下载在线音频，也不会移动播放解码器或播放位置。输入 `expectedSource` 是与 `readCurrent().source` 比较的会话防错标识，不是调用者指定的待打开路径。
+
+```ts
+const current = await remote.call('mono.playback-host-service', 'readCurrent', {})
+const window = await remote.call('mono.playback-host-service', 'readCurrentPcm', {
+  expectedSource: current.source,
+  startSeconds: Math.max(0, current.position - 1.5),
+  durationSeconds: 7,
+})
+```
+
+- `ready`：返回 `generation`、`sourceKey`、`startFrame`、`frames`、`sampleRate:44100`、`channels:2`、`sampleFormat:'f32le'`、`path` 与 `eof`。`path` 是调用插件自身数据目录 `pcm-windows/<UUID>.f32` 的已提交 PCM 窗口（立体声交错浮点样本），消费后删除该临时文件；宿主回收滞留文件。每次最多 10 秒，最多 16 个未消费窗口。
+- `buffering`：在线播放目前已有的本地音频缓存还不足以解码该完整窗口。稍后重试，正常播放不受影响。独立解码器只能读缓存已经提交的字节区间，缺失部分绝不会补零或当作有效音频。在线压缩缓存未整曲完成时，已缓存完整的时间范围也可先解码。
+- `notLoaded`：所选歌曲尚未实际加载到播放进程。
+- `stale`：当前歌曲或播放代次已变化，丢弃旧任务。
+- `eof`：当前真实音频结束，无可读取帧。
+
+同一分离会话后续读取传回 `generation`，用 `sourceKey` 标识该代当前 PCM；切歌后启动新会话。此接口只导出当前已授权本地/已有缓存的 PCM，不暴露缓存原始路径或要求客户端二次获取音源。

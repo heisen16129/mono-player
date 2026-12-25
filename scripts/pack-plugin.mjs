@@ -8,7 +8,11 @@ if (args.length !== 2) {
   process.exit(2);
 }
 const root = fileURLToPath(new URL('../',import.meta.url));
-const result = spawnSync('cargo',['run','--offline','--manifest-path',path.join(root,'src-tauri/Cargo.toml'),
-  '--example','plugin_pack','--',...args.map(value => path.resolve(value))],{stdio:'inherit',windowsHide:true});
+// Deliberately use an independent Cargo project and target tree. Packing JS
+// plugins must not rebuild or invalidate the desktop application's Rust artifacts.
+const tool = path.join(root, 'tools', 'plugin-pack');
+const result = spawnSync('cargo', ['run', '--offline', '--locked',
+  '--manifest-path', path.join(tool, 'Cargo.toml'), '--target-dir', path.join(tool, 'target'),
+  '--bin', 'mono-plugin-pack', '--', ...args.map(value => path.resolve(value))], { stdio: 'inherit', windowsHide: true });
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);

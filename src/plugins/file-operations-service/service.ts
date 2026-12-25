@@ -1,5 +1,5 @@
 import { Context, Service, type Fiber } from '@deepseek-ai/cordis';
-import type { FileOperations, FileSelectionOptions, FileEntry } from '../../../packages/plugin-contracts/src/file-operations';
+import type { FileOperations, FileSelectionOptions, FileEntry, FileInfo } from '../../../packages/plugin-contracts/src/file-operations';
 import type { RemoteNamespace } from '../../../packages/plugin-contracts/src/remote-client';
 import { createRemoteClient } from '../remote-client/client';
 import type { GatewayService } from '../../../packages/plugin-contracts/src/gateway';
@@ -43,20 +43,20 @@ export class Operations extends Service implements FileOperations {
     const ctx = this.ctx, remote = await this.client(ctx, method);
     const result = await remote[method](params); this.check(ctx); return result as T;
   }
-  stat(id: string) { return this.call<FileEntry>('stat', { id }); }
-  listDirectory(id: string, offset = 0, limit = 50) { return this.call<{ entries: FileEntry[]; total: number }>('listDirectory', { id, offset, limit }); }
-  async readChunk(id: string, offset: number, maxBytes = 32768) {
-    const result = await this.call<{ dataBase64: string; nextOffset: number; eof: boolean }>('readChunk', { id, offset, maxBytes });
+  stat(path: string) { return this.call<FileInfo>('stat', { path }); }
+  listDirectory(path: string, offset = 0, limit = 50) { return this.call<{ entries: FileInfo[]; total: number }>('listDirectory', { path, offset, limit }); }
+  async readChunk(path: string, offset: number, maxBytes = 32768) {
+    const result = await this.call<{ dataBase64: string; nextOffset: number; eof: boolean }>('readChunk', { path, offset, maxBytes });
     return { data: Uint8Array.from(atob(result.dataBase64), character => character.charCodeAt(0)), nextOffset: result.nextOffset, eof: result.eof };
   }
-  writeChunk(id: string, offset: number, data: Uint8Array, truncate = false) {
+  writeChunk(path: string, offset: number, data: Uint8Array, truncate = false) {
     if (data.length > 32768 || (!data.length && !truncate)) return Promise.reject(new Error('Invalid file chunk'));
-    return this.call<{ written: number; nextOffset: number }>('writeChunk', { id, offset, dataBase64: btoa(String.fromCharCode(...data)), truncate });
+    return this.call<{ written: number; nextOffset: number }>('writeChunk', { path, offset, dataBase64: btoa(String.fromCharCode(...data)), truncate });
   }
-  createFile(id: string, name: string) { return this.call<FileEntry>('createFile', { id, name }); }
-  createDirectory(id: string, name: string) { return this.call<FileEntry>('createDirectory', { id, name }); }
-  rename(id: string, name: string) { return this.call<FileEntry>('rename', { id, name }); }
-  remove(id: string, recursive = false) { return this.call<void>('remove', { id, recursive }); }
+  createFile(path: string, name: string) { return this.call<FileInfo>('createFile', { path, name }); }
+  createDirectory(path: string, name: string) { return this.call<FileInfo>('createDirectory', { path, name }); }
+  rename(path: string, name: string) { return this.call<FileInfo>('rename', { path, name }); }
+  remove(path: string, recursive = false) { return this.call<void>('remove', { path, recursive }); }
   releaseEntry(id: string) { return this.call<void>('releaseEntry', { id }); }
   selectFiles(options: FileSelectionOptions = {}) { return this.select(this.ctx, 'files', options); }
   selectFolders(options: Omit<FileSelectionOptions, 'filters'> = {}) { return this.select(this.ctx, 'folders', options); }

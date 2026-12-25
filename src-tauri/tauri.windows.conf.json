@@ -4,9 +4,6 @@
       "nsis": {
         "installerHooks": "installer-hooks.nsh"
       }
-    },
-    "resources": {
-      "../.reference/plugin-node-runtime/current-win32/": "plugin-node-runtime/current/"
     }
   }
 }

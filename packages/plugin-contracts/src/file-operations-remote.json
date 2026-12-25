@@ -150,6 +150,13 @@
                     "null"
                   ],
                   "minimum": 0
+                },
+                "createdMs": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
                 }
               },
               "required": [
@@ -158,7 +165,8 @@
                 "path",
                 "kind",
                 "size",
-                "modifiedMs"
+                "modifiedMs",
+                "createdMs"
               ],
               "additionalProperties": false
             },
@@ -195,25 +203,20 @@
       "input": {
         "type": "object",
         "properties": {
-          "id": {
+          "path": {
             "type": "string",
-            "minLength": 36,
-            "maxLength": 36
+            "minLength": 1,
+            "maxLength": 32768
           }
         },
         "required": [
-          "id"
+          "path"
         ],
         "additionalProperties": false
       },
       "output": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 36,
-            "maxLength": 36
-          },
           "name": {
             "type": "string",
             "maxLength": 255
@@ -240,15 +243,22 @@
               "null"
             ],
             "minimum": 0
+          },
+          "createdMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
           }
         },
         "required": [
-          "id",
           "name",
           "path",
           "kind",
           "size",
-          "modifiedMs"
+          "modifiedMs",
+          "createdMs"
         ],
         "additionalProperties": false
       }
@@ -257,10 +267,10 @@
       "input": {
         "type": "object",
         "properties": {
-          "id": {
+          "path": {
             "type": "string",
-            "minLength": 36,
-            "maxLength": 36
+            "minLength": 1,
+            "maxLength": 32768
           },
           "offset": {
             "type": "integer",
@@ -274,7 +284,7 @@
           }
         },
         "required": [
-          "id",
+          "path",
           "offset",
           "limit"
         ],
@@ -288,11 +298,6 @@
             "items": {
               "type": "object",
               "properties": {
-                "id": {
-                  "type": "string",
-                  "minLength": 36,
-                  "maxLength": 36
-                },
                 "name": {
                   "type": "string",
                   "maxLength": 255
@@ -319,15 +324,22 @@
                     "null"
                   ],
                   "minimum": 0
+                },
+                "createdMs": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
                 }
               },
               "required": [
-                "id",
                 "name",
                 "path",
                 "kind",
                 "size",
-                "modifiedMs"
+                "modifiedMs",
+                "createdMs"
               ],
               "additionalProperties": false
             },
@@ -350,10 +362,10 @@
       "input": {
         "type": "object",
         "properties": {
-          "id": {
+          "path": {
             "type": "string",
-            "minLength": 36,
-            "maxLength": 36
+            "minLength": 1,
+            "maxLength": 32768
           },
           "offset": {
             "type": "integer",
@@ -367,7 +379,7 @@
           }
         },
         "required": [
-          "id",
+          "path",
           "offset",
           "maxBytes"
         ],
@@ -401,10 +413,10 @@
       "input": {
         "type": "object",
         "properties": {
-          "id": {
+          "path": {
             "type": "string",
-            "minLength": 36,
-            "maxLength": 36
+            "minLength": 1,
+            "maxLength": 32768
           },
           "offset": {
             "type": "integer",
@@ -420,7 +432,7 @@
           }
         },
         "required": [
-          "id",
+          "path",
           "offset",
           "dataBase64",
           "truncate"
@@ -452,10 +464,10 @@
       "input": {
         "type": "object",
         "properties": {
-          "id": {
+          "path": {
             "type": "string",
-            "minLength": 36,
-            "maxLength": 36
+            "minLength": 1,
+            "maxLength": 32768
           },
           "name": {
             "type": "string",
@@ -464,7 +476,7 @@
           }
         },
         "required": [
-          "id",
+          "path",
           "name"
         ],
         "additionalProperties": false
@@ -472,11 +484,6 @@
       "output": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 36,
-            "maxLength": 36
-          },
           "name": {
             "type": "string",
             "maxLength": 255
@@ -503,15 +510,22 @@
               "null"
             ],
             "minimum": 0
+          },
+          "createdMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
           }
         },
         "required": [
-          "id",
           "name",
           "path",
           "kind",
           "size",
-          "modifiedMs"
+          "modifiedMs",
+          "createdMs"
         ],
         "additionalProperties": false
       }
@@ -520,10 +534,10 @@
       "input": {
         "type": "object",
         "properties": {
-          "id": {
+          "path": {
             "type": "string",
-            "minLength": 36,
-            "maxLength": 36
+            "minLength": 1,
+            "maxLength": 32768
           },
           "name": {
             "type": "string",
@@ -532,7 +546,7 @@
           }
         },
         "required": [
-          "id",
+          "path",
           "name"
         ],
         "additionalProperties": false
@@ -540,11 +554,6 @@
       "output": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 36,
-            "maxLength": 36
-          },
           "name": {
             "type": "string",
             "maxLength": 255
@@ -571,15 +580,22 @@
               "null"
             ],
             "minimum": 0
+          },
+          "createdMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
           }
         },
         "required": [
-          "id",
           "name",
           "path",
           "kind",
           "size",
-          "modifiedMs"
+          "modifiedMs",
+          "createdMs"
         ],
         "additionalProperties": false
       }
@@ -588,10 +604,10 @@
       "input": {
         "type": "object",
         "properties": {
-          "id": {
+          "path": {
             "type": "string",
-            "minLength": 36,
-            "maxLength": 36
+            "minLength": 1,
+            "maxLength": 32768
           },
           "name": {
             "type": "string",
@@ -600,7 +616,7 @@
           }
         },
         "required": [
-          "id",
+          "path",
           "name"
         ],
         "additionalProperties": false
@@ -608,11 +624,6 @@
       "output": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 36,
-            "maxLength": 36
-          },
           "name": {
             "type": "string",
             "maxLength": 255
@@ -639,15 +650,22 @@
               "null"
             ],
             "minimum": 0
+          },
+          "createdMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
           }
         },
         "required": [
-          "id",
           "name",
           "path",
           "kind",
           "size",
-          "modifiedMs"
+          "modifiedMs",
+          "createdMs"
         ],
         "additionalProperties": false
       }
@@ -656,17 +674,17 @@
       "input": {
         "type": "object",
         "properties": {
-          "id": {
+          "path": {
             "type": "string",
-            "minLength": 36,
-            "maxLength": 36
+            "minLength": 1,
+            "maxLength": 32768
           },
           "recursive": {
             "type": "boolean"
           }
         },
         "required": [
-          "id",
+          "path",
           "recursive"
         ],
         "additionalProperties": false

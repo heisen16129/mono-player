@@ -60,7 +60,13 @@ pub(crate) fn load_with_trust(root:&Path,plugin_id:&str,revision:&str,trust:Trus
     if bytes.len() as u64 > package::MAX_ARCHIVE || format!("{:x}",Sha256::digest(&bytes)) != revision {
         return Err(HostError::invalid("Archive revision check failed"));
     }
-    let package = package::inspect(&bytes, trust, env!("CARGO_PKG_VERSION"))?;
+    let package = inspect_package(&bytes, trust)?;
     if package.manifest.id != plugin_id { return Err(HostError::invalid("Archive identity changed")); }
+    Ok(package)
+}
+
+pub(crate) fn inspect_package(bytes: &[u8], trust: Trust) -> Result<VerifiedPackage> {
+    let package = package::inspect(bytes, trust, env!("CARGO_PKG_VERSION"))?;
+    super::host_js::validate_contracts(&package.manifest, &package.files)?;
     Ok(package)
 }

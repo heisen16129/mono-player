@@ -67,7 +67,7 @@ pub(crate) fn begin(active:&mut ActiveProfile,next:Profile,db:&impl crate::plugi
     let full=||Begin{full_reload:true,token:None,stop:Vec::new()};
     let Some(graph)=active.graph.as_ref() else{return Ok(full());};
     if expected.len()!=graph.bindings.len() || identity_set(&expected)!=identity_set(&graph.bindings) {return Err(conflict("Application graph was replaced"));}
-    if graph.profile.name!=next.name || serde_json::to_value(&graph.profile.nodes).unwrap()!=serde_json::to_value(&next.nodes).unwrap()
+    if graph.profile.name!=next.name
         || serde_json::to_value(&graph.profile.host_entries).unwrap()!=serde_json::to_value(&next.host_entries).unwrap() {return Ok(full());}
     builtins::validate_profile(db,&next)?;
     let next_specs=specs(&next,db)?;let changed=affected(graph,&next,&next_specs,life);

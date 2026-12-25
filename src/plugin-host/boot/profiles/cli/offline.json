@@ -10,6 +10,7 @@
     { "id": "mono.favorite-host-service", "optional": false },
     { "id": "mono.playlist-host-service", "optional": false },
     { "id": "mono.audio-output-host-service", "optional": false },
+    { "id": "mono.audio-transcode-host-service", "optional": false },
     { "id": "mono.playback-host-service", "optional": false },
     { "id": "mono.playback-queue-host-service", "optional": false },
     { "id": "mono.cli", "optional": false },

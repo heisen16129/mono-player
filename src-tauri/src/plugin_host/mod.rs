@@ -41,7 +41,7 @@ pub(crate) mod reporting;
 pub(crate) mod event_reporting;
 /// Removed builtins may still be named in older profiles or stored package rows.
 fn retired_reporting_builtin(id: &str) -> bool {
-    matches!(id, "mono.log-reporting" | "mono.log-reporting-host-service" | runtime_log::FORMER_SERVICE)
+    matches!(id, "mono.log-reporting" | "mono.log-reporting-host-service" | "mono.node-runtime" | runtime_log::FORMER_SERVICE)
 }
 pub(crate) mod runtime_log;
 pub(crate) mod file_operations;
@@ -50,10 +50,8 @@ pub(crate) mod requests;
 pub(crate) mod service_events;
 
 
-pub(crate) mod node_runtime;
 #[cfg(any(windows,target_os="linux",target_os="macos"))]
 pub(crate) mod subprocess;
-pub(crate) mod runtime_quota;
 pub(crate) mod runtime_entries;
 pub(crate) mod third_party_startup;
 pub(crate) mod runtime_maintenance;
@@ -79,10 +77,12 @@ mod shortcut_host;
 mod window_host;
 
 pub(crate) mod audio_output_service;
+pub(crate) mod audio_transcode_service;
 pub(crate) mod host_js;
 pub(crate) mod audio_effects_service;
 pub(crate) mod mono_audio_effects;
 pub(crate) mod audio_effects_host;
+pub(crate) mod track_mix_format;
 
 pub(crate) mod tray_contributions;
 

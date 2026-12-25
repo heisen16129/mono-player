@@ -1,0 +1,148 @@
+{
+  "serviceId": "mono.audio-transcode-host-service",
+  "version": "1.0.0",
+  "methods": {
+    "transcode": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "trackId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "seek": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              "speed": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 2
+              },
+              "normalize": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "seek",
+              "speed",
+              "normalize"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "trackId",
+          "options"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "audio/mpeg"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 268435456
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "mimeType",
+          "size"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "prepareStream": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "object",
+            "properties": {
+              "trackId": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16384
+              }
+            },
+            "additionalProperties": false
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "seek": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              "speed": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 2
+              },
+              "normalize": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "seek",
+              "speed",
+              "normalize"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "source",
+          "options"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32
+          },
+          "preflight": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "preflight"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

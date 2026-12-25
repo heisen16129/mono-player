@@ -79,7 +79,7 @@ pub(crate) struct ConfigSnapshot {
 pub(crate) struct ConfigKey {pub id:String,pub package_revision:String}
 pub(crate) struct ConfigWrite {pub key:ConfigKey,pub revision:u64,pub value:serde_json::Value}
 #[derive(Clone)]
-pub(crate) enum ConfigRuntime {Browser,Node}
+pub(crate) enum ConfigRuntime {Browser,HostJs}
 pub(crate) struct RuntimeConfigKey {pub key:ConfigKey,pub runtime:ConfigRuntime}
 pub(crate) struct RuntimeConfigWrite {pub context:RuntimeConfigKey,pub claimed_revision:String,pub revision:u64,pub value:serde_json::Value}
 

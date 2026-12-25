@@ -1,4 +1,4 @@
-use super::{install_http, install_text_helpers, ScriptModule};
+use super::{host, install_http, install_text_helpers, HostRequest, HttpMode, ScriptModule};
 use reqwest::Url;
 use rquickjs::{AsyncContext, AsyncRuntime};
 use serde_json::Value;
@@ -6,13 +6,14 @@ use std::{
     cell::Cell,
     future::{poll_fn, Future},
     rc::Rc,
-    sync::mpsc as reply,
+    sync::{mpsc as reply, Arc},
     thread,
     time::{Duration, Instant},
 };
 use tokio::{sync::mpsc, task::JoinSet};
 
-const MAX_CONCURRENT: usize = 8;
+// Eight HTTP exchanges leave room for cancellation and response cleanup.
+const MAX_CONCURRENT: usize = 12;
 const START_TIMEOUT: Duration = Duration::from_secs(5);
 const JS_TURN_TIMEOUT: Duration = Duration::from_millis(250);
 
@@ -21,6 +22,7 @@ type CallResult = Result<Value, String>;
 struct Call {
     method: String,
     input: Value,
+    lifecycle: bool,
     deadline: Instant,
     reply: reply::SyncSender<CallResult>,
 }
@@ -33,29 +35,44 @@ pub struct ScriptWorker {
 impl ScriptWorker {
     pub fn start(
         source: Vec<u8>,
+        methods: Arc<[String]>,
         authorize: impl Fn(&Url) -> bool + Send + 'static,
+        host_request: Option<HostRequest>,
     ) -> Result<Self, String> {
+        Self::start_with_limits(source, methods, authorize, host_request, 32*1024*1024, 512*1024, None).map(|(worker,_)| worker)
+    }
+    // HTTP providers use the Web-standard SDK and may validate deep JSON schemas.
+    // Increase only the independently owned process's bounded VM budget.
+    pub(crate) fn start_http(source: Vec<u8>, methods: Arc<[String]>,
+        authorize: impl Fn(&Url) -> bool + Send + 'static, host_request: Option<HostRequest>, media_allowed: bool) -> Result<(Self,HttpMode),String> {
+        let (worker, mode) = Self::start_with_limits(source, methods, authorize, host_request, 64*1024*1024, 4*1024*1024, Some(media_allowed))?;
+        Ok((worker, mode.ok_or("HTTP dispatch mode is unavailable")?))
+    }
+    fn start_with_limits(source: Vec<u8>, methods: Arc<[String]>,
+        authorize: impl Fn(&Url) -> bool + Send + 'static, host_request: Option<HostRequest>,
+        memory:usize,stack:usize,http_media_allowed:Option<bool>) -> Result<(Self,Option<HttpMode>),String> {
         let (calls, queue) = mpsc::channel(MAX_CONCURRENT);
         let (ready, started) = reply::sync_channel(1);
         thread::Builder::new()
             .name("mono-host-js".into())
+            .stack_size((stack*2).max(2*1024*1024))
             .spawn(move || {
                 let runtime = tokio::runtime::Builder::new_current_thread()
                     .enable_all()
                     .build();
                 match runtime {
                     Ok(runtime) => tokio::task::LocalSet::new()
-                        .block_on(&runtime, run(source, authorize, queue, ready)),
+                        .block_on(&runtime, run(source, methods, authorize, host_request, queue, ready,memory,stack,http_media_allowed)),
                     Err(error) => {
                         let _ = ready.send(Err(error.to_string()));
                     }
                 }
             })
             .map_err(|error| error.to_string())?;
-        started
+        let mode = started
             .recv_timeout(START_TIMEOUT)
             .map_err(|_| "Script startup timed out or failed".to_owned())??;
-        Ok(Self { calls })
+        Ok((Self { calls }, mode))
     }
 
     pub(crate) fn is_stopped(&self) -> bool {
@@ -63,6 +80,14 @@ impl ScriptWorker {
     }
 
     pub fn call(&self, method: &str, input: Value, timeout: Duration) -> CallResult {
+        self.send(method, input, timeout, false)
+    }
+
+    pub(crate) fn start_plugin(&self) -> Result<(), String> {
+        self.send("onStart", Value::Null, START_TIMEOUT, true).map(|_| ())
+    }
+
+    fn send(&self, method: &str, input: Value, timeout: Duration, lifecycle: bool) -> CallResult {
         let deadline = Instant::now()
             .checked_add(timeout)
             .ok_or("Invalid script timeout")?;
@@ -71,6 +96,7 @@ impl ScriptWorker {
             .try_send(Call {
                 method: method.into(),
                 input,
+                lifecycle,
                 deadline,
                 reply,
             })
@@ -89,21 +115,29 @@ impl ScriptWorker {
 
 async fn run(
     source: Vec<u8>,
+    methods: Arc<[String]>,
     authorize: impl Fn(&Url) -> bool + 'static,
+    host_request: Option<HostRequest>,
     mut queue: mpsc::Receiver<Call>,
-    ready: reply::SyncSender<Result<(), String>>,
+    ready: reply::SyncSender<Result<Option<HttpMode>, String>>,
+    memory:usize,stack:usize,http_media_allowed:Option<bool>,
 ) {
     let turn_deadline = Rc::new(Cell::new(Instant::now()));
-    let script = match initialize(source, authorize, turn_deadline.clone()).await {
-        Ok(script) => Rc::new(script),
+    let drive_jobs = host_request.is_some();
+    let (script, runtime, mode) = match initialize(source, &methods, authorize, host_request, turn_deadline.clone(),memory,stack,http_media_allowed).await {
+        Ok((script, runtime, mode)) => (Rc::new(script), runtime, mode),
         Err(error) => {
             let _ = ready.send(Err(error));
             return;
         }
     };
-    if ready.send(Ok(())).is_err() {
+    if ready.send(Ok(mode)).is_err() {
         return;
     }
+    let driver = drive_jobs.then(|| {
+        let turn_deadline = turn_deadline.clone();
+        tokio::task::spawn_local(async move { limit_turns(&turn_deadline, runtime.drive()).await })
+    });
     let mut pending = JoinSet::new();
     loop {
         if pending.len() == MAX_CONCURRENT {
@@ -122,7 +156,7 @@ async fn run(
             } else {
                 tokio::time::timeout(
                     remaining,
-                    limit_turns(&turn_deadline, script.call(&call.method, &call.input)),
+                    limit_turns(&turn_deadline, script.call(&call.method, &call.input, call.lifecycle)),
                 )
                 .await
                 .unwrap_or_else(|_| Err("Script call timed out".into()))
@@ -131,16 +165,27 @@ async fn run(
         });
     }
     pending.shutdown().await;
+    if let Some(driver) = driver {
+        let _ = tokio::time::timeout(
+            Duration::from_secs(1),
+            limit_turns(&turn_deadline, script.call("onStop", &Value::Null, true)),
+        ).await;
+        driver.abort();
+        let _ = driver.await;
+    }
 }
 
 async fn initialize(
     source: Vec<u8>,
+    methods: &[String],
     authorize: impl Fn(&Url) -> bool + 'static,
+    host_request: Option<HostRequest>,
     turn_deadline: Rc<Cell<Instant>>,
-) -> Result<ScriptModule, String> {
+    memory:usize,stack:usize,http_media_allowed:Option<bool>,
+) -> Result<(ScriptModule, AsyncRuntime, Option<HttpMode>), String> {
     let runtime = AsyncRuntime::new().map_err(|error| error.to_string())?;
-    runtime.set_memory_limit(32 * 1024 * 1024).await;
-    runtime.set_max_stack_size(512 * 1024).await;
+    runtime.set_memory_limit(memory).await;
+    runtime.set_max_stack_size(stack).await;
     let interrupt = turn_deadline.clone();
     runtime
         .set_interrupt_handler(Some(Box::new(move || Instant::now() >= interrupt.get())))
@@ -156,7 +201,15 @@ async fn initialize(
         START_TIMEOUT,
         limit_turns(
             &turn_deadline,
-            ScriptModule::load(context, "entry.mjs", &source),
+            async {
+                if let Some(request) = host_request {
+                    host::install(&context, request).await?;
+                }
+                let script = ScriptModule::load(context, "entry.mjs", &source).await?;
+                script.check_exports(methods).await?;
+                let mode = match http_media_allowed { Some(allowed) => Some(script.http_mode(allowed).await?), None => None };
+                Ok((script, runtime, mode))
+            },
         ),
     )
     .await

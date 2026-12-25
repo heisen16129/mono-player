@@ -33,10 +33,17 @@ fn validate(params: &Value) -> Result<()> {
 
 pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->Result<Value>{
     let binding=&context.access.consumer_binding;
-    validate(&request.params)?;
+    let set_directory=request.method=="cache.setDirectory";
+    if set_directory {
+        if request.params.as_object().map(|params|params.len())!=Some(1)||!request.params.get("path").is_some_and(|path|path.is_null()||path.is_string()){
+            return Err(HostError::invalid("Invalid cache directory"));
+        }
+    }else{validate(&request.params)?;}
     let clear = request.method == "cache.clear";
     let permissions: &[&str] = if clear {
         super::CLEAR_PERMISSIONS
+    } else if set_directory {
+        super::LOCATION_PERMISSIONS
     } else {
         &["playback.cache.read"]
     };
@@ -45,12 +52,20 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
     let check = || authorized_all(&host.lifecycle, binding, permissions, || context.check());
     check()?;
     let root = state.cache_dir();
+    let directory_snapshot=||->Result<Value>{
+        let default=crate::paths::default_cache(app.path()).map_err(|_|unavailable())?;
+        let configured=crate::paths::configured_cache(app.path()).map_err(|_|unavailable())?;
+        let same=|path:&std::path::Path|crate::plugin_host::storage_files::local::canonicalize(path).unwrap_or_else(|_|path.to_owned());
+        Ok(json!({"path":root,"defaultPath":default,"configuredPath":configured,"systemTempPath":cache::system_temp_cache_dir(),"restartRequired":same(&root)!=same(&configured)}))
+    };
     let value = match request.method.as_str() {
-        "cache.directory" => json!({
-            "path": root,
-            "defaultPath": root,
-            "systemTempPath": cache::system_temp_cache_dir(),
-        }),
+        "cache.directory" => directory_snapshot()?,
+        "cache.setDirectory"=>{
+            check()?;
+            crate::paths::save_cache_directory(app.path(),request.params["path"].as_str())
+                .map_err(HostError::invalid)?;
+            directory_snapshot()?
+        },
         "cache.status" => {
             serde_json::to_value(cache::cache_status(&root, &[])).map_err(|_| unavailable())?
         }

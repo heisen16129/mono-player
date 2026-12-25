@@ -1,4 +1,4 @@
-use super::{commands::{reconcile_startup_nodes, HostState}, host_js, js_runtime, runtime_entries};
+use super::{commands::HostState, host_js, js_runtime, runtime_entries};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
@@ -49,10 +49,9 @@ pub(crate) fn schedule(app: &AppHandle, catalog_changed: bool) {
         let host = app.state::<HostState>();
         loop {
             if host.third_party_startup.is_closing() { break; }
-            prepare_host_js(&host);
+            prepare_host_js(&app, &host);
             super::sources_remote::notify_availability(&app);
             if !host.third_party_startup.is_closing() {
-                reconcile_startup_nodes(&app, &host);
                 runtime_entries::changed(&app);
             }
             let Ok(mut status) = host.third_party_startup.0.lock() else { return };
@@ -61,11 +60,12 @@ pub(crate) fn schedule(app: &AppHandle, catalog_changed: bool) {
     });
 }
 
-pub(crate) fn prepare_host_js(host: &HostState) {
+pub(crate) fn prepare_host_js(app: &AppHandle, host: &HostState) {
+    let Ok(_package_change)=host.package_changes.lock() else {return};
     let enabled = host.lifecycle.lock().is_ok_and(|life| js_runtime::lifecycle::lease(&life).is_ok());
     if enabled {
         if let Some(db) = &host.domains {
-            if let Err(error) = host_js::ensure_registered(host, db) {
+            if let Err(error) = host_js::ensure_registered(app, host, db) {
                 eprintln!("[plugin-host] Host JS preparation failed: {:?}: {}", error.code, error.message);
             }
         }

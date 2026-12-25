@@ -40,20 +40,20 @@ export class Files extends Operations implements FileStorage {
     }
     return resource.url;
   }
-  async readBlob(id: string, maxBytes = 16 * 1024 * 1024): Promise<Blob> {
+  async readBlob(path: string, maxBytes = 16 * 1024 * 1024): Promise<Blob> {
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 64 * 1024 * 1024) throw Error('Invalid resource size limit');
-    const before = await this.stat(id);
+    const before = await this.stat(path);
     if (before.kind !== 'file' || before.size > maxBytes) throw Error('Resource exceeds size limit or is not a file');
     const chunks: ArrayBuffer[] = [];
     let offset = 0;
     for (;;) {
-      const chunk = await this.readChunk(id, offset, Math.min(32768, maxBytes - offset + 1));
+      const chunk = await this.readChunk(path, offset, Math.min(32768, maxBytes - offset + 1));
       if (chunk.nextOffset !== offset + chunk.data.length || chunk.nextOffset > before.size || (!chunk.data.length && !chunk.eof)) throw Error('Resource changed during reading');
       chunks.push(Uint8Array.from(chunk.data).buffer);
       offset = chunk.nextOffset;
       if (chunk.eof) break;
     }
-    const after = await this.stat(id);
+    const after = await this.stat(path);
     if (offset !== before.size || after.size !== before.size || after.modifiedMs !== before.modifiedMs) throw Error('Resource changed during reading');
     return new Blob(chunks);
   }

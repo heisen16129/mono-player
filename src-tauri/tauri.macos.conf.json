@@ -1,7 +1,3 @@
 {
-  "bundle": {
-    "resources": {
-      "../.reference/plugin-node-runtime/current-darwin/": "plugin-node-runtime/current/"
-    }
-  }
+  "bundle": {}
 }

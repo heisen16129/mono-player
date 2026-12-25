@@ -59,6 +59,19 @@ impl Adapter for MatchTrack {
     }
 }
 pub(crate) fn matches_track(engine:&Domains,identity:TrackIdentity,control:&Control)->Result<bool>{engine.run::<MatchTrack>(Owner::Library,identity,control)}
+struct ContainsLocalPath;
+impl DomainOperation for ContainsLocalPath {
+    type Input=String; type Output=bool;
+    const DECLARATION:&'static OperationDeclaration=&OperationDeclaration{name:"library.containsLocalPath",domains:&[DomainId::Library],reads:&[TableId::Tracks],writes:&[],mode:OperationMode::ReadOnly};
+    fn validate(_: &String)->Result<()>{Ok(())}
+}
+impl Adapter for ContainsLocalPath {
+    fn execute(session:&Session<'_>,path:String)->Result<bool>{
+        // This is an exact indexed lookup, not a grant over the containing directory.
+        Ok(session.optional("SELECT 1 FROM tracks WHERE path=?1 LIMIT 1",[path],|row|row.get::<_,i64>(0))?.is_some())
+    }
+}
+pub(crate) fn contains_local_path(engine:&Domains,path:String,control:&Control)->Result<bool>{engine.run::<ContainsLocalPath>(Owner::Library,path,control)}
 struct ChangeTrack;
 impl DomainOperation for ChangeTrack {
     type Input=TrackChange;type Output=usize;

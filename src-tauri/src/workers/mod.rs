@@ -20,6 +20,10 @@ pub(crate) const DOWNLOAD_WORKER_FLAG: &str = "--mono-download-worker";
 pub fn run_worker_from_args() -> Result<bool, String> {
     let mut args = env::args().skip(1);
     match args.next().as_deref() {
+        Some("--mono-host-js-worker") => {
+            crate::plugin_host::host_js::process::run()?;
+            Ok(true)
+        }
         Some(AUDIO_WORKER_FLAG) => {
             let cache_dir = args.next().unwrap_or_default();
             crate::plugin_host::audio_effects_host::worker::assemble();

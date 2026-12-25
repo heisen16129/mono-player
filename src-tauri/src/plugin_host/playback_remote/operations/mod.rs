@@ -12,6 +12,7 @@ pub(crate) fn dispatch(app:&tauri::AppHandle,request:&Request,context:&crate::pl
         else if request.method=="playback.behavior.update"{super::behavior::update(app,&request.params)}
         else if matches!(request.method.as_str(),"playback.current"|"playback.bar"){playback_current::dispatch(app,request,context)}
         else if request.method=="playback.analysisAudio"{super::player::analysis_source::read(app,&request.params,context)}
+        else if request.method=="playback.currentPcm"{super::player::current_pcm::read(app,&request.params,context)}
         else if request.method=="playback.trackById"{crate::plugin_host::playback_remote::operations::playback_library::dispatch(app,request,context)}
         else if request.method=="playback.session"{crate::plugin_host::playback_remote::operations::playback_session::dispatch(app,request,context)}
         else if matches!(request.method.as_str(),"playback.play"|"playback.next"|"playback.previous"|"playback.resume"|"playback.toggle"|"playback.quality"){crate::plugin_host::playback_remote::operations::playback_transport::dispatch(app,request,context)}

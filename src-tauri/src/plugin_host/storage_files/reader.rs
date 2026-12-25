@@ -12,6 +12,7 @@ pub(crate) struct Reader {
     storage: Weak<AtomicBool>,
     consumer: Weak<AtomicBool>,
     cache_lease: Option<super::LocalFile>,
+    asset_lease: Option<std::sync::Arc<dyn Send+Sync>>,
 }
 impl Reader {
     pub(crate) fn len(&self) -> io::Result<u64> { self.check()?;
@@ -20,15 +21,16 @@ impl Reader {
             Source::Bytes(bytes) => Ok(bytes.get_ref().len() as u64),
         } }
     pub(super) fn new(file: ManagedFile, storage: Weak<AtomicBool>, consumer: Weak<AtomicBool>) -> Self {
-        Self { source: Source::File(file), storage, consumer, cache_lease: None }
+        Self { source: Source::File(file), storage, consumer, cache_lease: None, asset_lease: None }
     }
     pub(super) fn from_bytes(bytes: Vec<u8>, storage: Weak<AtomicBool>, consumer: Weak<AtomicBool>) -> Self {
-        Self { source: Source::Bytes(Cursor::new(bytes)), storage, consumer, cache_lease: None }
+        Self { source: Source::Bytes(Cursor::new(bytes)), storage, consumer, cache_lease: None, asset_lease: None }
     }
     pub(crate) fn with_cache_lease(mut self, lease: super::LocalFile) -> Self {
         self.cache_lease = Some(lease);
         self
     }
+    pub(crate) fn with_asset_lease(mut self,asset:std::sync::Arc<dyn Send+Sync>)->Self{self.asset_lease=Some(asset);self}
     fn check(&self) -> io::Result<()> {
         if [&self.storage, &self.consumer].iter().all(|lease| lease.upgrade().is_some_and(|lease| lease.load(Ordering::Acquire))) { Ok(()) }
         else { Err(io::Error::new(io::ErrorKind::PermissionDenied, "File reader authorization expired")) }

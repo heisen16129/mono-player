@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite';
+import { defineConfig, normalizePath } from 'vite';
+import { fileURLToPath } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import { cordisLoaderBrowser } from './scripts/cordis-loader-browser.mjs';
 
@@ -26,6 +27,9 @@ export default defineConfig({
         '**/.reference/**',
         '**/.history/**',
         '**/.uploads/**',
+        '**/.tmp/**',
+        normalizePath(fileURLToPath(new URL('./data', import.meta.url))),
+        `${normalizePath(fileURLToPath(new URL('./data', import.meta.url)))}/**`,
       ],
     },
   },

@@ -35,7 +35,7 @@ const curve = computed(() => {
 
 <style scoped>
 .band-box.compact { padding: 10px 8px; }
-.compact :is(.values, .frequencies) { font-size: 10px; }
+.compact :is(.values, .frequencies) { font-size: calc(var(--smw-text-caption-size, 12px) - 2px); }
 .compact .scale, .compact .unit { display: none; }
 .compact .stage { height: 112px; }
 .band-box { display:flex; position:relative; padding:16px 44px 14px 20px; background:var(--smw-bg-panel); border:1px solid var(--smw-border-soft); border-radius:14px; color:var(--smw-text-secondary); font:var(--smw-font-caption); font-variant-numeric:tabular-nums; }

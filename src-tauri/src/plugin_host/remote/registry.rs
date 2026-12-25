@@ -6,7 +6,7 @@ use crate::{models::plugin_host::{DesiredState,ErrorCode,HostError,Result,Runtim
 use serde_json::{json,Value};
 use std::{collections::BTreeMap,sync::{atomic::{AtomicBool,Ordering},Arc,Weak}};
 
-// These policies are supplied by compiled host adapters, not Node metadata.
+// These policies are supplied by compiled host adapters, not plugin metadata.
 pub(crate) type Policies=BTreeMap<String,BTreeMap<String,Vec<String>>>;
 struct Provider{binding:Binding,module:String,runtime:ProviderRuntime,version:String,methods:Value,shortcuts:BTreeMap<String,Value>,mcp:Value,policy:BTreeMap<String,Vec<String>>,lease:Weak<AtomicBool>,events:BTreeMap<String,super::schema::Schema>,event_metadata:Value,event_policy:BTreeMap<String,Vec<String>>,native:BTreeMap<String,Arc<super::native::Endpoint>>}
 struct Handle{consumer:Binding,module:String,methods:BTreeMap<String,Access>,events:BTreeMap<String,Access>}
@@ -16,7 +16,7 @@ fn same(left:&Binding,right:&Binding)->bool{left.plugin_id==right.plugin_id && l
 fn live(lease:&Weak<AtomicBool>)->bool{lease.upgrade().is_some_and(|lease|lease.load(Ordering::Acquire))}
 impl Registry{
  pub(crate) fn action_handler_available(&self, owner:&Binding, callback:&crate::plugin_host::plugin_actions::Callback)->bool {
-  self.providers.get(&callback.service).is_some_and(|p|p.runtime==ProviderRuntime::Node && same(&p.binding,owner)
+  self.providers.get(&callback.service).is_some_and(|p|p.runtime==ProviderRuntime::HostJs && same(&p.binding,owner)
    && live(&p.lease) && p.module==callback.module && p.methods.get(&callback.method).is_some_and(|method| method["output"]==json!({"type":"null"})))
  }
  pub(crate) fn capture_action_handler(&self,life:&Lifecycle,parent:&Access,owner:&Binding,
@@ -58,7 +58,7 @@ impl Registry{
   self.providers.get(&access.service).filter(|provider|provider.runtime==access.runtime && same(&provider.binding,&access.binding) && live(&provider.lease)).and_then(|provider|provider.native.get(&access.method)).cloned().ok_or_else(denied)
  }
  pub(crate) fn standard_cover_binding(&self,binding:&Binding,service:&str)->bool{self.providers.get(service).is_some_and(|provider|same(&provider.binding,binding) && live(&provider.lease) && Self::standard_cover(provider))}
- fn standard_cover(provider:&Provider)->bool{matches!(provider.runtime,ProviderRuntime::Node|ProviderRuntime::HostJs) && provider.version=="1.0.0" && (provider.methods==super::covers::methods() || (provider.runtime==ProviderRuntime::HostJs && provider.methods==crate::plugin_host::host_js::source_methods(super::covers::methods(),"covers"))) && provider.policy==super::covers::method_policy()}
+ fn standard_cover(provider:&Provider)->bool{provider.runtime==ProviderRuntime::HostJs && provider.version=="1.0.0" && (provider.methods==super::covers::methods() || (provider.runtime==ProviderRuntime::HostJs && provider.methods==crate::plugin_host::host_js::source_methods(super::covers::methods(),"covers"))) && provider.policy==super::covers::method_policy()}
  pub(crate) fn capture_cover_source(&mut self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,id:&str)->Result<Access>{self.prune();let music=self.providers.iter().find(|(service,provider)|Self::standard_music(provider) && super::sources::provider_id(&provider.binding,service)==id).map(|(_,provider)|Arc::clone(provider)).ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Music provider is unavailable"))?;let mut covers=self.providers.iter().filter(|(_,provider)|Self::standard_cover(provider)&&same(&music.binding,&provider.binding)&&music.module==provider.module);let (service,provider)=covers.next().ok_or_else(||HostError::new(ErrorCode::Unsupported,"Provider has no standard cover service"))?;if covers.next().is_some(){return Err(denied());}access::authorize_covers(db,lifecycle,consumer,&provider.binding,&provider.module,service,provider.runtime)}
 
  pub(crate) fn music_id_for_origin(&self,origin:&crate::models::plugin_host::source_origin::SourceOrigin)->Result<String>{
@@ -66,7 +66,7 @@ impl Registry{
  }
  pub(crate) fn standard_music_binding(&self,binding:&Binding,service:&str)->bool{self.providers.get(service).is_some_and(|provider|same(&provider.binding,binding) && live(&provider.lease) && Self::standard_music(provider))}
  pub(crate) fn standard_lyrics_binding(&self,binding:&Binding,service:&str)->bool{self.providers.get(service).is_some_and(|provider|same(&provider.binding,binding) && live(&provider.lease) && Self::standard_lyrics(provider))}
- fn standard_lyrics(provider:&Provider)->bool{matches!(provider.runtime,ProviderRuntime::Node|ProviderRuntime::HostJs) && provider.version=="1.0.0" && (super::lyrics::matches_methods(&provider.methods) || (provider.runtime==ProviderRuntime::HostJs && [ "lyrics", "lyrics-companion" ].iter().any(|kind|provider.methods==crate::plugin_host::host_js::source_methods(super::lyrics::methods(),kind)))) && (provider.policy==super::lyrics::method_policy() || (provider.runtime==ProviderRuntime::HostJs && provider.policy==[("resolve".into(),vec!["source.use".into(),"source.lyrics.read".into()])].into()))}
+ fn standard_lyrics(provider:&Provider)->bool{provider.runtime==ProviderRuntime::HostJs && provider.version=="1.0.0" && (super::lyrics::matches_methods(&provider.methods) || (provider.runtime==ProviderRuntime::HostJs && [ "lyrics", "lyrics-companion" ].iter().any(|kind|provider.methods==crate::plugin_host::host_js::source_methods(super::lyrics::methods(),kind)))) && (provider.policy==super::lyrics::method_policy() || (provider.runtime==ProviderRuntime::HostJs && provider.policy==[("resolve".into(),vec!["source.use".into(),"source.lyrics.read".into()])].into()))}
  pub(crate) fn lyrics_catalog(&self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding)->Result<Vec<Value>>{
   access::authorize_source_consumer(db,lifecycle,consumer,access::SourceRole::Catalog)?;let available=self.available(db,lifecycle)?;let mut values=Vec::new();for (service,provider) in &self.providers{if !Self::standard_lyrics(provider) || !available.iter().any(|export|export.service_id==*service){continue;}let package=repository::get(db,&provider.binding.plugin_id)?.ok_or_else(denied)?;let search_service=if provider.runtime==ProviderRuntime::HostJs && provider.methods.get("search").is_none(){self.providers.iter().find(|(_,music)|Self::standard_music(music)&&same(&music.binding,&provider.binding)&&music.module==provider.module).map(|(id,_)|id).unwrap_or(service)}else{service};values.push(json!({"id":super::sources::provider_id(&provider.binding,search_service),"name":package.manifest.name,"pluginId":provider.binding.plugin_id,"runtime":provider.runtime,"enabled":true,"instanceId":provider.binding.instance_id,"moduleId":provider.module,"covers":self.providers.values().any(|cover|Self::standard_cover(cover) && same(&cover.binding,&provider.binding) && cover.module==provider.module)}));}Ok(values)
  }
@@ -139,9 +139,6 @@ impl Registry{
  }
  pub(crate) fn prune(&mut self){self.providers.retain(|_,provider|live(&provider.lease));self.handles.retain(|_,handle|handle.methods.values().chain(handle.events.values()).any(|access|access.check().is_ok()));self.events.prune();}
  
- pub(crate) fn publish_with_events(&mut self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,binding:&Binding,module:&str,services:&Value,policies:&Policies,event_policies:&Policies)->Result<()>{
-  self.publish_runtime(db,lifecycle,binding,module,services,policies,event_policies,ProviderRuntime::Node)
- }
  fn publish_runtime(&mut self,db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,binding:&Binding,module:&str,services:&Value,policies:&Policies,event_policies:&Policies,runtime:ProviderRuntime)->Result<()>{
   lifecycle.require_gateway()?;
   self.prune();let package=repository::get(db,&binding.plugin_id)?.ok_or_else(denied)?;
@@ -175,7 +172,7 @@ impl Registry{
  fn callable_provider(&self,service:&str)->Result<&Provider>{
   let provider=self.providers.get(service).filter(|provider|live(&provider.lease)).ok_or_else(||HostError::new(ErrorCode::ServiceUnavailable,"Remote service is unavailable"))?;
   // Reserved for authenticated slot clicks; there is no ordinary RPC import.
-  if provider.runtime==ProviderRuntime::Node && service==format!("{}.ui-actions",provider.binding.plugin_id) {return Err(denied());}
+  if provider.runtime==ProviderRuntime::HostJs && service==format!("{}.ui-actions",provider.binding.plugin_id) {return Err(denied());}
   Ok(provider)
  }
  pub(crate) fn rust_shortcuts(&self) -> Vec<(Binding, String, Value)> {

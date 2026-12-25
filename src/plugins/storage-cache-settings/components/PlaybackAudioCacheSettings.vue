@@ -6,6 +6,7 @@ import { useNotifications } from '../../notifications/composables/useNotificatio
 import { useAudioCacheSettings, type CachePanelState, type CacheRemote } from '../composables/useAudioCacheSettings';
 import PlaybackAudioCacheManagement from './PlaybackAudioCacheManagement.vue';
 import CacheDirectoryBreakdown from './CacheDirectoryBreakdown.vue';
+import CacheDirectorySetting from './CacheDirectorySetting.vue';
 import { SlotOutlet, useSlotAvailable } from '../../ui-slots/renderer';
 
 const props = defineProps<{ remote: CacheRemote; state: CachePanelState }>();
@@ -25,6 +26,7 @@ const {
     </summary>
     <div class="cache-storage-body">
       <SlotOutlet name="settings.storage.extensions" />
+      <CacheDirectorySetting :remote="props.remote" />
 
       <div class="cache-overview">
         <strong>{{ settingsText('cache.usage') }}</strong>

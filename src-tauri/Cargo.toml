@@ -28,6 +28,7 @@ flate2 = "1"
 regex = "1"
 futures-executor = "0.3"
 futures-util = "0.3"
+tower = { version = "0.5", features = ["util"] }
 http = "1"
 bytes = "1"
 lofty = "=0.22.2"
@@ -37,7 +38,7 @@ serde_json = "1"
 sha2 = "0.10.9"
 semver = "1"
 percent-encoding = "=2.3.2"
-tokio = { version = "=1.52.3", features = ["rt", "sync", "time", "net", "macros", "io-util"] }
+tokio = { version = "=1.52.3", features = ["rt", "sync", "time", "net", "macros", "io-util", "fs", "process"] }
 axum = { version = "=0.8.9", features = ["ws"] }
 zip = { version = "2.4.2", default-features = false, features = ["deflate"] }
 base64 = "0.22"
@@ -60,6 +61,18 @@ serde_yaml = "=0.9.34"
 notify = "8"
 fast_image_resize = "=5.1.2"
 tauri-plugin-updater = "=2.9.0"
+aes = "0.8.4"
+cbc = "0.1.2"
+md-5 = "0.10.6"
+sha1 = "0.10.7"
+getrandom = "0.3.4"
+if-addrs = "0.13.4"
+rump3 = "=0.1.0"
+wsola = "=0.1.0"
+ebur128 = "=0.1.11"
+m3u8-rs = "=6.0.0"
+mpeg2ts-reader = "=0.18.2"
+rusty_aac = "=2.3.1"
 
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.186"
@@ -71,6 +84,13 @@ windows = { version = "0.61.3", features = ["Graphics_Capture", "Graphics_Direct
 
 
 
-[[example]]
-name = "plugin_pack"
 
+
+
+# Keep the streaming DSP and MP3 encoder realtime-capable in development builds.
+[profile.dev.package.rump3]
+opt-level = 3
+[profile.dev.package.wsola]
+opt-level = 3
+[profile.dev.package.ebur128]
+opt-level = 3

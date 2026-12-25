@@ -13,7 +13,7 @@ function* packages(directory) {
   }
 }
 let builtins = 0, external = 0;
-for (const dir of ['src/plugins', 'src-tauri/src', 'examples/client-ui', 'plugins']) {
+for (const dir of ['src/plugins', 'src-tauri/src', 'plugins']) {
   const builtin = dir === 'src/plugins' || dir === 'src-tauri/src';
   if (dir === 'plugins' && !fs.existsSync(path.join(root, dir))) continue;
   for (const file of packages(path.join(root, dir))) {

@@ -180,10 +180,10 @@ function closeActionsOnScroll(event: Event) {
 }
 
 const instances = computed(() => snapshot.value.instances);
-const isOnDemand=(item:HostPackage)=>item.manifest.modules.some(module=>module.runtime==='host-js');
+const isOnDemand=(item:HostPackage)=>item.manifest.modules.some(module=>module.runtime==='host-js' && !module.remoteContract);
 const instanceFor=(item:HostPackage)=>isOnDemand(item)?undefined:instances.value.find(instance=>instance.pluginId===item.manifest.id && instance.revision===item.revision);
-const isNode = (item: HostPackage) => item.manifest.modules.some(module => module.runtime === 'node');
-const blocksRemoval = (item: HostPackage) => !!instanceFor(item) && !(isNode(item) && instanceFor(item)?.hostOwned)
+const isHostJs = (item: HostPackage) => item.manifest.modules.some(module => module.runtime === 'host-js');
+const blocksRemoval = (item: HostPackage) => !!instanceFor(item) && !(isHostJs(item) && instanceFor(item)?.hostOwned)
   && !(canManage(item) && item.manifest.modules.some(module => module.runtime === 'client') && ctx.get('mono.client-packages.control'))
   && !hasWallpaper(item);
 const backgroundFor=(item:HostPackage)=>isOnDemand(item)?undefined:instances.value.find(instance=>instance.hostOwned && instance.pluginId===item.manifest.id && instance.revision===item.revision);
@@ -227,11 +227,6 @@ const permissionLabels: Record<string,string> = {
   'runtime.ui.execute':'允许这个版本的插件在 Mono 主界面执行代码（与宿主共享运行环境，请仅授权信任的来源）',
   'audio.process':'处理正在播放的音频',
   'desktop.wallpaper.open':'在桌面图标后显示歌词壁纸',
-  'runtime.node.memory.1g':'允许插件及其子进程合计使用最多 1 GiB 内存',
-  'runtime.node.memory.2g':'允许插件及其子进程合计使用最多 2 GiB 内存',
-  'runtime.node.memory.4g':'允许插件及其子进程合计使用最多 4 GiB 内存',
-  'runtime.node.memory.8g':'允许插件及其子进程合计使用最多 8 GiB 内存',
-  'runtime.node.execute':'在这台电脑运行插件代码',
   'runtime.host-js.execute':'在 Mono 宿主中运行 JavaScript 插件',
   'library.read':'读取本地曲库歌曲信息',
   'library.directories.remove':'移除曲库目录，并清理对应的收藏、歌单歌曲和播放队列（不删除文件）',
@@ -397,7 +392,7 @@ onScopeDispose(() => { disposed=true; });
             </button>
             <div class="plugin-card-state">
               <span>v{{ item.manifest.version }}<template
-                v-if="canManage(item) && isNode(item) && item.desired === 'enabled' && backgroundFor(item)?.state !== 'running'">
+                v-if="canManage(item) && canStartBackground(item) && backgroundFor(item)?.state !== 'running'">
                 · {{ backgroundFor(item)?.state === 'failed' ? '启动失败' : backgroundFor(item)?.state === 'starting' || backgroundFor(item)?.state === 'waiting' ? '正在启动' : '未运行' }}
               </template></span>
               <template v-if="canManage(item)">

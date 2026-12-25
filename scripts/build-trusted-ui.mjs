@@ -13,7 +13,7 @@ const sharedDependencies = Object.fromEntries(['vue', '@deepseek-ai/cordis'].map
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 /** Produces an inert factory; admission and execution belong to a future host loader. */
-export async function buildTrustedUI(entryPoint, { inject, virtualModules = {}, nodePaths = [], extraStyles = [] } = {}) {
+export async function buildTrustedUI(entryPoint, { inject, virtualModules = {}, nodePaths = [], extraStyles = [], outputEntry = 'ui.mjs' } = {}) {
   const styles = new Map();
   const base = path.dirname(path.resolve(entryPoint));
   const result = await build({ entryPoints: [entryPoint], bundle: true, write: false, format: 'iife',
@@ -74,8 +74,10 @@ export async function buildTrustedUI(entryPoint, { inject, virtualModules = {}, 
   const dependencies = JSON.stringify(sharedDependencies);
   const factory = `// Generated UI factory. Importing this file does not activate the plugin.\nexport function instantiate(shared) {\nconst expected = ${dependencies};\nfor (const name of Object.keys(expected)) {\n  if (!shared?.[name] || shared.versions?.[name] !== expected[name]) throw new Error('Shared UI dependency mismatch: ' + name);\n}\nconst __monoUIShared = shared;\n${output}\nreturn ${inject === undefined ? '__monoUIExports' : '{ ...__monoUIExports, inject: ' + JSON.stringify(inject) + ' }'};\n}\n`;
   const css = extraStyles.concat([...styles].sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value)).filter(Boolean).join('\n');
-  const files = { 'ui.mjs': factory, ...(css ? { 'ui.css': css } : {}) };
-  const descriptor = { format: 'mono-ui-factory-v1', entry: 'ui.mjs', styles: css ? ['ui.css'] : [], sharedDependencies,
+  if (typeof outputEntry !== 'string' || !/\.(?:js|mjs)$/.test(outputEntry) || outputEntry.split('/').some(part => !part || part === '.' || part === '..') || /[\\:]/.test(outputEntry)) throw Error('Invalid UI output entry');
+  const styleEntry = outputEntry.replace(/\.(?:js|mjs)$/, '.css');
+  const files = { [outputEntry]: factory, ...(css ? { [styleEntry]: css } : {}) };
+  const descriptor = { format: 'mono-ui-factory-v1', entry: outputEntry, styles: css ? [styleEntry] : [], sharedDependencies,
     files: Object.fromEntries(Object.entries(files).map(([name, content]) => [name, digest(content)])) };
   return { files, descriptor, inputs: Object.keys(result.metafile.inputs) };
 }

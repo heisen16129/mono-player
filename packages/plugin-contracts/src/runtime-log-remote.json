@@ -2,6 +2,26 @@
   "serviceId": "mono.log-host-service",
   "version": "1.0.0",
   "methods": {
+    "write": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": ["debug", "info", "warn", "error"]
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 8192
+          }
+        },
+        "required": ["level", "text"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    },
     "snapshot": {
       "input": {
         "type": "object",

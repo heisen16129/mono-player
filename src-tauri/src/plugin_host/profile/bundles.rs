@@ -1,6 +1,6 @@
 //! Explicit, revision-pinned configuration contributions from verified installed archives.
 use super::{invalid, IncludeBranch, Patch, Profile};
-use crate::{models::plugin_host::{DesiredState, ErrorCode, HostError, Result}, plugin_host::{archive, node_runtime::background, dependencies, manifest::{self,Trust}}};
+use crate::{models::plugin_host::{DesiredState, ErrorCode, HostError, Result}, plugin_host::{archive, manifest::{self,Trust}}};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, path::Path};
 
@@ -53,26 +53,7 @@ pub(super) fn expand(mut profile:Profile, storage:&super::packages::CatalogSnaps
         })();
         if let Err(error)=result {return Err(HostError::new(error.code,format!("{entry_id}: {}",error.message)));}
     }
-    if profile.bundles.iter().any(|bundle|bundle.enabled) { order_nodes(&mut profile,storage)?; }
     profile.snapshot["bundles"]=serde_json::to_value(&profile.bundles).map_err(|_|invalid("Cannot serialize bundle preview"))?;
     Ok(profile)
 }
-
-fn order_nodes(profile:&mut Profile,storage:&super::packages::CatalogSnapshot)->Result<()> {
-    let mut manifests=Vec::new();
-    for node in profile.nodes.iter().filter(|node|!node.disabled) {
-        let location=profile.placements.iter().find(|entry|entry.package_id==node.id).map(|entry|entry.entry_id.as_str()).unwrap_or(&node.id);
-        manifests.push(background::validate_node_package(storage.get(&node.id)?.ok_or_else(||HostError::new(ErrorCode::NotFound,"Plugin package is not installed"))?,&node.revision).map_err(|error|HostError::new(error.code,format!("{location}: {}",error.message)))?.manifest);
-    }
-    let mut services=Vec::new();
-    for (manifest,_) in super::native::catalog()? {
-        if profile.host_entries.iter().any(|entry|entry.id==manifest.id && entry.disabled)
-            || storage.get(&manifest.id)?.is_some_and(|package|package.desired==DesiredState::Disabled) {continue;}
-        services.extend(manifest.modules.into_iter().flat_map(|module|module.provides));
-    }
-    let order=dependencies::resolve(&manifests,&services).map_err(|error|HostError::new(error.code,format!("Bundle service dependencies: {}",error.message)))?;
-    profile.nodes.sort_by_key(|node|order.iter().position(|key|key.starts_with(&format!("{}/",node.id))).unwrap_or(usize::MAX));
-    Ok(())
-}
-
 

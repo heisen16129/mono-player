@@ -1,0 +1,47 @@
+{
+  "name": "mono.audio-transcode-host-service",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.audio-transcode-host-service",
+      "name": "音频转码",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [],
+      "modules": [
+        {
+          "id": "service",
+          "runtime": "rust",
+          "entry": "compiled.rs",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.audio-transcode-host-service",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "host": {
+      "requires": [
+        {
+          "serviceId": "mono.library-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.file-operations-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.file-storage-host-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

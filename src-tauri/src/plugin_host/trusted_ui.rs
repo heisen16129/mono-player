@@ -35,7 +35,7 @@ pub(crate) fn prepare(
         return Err(HostError::new(ErrorCode::Conflict, "Client plugin data migration is required"));
     }
     let module = stored.manifest.modules.iter()
-        .find(|module| module.runtime == Runtime::Client && module.id == module_id && module.entry == "ui.mjs")
+        .find(|module| module.runtime == Runtime::Client && module.id == module_id)
         .ok_or_else(|| HostError::new(ErrorCode::Unsupported, "The requested module is not an external Client module"))?;
     check_client_requirements(db, &module.requires)?;
     let package = archive::load_with_trust(root, plugin_id, &stored.revision, stored.trust)?;

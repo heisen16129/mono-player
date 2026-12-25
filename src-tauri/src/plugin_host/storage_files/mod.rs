@@ -37,6 +37,7 @@ use super::{cache_host_service as cache, file_operations::ManagedDirectory};
 use tauri::Manager;
 pub(super) const SERVICE: &str = "mono.file-storage-host-service";
 const METHODS: &[(&str, &str)] = &[
+    ("getPluginDataDirectory", "storage.files.read"),
     ("openResource", "files.read"), ("closeResource", "files.read"),
     ("begin", "storage.files.write"), ("writeChunk", "storage.files.write"),
     ("commit", "storage.files.write"), ("abort", "storage.files.write"),
@@ -62,7 +63,7 @@ pub(crate) fn mount(app: &tauri::AppHandle, db: &impl crate::plugin_host::reposi
 /// Pure file-bucket endpoints, shared by desktop assembly and Node transport tests.
 pub(crate) fn bucket_implementations(files:ManagedDirectory,lifecycle:Arc<Mutex<Lifecycle>>)->Methods{
     let store=Arc::new(Mutex::new(store::Store::new(files)));
-    [(SERVICE.into(),METHODS.iter().filter(|(name,_)|!matches!(*name,"openResource"|"closeResource")).map(|(name,permission)|{
+    [(SERVICE.into(),METHODS.iter().filter(|(name,_)|!matches!(*name,"openResource"|"closeResource"|"getPluginDataDirectory")).map(|(name,permission)|{
         let store=store.clone();let lifecycle=lifecycle.clone();let name=*name;let permission=*permission;
         let method:super::remote::native::Method=Arc::new(move|params,context|{
             super::requests::authorized_all(&lifecycle,&context.access.consumer_binding,&["services.call",permission],||{
@@ -100,6 +101,17 @@ pub(crate) fn implementations(app:&tauri::AppHandle,files:ManagedDirectory)->Met
         methods.get_mut(SERVICE).unwrap().insert(name.into(),method);
     }
     let service = methods.get_mut(SERVICE).unwrap();
+    let data_app=app.clone();
+    let data_directory:super::remote::native::Method=Arc::new(move|_,context|{
+        context.check()?;
+        // No plugin ID argument: callers obtain only their own persistent directory.
+        let path=crate::paths::plugin_data(data_app.path(),&context.access.consumer_binding.plugin_id)
+            .map_err(|error|HostError::new(ErrorCode::ServiceUnavailable,error.to_string()))?;
+        local::create_dir_all(&path).map_err(|error|HostError::new(ErrorCode::ServiceUnavailable,error.to_string()))?;
+        context.check()?;
+        Ok(serde_json::json!({"path":path.to_str().ok_or_else(||HostError::invalid("Invalid plugin data path"))?}))
+    });
+    service.insert("getPluginDataDirectory".into(),data_directory);
     for &(name, operation, _) in cache::METHODS {
         service.insert(name.into(), cache::implementation(app, operation));
     }

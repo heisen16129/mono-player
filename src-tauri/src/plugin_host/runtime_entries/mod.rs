@@ -55,8 +55,7 @@ pub(crate) fn snapshot(mut packages: Vec<Package>, instances: Vec<Instance>, pro
         let id = &package.manifest.id;
         let configured_enabled = package.desired == DesiredState::Enabled
             && !profile.entries.iter().any(|entry| entry.id == *id && entry.disabled)
-            && !profile.host_entries.iter().any(|entry| entry.id == *id && entry.disabled)
-            && !profile.nodes.iter().any(|entry| entry.id == *id && entry.disabled);
+            && !profile.host_entries.iter().any(|entry| entry.id == *id && entry.disabled);
         let owners: Vec<_> = instances.iter().filter(|instance| instance.plugin_id == *id).cloned().collect();
         let current = owners.iter().find(|instance| instance.revision == package.revision);
         let state = if let Some(instance) = current {
@@ -65,7 +64,6 @@ pub(crate) fn snapshot(mut packages: Vec<Package>, instances: Vec<Instance>, pro
         else { "not-loaded".into() };
         let prefix = if profile.entries.iter().any(|entry| entry.id == *id) { "include" }
             else if package.trust == Trust::Builtin && package.manifest.modules.iter().any(|module| module.runtime == Runtime::Rust) { "include:host" }
-            else if package.manifest.modules.iter().any(|module| module.runtime == Runtime::Node) { "include:node" }
             else { "include:installed" };
         RuntimeEntry { entry_id: profile.placements.iter().find(|entry|entry.package_id==*id).map(|entry|entry.entry_id.clone()).unwrap_or_else(||format!("{prefix}:{id}")),
             source: profile.placements.iter().find(|entry|entry.package_id==*id).map(|entry|entry.source.clone()), installed: installed.contains(id), package,

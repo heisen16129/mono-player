@@ -12,3 +12,5 @@ mod components;
 
 pub(crate) use assembly::start;
 pub(crate) use components::{ensure_component,is_component};
+
+pub(crate) use server::SharedHttp;

@@ -7,7 +7,7 @@ use crate::models::plugin_host::{ErrorCode, HostError, Request, Result};
 use serde_json::Value;
 use std::{
     collections::BTreeMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, MutexGuard, TryLockError},
     time::{Duration, Instant},
 };
 use tauri::Manager;
@@ -29,6 +29,18 @@ impl Deadline {
             Err(deadline_error())
         } else {
             Ok(())
+        }
+    }
+    pub(crate) fn lock<T>(self, mutex: &Mutex<T>) -> Result<MutexGuard<'_, T>> {
+        loop {
+            self.check()?;
+            match mutex.try_lock() {
+                Ok(guard) => return Ok(guard),
+                Err(TryLockError::WouldBlock) => std::thread::sleep(self.remaining().min(Duration::from_millis(1))),
+                Err(TryLockError::Poisoned(_)) => {
+                    return Err(HostError::new(ErrorCode::Internal, "Service lifecycle is unavailable"));
+                }
+            }
         }
     }
 }

@@ -2,6 +2,26 @@
   "serviceId": "mono.file-storage-host-service",
   "version": "1.0.0",
   "methods": {
+    "getPluginDataDirectory": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
     "openResource": {
       "input": { "type": "object", "properties": { "id": { "type": "string", "minLength": 36, "maxLength": 36 } }, "required": ["id"], "additionalProperties": false },
       "output": { "type": "object", "properties": { "id": { "type": "string", "minLength": 36, "maxLength": 36 }, "url": { "type": "string", "minLength": 1, "maxLength": 256 } }, "required": ["id", "url"], "additionalProperties": false }
@@ -446,12 +466,71 @@
           "systemTempPath": {
             "type": "string",
             "maxLength": 32768
+          },
+          "configuredPath": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "restartRequired": {
+            "type": "boolean"
           }
         },
         "required": [
           "path",
           "defaultPath",
-          "systemTempPath"
+          "systemTempPath",
+          "configuredPath",
+          "restartRequired"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "setCacheDirectory": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32768
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "defaultPath": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "systemTempPath": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "configuredPath": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "restartRequired": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "defaultPath",
+          "systemTempPath",
+          "configuredPath",
+          "restartRequired"
         ],
         "additionalProperties": false
       }

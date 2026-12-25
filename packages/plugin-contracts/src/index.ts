@@ -13,7 +13,7 @@ export type {LayoutService,LayoutSnapshot,LibraryPanelService,LibraryPanelSnapsh
 export type {NavigationService,NavigationSnapshot,AppView,LibraryCollection,LibraryFilter} from './navigation';
 export type {ConfigChangedEvent,EventAcknowledgement} from './events';
 
-export type Runtime = 'rust' | 'client' | 'node' | 'host-js';
+export type Runtime = 'rust' | 'client' | 'host-js';
 export type DesiredState = 'enabled' | 'disabled';
 export type RuntimeState = 'starting' | 'waiting' | 'running' | 'stopping' | 'stopped' | 'failed';
 export type HostErrorCode = 'CANCELLED' | 'INVALID_ARGUMENT' | 'UNSUPPORTED' | 'PERMISSION_DENIED'
@@ -33,14 +33,16 @@ export interface ModuleManifest {
   required: boolean;
   requires?: ServiceRequirement[];
   provides?: ServiceExport[];
-  /** Host-governed ordinary Node RPC; this grants no platform authority. */
-  serviceMode?: 'generic';
   /** Registers this isolated page with mono.desktop-lyrics.card. */
   desktopCard?: { name: string; width: number; height: number };
   /** Lists this isolated page as a selectable playback lyrics style. */
   lyricsRenderer?: boolean;
   lyricsPresentation?: { edgeToEdge?: boolean; coverThumbnail?: boolean; thumbnailWebp?: string; thumbnailAccent?: string; animationFields?: string[] };
   sourceContracts?: Record<string, "music" | "lyrics" | "lyrics-companion" | "covers">;
+  /** Archive-relative JSON file containing custom Remote service contracts. */
+  remoteContract?: string;
+  /** Registers the HostJs media handler on the shared HTTP service. */
+  http?: boolean;
   privateServices?: Record<string, string[]>;
   loopbackConnection?: { serviceId: string; port: number };
   lyricsStyles?: import('./lyrics-style').PackageLyricsStyle[];

@@ -35,7 +35,7 @@ pub(crate) fn implementations(app: &tauri::AppHandle) -> Methods {
         let handler: super::remote::native::Method = Arc::new(move |params, context| {
             let host = app.state::<super::commands::HostState>();
             let permissions=permissions(method,permission,&params);
-            super::requests::authorized_all(&host.lifecycle, &context.access.consumer_binding, &permissions, || {
+            super::requests::authorized_instance(&host.lifecycle, &context.access.consumer_binding, &permissions, |instance| {
                 context.check()?;
                 match method {
                     "revealFile" => {
@@ -68,7 +68,14 @@ pub(crate) fn implementations(app: &tauri::AppHandle) -> Methods {
                         }
                         else { pool.cancel(id, &context.access.consumer_binding)?; Ok(Value::Null) }
                     },
-                    _ => host.file_targets.lock().map_err(|_|unavailable())?.dispatch(method,&params,context.access,&||context.check()),
+                    _ => {
+                        let library_file = |path: &str| -> Result<bool> {
+                            if !instance.permissions.contains("library.read") { return Ok(false); }
+                            let Some(domains) = &host.domains else { return Ok(false); };
+                            super::library_remote::repository::library_domain::contains_local_path(domains,path.to_owned(),&super::storage::sqlite::Control::from_remote(context))
+                        };
+                        host.file_targets.lock().map_err(|_|unavailable())?.dispatch(method,&params,context.access,&||context.check(),&library_file)
+                    },
                 }
             })
         }); (method.into(), handler)

@@ -1,4 +1,5 @@
 pub(crate) mod access;
+pub(crate) mod client;
 pub(crate) mod public;
 pub(crate) mod registry;
 pub(crate) mod events;

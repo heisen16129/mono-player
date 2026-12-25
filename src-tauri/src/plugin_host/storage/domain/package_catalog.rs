@@ -65,28 +65,19 @@ impl DomainOperation for Install{
 }
 impl Adapter for Install{
  fn execute(session:&Session<'_>,input:PackageInstall)->Result<()>{
-  if input.preserve_same && session.optional("SELECT revision FROM plugin_host_packages WHERE id=?1",[&input.manifest.id],|row|row.get::<_,String>(0))?.is_some_and(|revision|revision==input.revision){return Ok(());}
   let data_version=session.query("SELECT data_version FROM plugin_host_retained_data WHERE id=?1",[&input.manifest.id],|row|row.get::<_,u32>(0))?.into_iter().next().unwrap_or(input.manifest.data_version);
   let previous=session.optional("SELECT manifest,revision,trust,desired,data_version,grants FROM plugin_host_packages WHERE id=?1",[&input.manifest.id],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?,row.get(5)?)))?;
   let previous=crate::plugin_host::repository::package::decode_list(previous.into_iter().collect()).pop();
-  let retained=retained_node_grants(previous.as_ref(),&input.manifest,input.trust,data_version);
-  let desired=if retained.is_some(){"enabled"}else{"disabled"};
-  let grants=serde_json::to_string(&retained.unwrap_or_default()).map_err(|_|HostError::invalid("Invalid grants"))?;
+  if input.preserve_same && previous.as_ref().is_some_and(|package|package.revision==input.revision){return Ok(());}
+  // Every new package revision requires the existing trust and enable review.
+  let desired="disabled";
+  let grants="[]";
   let manifest=serde_json::to_string(&input.manifest).map_err(|_|HostError::invalid("Invalid manifest"))?;
   let trust=match input.trust{crate::plugin_host::manifest::Trust::Builtin=>"builtin",crate::plugin_host::manifest::Trust::TrustedExternal=>"trusted-external",crate::plugin_host::manifest::Trust::Untrusted=>"untrusted"};
   session.execute("INSERT INTO plugin_host_packages(id,manifest,revision,trust,desired,data_version,grants) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(id) DO UPDATE SET manifest=excluded.manifest,revision=excluded.revision,trust=excluded.trust,desired=excluded.desired,grants=excluded.grants",params![input.manifest.id,manifest,input.revision,trust,desired,data_version,grants])?;Ok(())
  }
 }
-fn retained_node_grants(previous:Option<&Package>,next:&crate::models::plugin_host::Manifest,trust:crate::plugin_host::manifest::Trust,data_version:u32)->Option<Vec<String>>{
- use crate::models::plugin_host::{DesiredState,Runtime};
- let previous=previous?;
- if previous.desired!=DesiredState::Enabled || previous.trust!=trust || previous.data_version!=data_version || data_version!=next.data_version
-  || !previous.manifest.modules.iter().any(|module|module.runtime==Runtime::Node) || !next.modules.iter().any(|module|module.runtime==Runtime::Node)
-  || next.modules.iter().chain(&previous.manifest.modules).any(|module|module.runtime==Runtime::Client)
-  || next.permissions.iter().chain(&previous.manifest.permissions).any(|permission| permission == crate::plugin_host::remote::public::GRANT)
-  || next.permissions.iter().any(|permission|!previous.manifest.permissions.contains(permission)){return None;}
- Some(previous.grants.iter().filter(|grant|next.permissions.contains(grant)).cloned().collect())
-}
+
 
 pub(crate) fn install(domains:&Domains,input:PackageInstall,control:&Control)->Result<()>{domains.run_immediate::<Install>(Owner::Host,input,control)}
 struct Get;
@@ -101,6 +92,24 @@ impl Adapter for Get{fn execute(session:&Session<'_>,id:String)->Result<Self::Ou
 pub(crate) fn get(domains:&Domains,id:&str,control:&Control)->Result<Option<Package>>{domains.run::<Get>(Owner::Host,id.into(),control)}
 /// Startup preparation runs outside lifecycle locks and may wait within its deadline.
 pub(crate) fn get_wait(domains:&Domains,id:&str,control:&Control)->Result<Option<Package>>{domains.run::<Get>(Owner::Host,id.into(),control)}
+
+// Replacing an obsolete package needs only its stored identity. Validating the
+// old manifest here would prevent replacing exactly the packages rejected by
+// current admission rules. This record cannot authorize or activate a runtime.
+pub(crate) struct ReplacementIdentity {pub revision:String,pub version:Option<String>}
+struct Replacement;
+impl DomainOperation for Replacement{
+ type Input=String;type Output=Option<ReplacementIdentity>;
+ const DECLARATION:&'static OperationDeclaration=&OperationDeclaration{name:"packageCatalog.replacementIdentity",domains:&[DomainId::PluginCatalog],reads:&[TableId::Packages],writes:&[],mode:OperationMode::ReadOnly};
+ fn validate(_: &String)->Result<()>{Ok(())}
+}
+impl Adapter for Replacement{
+ fn execute(session:&Session<'_>,id:String)->Result<Self::Output>{
+  let row=session.optional("SELECT revision,manifest FROM plugin_host_packages WHERE id=?1",[&id],|row|Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?)))?;
+  Ok(row.map(|(revision,manifest)|ReplacementIdentity{revision,version:serde_json::from_str::<serde_json::Value>(&manifest).ok().and_then(|value|value["version"].as_str().map(str::to_owned))}))
+ }
+}
+pub(crate) fn replacement_identity(domains:&Domains,id:&str,control:&Control)->Result<Option<ReplacementIdentity>>{domains.run::<Replacement>(Owner::Host,id.into(),control)}
 struct Forget;
 impl DomainOperation for Forget{
  type Input=PackageKey;type Output=();

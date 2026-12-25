@@ -133,6 +133,11 @@ pub(crate) fn inspect_for_build(bytes: &[u8], trust: Trust, host_version: Option
         host_version,
     )?;
     for module in &manifest.modules {
+        if let Some(path) = &module.remote_contract {
+            let raw = files.get(path).ok_or_else(|| HostError::invalid("Host JS Remote contract is missing"))?;
+            let _: Vec<serde_json::Value> = serde_json::from_slice(raw)
+                .map_err(|_| HostError::invalid("Host JS Remote contract must be a JSON array"))?;
+        }
         if !files.contains_key(&module.entry) {
             return Err(HostError::invalid("Declared module entry is missing"));
         }

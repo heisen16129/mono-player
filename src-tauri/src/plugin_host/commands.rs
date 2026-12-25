@@ -9,11 +9,13 @@ use tauri::{Manager, State, WebviewWindow};
 
 pub(crate) struct HostState {
     pub third_party_startup: super::third_party_startup::Startup,
+    pub host_js_paused: Mutex<std::collections::BTreeSet<(String,String)>>,
+    pub http: super::web::SharedHttp,
     #[cfg(any(windows,target_os="linux",target_os="macos"))]
     pub subprocess:Arc<super::subprocess::service::Service>,
     pub packages_root: Option<std::path::PathBuf>,
     pub lifecycle: Arc<Mutex<Lifecycle>>,
-    pub node_runtime:Arc<super::node_runtime::service::Service>,
+    pub package_changes:Mutex<()>,
     pub active_profile:Mutex<super::profile::ActiveProfile>,
     pub profile_watch:Mutex<Option<super::profile::watch::Subscription>>,
     pub remote_services:Arc<Mutex<super::remote::registry::Registry>>,
@@ -22,6 +24,7 @@ pub(crate) struct HostState {
     pub reporting:Mutex<Vec<std::sync::Weak<super::reporting::Adapter>>>,
     pub file_targets:Mutex<super::file_operations::Targets>,
     pub file_resources:Mutex<Option<super::storage_files::Resources>>,
+    pub audio_stream_plans:Mutex<super::audio_transcode_service::Plans>,
     pub file_selections:Arc<Mutex<super::file_operations::Selections>>,
     pub media_cache:Arc<super::remote::media_cache::Cache>,
     pub catalog:Arc<Mutex<Option<super::storage::domain::Domains>>>,
@@ -42,6 +45,13 @@ pub(crate) struct HostState {
 }
 impl HostState {
     pub fn new_domains(packages_root:std::path::PathBuf,domains:super::storage::domain::Domains)->Result<Self>{
+        // Remove only the retired compiled runtime's catalog row, never external
+        // package metadata, retained data, authorizations, or plugin files.
+        let control=super::storage::sqlite::Control::new(super::requests::Deadline::after(std::time::Duration::from_secs(5)));
+        super::storage::domain::package_catalog::batch(&domains, |session| {
+            session.execute("DELETE FROM plugin_host_packages WHERE id='mono.node-runtime' AND trust='builtin'",[])?;
+            Ok(())
+        }, &control)?;
         let mut native_lifecycle=Lifecycle::default();
         super::gateway_runtime::ensure(&domains,&mut native_lifecycle)?;
         let lifecycle=Arc::new(Mutex::new(native_lifecycle));
@@ -49,13 +59,14 @@ impl HostState {
         let remote_services=Arc::new(Mutex::default());
         let remote_calls=Arc::new(super::remote::calls::Calls::persistent(&domains));
         let subprocess=Arc::new(super::subprocess::service::Service::default());
-        let node_runtime=Arc::new(super::node_runtime::service::Service::new(lifecycle.clone(),&remote_services,Some(&domains),subprocess.clone()));
         let media_cache=Arc::new(super::remote::media_cache::Cache::persistent(&domains,packages_root.clone()));
-        super::runtime_maintenance::start(&node_runtime,&remote_services,&remote_calls,&media_cache);
+        super::runtime_maintenance::start(&remote_services,&remote_calls,&media_cache);
         #[cfg(any(windows,target_os="linux",target_os="macos"))]
         super::runtime_maintenance::start_subprocess(&subprocess);
         Ok(Self {
             third_party_startup: Default::default(),
+            host_js_paused: Default::default(),
+            http: Default::default(),
             #[cfg(any(windows,target_os="linux",target_os="macos"))]
             subprocess,
             active_profile:Mutex::default(),
@@ -63,9 +74,10 @@ impl HostState {
             file_selections:Arc::default(),
             file_targets:Mutex::default(),
             file_resources:Mutex::default(),
+            audio_stream_plans:Mutex::default(),
             reporting:Mutex::default(),
             packages_root: Some(packages_root),
-            node_runtime,
+            package_changes:Mutex::default(),
             remote_services,
             remote_calls,
             resource_references:Mutex::default(),
@@ -80,8 +92,7 @@ library_remote_backend:None,playback_remote_backend:None,downloads_remote_backen
         let remote_services=Arc::new(Mutex::default());
         let subprocess=Arc::new(super::subprocess::service::Service::default());
         super::runtime_maintenance::start_subprocess(&subprocess);
-        let node_runtime=Arc::new(super::node_runtime::service::Service::new(lifecycle.clone(),&remote_services,None,subprocess.clone()));
-        Self{third_party_startup:Default::default(),subprocess,profile_watch:Mutex::default(),packages_root:None,lifecycle,node_runtime,active_profile:Mutex::default(),remote_services,remote_calls:Arc::default(),resource_references:Mutex::default(),reporting:Mutex::default(),file_targets:Mutex::default(),file_resources:Mutex::default(),file_selections:Arc::default(),media_cache:Arc::default(),catalog:Arc::default(),domains:None,plugin_actions:Default::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
+        Self{third_party_startup:Default::default(),host_js_paused:Default::default(),http:Default::default(),subprocess,profile_watch:Mutex::default(),packages_root:None,lifecycle,package_changes:Mutex::default(),active_profile:Mutex::default(),remote_services,remote_calls:Arc::default(),resource_references:Mutex::default(),reporting:Mutex::default(),file_targets:Mutex::default(),file_resources:Mutex::default(),audio_stream_plans:Mutex::default(),file_selections:Arc::default(),media_cache:Arc::default(),catalog:Arc::default(),domains:None,plugin_actions:Default::default(),trusted_ui:Mutex::default(),deferred_pending:Arc::default(),
 library_remote_backend:None,playback_remote_backend:None,downloads_remote_backend:None,sleep_timer_remote_backend:None,sources_remote_backend:None,track_info_remote_backend:None,local_lyrics_remote_backend:None,desktop_remote_backend:None,        }
     }
 }
@@ -112,13 +123,6 @@ pub(crate) async fn plugin_host_bootstrap(
         }
         Ok(activations)
     }).await.map_err(|_| HostError::new(ErrorCode::Internal, "Profile activation task failed"))?
-}
-
-pub(crate) fn reconcile_startup_nodes(app: &tauri::AppHandle, state: &HostState) {
-    let deadline = super::requests::Deadline::after(std::time::Duration::from_secs(30));
-    if let Err(error) = state.node_runtime.reconcile(app, state, deadline) {
-        eprintln!("[plugin-host] Node startup reconciliation failed: {:?}: {}", error.code, error.message);
-    }
 }
 
 pub(crate) fn bootstrap_entries(app: &tauri::AppHandle, state: &HostState, scope: builtins::BuiltinScope, owner: Option<&str>, web_profile: Option<&str>)

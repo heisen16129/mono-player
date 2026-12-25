@@ -91,7 +91,6 @@ impl std::error::Error for HostError {}
 pub(crate) enum Runtime {
     Rust,
     Client,
-    Node,
     HostJs,
 }
 
@@ -110,10 +109,6 @@ pub(crate) struct ServiceExport {
     pub service_id: String,
     pub version: String,
 }
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub(crate) enum ServiceMode { Generic }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -220,6 +215,10 @@ pub(crate) struct ModuleManifest {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub source_contracts: std::collections::BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_contract: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub http: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loopback_connection: Option<LoopbackConnection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ui_slots: Vec<PackageSlotContribution>,
@@ -233,8 +232,6 @@ pub(crate) struct ModuleManifest {
     pub provides: Vec<ServiceExport>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub private_services: std::collections::BTreeMap<String, Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service_mode: Option<ServiceMode>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub desktop_card: Option<DesktopCard>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

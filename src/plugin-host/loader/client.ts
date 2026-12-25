@@ -49,7 +49,7 @@ export async function loadAdmittedClient(
     if (admitted.pluginId !== item.manifest.id || admitted.manifest.id !== admitted.pluginId ||
         admitted.packageRevision !== item.revision || admitted.moduleId !== module.id ||
         admitted.runtime !== 'client' || actual?.runtime !== 'client' || actual.entry !== admitted.build.entry ||
-        admitted.build.format !== 'mono-ui-factory-v1' || admitted.build.entry !== 'ui.mjs' ||
+        admitted.build.format !== 'mono-ui-factory-v1' ||
         Object.entries(shared.versions).some(([name, version]) =>
           admitted.build.sharedDependencies[name as keyof typeof shared.versions] !== version)) {
       throw new Error('Client admission or shared runtime version mismatch');

@@ -46,6 +46,8 @@ Web 开发入口为 [http://127.0.0.1:1420/](http://127.0.0.1:1420/)。终端显
 - [插件 package.json 规范](docs/plugin-package-json.md)
 - [内置宿主 Remote 服务](docs/builtin-remote-services.md)
 - [Node.js 宿主插件开发](docs/node-runtime-plugin-development.md)
+- [Host JS 独立 HTTP 插件开发](docs/host-js-http-plugin-development.md)
+- [音频转码服务](docs/audio-transcode-service.md)
 - [插件界面插槽](docs/plugin-ui-slots.md)与[设置面板样式](docs/plugin-settings-panel-style.md)
 - [音源与歌词插件开发](docs/music-lyrics-plugin.md)及[配套 Skill](skill/mono-music-source-skill.md)
 - [Web 宿主开发](docs/web-host-development.md)与 [Mono CLI 开发](docs/mono-cli-development.md)

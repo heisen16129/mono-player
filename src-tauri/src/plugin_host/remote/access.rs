@@ -1,5 +1,5 @@
 use crate::plugin_host::manifest::Trust;
-use crate::plugin_host::node_runtime::admission::EXECUTE;
+use crate::plugin_host::manifest::EXECUTE;
 use crate::{models::plugin_host::{DesiredState,ErrorCode,HostError,Result,RuntimeState,remote::ProviderRuntime},plugin_host::{gateway::Binding,lifecycle::Lifecycle,repository}};
 use std::sync::{atomic::{AtomicBool,Ordering},Weak};
 use std::time::Instant;
@@ -52,7 +52,7 @@ pub(crate) fn authorize_action_handler(lifecycle: &Lifecycle, parent: &Access, o
     resource: None, public_service: false, compiled_playback: false, compiled_download: false,
     consumer_binding: parent.consumer_binding.clone(), consumer_module: parent.consumer_module.clone(),
     permissions: Vec::new(), binding: owner.clone(), provider_module: module.into(),
-    service: service.into(), method: method.into(), runtime: ProviderRuntime::Node,
+    service: service.into(), method: method.into(), runtime: ProviderRuntime::HostJs,
  })
 }
 
@@ -133,7 +133,7 @@ fn source_consumer_module(db:&impl crate::plugin_host::repository::Catalog,lifec
  if instance.revision!=binding.revision{return Err(denied());}
  use crate::models::plugin_host::Runtime;
  let mut candidates=package.manifest.modules.iter().filter(|module|
-  matches!(module.runtime,Runtime::Node|Runtime::HostJs|Runtime::Rust)==instance.host_owned);
+  matches!(module.runtime,Runtime::HostJs|Runtime::Rust)==instance.host_owned);
  let module=candidates.next().filter(|_|candidates.next().is_none()).ok_or_else(denied)?;
  let dependency=module.requires.iter().find(|requirement|requirement.service_id=="mono.music-source-host-service").ok_or_else(denied)?;
  if !semver::VersionReq::parse(&dependency.version).map_err(|_|denied())?.matches(&semver::Version::new(1,0,0)){return Err(denied());}
@@ -141,7 +141,7 @@ fn source_consumer_module(db:&impl crate::plugin_host::repository::Catalog,lifec
   if !package.grants.iter().any(|grant|grant==permission){return Err(denied());}
   lifecycle.authorize(&binding.plugin_id,&binding.instance_id,Some(permission))?;
  }
- if module.runtime==Runtime::Node {
+ if module.runtime==Runtime::HostJs {
   if !package.grants.iter().any(|grant|grant==EXECUTE){return Err(denied());}
   lifecycle.authorize(&binding.plugin_id,&binding.instance_id,Some(EXECUTE))?;
  }
@@ -164,3 +164,13 @@ pub(crate) fn authorize_lyrics(db:&impl crate::plugin_host::repository::Catalog,
 
 
 pub(crate) fn authorize_covers(db:&impl crate::plugin_host::repository::Catalog,lifecycle:&Lifecycle,consumer:&Binding,provider:&Binding,module:&str,service:&str,runtime:ProviderRuntime)->Result<Access>{let consumer_module=source_consumer_module(db,lifecycle,consumer,SourceRole::Covers)?;authorize_inner(db,lifecycle,consumer,&consumer_module,provider,module,service,"1.0.0","resolve",&["services.call","sources.covers.read"],runtime,Requirements::SourceBroker)}
+
+#[cfg(test)]
+impl Access {
+ pub(crate) fn file_operations_fixture(consumer_binding: Binding, lease: &std::sync::Arc<AtomicBool>) -> Self {
+  Self { consumer: std::sync::Arc::downgrade(lease), provider: std::sync::Arc::downgrade(lease), gateway: None, resource: None,
+     public_service: false, compiled_playback: false, compiled_download: false, consumer_binding, consumer_module: "fixture".into(),
+     permissions: vec![], binding: Binding{plugin_id:"mono.file-operations-host-service".into(),instance_id:"fixture-provider".into(),revision:"fixture".into()},
+     provider_module:"service".into(),service:"mono.file-operations-host-service".into(),method:"fixture".into(),runtime:ProviderRuntime::Rust }
+ }
+}

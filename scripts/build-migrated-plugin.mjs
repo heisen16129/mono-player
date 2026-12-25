@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { build } from 'esbuild';
 import { cp, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,10 +31,14 @@ css.walkRules(rule => {
     .replace(/(^|[\s>+~(])body(?=$|[\s.#:>+~,)\[])/g, '$1.plugin-page-body'));
 });
 const stylesheet = css.toString() + '\n:host{display:block}.plugin-page-body{position:relative;height:100%}';
+const pythonAssets = name === 'stem-separation' ? Object.fromEntries(await Promise.all(
+  Object.entries({ checkEnvironment: 'check_environment.py', downloadWheels: 'download_wheels.py', requirements: 'requirements.txt', jobs: 'jobs.py', worker: 'worker.py' }).map(async ([key, file]) => [key, await readFile(path.join(source, 'backend', file), 'utf8')]),
+)) : null;
 const built = await buildTrustedUI(path.join(ui, 'client.mjs'), {
   inject,
   virtualModules: {
     './surface-assets.mjs': `export const template = ${JSON.stringify(template)}; export const css = ${JSON.stringify(stylesheet)};`,
+    ...(pythonAssets ? { './python-assets.mjs': Object.entries(pythonAssets).map(([key, value]) => `export const ${key} = ${JSON.stringify(value)};`).join('\n') } : {}),
   },
 });
 const tempRoot = path.resolve(directory);
@@ -41,8 +46,12 @@ const stage = await mkdtemp(path.join(tempRoot, 'mono-client-pack-'));
 const packed = path.join(directory, `.pack-${randomUUID()}.mono-plugin`);
 try {
   for (const entry of await readdir(source)) {
-    if (entry !== 'ui') await cp(path.join(source, entry), path.join(stage, entry), { recursive: true });
+    if (entry !== 'ui' && !(['mono-mcp', 'stem-separation'].includes(name) && ['backend', 'entry.mjs'].includes(entry))) await cp(path.join(source, entry), path.join(stage, entry), { recursive: true });
   }
+  if (name === 'mono-mcp') await build({
+    entryPoints: [path.join(source, 'entry.mjs')], outfile: path.join(stage,'entry.mjs'),
+    bundle: true, platform: 'browser', target: 'es2022', format: 'esm',
+  });
   for (const [file, value] of Object.entries(built.files)) await writeFile(path.join(stage, file), value);
   await writeFile(path.join(stage, 'ui-build.json'), JSON.stringify(built.descriptor, null, 2) + '\n');
   const output = path.join(directory, `${pkg.name}-${pkg.version}.mono-plugin`);

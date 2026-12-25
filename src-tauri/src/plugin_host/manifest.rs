@@ -85,13 +85,14 @@ pub(crate) fn parse(bytes: &[u8], trust: Trust, host_version: &str) -> Result<Ma
 struct PluginPackage {
     name: String,
     version: Option<String>,
+    exports: Option<serde_json::Value>,
     mono: PackageMetadata,
 }
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct PackageMetadata {
-    plugin: Manifest,
+    plugin: serde_json::Value,
     client: Option<ClientDependencies>,
     host: Option<HostDependencies>,
 }
@@ -168,6 +169,39 @@ pub(crate) fn has_package_metadata(value: &serde_json::Value) -> bool {
     value.get("mono").and_then(|mono| mono.get("plugin")).is_some()
 }
 
+/// JavaScript package entries are resolved to verified archive-relative paths.
+pub(crate) fn javascript_entry(path: &str) -> bool {
+    valid_path(path) && matches!(path.rsplit('.').next(), Some("js" | "mjs"))
+}
+fn package_export(exports: &serde_json::Value, key: &str, builtin_client: bool) -> Result<String> {
+    let export = exports.as_object().and_then(|value| value.get(key))
+        .ok_or_else(|| HostError::invalid(format!("Missing package exports[{key}]")))?;
+    let target = export.as_str().or_else(|| export.as_object().and_then(|value| value.get("default")).and_then(|value| value.as_str()))
+        .ok_or_else(|| HostError::invalid(format!("Invalid package exports[{key}]: expected a path or default path")))?;
+    let entry = target.strip_prefix("./").ok_or_else(|| HostError::invalid("Plugin exports must be package-relative paths"))?;
+    if !javascript_entry(entry) && !(builtin_client && valid_path(entry) && matches!(entry.rsplit('.').next(), Some("ts" | "tsx"))) {
+        return Err(HostError::invalid("Plugin exports must point to a JavaScript module"));
+    }
+    Ok(entry.to_owned())
+}
+fn lower_export_entries(plugin: &mut serde_json::Value, exports: &serde_json::Value, trust: Trust) -> Result<()> {
+    let modules = plugin.get_mut("modules").and_then(|value| value.as_array_mut())
+        .ok_or_else(|| HostError::invalid("Invalid package modules"))?;
+    let mut claimed = HashSet::new();
+    let mut paths = HashSet::new();
+    for module in modules {
+        let module = module.as_object_mut().ok_or_else(|| HostError::invalid("Invalid package module"))?;
+        let runtime = module.get("runtime").and_then(|value| value.as_str()).unwrap_or("");
+        let key = match runtime { "client" => "./client", "host-js" => ".", _ => continue };
+        if module.contains_key("entry") { return Err(HostError::invalid("Declare a JavaScript module entry only through package exports")); }
+        if !claimed.insert(key) { return Err(HostError::invalid("Package export identifies more than one module")); }
+        let entry = package_export(exports, key, trust == Trust::Builtin && runtime == "client")?;
+        if !paths.insert(entry.to_lowercase()) { return Err(HostError::invalid("Client and Host exports must identify different files")); }
+        module.insert("entry".into(), serde_json::Value::String(entry));
+    }
+    Ok(())
+}
+
 /// Decode the authoring document into the same validated model used by the
 /// catalogue. Trust always belongs to the caller, never to package.json.
 pub(crate) fn parse_package(bytes: &[u8], trust: Trust, host_version: &str) -> Result<Manifest> {
@@ -178,9 +212,14 @@ pub(crate) fn parse_package_metadata(bytes: &[u8], trust: Trust, host_version: O
     if bytes.len() > 256 * 1024 {
         return Err(HostError::invalid("Package metadata exceeds size limit"));
     }
-    let PluginPackage { name, version, mono } = serde_json::from_slice(bytes)
+    let PluginPackage { name, version, exports, mono } = serde_json::from_slice(bytes)
         .map_err(|_| structure_error(bytes, "Invalid Mono package.json"))?;
     let PackageMetadata { mut plugin, client, host } = mono;
+    // Stage one of the package migration: export-based packages have one source
+    // of truth. Existing packages without exports remain loadable while only
+    // the MiOT package is migrated.
+    if let Some(exports) = exports.as_ref() { lower_export_entries(&mut plugin, exports, trust)?; }
+    let mut plugin: Manifest = serde_json::from_value(plugin).map_err(|_| structure_error(bytes, "Invalid Mono package.json"))?;
     if name != plugin.id || version.as_ref().is_some_and(|version| version != &plugin.version) {
         return Err(HostError::invalid("Package name or version differs from Mono declaration"));
     }
@@ -196,7 +235,7 @@ pub(crate) fn parse_package_metadata(bytes: &[u8], trust: Trust, host_version: O
     }
 
     let hosts: Vec<_> = plugin.modules.iter_mut().filter(|module|
-        matches!(module.runtime, Runtime::Rust | Runtime::Node | Runtime::HostJs)).collect();
+        matches!(module.runtime, Runtime::Rust | Runtime::HostJs)).collect();
     if let Some(host) = host {
         let mut declarations = match (host.requires, host.modules) {
             (Some(list), None) if hosts.len() == 1 => [(hosts[0].id.clone(), list)].into(),
@@ -319,7 +358,7 @@ fn validate_metadata(manifest: &Manifest, trust: Trust, host_version: Option<&st
     }
     let mut permissions = HashSet::new();
     for permission in &manifest.permissions {
-        if !valid_name(permission) || !permissions.insert(permission) {
+        if !valid_name(permission) || permission.starts_with("runtime.node.") || !permissions.insert(permission) {
             return Err(HostError::invalid("Invalid or duplicate permission"));
         }
     }
@@ -332,6 +371,14 @@ fn validate_metadata(manifest: &Manifest, trust: Trust, host_version: Option<&st
     for module in &manifest.modules {
         if module.runtime != Runtime::HostJs && !module.source_contracts.is_empty() {
             return Err(HostError::invalid("Source contracts require a Host JS module"));
+        }
+        if module.remote_contract.as_ref().is_some_and(|path|
+            module.runtime != Runtime::HostJs || !valid_path(path) || !path.ends_with(".json"))
+        {
+            return Err(HostError::invalid("Invalid Host JS Remote contract path"));
+        }
+        if module.http == Some(true) && (module.runtime != Runtime::HostJs || module.remote_contract.is_none()) {
+            return Err(HostError::invalid("Invalid Host JS HTTP declaration"));
         }
         if module.private_services.len() > module.provides.len() {
             return Err(HostError::invalid("Invalid private service declarations"));
@@ -403,7 +450,8 @@ fn validate_metadata(manifest: &Manifest, trust: Trust, host_version: Option<&st
                       || (slot.slot == "mono.navigation-menu" && slot.kind == PackageSlotKind::List
                           && slot.view == PackageSlotView::Page && matches!(icon, "audio-lines" | "plug")))
                 })
-                || (slot.requires_background == Some(true) && !manifest.modules.iter().any(|module| module.runtime == Runtime::Node))
+                || (slot.requires_background == Some(true) && !manifest.modules.iter().any(|module|
+                    (module.runtime == Runtime::HostJs && module.remote_contract.is_some())))
                 || (slot.slot == "startup.page" && (slot.kind != PackageSlotKind::Single
                     || slot.view != PackageSlotView::Page || slot.requires_background == Some(true)))
                 || (matches!(slot.view, PackageSlotView::Page | PackageSlotView::PageDialog) && !client_home && !client_startup)
@@ -412,9 +460,6 @@ fn validate_metadata(manifest: &Manifest, trust: Trust, host_version: Option<&st
             }
         }
 
-        if module.service_mode.is_some() && (module.runtime != Runtime::Node || module.provides.is_empty()) {
-            return Err(HostError::invalid("Generic services require a Node provider module"));
-        }
         if !valid_name(&module.id)
             || !modules.insert(&module.id)
             || !valid_path(&module.entry)
@@ -428,19 +473,16 @@ fn validate_metadata(manifest: &Manifest, trust: Trust, host_version: Option<&st
                 return Err(HostError::new(ErrorCode::PermissionDenied, "Rust modules must be compiled into the host"))
             }
             Runtime::Client if trust != Trust::Builtin
-                && (module.entry != "ui.mjs"
+                && (!javascript_entry(&module.entry)
                     || !manifest.permissions.iter().any(|permission| permission == super::ui_build::EXECUTE)
                     || manifest.modules.iter().filter(|entry| entry.runtime == Runtime::Client).count() != 1
-                    || manifest.modules.iter().any(|entry| !matches!(entry.runtime, Runtime::Client | Runtime::Node))) =>
+                    || manifest.modules.iter().any(|entry| !matches!(entry.runtime, Runtime::Client | Runtime::HostJs))) =>
             {
-                return Err(HostError::invalid("Client packages need one ui.mjs module, optional Node modules, and runtime.ui.execute"));
+                return Err(HostError::invalid("Client packages need one JavaScript module, optional backend modules, and runtime.ui.execute"));
             }
             Runtime::HostJs if !supports_host_js(manifest) => {
                 return Err(HostError::invalid("Unsupported host-js plugin declaration"));
             },
-            Runtime::Node if !manifest.permissions.iter().any(|permission|permission=="runtime.node.execute") => {
-                return Err(HostError::invalid("Node modules must declare runtime.node.execute"));
-            }
             _ => {}
         }
         let mut requirements = HashSet::new();
@@ -472,16 +514,87 @@ fn validate_metadata(manifest: &Manifest, trust: Trust, host_version: Option<&st
 
 pub(crate) const EXECUTE: &str = "runtime.host-js.execute";
 pub(crate) fn supports_host_js(manifest: &Manifest) -> bool {
-    manifest.permissions.iter().any(|permission| permission == EXECUTE)
-        && matches!(manifest.modules.as_slice(), [module] if module.runtime == Runtime::HostJs
-            && module.entry.ends_with(".mjs") && module.requires.is_empty()
-            && !module.provides.is_empty() && module.provides.len() == module.source_contracts.len()
-            && module.provides.iter().all(|export| {
-                let expected = match module.source_contracts.get(&export.service_id).map(String::as_str) {
-                    Some("music") => "3.0.0",
-                    Some("lyrics" | "lyrics-companion" | "covers") => "1.0.0",
-                    _ => return false,
-                };
-                export.version == expected
-            }))
+    host_js_module(manifest).is_some()
+}
+
+pub(crate) fn host_js_module(manifest: &Manifest) -> Option<&crate::models::plugin_host::ModuleManifest> {
+    use Runtime::{Client, HostJs};
+    if !manifest.permissions.iter().any(|permission| permission == EXECUTE) {
+        return None;
+    }
+    let mut backends = manifest.modules.iter().filter(|module| module.runtime != Client);
+    let module = backends.next()?;
+    if backends.next().is_some() || module.runtime != HostJs || !javascript_entry(&module.entry)
+        || module.provides.is_empty()
+        || (module.remote_contract.is_none() && !module.requires.is_empty())
+        || module.source_contracts.keys().any(|id| !module.provides.iter().any(|export| &export.service_id == id))
+    {
+        return None;
+    }
+    let mut custom = false;
+    for export in &module.provides {
+        let expected = match module.source_contracts.get(&export.service_id).map(String::as_str) {
+            Some("music") => "3.0.0",
+            Some("lyrics" | "lyrics-companion" | "covers") => "1.0.0",
+            Some(_) => return None,
+            None => {
+                custom = true;
+                continue;
+            }
+        };
+        if export.version != expected {
+            return None;
+        }
+    }
+    (custom == module.remote_contract.is_some()).then_some(module)
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn node_runtime_removed() {
+        let source = include_bytes!("test_fixtures/miot-package.json");
+        let current = parse_package(source, Trust::Untrusted, env!("CARGO_PKG_VERSION")).unwrap();
+        assert!(current.modules.iter().any(|module| module.runtime == Runtime::HostJs));
+        let mut obsolete: serde_json::Value = serde_json::from_slice(source).unwrap();
+        for module in obsolete["mono"]["plugin"]["modules"].as_array_mut().unwrap() {
+            if module["runtime"] == "host-js" { module["runtime"] = json!("node"); }
+        }
+        assert!(parse_package(&serde_json::to_vec(&obsolete).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION")).is_err());
+        let mut old_permission: serde_json::Value = serde_json::from_slice(source).unwrap();
+        old_permission["mono"]["plugin"]["permissions"].as_array_mut().unwrap().push(json!("runtime.node.execute"));
+        assert!(parse_package(&serde_json::to_vec(&old_permission).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION")).is_err());
+    }
+
+    #[test]
+    fn miot_export_paths_are_resolved_without_duplicate_entries() {
+        let source = include_bytes!("test_fixtures/miot-package.json");
+        let restored = parse_package(source, Trust::Untrusted, env!("CARGO_PKG_VERSION")).unwrap();
+        assert_eq!(restored.modules.iter().find(|module| module.runtime == Runtime::Client).unwrap().entry, "ui.mjs");
+        assert_eq!(restored.modules.iter().find(|module| module.runtime == Runtime::HostJs).unwrap().entry, "entry.mjs");
+        let mut candidate: serde_json::Value = serde_json::from_slice(source).unwrap();
+        candidate["exports"] = json!({".":"./lib/index.js", "./client":"./lib/client.js"});
+        for module in candidate["mono"]["plugin"]["modules"].as_array_mut().unwrap() { module.as_object_mut().unwrap().remove("entry"); }
+        let manifest = parse_package(&serde_json::to_vec(&candidate).unwrap(), Trust::Untrusted, env!("CARGO_PKG_VERSION")).unwrap();
+        assert_eq!(manifest.modules.iter().find(|module| module.runtime == Runtime::Client).unwrap().entry, "lib/client.js");
+        assert_eq!(manifest.modules.iter().find(|module| module.runtime == Runtime::HostJs).unwrap().entry, "lib/index.js");
+        let mut plugin = json!({"modules":[{"runtime":"client"},{"runtime":"host-js"}]});
+        let exports = json!({".":{"types":"./lib/index.d.ts","default":"./custom/backend.mjs"},"./client":"./nested/frontend.js"});
+        lower_export_entries(&mut plugin, &exports, Trust::Untrusted).unwrap();
+        assert_eq!(plugin["modules"][0]["entry"],"nested/frontend.js");
+        assert_eq!(plugin["modules"][1]["entry"],"custom/backend.mjs");
+        for invalid in ["../escape.js", "./../escape.js", "/absolute.js", "./raw.vue", "./source.ts", "./C:/outside.js", "./a/%2e%2e/b.js"] {
+            assert!(package_export(&json!({"./client":invalid}), "./client", false).is_err());
+        }
+        let mut duplicate = json!({"modules":[{"runtime":"client","entry":"ui.mjs"}]});
+        assert!(lower_export_entries(&mut duplicate, &exports, Trust::Untrusted).is_err());
+        let mut shared = json!({"modules":[{"runtime":"client"},{"runtime":"host-js"}]});
+        assert!(lower_export_entries(&mut shared, &json!({".":"./same.js","./client":"./same.js"}), Trust::Untrusted).is_err());
+        // Existing un-migrated packages continue to resolve their current modules.
+        let legacy = parse_package(include_bytes!("test_fixtures/mcp-package.json"), Trust::Untrusted, env!("CARGO_PKG_VERSION")).unwrap();
+        assert_eq!(legacy.modules.iter().find(|module| module.runtime == Runtime::Client).unwrap().entry,"ui.mjs");
+    }
 }

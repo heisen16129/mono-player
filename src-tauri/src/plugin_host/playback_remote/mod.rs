@@ -20,6 +20,7 @@ pub(crate) const METHODS: &[(&str, &str)] = &[
     ("playTrackById", "playback.trackById"),
     ("readCurrent", "playback.current"),
     ("readAnalysisAudio", "playback.analysisAudio"),
+    ("readCurrentPcm", "playback.currentPcm"),
     ("readPlaybackBar", "playback.bar"),
     ("isPlaying", "playback.isPlaying"),
     ("readState", "playback.state"),
@@ -49,7 +50,7 @@ fn policies() -> Policies {
     [(SERVICE.into(),METHODS.iter().map(|(name,_)|{
         let permissions:&[&str]=match *name {
             "readCurrent"|"readPlaybackBar"|"isPlaying"|"readState"|"readSession" => &["services.call","playback.read"],
-            "readAnalysisAudio" => &["services.call","playback.analysis.read"],
+            "readAnalysisAudio"|"readCurrentPcm" => &["services.call","playback.analysis.read"],
             "readBehavior" => &["services.call","settings.read"],
             "updateBehavior" => &["services.call","settings.write"],
             "togglePlayback"|"pause"|"stop"|"seek"|"seekForward"|"seekBackward"|"setSpeed"|"speedUp"|"speedDown"|"toggleSpeed"|"resetSpeed" => &["services.call","playback.control"],

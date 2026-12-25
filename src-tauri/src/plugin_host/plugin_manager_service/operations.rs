@@ -24,10 +24,10 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
   let catalog=state.catalog.lock().map_err(|_|unavailable())?;
   let consumer=host::repository::get(catalog.as_ref().ok_or_else(unavailable)?,&context.access.consumer_binding.plugin_id)?.ok_or_else(unavailable)?;
   let caller=&context.access.consumer_binding;
-  let own_node=consumer.revision==caller.revision
-   && consumer.manifest.modules.iter().any(|module|module.runtime==Runtime::Node)
+  let own_background=consumer.revision==caller.revision
+   && host::host_js::supports_background(&consumer.manifest)
    && consumer.manifest.modules.iter().any(|module|module.id==context.access.consumer_module && module.runtime==Runtime::Client);
-  let own_operation=own_node && (method=="ownRuntime" ||
+  let own_operation=own_background && (method=="ownRuntime" ||
    (matches!(method,"startBackground"|"stopBackground") && params["pluginId"]==caller.plugin_id && params["revision"]==caller.revision));
   if consumer.trust!=host::manifest::Trust::Builtin && !own_operation {
    return Err(HostError::new(ErrorCode::PermissionDenied,"Plugin administration is not authorized"));
@@ -59,7 +59,7 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
   }
   let bytes=super::marketplace::download::checked_bytes(&folder,&id,&version,&channel)?;
   context.check()?;
-  let _node_change=state.node_runtime.changes.lock().map_err(|_|unavailable())?;
+  let _package_change=state.package_changes.lock().map_err(|_|unavailable())?;
   let root=state.packages_root.as_ref().ok_or_else(unavailable)?;
   let installed={let _gate=state.catalog.lock().map_err(|_|unavailable())?;
    context.check()?;
@@ -70,8 +70,8 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
  let control=Control::new(context.deadline);
  // Serialize package changes with automatic startup; never launch a revision
  // between stopping its process and committing replacement metadata.
- let _node_change=if matches!(method,"install"|"authorize"|"disable"|"uninstall"|"startBackground"|"stopBackground"){
-  Some(state.node_runtime.changes.lock().map_err(|_|unavailable())?)
+ let _package_change=if matches!(method,"install"|"authorize"|"disable"|"uninstall"|"startBackground"|"stopBackground"){
+  Some(state.package_changes.lock().map_err(|_|unavailable())?)
  }else{None};
  let result=match method {
   "ownRuntime"=>{
@@ -114,9 +114,9 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
    let id=text(&params,"pluginId")?;let revision=text(&params,"revision")?;
    host::catalog_management::authorize(&state,PackageAuthorization{key:PackageKey{id:id.clone(),revision:revision.clone()},grants:permissions})?;
    super::emit(app,"catalogChanged",Value::Null);
-   let started=host::node_runtime::automatic::start(app,&state,&id,&revision,context.deadline);
+
    host::third_party_startup::schedule(app,true);
-   started?;Value::Null
+   Value::Null
   },
   "disable"=>{
    let id=text(&params,"pluginId")?;let revision=text(&params,"revision")?;
@@ -126,7 +126,7 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
   "uninstall"=>{
    let id=text(&params,"pluginId")?;let revision=text(&params,"revision")?;
    host::wallpaper_backend::platform::close_for(app,&id,&revision)?;
-   host::node_runtime::automatic::stop(&state,&id,&revision,context.deadline)?;
+
    let mut life=state.lifecycle.lock().map_err(|_|unavailable())?;
    host::host_js::retire(&state,&mut life,&id,&revision)?;
    encode(host::uninstaller::uninstall(state.domains.as_ref().ok_or_else(unavailable)?,state.packages_root.as_deref().ok_or_else(unavailable)?,&id,&revision,&life.snapshot())?)?
@@ -139,17 +139,17 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
    let id=text(&params,"pluginId")?;let revision=text(&params,"revision")?;
    let domains=state.domains.as_ref().ok_or_else(unavailable)?;
    let package=host::storage::domain::package_catalog::get_wait(domains,&id,&control)?.ok_or_else(unavailable)?;
-   let binding=if package.manifest.modules.iter().any(|module|module.runtime==Runtime::Node){
-    host::node_runtime::automatic::start(app,&state,&id,&revision,context.deadline)?.ok_or_else(unavailable)?
-   }else{return Err(HostError::new(ErrorCode::Unsupported,"Only Node plugins can run in the background"));};
+   let binding=if host::host_js::supports_background(&package.manifest){
+    host::host_js::start_background(app,&state,&id,&revision,context.deadline)?
+   }else{return Err(HostError::new(ErrorCode::Unsupported,"Plugin does not provide a background process"));};
    json!({"pluginId":binding.plugin_id,"instanceId":binding.instance_id,"revision":binding.revision})
   },
   "stopBackground"=>{
    let id=text(&params,"pluginId")?;let revision=text(&params,"revision")?;let instance=text(&params,"instanceId")?;
-   let package=host::storage::domain::package_catalog::get_wait(state.domains.as_ref().ok_or_else(unavailable)?,&id,&control)?;
-   let node=package.is_some_and(|package|package.manifest.modules.iter().any(|module|module.runtime==Runtime::Node));
-   if !node{return Err(HostError::new(ErrorCode::Unsupported,"Only Node plugins can run in the background"));}
-   let stopped=host::node_runtime::background::stop(&state,&id,&instance,&revision)?;
+   let package=host::storage::domain::package_catalog::get_wait(state.domains.as_ref().ok_or_else(unavailable)?,&id,&control)?.ok_or_else(unavailable)?;
+   let stopped=if host::host_js::supports_background(&package.manifest){
+    host::host_js::stop_background(&state,&id,&revision,&instance,context.deadline)?
+   }else{return Err(HostError::new(ErrorCode::Unsupported,"Plugin does not provide a background process"));};
    json!(stopped)
   },
   _=>return Err(HostError::invalid("Unknown plugin management method")),
@@ -163,11 +163,11 @@ pub(super) fn call(app:&tauri::AppHandle,method:&str,params:Value,context:&CallC
  context.check()?;Ok(result)
 }
 
-fn finish_install(app:&tauri::AppHandle,state:&HostState,installed:host::installer::InstalledPackage,context:&CallContext<'_>)->Result<Value>{
+fn finish_install(app:&tauri::AppHandle,_state:&HostState,installed:host::installer::InstalledPackage,_context:&CallContext<'_>)->Result<Value>{
  super::emit(app,"catalogChanged",Value::Null);
- let started=host::node_runtime::automatic::start(app,state,&installed.plugin_id,&installed.revision,context.deadline);
+
  host::third_party_startup::schedule(app,true);
- started?;
+
  encode(installed)
 }
 

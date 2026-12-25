@@ -8,10 +8,12 @@ use serde_json::Value;
 use tauri::Manager;
 
 const CLEAR_PERMISSIONS: &[&str] = &["playback.cache.read", "playback.cache.clear"];
+const LOCATION_PERMISSIONS: &[&str] = &["settings.write", "playback.cache.read"];
 pub(super) const METHODS: &[(&str, &str, &[&str])] = &[
     ("cacheStatus", "cache.status", &["playback.cache.read"]),
     ("clearCache", "cache.clear", CLEAR_PERMISSIONS),
     ("getCacheDirectory", "cache.directory", &["playback.cache.read"]),
+    ("setCacheDirectory", "cache.setDirectory", LOCATION_PERMISSIONS),
 ];
 
 pub(super) fn implementation(app: &tauri::AppHandle, business: &'static str) -> Method {
@@ -24,7 +26,7 @@ pub(super) fn implementation(app: &tauri::AppHandle, business: &'static str) -> 
             params,
         };
         let result = operations::dispatch(&app, &request, context)?;
-        if business == "cache.clear" { emit_changed(&app); }
+        if matches!(business,"cache.clear"|"cache.setDirectory") { emit_changed(&app); }
         Ok(result)
     })
 }

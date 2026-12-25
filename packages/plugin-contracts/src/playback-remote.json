@@ -2,6 +2,15 @@
   "serviceId": "mono.playback-host-service",
   "version": "1.0.0",
   "methods": {
+    "readCurrentPcm": {
+      "input": { "type": "object", "additionalProperties": false, "properties": {
+        "expectedSource": { "type": "string", "minLength": 1, "maxLength": 32768 },
+        "generation": { "type": "integer", "minimum": 0 },
+        "startSeconds": { "type": "number", "minimum": 0, "maximum": 4000000 },
+        "durationSeconds": { "type": "number", "minimum": 0.0001, "maximum": 10 }
+      }, "required": ["expectedSource", "startSeconds", "durationSeconds"] },
+      "output": { "type": "object" }
+    },
     "readAnalysisAudio": {
       "input": { "type": "object", "properties": {
         "expectedSource": { "type": "string", "minLength": 1, "maxLength": 4096 },

@@ -27,6 +27,7 @@ mod transition;
 pub(crate) use provider::check_origin as check_provider_origin;
 pub(crate) mod files;
 pub(crate) mod analysis_source;
+pub(crate) mod current_pcm;
 pub(crate) mod queue_commands;
 pub(crate) mod session;
 pub(crate) mod volume;

@@ -1,6 +1,6 @@
 use crate::{
     models::plugin_host::{HostError, Request, Result},
-    plugin_host::{commands::HostState, gateway::Binding, node_runtime::remote_client, remote::consumer, requests::Deadline},
+    plugin_host::{commands::HostState, gateway::Binding, remote::{client as remote_client, consumer}, requests::Deadline},
 };
 use serde_json::{json, Value};
 use std::{sync::Arc, time::Duration};

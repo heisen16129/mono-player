@@ -2,7 +2,6 @@ import type { HostPackage } from '../../../plugin-host/package-management/packag
 
 const execution = [
   { runtime: 'client', permission: 'runtime.ui.execute' },
-  { runtime: 'node', permission: 'runtime.node.execute' },
   { runtime: 'host-js', permission: 'runtime.host-js.execute' },
 ] as const;
 

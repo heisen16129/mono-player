@@ -11,8 +11,8 @@ const SOURCES: &[&[u8]] = &[
     include_bytes!("../web/runtime/package.json"),
     #[cfg(any(windows,target_os="linux",target_os="macos"))]
     include_bytes!("../subprocess/package.json"),
-    include_bytes!("../node_runtime/package.json"),
     include_bytes!("../audio_output_service/package.json"),
+    include_bytes!("../audio_transcode_service/package.json"),
     include_bytes!("../audio_effects_service/package.json"),
     include_bytes!("../audio_effects_host/package.json"),
     include_bytes!("../plugin_manager_service/package.json"),
@@ -52,7 +52,7 @@ pub(crate) fn entries(web_profile: bool) -> Result<Vec<Entry>> {
     Ok(catalog()?.into_iter().map(|(manifest, _)| {
         let web_component = host::web::is_component(&manifest.id);
         Entry {
-            optional: matches!(manifest.id.as_str(), "mono.node-runtime" | "mono.track-info-host-service" | host::runtime_log::SERVICE)
+            optional: matches!(manifest.id.as_str(), "mono.track-info-host-service" | host::runtime_log::SERVICE)
                 || (web_component && !web_profile),
             name: manifest.id.clone(),
             disabled: web_component && !web_profile && std::env::var("MONO_WEB_ENABLED").as_deref() != Ok("1"),
@@ -88,6 +88,7 @@ pub(crate) fn mount_for_carrier(app:&tauri::AppHandle,state:&HostState,db:&impl 
             "mono.audio-effects-host-service" => {host::audio_effects_host::mount(app,db,life,registry)?;},
             "mono.audio-effects-control-host-service" => {host::audio_effects_service::mount(app,db,life,registry)?;},
             "mono.audio-output-host-service" => {host::audio_output_service::mount(app,db,life,registry)?;},
+            host::audio_transcode_service::SERVICE => {host::audio_transcode_service::mount(app,db,life,registry)?;},
             // UI reloads retain package background processes and their card-action subscriptions.
             "mono.plugin-manager-host-service" => {host::plugin_manager_service::ensure(app,db,life,registry)?;},
             host::window_host::SERVICE => { host::window_host::mount(app, db, life, registry)?; },
@@ -100,7 +101,6 @@ pub(crate) fn mount_for_carrier(app:&tauri::AppHandle,state:&HostState,db:&impl 
             "mono.wallpaper-engine-host-service" => {host::wallpaper_remote::mount(app,db,life,registry)?;},
 
             "mono.gateway-host-service" => { host::gateway_runtime::ensure(db, life)?; },
-            "mono.node-runtime" => { optional(host::node_runtime::lifecycle::ensure(db, life))?; },
             "mono.js-runtime" => { host::js_runtime::lifecycle::ensure(db, life)?; },
             host::favorite_host_service::SERVICE => { host::favorite_host_service::mount(app, db, life, registry)?; },
             host::playlist_host_service::SERVICE => { host::playlist_host_service::mount(app, db, life, registry)?; },

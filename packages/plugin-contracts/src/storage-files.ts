@@ -14,7 +14,7 @@ export interface FileBucket {
 export interface FileStorage extends FileOperations {
   openResource(id: string): Promise<{ url: string; close(): Promise<void> }>;
   open(area: FileArea): Promise<FileBucket>;
-  readBlob(id: string, maxBytes?: number): Promise<Blob>;
+  readBlob(path: string, maxBytes?: number): Promise<Blob>;
   /** Authorized Tauri image protocol URL; not image bytes or a data URL. */
   readImage(id: string): Promise<string>;
 }

@@ -1,4 +1,4 @@
-const hostRuntimes = new Set(['rust', 'node', 'host-js']);
+const hostRuntimes = new Set(['rust', 'host-js']);
 export const isHostModule = module => hostRuntimes.has(module.runtime);
 
 function requirement(value) {

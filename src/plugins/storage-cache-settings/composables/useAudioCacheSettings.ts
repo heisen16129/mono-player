@@ -5,7 +5,7 @@ import type { PlaybackCacheStatus, PlaybackCacheCleanup } from '../../../../pack
 import type { RemoteNamespace } from '../../../../packages/plugin-contracts/src/remote-client';
 import { getErrorMessage } from '../../../utils/error';
 
-export type CacheRemote = RemoteNamespace<'cacheStatus' | 'clearCache', 'cacheChanged'>;
+export type CacheRemote = RemoteNamespace<'cacheStatus' | 'clearCache' | 'getCacheDirectory' | 'setCacheDirectory', 'cacheChanged'>;
 
 export function createCachePanelState(ctx: Context, remote: CacheRemote) {
   const status = createPanelSnapshot<PlaybackCacheStatus>(ctx, 'system', {

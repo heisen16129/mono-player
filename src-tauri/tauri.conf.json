@@ -4,9 +4,9 @@
   "version": "1.0.1",
   "identifier": "com.local.mono-player",
   "build": {
-    "beforeDevCommand": "npm run plugins:rebuild:node:prepare && npm run dev",
+    "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run plugins:rebuild:node:prepare && npm run build",
+    "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
   "app": {

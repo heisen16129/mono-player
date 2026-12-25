@@ -31,4 +31,4 @@ Client 用 `mono.lyrics.renderers.register()` 注册歌词组件，用 `register
 
 `privateServices` 可以把某个导出的服务限制在同包指定模块；消费者仍要声明依赖。Mono 按当前授权的包、修订版本和模块身份检查调用。
 
-`host-js` 仍按 `sourceContracts` 声明标准音源接口：`music` 为 3.0.0，`lyrics`、`lyrics-companion`、`covers` 为 1.0.0。通用 Node 服务使用 `serviceMode: "generic"`。
+`host-js` 仍按 `sourceContracts` 声明标准音源接口：`music` 为 3.0.0，`lyrics`、`lyrics-companion`、`covers` 为 1.0.0。普通 Host JS 服务通过 `provides` 和 `remoteContract` 声明 Remote 接口。

@@ -27,8 +27,6 @@ pub(crate) struct Document {
     pub schema_version: u32,
     pub patches: Vec<Patch>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub nodes: Vec<NodeEntry>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hosts: Vec<HostPatch>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub includes: Vec<IncludeRef>,
@@ -36,21 +34,12 @@ pub(crate) struct Document {
     pub bundles: Vec<BundleRef>,
 }
 impl Default for Document {
-    fn default() -> Self { Self { schema_version: 1, patches: Vec::new(), nodes: Vec::new(), hosts: Vec::new(), includes: Vec::new(), bundles: Vec::new() } }
+    fn default() -> Self { Self { schema_version: 1, patches: Vec::new(), hosts: Vec::new(), includes: Vec::new(), bundles: Vec::new() } }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct HostPatch { pub id: String, pub disabled: bool }
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) struct NodeEntry {
-    pub id: String,
-    pub revision: String,
-    #[serde(default)]
-    pub disabled: bool,
-}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -91,7 +80,6 @@ pub(crate) struct Profile {
     pub document: Document,
     pub entries: Vec<Entry>,
     pub host_entries: Vec<Entry>,
-    pub nodes: Vec<NodeEntry>,
     pub includes: Vec<IncludeBranch>,
     pub placements: Vec<Placement>,
     pub snapshot: Value,
@@ -121,22 +109,6 @@ fn config(value: &Value, depth: usize) -> bool {
     }
 }
 
-fn validate_nodes(nodes: &[NodeEntry]) -> Result<()> {
-    let mut node_ids = HashSet::new();
-    if nodes.len() > 32 { return Err(invalid("Profile supports at most 32 Node entries")); }
-    for node in nodes {
-        if node.id.starts_with("mono.") || node.id.is_empty() || node.id.len() > 128
-            || !node.id.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-_".contains(&byte))
-            || !node_ids.insert(&node.id) || node.revision.len() != 64
-            || !node.revision.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)) {
-            return Err(invalid("Invalid or duplicate Node profile entry"));
-        }
-    }
-    Ok(())
-}
-
-
-
 fn compose_base(mut document: Document, manifests: &[Manifest], profile_name: &str, source: &str, web: bool) -> Result<Profile> {
     // Older profiles keep the same explicit enabled/disabled choice.
     for entry in &mut document.hosts {
@@ -146,7 +118,6 @@ fn compose_base(mut document: Document, manifests: &[Manifest], profile_name: &s
     if serde_json::to_vec(&document).map_err(|_| invalid("Invalid profile"))?.len() > MAX_BYTES {
         return Err(invalid("Profile exceeds 64 KiB"));
     }
-    validate_nodes(&document.nodes)?;
     let layer: Layer = serde_json::from_str(source).map_err(|error| invalid(format!("Invalid builtin profile {profile_name}: {error}")))?;
     if layer.schema_version != 1 { return Err(invalid("Unsupported compiled profile layer")); }
     let mut entries = layer.entries;
@@ -190,9 +161,8 @@ fn compose_base(mut document: Document, manifests: &[Manifest], profile_name: &s
         if patch.disabled && !entry.optional { return Err(invalid("Required host entry cannot be disabled")); }
         entry.disabled = patch.disabled;
     }
-    let nodes = document.nodes.clone();
     let snapshot = serde_json::json!({"document":document,"files":[]});
-    Ok(Profile { name: profile_name.into(), include_id: "include", document, entries, host_entries, nodes, includes: Vec::new(), placements: Vec::new(), snapshot, bundles:Vec::new() })
+    Ok(Profile { name: profile_name.into(), include_id: "include", document, entries, host_entries, includes: Vec::new(), placements: Vec::new(), snapshot, bundles:Vec::new() })
 }
 
 pub(crate) fn resolve(files: &ProfileFiles, storage: &impl packages::CatalogSource, packages: Option<&std::path::Path>, document: Document) -> Result<Profile> {
@@ -206,16 +176,32 @@ pub(crate) fn resolve(files: &ProfileFiles, storage: &impl packages::CatalogSour
 pub(crate) fn save(files: &ProfileFiles, storage: &impl packages::CatalogSource, packages: Option<&std::path::Path>, content: &str) -> Result<Profile> {
     let snapshot=storage.snapshot()?;
     let profile = resolve(files, &snapshot, packages, parse(content)?)?;
-    validate_selection(&profile, &snapshot)?;
     files.write(&profile.document)?;
     Ok(profile)
 }
 
+
+// Revalidate the selected profile against the currently authorized catalog.
+// Selection and reload must both keep checking the installed package revision,
+// trust, desired state, data version, and availability of required services.
 fn validate_selection(profile: &Profile, storage: &impl packages::CatalogSource) -> Result<()> {
-    let snapshot=storage.snapshot()?;
-    for node in profile.nodes.iter().filter(|node| !node.disabled) {
-        let package=snapshot.get(&node.id)?.ok_or_else(||crate::models::plugin_host::HostError::new(crate::models::plugin_host::ErrorCode::NotFound,"Plugin package is not installed"))?;
-        crate::plugin_host::node_runtime::background::validate_node_package(package, &node.revision)?;
+    use crate::{models::plugin_host::{DesiredState, ErrorCode}, plugin_host::manifest::Trust};
+    let snapshot = storage.snapshot()?;
+    super::builtins::validate_profile_snapshot(&snapshot, profile)?;
+    for bundle in profile.bundles.iter().filter(|bundle| bundle.enabled) {
+        let package = snapshot.get(&bundle.package_id)?.ok_or_else(|| HostError::new(ErrorCode::NotFound, "Bundle package is not installed"))?;
+        if package.revision != bundle.revision {
+            return Err(HostError::new(ErrorCode::Conflict, "Bundle package revision changed"));
+        }
+        if package.trust != Trust::TrustedExternal {
+            return Err(HostError::new(ErrorCode::PermissionDenied, "Bundle requires host-established external trust"));
+        }
+        if package.desired != DesiredState::Enabled {
+            return Err(HostError::new(ErrorCode::PluginDisabled, "Bundle package is disabled"));
+        }
+        if package.data_version != package.manifest.data_version {
+            return Err(HostError::new(ErrorCode::Conflict, "Bundle package data migration is required"));
+        }
     }
     Ok(())
 }

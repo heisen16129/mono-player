@@ -137,7 +137,7 @@ pub(super) fn validate_cli(profiles: &[(String, String)]) {
         for entry in rows(&document["entries"]) {
             check_keys(entry, &["id", "optional"], &label);
             let id = entry["id"].as_str().expect("CLI entry requires an ID");
-            let optional = matches!(id, "mono.download-host-service" | "mono.js-runtime" | "mono.music-source-host-service" | "mono.node-runtime");
+            let optional = matches!(id, "mono.download-host-service" | "mono.js-runtime" | "mono.music-source-host-service");
             assert!(required.contains(&id) || optional, "{label}: unknown plugin {id}");
             assert!(ids.insert(id), "{label}: duplicate plugin {id}");
             assert_eq!(entry["optional"].as_bool(), Some(!required.contains(id)), "{label}: incorrect optional flag for {id}");

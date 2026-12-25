@@ -32,12 +32,17 @@ impl Resources {
         })?;
         Ok(Self{entries,address,stop})
     }
-    pub(crate) fn open(&self,reader:Reader,access:Access)->io::Result<serde_json::Value>{self.open_kind(reader,access,false,false)}
-    pub(crate) fn open_image(&self,reader:Reader,access:Access,loopback:bool)->io::Result<serde_json::Value>{self.open_kind(reader,access,true,loopback)}
-    fn open_kind(&self,mut reader:Reader,access:Access,image_only:bool,loopback:bool)->io::Result<serde_json::Value>{
+    pub(crate) fn open(&self,reader:Reader,access:Access)->io::Result<serde_json::Value>{self.open_kind(reader,access,false,false,false)}
+    pub(crate) fn open_image(&self,reader:Reader,access:Access,loopback:bool)->io::Result<serde_json::Value>{self.open_kind(reader,access,true,loopback,false)}
+    // Only the compiled transcode service can register its already encoded
+    // MP3 output; arbitrary file MIME handling remains unchanged.
+    pub(crate) fn open_encoded_mp3(&self,reader:Reader,access:Access)->io::Result<serde_json::Value>{self.open_kind(reader,access,false,true,true)}
+    fn open_kind(&self,mut reader:Reader,access:Access,image_only:bool,loopback:bool,encoded_mp3:bool)->io::Result<serde_json::Value>{
         access.check().map_err(|_|io::ErrorKind::PermissionDenied)?;
         let size=reader.len()?;let mut header=[0;32];let read=reader.read(&mut header)?;reader.seek(SeekFrom::Start(0))?;
-        let mime=mime(&header[..read]).ok_or(io::ErrorKind::InvalidData)?;
+        let mime=if encoded_mp3 {
+            if read<4 || header[0]!=0xff || (header[1]&0xe6)!=0xe2{return Err(io::ErrorKind::InvalidData.into());} "audio/mpeg"
+        }else{mime(&header[..read]).ok_or(io::ErrorKind::InvalidData)?};
         if image_only && !mime.starts_with("image/"){return Err(io::ErrorKind::InvalidData.into());}
         let mut entries=self.entries.lock().map_err(|_|io::ErrorKind::Other)?;entries.retain(|_,entry|valid(entry));
         if entries.len()>=128 || entries.values().filter(|entry|same(&entry.access.consumer_binding,&access.consumer_binding)).count()>=64{return Err(io::ErrorKind::OutOfMemory.into());}
@@ -53,10 +58,22 @@ impl Resources {
     }
     /// Recognize only URLs issued by this live registry, never arbitrary loopback services.
     pub(crate) fn owns_url(&self,source:&str)->bool {
-        let Ok(url)=tauri::Url::parse(source) else{return false;};
-        if url.scheme()!="http" || url.host_str()!=Some("127.0.0.1") || url.port()!=Some(self.address.port()) || !url.username().is_empty() || url.password().is_some() || url.query().is_some() || url.fragment().is_some(){return false;}
-        let id=url.path().trim_start_matches('/');
-        self.entries.lock().ok().is_some_and(|entries|entries.get(id).is_some_and(|entry|entry.expires.is_some() && valid(entry)))
+        self.loopback_resource(source, None).is_some()
+    }
+    pub(crate) fn loopback_resource(&self, source: &str, binding: Option<&Binding>) -> Option<String> {
+        let url = tauri::Url::parse(source).ok()?;
+        if url.scheme() != "http" || url.host_str() != Some("127.0.0.1")
+            || url.port() != Some(self.address.port()) || !url.username().is_empty()
+            || url.password().is_some() || url.query().is_some() || url.fragment().is_some()
+        {
+            return None;
+        }
+        let id = url.path().trim_start_matches('/');
+        let entries = self.entries.lock().ok()?;
+        let entry = entries.get(id)?;
+        (entry.expires.is_some() && valid(entry)
+            && binding.is_none_or(|binding| same(&entry.access.consumer_binding, binding)))
+            .then(|| id.to_owned())
     }
     pub(crate) fn image(&self,id:&str)->io::Result<(&'static str,Vec<u8>)>{
         let mut entries=self.entries.lock().map_err(|_|io::ErrorKind::Other)?;

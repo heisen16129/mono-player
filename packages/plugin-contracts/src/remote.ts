@@ -10,7 +10,7 @@ export interface RemoteServiceDescriptor {
  handle:string;
  serviceId:string;
  version:string;
- provider:{pluginId:string;instanceId:string;revision:string;moduleId:string;runtime:'rust'|'node'|'host-js'|'client'};
+ provider:{pluginId:string;instanceId:string;revision:string;moduleId:string;runtime:'rust'|'host-js'|'client'};
  methods:Record<string,{input:Record<string,unknown>;output:Record<string,unknown>;permissions:string[]}>;
  events?:Record<string,{schema:Record<string,unknown>;permissions:string[]}>;
 }

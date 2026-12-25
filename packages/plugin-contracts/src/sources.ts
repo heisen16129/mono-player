@@ -1,7 +1,7 @@
 import type {LyricsBundle} from './lyrics';
 /** Trusted application catalog; provider execution is a separate runtime. */
 export interface SourceProvider {
-  id:string;name:string;pluginId?:string;runtime:'module'|'node'|'host-js';enabled:boolean;covers?:boolean;instanceId?:string;moduleId?:string;
+  id:string;name:string;pluginId?:string;runtime:'module'|'host-js';enabled:boolean;covers?:boolean;instanceId?:string;moduleId?:string;
 }
 export type SourceKind='music'|'lyrics';
 export interface SourceSearchRequest {capability:SourceKind|'covers';sourceId:string;keyword:string;cursor?:string|null;limit?:number}

@@ -11,18 +11,8 @@ pub(super) fn run(address: &str, sid: &str, profile: String) -> Result<()> {
         crate::application::initialize_with_library_lock(app, true, mount_subprocess)?;
         app.manage(super::online::Results::default());
         activate_command_plugin(app.handle(), &profile)?;
-        crate::plugin_host::third_party_startup::prepare_host_js(&app.state::<crate::plugin_host::commands::HostState>());
+        crate::plugin_host::third_party_startup::prepare_host_js(app.handle(), &app.state::<crate::plugin_host::commands::HostState>());
         transport::start(app.handle(), address, sid, profile, "cli")?;
-        let handle = app.handle().clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            use crate::plugin_host::{commands::{HostState, reconcile_startup_nodes}, node_runtime};
-            let state = handle.state::<HostState>();
-            let enabled = state.lifecycle.lock().ok()
-                .is_some_and(|life| node_runtime::lifecycle::lease(&life).is_ok());
-            if enabled {
-                reconcile_startup_nodes(&handle, &state);
-            }
-        });
         Ok(())
     }).build(context)?.run(|app, event| {
         if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event { api.prevent_exit(); }
@@ -65,10 +55,6 @@ fn activate_command_plugin(app: &tauri::AppHandle, profile: &str) -> Result<()> 
                 crate::plugin_host::plugin_manager_service::mount(app, storage, &mut life, &mut registry)
                     .map_err(|error| error.message)?;
             }
-            Some("mono.node-runtime") => {
-                crate::plugin_host::node_runtime::lifecycle::ensure(storage, &mut life)
-                    .map_err(|error| error.message)?;
-            }
             Some("mono.file-operations-host-service") => {
                 file_operations::mount(storage, &mut life, &mut registry, file_operations::implementations(app))
                     .map_err(|error| error.message)?;
@@ -92,6 +78,10 @@ fn activate_command_plugin(app: &tauri::AppHandle, profile: &str) -> Result<()> 
             }
             Some(crate::plugin_host::playback_queue_service::SERVICE) => {
                 crate::plugin_host::playback_queue_service::mount(app, storage, &mut life, &mut registry).map_err(|error| error.message)?;
+            }
+            Some(crate::plugin_host::audio_transcode_service::SERVICE) => {
+                crate::plugin_host::audio_transcode_service::mount(app, storage, &mut life, &mut registry)
+                    .map_err(|error| error.message)?;
             }
             Some(crate::plugin_host::audio_output_service::SERVICE) => {
                 crate::plugin_host::audio_output_service::mount(app, storage, &mut life, &mut registry)

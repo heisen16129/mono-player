@@ -1,0 +1,2 @@
+# Runtime database, plugin packages and models are not source files.
+/data/

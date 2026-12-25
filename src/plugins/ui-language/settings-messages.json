@@ -1416,10 +1416,6 @@
     "zh-CN": "进程",
     "en-US": "Process"
   },
-  "ui.node.plugin": {
-    "zh-CN": "Node 插件",
-    "en-US": "Node plugin"
-  },
   "ui.last.error": {
     "zh-CN": "最近错误",
     "en-US": "Last error"
@@ -1547,5 +1543,33 @@
   "audio.output.error": {
     "zh-CN": "音频输出操作失败：",
     "en-US": "Audio output operation failed:"
+  },
+  "cache.location": {
+    "zh-CN": "缓存位置",
+    "en-US": "Cache location"
+  },
+  "cache.location.loading": {
+    "zh-CN": "正在读取缓存目录…",
+    "en-US": "Reading cache directory…"
+  },
+  "choose.cache.directory": {
+    "zh-CN": "选择专用缓存文件夹",
+    "en-US": "Choose a dedicated cache folder"
+  },
+  "cache.location.restore": {
+    "zh-CN": "恢复默认",
+    "en-US": "Restore default"
+  },
+  "cache.location.restart": {
+    "zh-CN": "重启后生效。当前使用：",
+    "en-US": "Applies after restart. Currently using:"
+  },
+  "cache.location.saved.restart": {
+    "zh-CN": "缓存位置已保存，重启 Mono 后生效。",
+    "en-US": "Cache location saved. Restart Mono to apply."
+  },
+  "cache.location.saved": {
+    "zh-CN": "缓存位置已保存。",
+    "en-US": "Cache location saved."
   }
 }
