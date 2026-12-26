@@ -1,7 +1,7 @@
 {
   "name": "mono-player",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "scripts": {
     "predev": "npm run plugins:deps:check",
