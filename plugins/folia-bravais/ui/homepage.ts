@@ -1,8 +1,8 @@
 import { defineComponent, h, ref, type PropType } from 'vue';
 import type { Context } from '@deepseek-ai/cordis';
-import type { ClientHomepageActions } from '../../../packages/plugin-contracts/src/client-homepage';
-import type { RemoteMethodContract } from '../../../packages/plugin-contracts/src/remote-export';
-import type {} from '../../../src/plugins/ui-slots';
+import type { ClientHomepageActions } from '../../../src/mono-web/contracts/src/client-homepage';
+import type { RemoteMethodContract } from '../../../src/mono-web/contracts/src/remote-export';
+import type {} from '../../../src/mono-web/src/plugins/ui-slots';
 import pkg from '../package.json';
 
 const serviceId = 'org.mono.folia-bravais.ui-actions';

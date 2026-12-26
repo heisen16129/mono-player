@@ -334,7 +334,7 @@ function commitRange(event: Event) {
 - **折叠与选择**：折叠按钮设置 `aria-expanded`；分段按钮设置 `aria-pressed`；开关使用 `role="switch"` 和 `aria-checked`。用标签或状态属性表达状态，不只靠颜色。数值输入和重置按钮提供各自的可读名称。
 - **预览与保存**：滑条拖动时只更新临时预览，完成操作后再保存；取消拖动回到上次配置。行尾重置只恢复该项。切换模式、保存失败、重新打开时，面板显示的值要与实际配置一致。
 - **组件与插槽**：用对应宿主已有的挂载入口，插件只交付自己的面板或卡片；不往宿主页面任意插 DOM，不增加专门识别某个插件的分支。非歌词插件按自己的场景参考 [UI 插槽](plugin-ui-slots.md)。
-- **歌词样式接入**：在 Mono 的歌词渲染器注册契约中，`animationSettingsComponent` 接收自定义动画面板，`animationSettingsFields` 声明该面板接管的字段。宿主据此只显示一份控件。参见 [Mono 歌词渲染器契约](../src/plugins/lyrics-renderers/types/lyricsRenderer.ts)。
+- **歌词样式接入**：在 Mono 的歌词渲染器注册契约中，`animationSettingsComponent` 接收自定义动画面板，`animationSettingsFields` 声明该面板接管的字段。宿主据此只显示一份控件。参见 [Mono 歌词渲染器契约](../src/mono-web/src/plugins/lyrics-renderers/types/lyricsRenderer.ts)。
 
 ## 6. 提交前检查
 
@@ -346,7 +346,7 @@ function commitRange(event: Event) {
 
 ## 7. Mono 实现参考
 
-- 偏好设置的分段按钮、圆点开关和窄栏布局。 [偏好设置控件样式](../src/plugins/ui-settings/preferenceControls.css)
+- 偏好设置的分段按钮、圆点开关和窄栏布局。 [偏好设置控件样式](../src/mono-web/src/plugins/ui-settings/preferenceControls.css)
 - 主题下拉菜单、键盘导航和选中标记。 [设置下拉组件](../src/components/settings/SettingsOptionSelect.vue)
-- 歌词背景和字体的缩略图、控件分组与单项复位。 [背景面板](../src/plugins/settings-lyrics-ui/components/LyricsBackgroundSettings.vue) · [字体面板](../src/plugins/settings-lyrics-ui/components/LyricsFontSettings.vue) · [歌词设置滑条](../src/plugins/settings-lyrics-ui/components/LyricsSettingSlider.vue)
-- 折叠箭头、主题配色和设置页注册。 [折叠样式](../src/plugins/ui-settings/settingsFolds.css) · [主题变量](../src/plugins/theme-ui/styles/theme-tokens.css) · [设置页注册](../src/plugins/ui-settings/registerTab.ts)
+- 歌词背景和字体的缩略图、控件分组与单项复位。 [背景面板](../src/mono-web/src/plugins/settings-lyrics-ui/components/LyricsBackgroundSettings.vue) · [字体面板](../src/mono-web/src/plugins/settings-lyrics-ui/components/LyricsFontSettings.vue) · [歌词设置滑条](../src/mono-web/src/plugins/settings-lyrics-ui/components/LyricsSettingSlider.vue)
+- 折叠箭头、主题配色和设置页注册。 [折叠样式](../src/mono-web/src/plugins/ui-settings/settingsFolds.css) · [主题变量](../src/mono-web/src/plugins/theme-ui/styles/theme-tokens.css) · [设置页注册](../src/mono-web/src/plugins/ui-settings/registerTab.ts)

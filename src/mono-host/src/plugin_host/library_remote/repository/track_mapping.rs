@@ -1,0 +1,39 @@
+use crate::models::Track;
+use std::path::Path;
+
+pub fn normalized_music_dir(root: &Path) -> String {
+    normalized_track_path(&root.to_string_lossy())
+        .trim_end_matches('/')
+        .to_string()
+}
+
+pub fn normalized_track_path(path: &str) -> String {
+    path.replace('\\', "/")
+        .trim_start_matches("//?/")
+        .to_ascii_lowercase()
+}
+
+pub fn track_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
+    Ok(Track {
+        id: row.get(0)?,
+        path: row.get(1)?,
+        title: row.get(2)?,
+        artist: row.get(3)?,
+        album: row.get(4)?,
+        duration: row.get(5)?,
+        added_at: row.get(6)?,
+        scan_id: row.get(7)?,
+        year: None,
+        genre: None,
+        track_number: None,
+        artwork: row.get(8)?,
+        last_played_at: row.get(9)?,
+        associated_artwork: None,
+        lyrics: None,
+        associated_lyrics: None,
+        source_id: None,
+        source_name: None,
+        source_provider_id: None,
+        source_raw: None,
+    })
+}

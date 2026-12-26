@@ -1,0 +1,9 @@
+import type { CoreLibrary, LibraryScanOutcome } from '../../../contracts/src/library';
+import type { SnapshotState } from '../../plugin-host/state/snapshot';
+import type { Track } from '../../types/music';
+export interface LibrarySnapshot { tracks: Track[]; directories: string[] }
+export interface LibraryService extends CoreLibrary {
+  readonly state: SnapshotState<LibrarySnapshot>;
+  runScan(paths: string[], current: () => boolean, started: (jobId: string) => void): Promise<LibraryScanOutcome>;
+  waitForRefresh(scanRevision?: number): Promise<LibrarySnapshot>;
+}

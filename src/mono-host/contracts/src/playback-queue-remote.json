@@ -1,0 +1,452 @@
+{
+  "serviceId": "mono.playback-queue-host-service",
+  "version": "1.0.0",
+  "methods": {
+    "readQueue": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "replaceQueue": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "playbackMode": {
+            "type": "string",
+            "enum": [
+              "shuffle",
+              "repeat",
+              "fixed"
+            ]
+          },
+          "crossfadePlayback": {
+            "type": "boolean"
+          },
+          "crossfadeDurationMs": {
+            "type": "integer",
+            "minimum": 300,
+            "maximum": 30000
+          }
+        },
+        "required": [
+          "tracks",
+          "playbackMode",
+          "crossfadePlayback",
+          "crossfadeDurationMs"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "insertNext": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "track": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "track"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "append": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "track": {
+            "type": "object"
+          },
+          "tracks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4096,
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "remove": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "editPositions": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "to": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "setPlaybackMode": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "playbackMode": {
+            "type": "string",
+            "enum": [
+              "shuffle",
+              "repeat",
+              "fixed"
+            ]
+          }
+        },
+        "required": [
+          "playbackMode"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "restoreQueue": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "onlyIfEmpty": {
+            "type": "boolean"
+          },
+          "queueSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "playbackMode": {
+            "type": "string",
+            "enum": [
+              "shuffle",
+              "repeat",
+              "fixed"
+            ]
+          },
+          "seamlessPlayback": {
+            "type": "boolean"
+          },
+          "crossfadePlayback": {
+            "type": "boolean"
+          },
+          "crossfadeDurationMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currentSource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currentTime": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "tracks",
+          "playbackMode",
+          "seamlessPlayback",
+          "crossfadePlayback",
+          "crossfadeDurationMs",
+          "currentSource",
+          "currentTime"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "play": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "track": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "track"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "playQueueIndex": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "index"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "startQueue": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "playbackMode": {
+            "type": "string",
+            "enum": [
+              "shuffle",
+              "repeat",
+              "fixed"
+            ]
+          },
+          "seamlessPlayback": {
+            "type": "boolean"
+          },
+          "crossfadePlayback": {
+            "type": "boolean"
+          },
+          "crossfadeDurationMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requestedSource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startPosition": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "tracks",
+          "playbackMode",
+          "requestedSource",
+          "startPosition"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "togglePlaybackMode": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "next": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "randomNext": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "previous": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    }
+  },
+  "events": {
+    "queue": {
+      "type": "null"
+    }
+  },
+  "contributions": [
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.readQueue",
+      "method": "readQueue",
+      "metadata": {
+        "kind": "tool",
+        "name": "readQueue",
+        "description": "读取播放队列。",
+        "title": "查看播放队列"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.startQueue",
+      "method": "startQueue",
+      "metadata": {
+        "kind": "tool",
+        "name": "startQueue",
+        "description": "播放歌曲队列，支持本地歌曲和已注册音源歌曲；替换当前队列。",
+        "title": "播放指定队列"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.setPlaybackMode",
+      "method": "setPlaybackMode",
+      "metadata": {
+        "kind": "tool",
+        "name": "setPlaybackMode",
+        "description": "修改播放模式。",
+        "title": "设置播放模式"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.next",
+      "method": "next",
+      "metadata": {
+        "kind": "tool",
+        "name": "next",
+        "description": "播放队列中的下一首歌曲。",
+        "title": "播放下一首"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.previous",
+      "method": "previous",
+      "metadata": {
+        "kind": "tool",
+        "name": "previous",
+        "description": "播放队列中的上一首歌曲。",
+        "title": "播放上一首"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "toggle-playback-mode",
+      "method": "togglePlaybackMode",
+      "metadata": {
+        "label": "切换播放模式",
+        "labelKey": "shortcuts.togglePlaybackMode",
+        "icon": "queue"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "next",
+      "method": "next",
+      "metadata": {
+        "label": "下一首",
+        "labelKey": "shortcuts.next",
+        "icon": "next"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "random-next",
+      "method": "randomNext",
+      "metadata": {
+        "label": "随机播放下一首",
+        "icon": "shuffle"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "previous",
+      "method": "previous",
+      "metadata": {
+        "label": "上一首",
+        "labelKey": "shortcuts.previous",
+        "icon": "previous"
+      }
+    }
+  ]
+}

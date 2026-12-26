@@ -42,7 +42,7 @@ const snapshot = await client.request('lyrics.snapshot', {});
 
 ## 4. 当前歌词快照
 
-以 `packages/plugin-contracts/src/lyrics-style.ts` 的 `LyricsStyleSnapshot` 为准：
+以 `src/mono-web/contracts/src/lyrics-style.ts` 的 `LyricsStyleSnapshot` 为准：
 
 - `title`、`artist`、`album`：显示信息。
 - `cover`：宿主选定的封面地址。
@@ -161,15 +161,15 @@ MineRadio 的封面粒子需要读取像素，目前按以下条件处理：
 
 ## 11. 代码入口
 
-- 宿主快照：`src/plugin-host/pages/lyricsSnapshot.ts`
-- 快照类型：`packages/plugin-contracts/src/lyrics-style.ts`
-- 播放事件契约：`packages/plugin-contracts/src/playback-remote.json`
-- 宿主插件适配：`src/plugins/lyrics-renderers/externalPackages.ts`
-- 经典歌词页：`src/plugins/lyrics-page-ui/LyricsView.vue`
+- 宿主快照：`src/mono-web/src/plugin-host/pages/lyricsSnapshot.ts`
+- 快照类型：`src/mono-web/contracts/src/lyrics-style.ts`
+- 播放事件契约：`src/mono-host/contracts/src/playback-remote.json`
+- 宿主插件适配：`src/mono-web/src/plugins/lyrics-renderers/externalPackages.ts`
+- 经典歌词页：`src/mono-web/src/plugins/lyrics-page-ui/LyricsView.vue`
 - Apple Music 同步：`plugins/apple-music-lyrics/ui/useLyricsStage.ts`
 - MineRadio 同步：`plugins/mineradio-lyric/ui/main.js`
 - MineRadio 渲染适配：`plugins/mineradio-lyric/ui/adapter.js.part`
-- 封面接口：`packages/plugin-contracts/src/artwork-remote.json`
+- 封面接口：`src/mono-host/contracts/src/artwork-remote.json`
 
 ## 12. 确定的改造方案与实施顺序
 

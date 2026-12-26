@@ -8,8 +8,8 @@
 
 ## 当前阻塞点
 
-- 桌面 `src-tauri/src/plugin_host/commands.rs` 和 Web `src-tauri/src/plugin_host/web/operations.rs` 在生成内置清单后，等待 `reconcile_startup_nodes` 返回，再回应前端。一次桌面开发版实测中，宿主生成清单用时 185 毫秒，Node 同步用时 1,363 毫秒，前端获取清单共用时 1,573 毫秒。
-- `src-tauri/src/plugin_host/remote/sources.rs` 中的音源目录查询会调用 `host_js::ensure_registered`。实现时应检查所有首屏查询，找出会顺带准备第三方插件的入口，并把准备工作交给宿主的统一启动任务。
+- 桌面 `src/mono-host/src/plugin_host/commands.rs` 和 Web `src/mono-host/src/plugin_host/web/operations.rs` 在生成内置清单后，等待 `reconcile_startup_nodes` 返回，再回应前端。一次桌面开发版实测中，宿主生成清单用时 185 毫秒，Node 同步用时 1,363 毫秒，前端获取清单共用时 1,573 毫秒。
+- `src/mono-host/src/plugin_host/remote/sources.rs` 中的音源目录查询会调用 `host_js::ensure_registered`。实现时应检查所有首屏查询，找出会顺带准备第三方插件的入口，并把准备工作交给宿主的统一启动任务。
 - 第三方界面贡献目前由多个功能读取插件包目录后登记。应检查这些读取是否发生在内置插件挂载的等待链上，并在目标插槽准备好后应用异步取得的结果。
 
 ## 启动流程

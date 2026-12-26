@@ -1,0 +1,32 @@
+{
+  "methods": {
+    "listActions": [
+      "services.call"
+    ],
+    "listBindings": [
+      "services.call"
+    ],
+    "syncGlobalBindings": [
+      "services.call"
+    ],
+    "saveBinding": [
+      "services.call"
+    ],
+    "updateBindings": [
+      "services.call"
+    ],
+    "removeBinding": [
+      "services.call"
+    ],
+    "invokeBinding": [
+      "services.call"
+    ],
+    "getEnabled": [
+      "services.call"
+    ],
+    "setEnabled": [
+      "services.call"
+    ]
+  },
+  "events": {}
+}

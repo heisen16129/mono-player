@@ -1,14 +1,16 @@
 //! Offline developer tool; does not start Tauri or open application data.
 #![allow(dead_code, unused_imports)]
-#[path="../../../src-tauri/src/models/plugin_host.rs"]
+#[path="../../../src/mono-host/src/models/plugin_host.rs"]
 pub(crate) mod host_models;
 mod models { pub(crate) use crate::host_models as plugin_host; pub(crate) type Track=serde_json::Value; pub(crate) type TrackLyrics=serde_json::Value; }
-#[path="../../../src-tauri/src/plugin_host/manifest.rs"] mod manifest;
-#[path="../../../src-tauri/src/plugin_host/configuration/schema.rs"] mod configuration;
-#[path="../../../src-tauri/src/plugin_host/package.rs"] mod package;
+#[path="../../../src/mono-host/src/manifest.rs"] mod manifest;
+#[path="../../../src/mono-host/src/config_schema.rs"] mod config_schema;
+#[path="../../../src/mono-host/src/identity.rs"] mod identity;
+#[path="../../../src/mono-host/src/identifiers.rs"] mod identifiers;
+#[path="../../../src/mono-host/src/plugin_host/package.rs"] mod package;
 mod packager;
-#[path="../../../src-tauri/src/plugin_host/ui_build.rs"] mod ui_build;
-#[path="../../../src-tauri/src/plugin_host/file_operations/managed.rs"] mod managed_files;
+#[path="../../../src/mono-host/src/plugin_host/ui_build.rs"] mod ui_build;
+#[path="../../../src/mono-host/src/plugin_host/file_operations/managed.rs"] mod managed_files;
 mod file_operations {
     pub(crate) use crate::managed_files::{ManagedDirectory, ManagedFile};
     pub(crate) fn worker_scope(root: std::path::PathBuf, lease: std::sync::Weak<std::sync::atomic::AtomicBool>) -> ManagedDirectory {

@@ -1,0 +1,58 @@
+{
+  "methods": {
+    "mainWindowIsMaximized": [
+      "services.call",
+      "desktop.window.read"
+    ],
+    "minimizeMainWindow": [
+      "services.call",
+      "desktop.window.control"
+    ],
+    "toggleMainWindowMaximize": [
+      "services.call",
+      "desktop.window.control"
+    ],
+    "closeMainWindow": [
+      "services.call",
+      "system.main.exit",
+      "system.tray.hide"
+    ],
+    "exitApp": [
+      "services.call",
+      "system.main.exit"
+    ],
+    "hideToTray": [
+      "services.call",
+      "system.tray.hide"
+    ],
+    "openWindow": [
+      "services.call",
+      "desktop.window.open"
+    ],
+    "closeWindow": [
+      "services.call",
+      "desktop.window.control"
+    ],
+    "windowVisible": [
+      "services.call",
+      "desktop.window.read"
+    ],
+    "resize": [
+      "services.call",
+      "desktop.window.resize"
+    ],
+    "listFonts": [
+      "services.call"
+    ]
+  },
+  "events": {
+    "desktopLyricsClosed": [
+      "services.subscribe",
+      "desktop.actions.receive"
+    ],
+    "desktopLyricsVisibilityChanged": [
+      "services.subscribe",
+      "desktop.window.read"
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 
 
-import { imageDisplaySource, versionedImageSource } from '../../../src/platform/resources.ts';
+import { imageDisplaySource, versionedImageSource } from '../../../src/mono-web/src/platform/resources.ts';
 import { views, collectionCards, filterCards, requestForPage, sourceForPage, trackCard, queueTrack } from './model.js';
 import { createPlaylistSource, isPlaylistPage, isSavedPage, playlistCards, tracksForPlaylist, tracksForFavorites } from './saved-collections.js';
 

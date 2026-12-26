@@ -1,0 +1,177 @@
+{
+  "serviceId": "mono.window-desktop-service",
+  "version": "1.0.0",
+  "methods": {
+    "mainWindowIsMaximized": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    },
+    "minimizeMainWindow": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "toggleMainWindowMaximize": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "exitApp": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "closeMainWindow": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "hideToTray": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "openWindow": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "closeWindow": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "windowVisible": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    },
+    "resize": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "number",
+            "minimum": 100,
+            "maximum": 2000
+          },
+          "height": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 1200
+          },
+          "preserveCenter": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "preserveCenter"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "listFonts": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "events": {
+    "desktopLyricsClosed": {
+      "type": "null"
+    },
+    "desktopLyricsVisibilityChanged": {
+      "type": "boolean"
+    }
+  },
+  "contributions": [
+    {
+      "extension": "mono.shortcuts",
+      "id": "minimize-main-window",
+      "method": "minimizeMainWindow",
+      "metadata": {
+        "label": "最小化"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "toggle-main-window-maximize",
+      "method": "toggleMainWindowMaximize",
+      "metadata": {
+        "label": "最大化/还原"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "exit-app",
+      "method": "exitApp",
+      "metadata": {
+        "label": "退出应用"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "close-main-window",
+      "method": "closeMainWindow",
+      "metadata": {
+        "label": "关闭主窗口"
+      }
+    }
+  ]
+}

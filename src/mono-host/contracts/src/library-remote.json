@@ -1,0 +1,464 @@
+{
+  "serviceId": "mono.library-host-service",
+  "version": "1.0.0",
+  "methods": {
+    "play": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": { "type": "object" },
+          "track": { "type": "object" },
+          "query": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "output": { "type": "null" }
+    },
+    "deleteLocalTrack": {
+      "input": {
+        "type": "object",
+        "properties": {"trackId": {"type": "integer", "minimum": 1}},
+        "required": ["trackId"],
+        "additionalProperties": false
+      },
+      "output": {"type": "null"}
+    },
+    "overview": {
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "output": { "type": "object" }
+    },
+    "folderSummaries": {
+      "input": {
+        "type": "object",
+        "properties": { "directories": { "type": "array", "items": { "type": "string" } } },
+        "required": ["directories"],
+        "additionalProperties": false
+      },
+      "output": { "type": "array" }
+    },
+    "list": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    },
+    "listArtistTracks": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": { "type": ["string", "null"], "minLength": 1, "maxLength": 32768 },
+          "query": { "type": "string" }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "output": { "type": "array" }
+    },
+    "listAlbumTracks": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 32768 },
+          "query": { "type": "string" }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "output": { "type": "array" }
+    },
+    "listFolderTracks": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "maxLength": 32768 },
+          "query": { "type": "string" }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "output": { "type": "array" }
+    },
+    "latest": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    },
+    "recent": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    },
+    "search": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "statistics": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "directories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "query": {
+            "type": "string"
+          },
+          "unknownArtist": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directories",
+          "query",
+          "unknownArtist"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "directories": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    },
+    "setDirectories": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 32768
+            }
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      }
+    },
+    "removeFolders": {
+      "input": {
+        "type": "object",
+        "required": ["paths"],
+        "additionalProperties": false,
+        "properties": {
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": { "type": "string", "minLength": 1, "maxLength": 32768 }
+          }
+        }
+      },
+      "output": { "type": "null" }
+    },
+    "startScan": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "maxLength": 32768
+            },
+            "minItems": 1
+          },
+          "directoryId": { "type": "string", "minLength": 36, "maxLength": 36 }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "scanResult": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "cancelScan": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    },
+    "scanState": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "watchFolders": {
+      "input": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "roots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "watching": {
+                  "type": "boolean"
+                },
+                "error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "watching",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "roots",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "events": {
+    "foldersChanged": {
+      "type": "null"
+    },
+    "changed": {
+      "type": ["object", "null"],
+      "properties": { "scanRevision": { "type": "integer", "minimum": 1 } },
+      "required": ["scanRevision"],
+      "additionalProperties": false
+    },
+    "recentChanged": {
+      "type": "null"
+    },
+    "scanProgress": {
+      "type": "object",
+      "properties": {
+        "running": { "type": "boolean" },
+        "canceling": { "type": "boolean" },
+        "currentFolder": { "type": "string" },
+        "completedFolders": { "type": "integer", "minimum": 0 },
+        "totalFolders": { "type": "integer", "minimum": 0 },
+        "scannedTracks": { "type": "integer", "minimum": 0 },
+        "result": {
+          "type": "object",
+          "properties": {
+            "jobId": { "type": "string" },
+            "status": { "type": "string", "enum": ["completed", "canceled", "failed"] },
+            "error": { "type": ["string", "null"] },
+            "scanRevision": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["jobId", "status", "error"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["running", "canceling", "currentFolder", "completedFolders", "totalFolders", "scannedTracks"],
+      "additionalProperties": false
+    }
+  },
+  "contributions": [
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.startScan",
+      "method": "startScan",
+      "metadata": {
+        "kind": "tool",
+        "name": "startScan",
+        "description": "扫描已在应用中授权的曲库文件夹，返回扫描任务 ID。",
+        "title": "扫描本地音乐"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.scanResult",
+      "method": "scanResult",
+      "metadata": {
+        "kind": "tool",
+        "name": "scanResult",
+        "description": "读取本实例发起的扫描任务状态。",
+        "title": "查看扫描进度"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.cancelScan",
+      "method": "cancelScan",
+      "metadata": {
+        "kind": "tool",
+        "name": "cancelScan",
+        "description": "取消本实例发起的扫描任务。",
+        "title": "取消扫描"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.list",
+      "method": "list",
+      "metadata": {
+        "kind": "tool",
+        "name": "list",
+        "description": "读取曲库歌曲列表。",
+        "title": "查看曲库歌曲"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.search",
+      "method": "search",
+      "metadata": {
+        "kind": "tool",
+        "name": "search",
+        "description": "搜索曲库歌曲。",
+        "title": "搜索本地歌曲"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.latest",
+      "method": "latest",
+      "metadata": {
+        "kind": "tool",
+        "name": "latest",
+        "description": "读取最近添加的歌曲。",
+        "title": "查看最近添加"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.recent",
+      "method": "recent",
+      "metadata": {
+        "kind": "tool",
+        "name": "recent",
+        "description": "读取最近播放的歌曲。",
+        "title": "查看最近播放"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.statistics",
+      "method": "statistics",
+      "metadata": {
+        "kind": "tool",
+        "name": "statistics",
+        "description": "读取曲库统计，包含歌手、专辑和歌曲数量。",
+        "title": "查看曲库统计"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.directories",
+      "method": "directories",
+      "metadata": {
+        "kind": "tool",
+        "name": "directories",
+        "description": "读取应用已登记的曲库目录。",
+        "title": "查看本地音乐目录"
+      }
+    }
+  ]
+}

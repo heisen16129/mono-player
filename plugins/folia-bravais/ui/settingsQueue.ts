@@ -1,4 +1,4 @@
-import type { ConfigSnapshot, ConfigValue, ConfigValues } from '../../../packages/plugin-contracts/src/config';
+import type { ConfigSnapshot, ConfigValue, ConfigValues } from '../../../src/mono-web/contracts/src/config';
 
 interface ConfigAccess {
   read(): Promise<ConfigSnapshot>;

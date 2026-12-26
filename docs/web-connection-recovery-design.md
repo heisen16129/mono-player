@@ -18,7 +18,7 @@ Mono 对应划分：
 
 | Harness 概念 | Mono 对应职责 |
 | --- | --- |
-| Connection | `src/platform/host/web.ts`：HTTP/WebSocket 建连、重试、状态和 generation |
+| Connection | `src/mono-web/src/platform/host/web.ts`：HTTP/WebSocket 建连、重试、状态和 generation |
 | Gateway 逻辑流 | 现有 `mono.gateway-host-service` Remote 事件接收与订阅 |
 | 页面 Peer/作用域 | Rust `mono.web-connection` 的登录会话和页面租约 |
 | Client 模型/基线 | 新连接代次中的内置插件树；各业务服务重新读取自身快照 |
@@ -28,7 +28,7 @@ Mono 对应划分：
 
 ## 3. 当前行为与必须改变的点
 
-当前浏览器客户端在 `src/platform/host/web.ts` 中：
+当前浏览器客户端在 `src/mono-web/src/platform/host/web.ts` 中：
 
 1. 连接成功后每 15 秒用文本帧 `ping` 检查 `pong`。
 2. 45 秒未收到文本 `pong` 就主动关闭 WebSocket。
@@ -156,14 +156,14 @@ Cookie 到期或服务进程重启导致旧登录无效时，`runtime/page` 返�
 
 | 文件/模块 | 职责 |
 | --- | --- |
-| `src/platform/host/web.ts` | Web 物理连接状态机、握手、退避、generation、代次校验和资源清理 |
-| `src/platform/host/types.ts` | HostClient 可观察连接快照与 Web 状态类型 |
+| `src/mono-web/src/platform/host/web.ts` | Web 物理连接状态机、握手、退避、generation、代次校验和资源清理 |
+| `src/mono-web/src/platform/host/types.ts` | HostClient 可观察连接快照与 Web 状态类型 |
 | `src/composables/useBuiltinUI.ts` | 监听 generation，销毁旧应用会话并在新代次重新 bootstrap |
-| `src/plugin-host/ui/components/PluginUIRecovery.vue` | 首次失败、重试中、未授权、版本错误的页面反馈 |
-| `src-tauri/src/plugin_host/web/connection.rs` | 服务端认证、租约归属、协议 Ping/Pong、断开清理；不实现业务重放 |
-| `packages/plugin-contracts/src/web-host.ts` | 只承载跨端确需共享的传输类型；不放业务 API |
+| `src/mono-web/src/plugin-host/ui/components/PluginUIRecovery.vue` | 首次失败、重试中、未授权、版本错误的页面反馈 |
+| `src/mono-host/src/plugin_host/web/connection.rs` | 服务端认证、租约归属、协议 Ping/Pong、断开清理；不实现业务重放 |
+| `src/mono-web/contracts/src/web-host.ts` | 只承载跨端确需共享的传输类型；不放业务 API |
 
-不得把恢复状态机、业务快照、插件重启和页面展示都塞进入口组件或一个巨型连接函数。重试控制与一轮握手可拆为 `src/platform/host/web/` 下两个有清晰输入输出的模块；只有实际出现第二个使用者时才抽象共用逻辑。
+不得把恢复状态机、业务快照、插件重启和页面展示都塞进入口组件或一个巨型连接函数。重试控制与一轮握手可拆为 `src/mono-web/src/platform/host/web/` 下两个有清晰输入输出的模块；只有实际出现第二个使用者时才抽象共用逻辑。
 
 ## 11. 分阶段实施与验收
 
@@ -206,18 +206,18 @@ Cookie 到期或服务进程重启导致旧登录无效时，`runtime/page` 返�
 
 ### 阶段 A：传输层恢复 — 已实现，待浏览器验收
 
-- `src/platform/host/web.ts`：移除 15 秒文本 Ping 与 45 秒文本 Pong 主动断连；保留 WebSocket 协议层存活检测。HTTP、页面租约和 WebSocket 握手失败进入单一恢复循环；采用 1 秒起步、指数增长、最高 30 秒并带抖动的退避。浏览器恢复可见、网络 `online` 和用户立即重试会提前唤醒等待中的重试。
+- `src/mono-web/src/platform/host/web.ts`：移除 15 秒文本 Ping 与 45 秒文本 Pong 主动断连；保留 WebSocket 协议层存活检测。HTTP、页面租约和 WebSocket 握手失败进入单一恢复循环；采用 1 秒起步、指数增长、最高 30 秒并带抖动的退避。浏览器恢复可见、网络 `online` 和用户立即重试会提前唤醒等待中的重试。
 - 每轮握手重新读取 runtime/CSRF、申请新页面租约、创建新 Socket；只有 Socket 打开才发布新 generation。页面关闭会清理计时器和连接；进入 BFCache 时挂起，恢复显示后重新握手。
 - 未授权、版本不匹配和错误响应/事件格式进入终止状态；宿主或网络暂不可达继续重试。HTTP 5xx 按暂时不可用处理。
-- `src/platform/host/web/retry.ts`：独立管理退避时间和立即唤醒，避免连接入口承担计时器细节。
+- `src/mono-web/src/platform/host/web/retry.ts`：独立管理退避时间和立即唤醒，避免连接入口承担计时器细节。
 - 未自动重放 Remote 业务调用；断线时取消该代次的等待中 HTTP 调用，后续调用返回服务暂不可用，旧 generation 的迟到响应会丢弃。
 
 ### 阶段 B：应用代次 — 已实现，待浏览器验收
 
-- `src/platform/host/types.ts`：连接快照增加 generation、重试次数和预计重试时间；桌面适配器保持原行为，不生成浏览器连接状态。
+- `src/mono-web/src/platform/host/types.ts`：连接快照增加 generation、重试次数和预计重试时间；桌面适配器保持原行为，不生成浏览器连接状态。
 - `src/composables/useBuiltinUI.ts`：短暂重连期间保留现有页面视图；新 generation 成功后才释放旧内置插件会话并建立新会话。终止状态释放旧会话，显示授权或协议提示。
 - `src/App.vue`：仅实际断线恢复期间显示状态与立即重试；首次启动使用原有启动界面，不显示“正在恢复”。重连期间用遮罩阻止用户触发依赖旧页面租约的操作；新会话尚未恢复业务初始化时遮罩继续保留。
-- `src/plugin-host/ui/components/PluginUIRecovery.vue`：区分未授权、协议/版本错误和可重试断线；授权失效提示从 Mono 重新打开授权页面。
+- `src/mono-web/src/plugin-host/ui/components/PluginUIRecovery.vue`：区分未授权、协议/版本错误和可重试断线；授权失效提示从 Mono 重新打开授权页面。
 
 ### 阶段 C：业务状态与事件 — 已实现，待浏览器验收
 

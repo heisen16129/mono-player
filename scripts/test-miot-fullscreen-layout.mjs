@@ -71,12 +71,22 @@ const center=e=>{const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r
   const art=rect(cover);
   const sameEdges=e=>Math.abs(rect(e).left-art.left)<1.5 && Math.abs(rect(e).right-art.right)<1.5;
   check(sameEdges(heading) && sameEdges(progress),'cover, metadata and progress share exact left and right edges');
+  const volumeButton=volume.querySelector('button');
+  const volumeValue=volume.querySelector('.player-volume-value');
+  const volumeSlider=volume.querySelector('.sl-slider-wrap');
+  const volumeAligned=()=>sameEdges(volume) &&
+    Math.abs(rect(volumeButton).left-art.left)<1.5 &&
+    Math.abs(rect(volumeValue).right-art.right)<1.5 &&
+    rect(volumeSlider).left>=rect(volumeButton).right &&
+    rect(volumeSlider).right<=rect(volumeValue).left &&
+    rect(volumeSlider).width>0;
+  check(volumeAligned(),'volume button, slider and percentage share cover edges without overflow');
   check(sameEdges(progress.querySelector('.player-seek-track')),'visible progress rail aligns to cover edges');
   check(Math.abs(rect(times[0]).left-art.left)<1.5 && Math.abs(rect(times[1]).right-art.right)<1.5, 'time labels align to cover edges');
   fixture.state.player.is_playing=false; await Vue.nextTick();
-  check(sameEdges(heading) && sameEdges(progress),'paused state keeps alignment');
+  check(sameEdges(heading) && sameEdges(progress) && volumeAligned(),'paused state keeps alignment');
   fixture.state.player.is_playing=true; await Vue.nextTick();
-  check(sameEdges(heading) && sameEdges(progress),'playing state keeps alignment');
+  check(sameEdges(heading) && sameEdges(progress) && volumeAligned(),'playing state keeps alignment');
   check(rect(volume).height>0 && volume.textContent.includes('40%'),'volume percentage shown');
   check(rect(volume).bottom<=innerHeight && rect(tools).bottom<=innerHeight,'controls remain inside viewport');
   // Real handlers with synthetic state, not physical audio playback.
@@ -103,6 +113,9 @@ const center=e=>{const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r
   check(volume.textContent.includes('0%') && fixture.calls.some(x=>x[0]==='volume'&&x[1]===0),'mute works');
   volume.querySelector('button').click(); await Vue.nextTick();
   check(volume.textContent.includes('65%'),'unmute restores previous volume');
+  check(volumeAligned(),'volume remains aligned after mute and unmute');
+  fixture.state.player.volume=100; await Vue.nextTick();
+  check(volume.textContent.includes('100%') && volumeAligned(),'100 percent stays within cover edges');
   check(rect(tools).top>=rect(volume).bottom,'remaining icons placed below inline volume');
   check(rect(tools).left>=playbackBounds.left-1 && rect(tools).right<=playbackBounds.right+1,'all utilities within left playback group');
   if(!desktop) document.querySelectorAll('.fullscreen-page-indicator button')[1].click();
@@ -134,7 +147,7 @@ const center=e=>{const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r
   const bounds=panel.getBoundingClientRect();
   check(Math.abs((active.top+active.bottom)/2-(bounds.top+bounds.bottom)/2)<4,'active lyric centered relative to scrolling panel');
   document.body.dataset.result='PASS';
-  document.body.dataset.geometry=JSON.stringify(controls.map(x=>[Math.round(x.x),Math.round(x.y)]));
+  document.body.dataset.geometry=JSON.stringify({cover:[art.left,art.right],volume:[rect(volume).left,rect(volume).right],controls:controls.map(x=>[Math.round(x.x),Math.round(x.y)])});
 })().catch(error=>{document.body.dataset.result='FAIL:'+error.message;});
 `;
 const html = '<!doctype html><html><head><meta charset="utf-8"><style>'+css+'\nhtml,body,#app{height:100%;width:100%;margin:0;overflow:hidden}</style></head><body><div id="app" class="mono-client-miot"></div><script>'+vue+'</script><script>'+factory+'\n'+test.replace('VERSIONS', JSON.stringify(built.descriptor.sharedDependencies))+'</script></body></html>';

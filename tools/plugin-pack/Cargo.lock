@@ -324,11 +324,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "mono-ipc-protocol"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mono-plugin-pack"
 version = "1.0.1"
 dependencies = [
  "base64",
  "image",
+ "mono-ipc-protocol",
  "semver",
  "serde",
  "serde_json",

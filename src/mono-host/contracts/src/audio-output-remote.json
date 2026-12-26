@@ -1,0 +1,190 @@
+{
+  "serviceId": "mono.audio-output-host-service",
+  "version": "1.0.0",
+  "methods": {
+    "listDevices": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "selectedDeviceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "devices",
+          "selectedDeviceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "getState": {
+      "input": {
+        "type": "object"
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "nextDevice": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "selectDevice": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "deviceId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "setVolume": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "volume": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "volume"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "volumeUp": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "volumeDown": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "setMuted": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "muted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "muted"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    }
+  },
+  "events": {
+    "changed": {
+      "type": "null"
+    },
+    "outputDeviceFallback": {
+      "type": "object",
+      "properties": {
+        "previousDeviceId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "previousDeviceId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "contributions": [
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.setVolume",
+      "method": "setVolume",
+      "metadata": {
+        "kind": "tool",
+        "name": "setVolume",
+        "description": "设置音量，取值为 0 到 1。",
+        "title": "设置音量"
+      }
+    },
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.setMuted",
+      "method": "setMuted",
+      "metadata": {
+        "kind": "tool",
+        "name": "setMuted",
+        "description": "设置静音。",
+        "title": "设置静音"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "next-output-device",
+      "method": "nextDevice",
+      "metadata": {
+        "label": "切换输出设备"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "volume-up",
+      "method": "volumeUp",
+      "metadata": {
+        "label": "音量增加",
+        "icon": "volume"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "volume-down",
+      "method": "volumeDown",
+      "metadata": {
+        "label": "音量减少",
+        "icon": "volume"
+      }
+    }
+  ]
+}

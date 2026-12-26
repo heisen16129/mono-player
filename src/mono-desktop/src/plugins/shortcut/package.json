@@ -1,0 +1,55 @@
+{
+  "name": "mono.shortcut-desktop-service",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.shortcut-desktop-service",
+      "name": "桌面快捷键服务",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [
+        "services.call",
+        "desktop.wallpaper.open",
+        "themes.write",
+        "playback.read",
+        "favorites.read",
+        "favorites.write",
+        "desktop.window.open",
+        "desktop.window.control",
+        "system.main.exit",
+        "system.tray.hide",
+        "playback.control",
+        "playback.queue.write",
+        "services.subscribe",
+        "settings.read",
+        "settings.write"
+      ],
+      "modules": [
+        {
+          "id": "service",
+          "runtime": "rust",
+          "entry": "compiled.rs",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.shortcut-desktop-service",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "host": {
+      "requires": [
+        {
+          "serviceId": "mono.plugin-actions-host-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

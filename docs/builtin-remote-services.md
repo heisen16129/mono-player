@@ -2,6 +2,38 @@
 
 当前源码共声明 **25 个 Remote 服务、175 个方法、28 个事件**。本手册逐项列出 Remote 契约。各节链接到对应 JSON，完整类型、嵌套结构、取值范围和返回约束以该契约为准。
 
+## 通用 Remote 扩展贡献
+
+服务可以为已有公开方法声明可选的 `contributions`，不注册第二份业务方法，也不需要 Host 理解具体协议。每项由命名空间 `extension`、在该服务/扩展中唯一的 `id`、已有 `method` 和不透明 JSON 对象 `metadata` 组成。例如：
+
+```json
+{
+  "serviceId": "mono.playback-host-service",
+  "version": "1.0.0",
+  "contributions": [
+    {
+      "extension": "org.mono.mcp",
+      "id": "tool.pause",
+      "method": "pause",
+      "metadata": {
+        "kind": "tool",
+        "name": "pause",
+        "description": "暂停播放"
+      }
+    }
+  ]
+}
+```
+
+示例省略了必须存在的 `methods` 及其 input/output Schema。Host 验证方法存在、标识唯一、JSON 结构与体积上限，并使用已有 Remote 权限检查和服务依赖过滤目录；扩展元数据自身不能授权或执行方法。Host 不校验 MCP tool/resource 的专属规则，也不生成 MCP 名称与 URI。
+
+消费端使用已有 `services.catalog`，传入 `{ extension: "org.mono.mcp", after: null }`；返回 `{ items, nextCursor }`，每项包含 `extension`、`id`、`serviceId`、`version`、`provider`、`method`、`metadata`、`inputSchema` 和 `outputSchema`。`nextCursor` 非 null 时原样传回 `after`，直至结束。其他插件可以使用自己的命名空间，同样受到方法授权和依赖检查。真正调用仍走 `services.call`，并携带 `expectedProvider` 防止目录中的旧提供方身份被替换。
+
+MCP 1.0.3 读取 `org.mono.mcp` 贡献，在插件内部验证元数据，生成 `serviceId__name` 工具名以及 `mono-mcp://serviceId/path` 资源 URI。原有 MCP 工具和资源对客户端保持不变；旧 Host 的专用 `mcp` 字段和旧目录返回格式不再保留，更新 Host 与该插件包需同步进行。
+
+快捷键使用通用扩展 `mono.shortcuts`。方法贡献的 `id`、`method`、`metadata` 由 `mono.shortcut-desktop-service` 解释为动作。Client 本地动作经 `mono.plugin-actions-host-service.registerMethodContribution()` 注册，Host 只校验身份、生命周期、方法与参数 schema，Desktop 保存并分派绑定。
+
+
 ## 如何调用和订阅
 
 在消费插件的清单中声明服务依赖，按方法和事件申请宿主要求的权限。插件激活时通过 `ctx.remote.$mount` 选择要使用的方法和事件。调用参数使用对象传递，无参方法传 `{}`。方法表中 `?` 表示字段可省略。
@@ -33,7 +65,7 @@ await refreshStatistics()
 
 业务插件使用自己的上下文建立订阅。同一个前端运行环境内，插件内部通过 `ctx.emit` 发布的事件由 `ctx.on` 监听。下文的 28 项是跨运行边界的 Remote 事件，使用 `$subscribe`。
 
-`ctx.remote` 的客户端方法和传输细节见 [Remote 客户端契约](../packages/plugin-contracts/src/remote-client.ts)。默认启用和授权情况由宿主决定。`mono.subprocess` 的内置提供者面向 Windows、Linux 和 macOS。
+`ctx.remote` 的客户端方法和传输细节见 [Remote 客户端契约](../src/mono-web/contracts/src/remote-client.ts)。默认启用和授权情况由宿主决定。`mono.subprocess` 的内置提供者面向 Windows、Linux 和 macOS。
 
 ## 服务索引
 
@@ -44,7 +76,7 @@ await refreshStatistics()
 | `mono.audio-effects-control-host-service` | 均衡器和音效 | 4 | 0 |
 | `mono.audio-output-host-service` | 音频输出 | 5 | 2 |
 | `mono.background-media-host-service` | 背景媒体资源 | 4 | 0 |
-| `mono.desktop-lyrics-host-service` | 桌面歌词服务 | 16 | 3 |
+| `mono.desktop-lyrics-host-service` | 共享歌词展示数据 | 5 | 1 |
 | `mono.download-host-service` | 下载任务 | 9 | 1 |
 | `mono.event-reporting-host-service` | 事件记录 | 3 | 0 |
 | `mono.file-operations-host-service` | 文件和目录操作 | 14 | 0 |
@@ -69,7 +101,7 @@ await refreshStatistics()
 
 ## 1. 封面资源 · `mono.artwork-host-service`
 
-[artwork-remote.json](../packages/plugin-contracts/src/artwork-remote.json)
+[artwork-remote.json](../src/mono-host/contracts/src/artwork-remote.json)
 
 ### 方法
 
@@ -86,7 +118,7 @@ await refreshStatistics()
 
 ## 2. 音效处理宿主 · `mono.audio-effects-host-service`
 
-[audio-effects-host-remote.json](../packages/plugin-contracts/src/audio-effects-host-remote.json)
+[audio-effects-host-remote.json](../src/mono-host/contracts/src/audio-effects-host-remote.json)
 
 ### 方法
 
@@ -109,7 +141,7 @@ await refreshStatistics()
 
 ## 3. 均衡器和音效 · `mono.audio-effects-control-host-service`
 
-[audio-effects-remote.json](../packages/plugin-contracts/src/audio-effects-remote.json)
+[audio-effects-remote.json](../src/mono-host/contracts/src/audio-effects-remote.json)
 
 ### 方法
 
@@ -126,7 +158,7 @@ await refreshStatistics()
 
 ## 4. 音频输出 · `mono.audio-output-host-service`
 
-[audio-output-remote.json](../packages/plugin-contracts/src/audio-output-remote.json)
+[audio-output-remote.json](../src/mono-host/contracts/src/audio-output-remote.json)
 
 ### 方法
 
@@ -147,7 +179,7 @@ await refreshStatistics()
 
 ## 5. 背景媒体资源 · `mono.background-media-host-service`
 
-[background-media-remote.json](../packages/plugin-contracts/src/background-media-remote.json)
+[background-media-remote.json](../src/mono-host/contracts/src/background-media-remote.json)
 
 ### 方法
 
@@ -162,66 +194,30 @@ await refreshStatistics()
 
 此服务未声明 Remote 事件。
 
-## 7. 桌面窗口与托盘 · `mono.desktop-lyrics-host-service`
+## 7. 桌面原生服务（Desktop Rust）
 
-[desktop-remote.json](../packages/plugin-contracts/src/desktop-remote.json)
+| 服务 | 合约 | 职责 |
+| --- | --- | --- |
+| `mono.window-desktop-service` | [window/remote.json](../src/mono-desktop/src/plugins/window/remote.json) | 主窗口最小化、最大化、关闭、退出、隐藏到托盘、歌词窗口操作、系统字体 |
+| `mono.tray-desktop-service` | [tray/remote.json](../src/mono-desktop/src/plugins/tray/remote.json) | 托盘原生动作、唤起主界面、领取页面入口请求 |
+| `mono.shortcut-desktop-service` | [shortcut/remote.json](../src/mono-desktop/src/plugins/shortcut/remote.json) | 动作目录、保存/删除/更新/查询绑定、系统快捷键注册、触发绑定 |
+| `mono.desktop-lyrics-host-service` | [desktop-remote.json](../src/mono-host/contracts/src/desktop-remote.json) | Host 共享歌词内容、播放时钟、解析及 `lyricsChanged` 事件 |
 
-### 方法
-
-| 方法名 | 中文名称 | 入参 | 用途 |
-| --- | --- | --- | --- |
-| `readPresentation` | 读取桌面歌词快照 | `afterVersion?` | 按可选版本读取桌面歌词展示数据 |
-| `resize` | 调整桌面歌词窗口尺寸 | `width`、`height`、`preserveCenter` | 设置窗口宽高，可指定保持中心位置 |
-| `parseLyrics` | 解析桌面歌词 | `content`、`format` | 将歌词内容转换成桌面展示可用的数据 |
-| `openWindow` | 打开桌面歌词窗口 | `{}` | 创建或打开桌面歌词窗口 |
-| `hideToTray` | 隐藏到托盘 | `{}` | 隐藏主窗口并保留应用运行 |
-| `exitApp` | 退出应用 | `{}` | 请求退出 Mono |
-| `trayAction` | 执行托盘操作 | `action` | 提交托盘菜单动作 |
-| `trayState` | 读取托盘状态 | `{}` | 获取托盘菜单使用的播放状态 |
-| `openMainView` | 唤起主窗口 | `{ key?, params? }` | 省略 `key` 时只聚焦窗口，传入 `key` 时由主窗口打开已注册的入口 |
-| `closeWindow` | 关闭桌面歌词窗口 | `{}` | 关闭桌面歌词窗口 |
-| `windowVisible` | 查询窗口是否可见 | `{}` | 查询桌面歌词窗口可见性 |
-| `setDesktopContent` | 更新桌面歌词内容 | `track`、`lyricContent`、`lyricFormat`、`lyricColor`、`lyricGlowColor?` | 提交曲目、歌词、格式和颜色供桌面歌词使用 |
-| `setDesktopClock` | 同步桌面歌词时钟 | `version`、`sequence`、`currentTime`、`isPlaying` | 提交版本、序号、时间和播放状态 |
-| `publishLyrics` | 发布桌面歌词 | `source`、`content`、`format` | 向桌面歌词窗口推送歌词 |
-
-### 事件
-
-| 事件名 | 中文名称 | 载荷 | 触发与用法 |
-| --- | --- | --- | --- |
-| `lyricsChanged` | 桌面歌词变化 | 歌词对象 | 刷新窗口里的歌词 |
-| `desktopLyricsClosed` | 桌面歌词关闭 | `null` | 清除窗口的就绪状态 |
-| `mainViewRequested` | 主窗口入口请求 | `null` | 主窗口读取待处理的入口 |
-
-### 使用 openMainView
-
-桌面插件通过 `mono.desktop-lyrics-host-service` 调用此方法，需声明 `services.call` 和 `desktop.window.open` 权限。
+前三者仅在 Desktop 原生连接存在时注册到既有 Remote Gateway；Web 和独立 Host 不提供这些原生能力。申请 `services.call` 和对应方法权限后，例如唤起主窗口：
 
 ```ts
-const desktop = await ctx.remote.$mount({
-  namespace: 'mono.desktop-lyrics-host-service',
+const tray = await ctx.remote.$mount({
+  namespace: 'mono.tray-desktop-service',
   methods: ['openMainView'],
 });
-
-await desktop.openMainView({}); // 唤起并聚焦主窗口，保留当前页面
-await desktop.openMainView({ key: 'page.discover' }); // 打开「发现音乐」
-await desktop.openMainView({ key: 'settings.page' }); // 打开设置面板
-await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌词面板
+await tray.openMainView({ key: 'settings.page' });
 ```
 
-- `key` 可填已注册的内置或第三方页面键。面板可以通过 `mono.navigation.registerMainView(key, handler)` 注册打开入口。
-- `params` 是可选的 JSON 对象，具体字段由目标页面或面板定义。例如 `openMainView({ key: pageKey, params: pageParams })`。
-- 成功响应的 `data` 为 `null`，表示宿主已受理。页面由主窗口打开。如果主窗口还在启动，宿主保留最近一次带页面键的请求，等主窗口就绪后处理。页面不可用时，主窗口记录导航错误，调用方的受理响应不会随之改变。
-
-### 事件
-
-| 事件名 | 中文名称 | 载荷 | 触发与用法 |
-| --- | --- | --- | --- |
-| `mainViewRequested` | 主窗口导航请求待处理 | `null` | 主窗口收到后调用 `takeMainView()` 领取页面键和参数。只唤起窗口时无需发送 |
+`key` 为主窗口已注册入口，`params` 为目标入口的参数。Desktop 保留最新带页面键的请求，通过 `mainViewRequested` 事件通知主窗口，后者调用 `takeMainView()` 领取。Native 窗口的显示关闭等事件属于 `mono.window-desktop-service`，歌词数据事件仍属于 Host 的歌词服务。
 
 ## 8. 下载任务 · `mono.download-host-service`
 
-[downloads-remote.json](../packages/plugin-contracts/src/downloads-remote.json)
+[downloads-remote.json](../src/mono-host/contracts/src/downloads-remote.json)
 
 ### 方法
 
@@ -245,7 +241,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 9. 事件记录 · `mono.event-reporting-host-service`
 
-[event-reporting-remote.json](../packages/plugin-contracts/src/event-reporting-remote.json)
+[event-reporting-remote.json](../src/mono-host/contracts/src/event-reporting-remote.json)
 
 ### 方法
 
@@ -261,7 +257,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 10. 文件和目录操作 · `mono.file-operations-host-service`
 
-[file-operations-remote.json](../packages/plugin-contracts/src/file-operations-remote.json)
+[file-operations-remote.json](../src/mono-host/contracts/src/file-operations-remote.json)
 
 ### 方法
 
@@ -292,7 +288,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 11. 搜索历史 · `mono.search-history-host-service`
 
-[history-remote.json](../packages/plugin-contracts/src/history-remote.json)
+[history-remote.json](../src/mono-host/contracts/src/history-remote.json)
 
 ### 方法
 
@@ -306,7 +302,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 12. 本地曲库 · `mono.library-host-service`
 
-[library-remote.json](../packages/plugin-contracts/src/library-remote.json)
+[library-remote.json](../src/mono-host/contracts/src/library-remote.json)
 
 ### 方法
 
@@ -333,7 +329,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 | `scanProgress` | 扫描进度变化 | `null` | 收到通知后调用 scanState 或按任务 ID 查询 scanResult |
 ### 收藏 · `mono.favorite-host-service`
 
-[favorite-remote.json](../packages/plugin-contracts/src/favorite-remote.json)
+[favorite-remote.json](../src/mono-host/contracts/src/favorite-remote.json)
 
 | 方法名 | 中文名称 | 入参 | 用途 |
 | --- | --- | --- | --- |
@@ -347,7 +343,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ### 歌单 · `mono.playlist-host-service`
 
-[playlist-remote.json](../packages/plugin-contracts/src/playlist-remote.json)
+[playlist-remote.json](../src/mono-host/contracts/src/playlist-remote.json)
 
 | 方法名 | 中文名称 | 入参 | 用途 |
 | --- | --- | --- | --- |
@@ -364,7 +360,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 13. 本地歌词 · `mono.local-lyrics-host-service`
 
-[local-lyrics-remote.json](../packages/plugin-contracts/src/local-lyrics-remote.json)
+[local-lyrics-remote.json](../src/mono-host/contracts/src/local-lyrics-remote.json)
 
 ### 方法
 
@@ -379,13 +375,13 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 14. 运行日志 · `mono.log-host-service`
 
-[运行日志插件说明](../src/plugins/runtime-log/README.md)
+[运行日志插件说明](../src/mono-web/src/plugins/runtime-log/README.md)
 
 旧的日志记录与上报服务已停用。运行日志只在本地留存，不走上报通道。
 
 ## 16. 播放控制 · `mono.playback-host-service`
 
-[playback-remote.json](../packages/plugin-contracts/src/playback-remote.json)
+[playback-remote.json](../src/mono-host/contracts/src/playback-remote.json)
 
 ### 方法
 
@@ -421,7 +417,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ### 播放队列 · `mono.playback-queue-host-service`
 
-[playback-queue-remote.json](../packages/plugin-contracts/src/playback-queue-remote.json)
+[playback-queue-remote.json](../src/mono-host/contracts/src/playback-queue-remote.json)
 
 | 方法名 | 中文名称 | 入参 | 用途 |
 | --- | --- | --- | --- |
@@ -444,7 +440,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 17. 插件管理 · `mono.plugin-manager-host-service`
 
-[plugin-manager-remote.json](../packages/plugin-contracts/src/plugin-manager-remote.json)
+[plugin-manager-remote.json](../src/mono-host/contracts/src/plugin-manager-remote.json)
 
 ### 方法
 
@@ -460,7 +456,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 18. 插件设置 · `mono.settings-host-service`
 
-[settings-remote.json](../packages/plugin-contracts/src/settings-remote.json)
+[settings-remote.json](../src/mono-host/contracts/src/settings-remote.json)
 
 ### 方法
 
@@ -480,7 +476,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 19. 定时关闭 · `mono.sleep-timer-host-service`
 
-[sleep-timer-remote.json](../packages/plugin-contracts/src/sleep-timer-remote.json)
+[sleep-timer-remote.json](../src/mono-host/contracts/src/sleep-timer-remote.json)
 
 ### 方法
 
@@ -500,7 +496,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 20. 统一音源服务 · `mono.music-source-host-service`
 
-[sources-remote.json](../packages/plugin-contracts/src/sources-remote.json)
+[sources-remote.json](../src/mono-host/contracts/src/sources-remote.json)
 
 ### 方法
 
@@ -522,7 +518,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 21. 文件存储 · `mono.file-storage-host-service`
 
-[storage-files-remote.json](../packages/plugin-contracts/src/storage-files-remote.json)
+[storage-files-remote.json](../src/mono-host/contracts/src/storage-files-remote.json)
 
 ### 方法
 
@@ -550,7 +546,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 22. 本地子进程 · `mono.subprocess`
 
-[subprocess-remote.json](../packages/plugin-contracts/src/subprocess-remote.json)
+[subprocess-remote.json](../src/mono-host/contracts/src/subprocess-remote.json)
 
 ### 方法
 
@@ -577,7 +573,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 23. 曲目信息与封面编辑 · `mono.track-info-host-service`
 
-[track-info-remote.json](../packages/plugin-contracts/src/track-info-remote.json)
+[track-info-remote.json](../src/mono-host/contracts/src/track-info-remote.json)
 
 ### 方法
 
@@ -596,7 +592,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 24. 界面语言 · `mono.ui-language-host-service`
 
-[ui-language-remote.json](../packages/plugin-contracts/src/ui-language-remote.json)
+[ui-language-remote.json](../src/mono-host/contracts/src/ui-language-remote.json)
 
 ### 方法
 
@@ -613,7 +609,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 25. 界面主题 · `mono.ui-theme-host-service`
 
-[ui-theme-service-remote.json](../packages/plugin-contracts/src/ui-theme-service-remote.json)
+[ui-theme-service-remote.json](../src/mono-host/contracts/src/ui-theme-service-remote.json)
 
 ### 方法
 
@@ -633,7 +629,7 @@ await desktop.openMainView({ key: 'lyrics.page' }); // 打开主窗口里的歌�
 
 ## 26. Wallpaper Engine · `mono.wallpaper-engine-host-service`
 
-[wallpaper-remote.json](../packages/plugin-contracts/src/wallpaper-remote.json)
+[wallpaper-remote.json](../src/mono-host/contracts/src/wallpaper-remote.json)
 
 ### 方法
 

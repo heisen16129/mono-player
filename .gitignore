@@ -6,12 +6,12 @@ dist/
 
 # Rust build output
 target/
-src-tauri/target/
+src/mono-desktop/target/
 
 # Tauri bundles and generated installers
-src-tauri/bundle/
-src-tauri/target/*/bundle/
-src-tauri/gen/schemas/
+src/mono-desktop/bundle/
+src/mono-desktop/target/*/bundle/
+src/mono-desktop/gen/schemas/
 
 # Logs
 *.log
@@ -49,7 +49,7 @@ desktop.ini
 tmp_*
 .cargo-check-target/
 target-codex*/
-src-tauri/target-codex*/
+src/mono-desktop/target-codex*/
 
 
 # Python bytecode caches
@@ -60,10 +60,18 @@ __pycache__/
 !packages/plugin-sdk/dist/*.mjs
 
 # Generated from the native command registry by build.rs.
-/src-tauri/permissions/app-commands.toml
+/src/mono-desktop/permissions/app-commands.toml
 
 /plugin/
 /plugins/
 
 # Portable development application data (database, plugin packages, cache)
 /data/
+
+# Standalone CLI sidecar built for the Windows installer.
+/src/mono-desktop/binaries/mono-*.exe
+
+/.tmp/
+/src-tauri/target/
+/src-tauri/gen/
+/src-tauri/binaries/

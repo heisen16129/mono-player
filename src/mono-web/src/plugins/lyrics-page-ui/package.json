@@ -1,0 +1,85 @@
+{
+  "name": "mono.lyrics-page-ui",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.lyrics-page-ui",
+      "name": "歌词页面",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [
+        "services.subscribe",
+        "services.call",
+        "files.read",
+        "wallpaper.read",
+        "wallpaper.control",
+        "settings.read",
+        "settings.write",
+        "settings.shared.read",
+        "settings.shared.write"
+      ],
+      "modules": [
+        {
+          "id": "page",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.lyrics-page-ui.presentation",
+              "version": "1.0.0"
+            },
+            {
+              "serviceId": "mono.lyrics-page-ui.layers",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.pages",
+          "version": "^1.0.0"
+        },
+        {
+          "version": "^1.0.0",
+          "serviceId": "mono.slots"
+        },
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.plugin-actions-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.background-media-host-service",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.artwork-host-service",
+          "version": "^1.0.0",
+          "optional": true
+        },
+        {
+          "serviceId": "mono.wallpaper-engine-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.settings-host-service",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

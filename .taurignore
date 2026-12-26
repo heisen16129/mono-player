@@ -1,2 +1,6 @@
-# Runtime database, plugin packages and models are not source files.
+# Runtime and temporary data are not source.
 /data/
+**/data/**
+**/.tmp/**
+**/target/**
+**/target-*/**

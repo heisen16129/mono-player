@@ -1,5 +1,5 @@
-import { withClientDependencies } from '../packages/plugin-contracts/src/client-dependencies.mjs';
-import { withHostDependencies, isHostModule } from '../packages/plugin-contracts/src/host-dependencies.mjs';
+import { withClientDependencies } from '../src/mono-web/contracts/src/client-dependencies.mjs';
+import { withHostDependencies, isHostModule } from '../tools/plugin-contracts/host-dependencies.mjs';
 
 /** Resolve standard npm subpath exports; the archive host verifies them independently. */
 function resolveEntries(pkg, manifest, builtin) {

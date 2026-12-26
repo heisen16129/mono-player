@@ -1,0 +1,71 @@
+{
+  "serviceId": "mono.tray-desktop-service",
+  "version": "1.0.0",
+  "methods": {
+    "openMainView": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "params": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "takeMainView": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": [
+          "object",
+          "null"
+        ]
+      }
+    },
+    "action": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "layout",
+              "dismiss",
+              "show",
+              "exit"
+            ]
+          },
+          "itemCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    }
+  },
+  "events": {
+    "mainViewRequested": {
+      "type": "null"
+    }
+  }
+}

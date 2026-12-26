@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-const archive = await readFile(process.argv[2] ?? 'plugins/stem-separation/org.mono.stem-separation-1.0.3.mono-plugin');
+const archive = await readFile(process.argv[2] ?? 'plugins/stem-separation/org.mono.stem-separation-1.0.4.mono-plugin');
 const entries = new Map();
 for(let offset=0;archive.readUInt32LE(offset)===0x04034b50;){
   assert.equal(archive.readUInt16LE(offset+6)&8,0);assert.equal(archive.readUInt16LE(offset+8),0);
@@ -21,7 +21,7 @@ assert.deepEqual(pkg.mono.client.hostRequires.map(x=>x.serviceId).sort(),['mono.
 assert.equal(createHash('sha256').update(entries.get('ui.mjs')).digest('hex'),build.files['ui.mjs']);
 const source=entries.get('ui.mjs').toString();assert.ok(!source.includes('org.mono.stem-separation.control'));assert.ok(!source.toLowerCase().includes('powershell.exe'));
 const factory=source.replace('export function instantiate','function instantiate');
-const vue=await readFile('node_modules/vue/dist/vue.global.prod.js','utf8');
+const vue=await readFile('node_modules/vue/dist/vue.global.js','utf8');
 await mkdir('.tmp',{recursive:true});
 const stage=await mkdtemp(path.resolve('.tmp/stem-client-test-'));
 const test=String.raw`
@@ -156,14 +156,14 @@ const options={pythonPath:'',device:cudaMode?'cuda':'cpu'},cleanups=[];
 const context={get(name){
   if(name==='mono.remote-client')return gateway;
   if(name==='mono.connection')return{async request(method){check(method==='config.get','read existing own plugin configuration');return{value:options}}};
-  if(name==='mono.slots')return{whenDeclared(slot,register){register({register(entry){if(slot==='main.page')page=entry.component;if(slot==='player.actions'){check(entry.kind==='list'&&entry.id==='org.mono.stem-separation.player-mixer','existing native player action slot');playerAction=entry.component;}return()=>{}}});return()=>{}}};
+  if(name==='mono.slots')return{whenDeclared(slot,register){register({register(entry){if(slot==='main.page')page=entry.component;if(slot==='player.actions'){check(entry.kind==='list'&&entry.id==='org.mono.stem-separation.player-mixer','existing native player action slot');playerAction=entry;}return()=>{}}});return()=>{}}};
   if(name==='mono.navigation')return{open(){}};
   if(name==='mono.layout')return{getSnapshot(){return{}},subscribe(){return()=>{}}};
   throw Error('unexpected dependency '+name);
 },effect(fn){const release=fn();if(typeof release==='function'){cleanups.push(release);return release}return()=>{}}};
 instantiate({versions:VERSIONS,vue:Vue,'@deepseek-ai/cordis':{}}).apply(context);
 check(page&&playerAction,'Client batch page and player action registered');
-let app;const playerApp=Vue.createApp(playerAction);playerApp.mount('#player');
+let app;const slotProps={track:{id:'fixture',title:'Fixture'},isPlaying:true,locale:'zh-CN',scene:'lyrics'};const fallthroughWarnings=[];const playerApp=Vue.createApp({render:()=>Vue.h(playerAction.component,playerAction.inheritSlotProps===false?{}:slotProps)});playerApp.config.warnHandler=(message)=>{if(message.includes('Extraneous non-props attributes'))fallthroughWarnings.push(message)};playerApp.mount('#player');
 const shadow=()=>document.querySelector('#app > div')?.shadowRoot;
 const panel=()=>document.querySelector('[data-stem-mixer-panel]:popover-open');
 const trigger=()=>document.querySelector('#player button[aria-label="实时多轨调音台"]');
@@ -309,12 +309,14 @@ const button=text=>[...(shadow()?.querySelectorAll('button')||[]),...(panel()?.q
   await until(()=>shadow().textContent.includes('已处理 1 / 1 首')&&resident().length===2&&resident()[1].preloadCount===1,'fresh resident after explicit cancellation');
   check(!resident()[1].finished,'new model stays resident after completion');
   app.unmount();await pause(300);check(!resident()[1].terminated,'idle resident survives closing page');
-  playerApp.unmount();await Promise.allSettled(cleanups.map(fn=>fn()));check(resident()[1].terminated&&resident()[1].released,'plugin activation shutdown releases model process');document.body.dataset.result='PASS';
+  check(!fallthroughWarnings.length,'lyrics scene slot attributes must not leak into fragment/Teleport roots: '+fallthroughWarnings.join('; '));check(playerAction.inheritSlotProps===false,'player action must opt out of unused slot props');playerApp.unmount();await Promise.allSettled(cleanups.map(fn=>fn()));check(resident()[1].terminated&&resident()[1].released,'plugin activation shutdown releases model process');document.body.dataset.result='PASS';
 })().catch(error=>{document.body.dataset.result='FAIL:'+step+':'+error.message;document.body.dataset.trace=JSON.stringify(calls.map(x=>x.method));});
 `;
-const theme=await readFile('src/plugins/theme-ui/styles/theme-tokens.css','utf8')+'\n'+await readFile('src/plugins/theme-ui/styles/typography.css','utf8')+'\n'+await readFile('src/plugins/theme-ui/pink.css','utf8');
+const theme=await readFile('src/mono-web/src/plugins/theme-ui/styles/theme-tokens.css','utf8')+'\n'+await readFile('src/mono-web/src/plugins/theme-ui/styles/typography.css','utf8')+'\n'+await readFile('src/mono-web/src/plugins/theme-ui/pink.css','utf8');
 const preview=process.env.MONO_TEST_STEM_PANEL_PREVIEW==='1';
-const target=path.join(stage,'fixture.html');await writeFile(target,'<!DOCTYPE html><html data-theme="blueWhite"><head><meta charset="utf-8"><style>'+theme+'\n'+entries.get('ui.css').toString()+'\nhtml,body,#app{height:100%;margin:0}body{background:var(--smw-bg-workspace);color:var(--smw-text-body);font-family:var(--smw-font-sans,system-ui)}#player{position:fixed;z-index:20;bottom:12px;right:32px;display:flex;align-items:center;height:40px}#player .icon-button{display:grid;place-items:center;box-sizing:border-box;width:34px;height:34px;padding:0;border:0;background:var(--smw-bg-panel);color:var(--smw-text-body);border-radius:6px}</style></head><body><div id="app"></div><div id="player"></div><script>window.__prepareMode='+JSON.stringify(process.env.MONO_TEST_STEM_PREPARE==='1')+';window.__cudaMode='+JSON.stringify(process.env.MONO_TEST_STEM_CUDA==='1')+';window.__voicePrepareMode='+JSON.stringify(process.env.MONO_TEST_STEM_VOICE==='1')+';window.__previewMode='+JSON.stringify(preview)+';window.onerror=(m)=>{document.body.dataset.result="ERROR:"+m};</script><script>'+vue+'</script><script>'+factory+'\n'+test.replace('VERSIONS',JSON.stringify(build.sharedDependencies))+'</script></body></html>');
+await writeFile(path.join(stage,'vue.js'),vue);
+await writeFile(path.join(stage,'fixture.js'),factory+'\n'+test.replace('VERSIONS',JSON.stringify(build.sharedDependencies)));
+const target=path.join(stage,'fixture.html');await writeFile(target,'<!DOCTYPE html><html data-theme="blueWhite"><head><meta charset="utf-8"><style>'+theme+'\n'+entries.get('ui.css').toString()+'\nhtml,body,#app{height:100%;margin:0}body{background:var(--smw-bg-workspace);color:var(--smw-text-body);font-family:var(--smw-font-sans,system-ui)}#player{position:fixed;z-index:20;bottom:12px;right:32px;display:flex;align-items:center;height:40px}#player .icon-button{display:grid;place-items:center;box-sizing:border-box;width:34px;height:34px;padding:0;border:0;background:var(--smw-bg-panel);color:var(--smw-text-body);border-radius:6px}</style></head><body><div id="app"></div><div id="player"></div><script>window.__prepareMode='+JSON.stringify(process.env.MONO_TEST_STEM_PREPARE==='1')+';window.__cudaMode='+JSON.stringify(process.env.MONO_TEST_STEM_CUDA==='1')+';window.__voicePrepareMode='+JSON.stringify(process.env.MONO_TEST_STEM_VOICE==='1')+';window.__previewMode='+JSON.stringify(preview)+';window.onerror=(m)=>{document.body.dataset.result="ERROR:"+m};</script><script src="vue.js"></script><script src="fixture.js"></script></body></html>');
 const chrome=process.env.MONO_TEST_CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const run=spawnSync(chrome,['--headless=new','--enable-logging=stderr','--disable-gpu','--disable-background-networking','--disable-extensions','--no-first-run','--no-default-browser-check','--user-data-dir='+path.join(stage,'chrome'),'--window-size=1100,900','--virtual-time-budget=90000','--dump-dom',...(preview?['--screenshot='+path.join(stage,'panel.png')]:[]),pathToFileURL(target).href],{windowsHide:true,encoding:'utf8',timeout:50000,maxBuffer:8*1024*1024});
 if(run.error)throw run.error;assert.equal(run.status,0,run.stderr);const result=/data-result="([^"]+)"/.exec(run.stdout)?.[1];assert.equal(result,'PASS',(result||run.stderr.slice(-1500))+' '+(/data-trace="([^"]+)"/.exec(run.stdout)?.[1]||''));

@@ -1,0 +1,6 @@
+# Runtime and temporary data are not source.
+/data/
+**/data/**
+**/.tmp/**
+**/target/**
+**/target-*/**

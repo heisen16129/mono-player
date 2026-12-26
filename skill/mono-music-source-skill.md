@@ -11,10 +11,10 @@ description: 根据 Mono 当前契约接入或修改 Host JS 音源、歌词与�
 
 先读仓库根目录的 [音源与歌词插件开发文档](../docs/music-lyrics-plugin.md)，再核对：
 
-- `packages/plugin-contracts/schemas/music-provider.json`
-- `packages/plugin-contracts/schemas/lyrics-provider.json`
-- `packages/plugin-contracts/schemas/cover-provider.json`
-- `packages/plugin-contracts/src/config.ts`
+- `src/mono-host/contracts/schemas/music-provider.json`
+- `src/mono-host/contracts/schemas/lyrics-provider.json`
+- `src/mono-host/contracts/schemas/cover-provider.json`
+- `src/mono-web/contracts/src/config.ts`
 
 上述路径均相对仓库根目录。核实 API 的方法、参数、分页、鉴权、平台 ID、音质和歌词格式；未知项说明证据缺口，不猜接口。修改现有插件时先检查其入口、模型和构建脚本。音源参考 `plugins/huyao-kuwo`、`plugins/gdstudio-standard`、`plugins/netease-music`；纯歌词来源参考 `plugins/aq-lyrics`。
 

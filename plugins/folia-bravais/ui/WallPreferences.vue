@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, shallowRef, ref, useId, watch } from 'vue';
-import type { ConfigField, ConfigSnapshot, ConfigValue, ConfigValues } from '../../../packages/plugin-contracts/src/config';
-import { LIBRARY_WALL_SEAM_STYLE_LOOKS } from '../../../packages/plugin-contracts/src/paperSwatches';
-import type { ConnectionService } from '../../../src/plugins/connection/service';
+import type { ConfigField, ConfigSnapshot, ConfigValue, ConfigValues } from '../../../src/mono-web/contracts/src/config';
+import { LIBRARY_WALL_SEAM_STYLE_LOOKS } from '../../../src/mono-web/contracts/src/paperSwatches';
+import type { ConnectionService } from '../../../src/mono-web/src/plugins/connection/service';
 import { createPackageSettingsQueue } from './settingsQueue';
 import { mono } from '../package.json';
 

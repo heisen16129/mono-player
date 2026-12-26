@@ -1,0 +1,9 @@
+{
+  "build": {
+    "beforeDevCommand": {
+      "script": "npm --prefix ../mono-web run dev -- --host 127.0.0.1 --port 1422",
+      "cwd": "."
+    },
+    "devUrl": "http://127.0.0.1:1422"
+  }
+}

@@ -12,6 +12,26 @@ TOOL={"kind":"tools","serviceId":SERVICE,"provider":PROVIDER,"version":"1.0.0","
 RESOURCE={"kind":"resources","serviceId":SERVICE,"provider":PROVIDER,"version":"1.0.0","entry":{"uri":"mono-mcp://"+SERVICE+"/tracks","name":"Tracks","method":"list","description":"Read fixture","params":{},"mimeType":"application/json"},"inputSchema":IN,"outputSchema":OUT}
 SLOW={"kind":"tools","serviceId":SERVICE,"provider":PROVIDER,"version":"1.0.0","entry":{"name":SERVICE+"__slow","method":"slow","description":"Wait for cancellation in fixture"},"inputSchema":IN,"outputSchema":OUT}
 TRACKS={"tracks":[{"id":1,"title":"Fixture"}]}
+EXTENSION="org.mono.mcp"
+def contribution(item):
+    entry=item["entry"];method=entry["method"]
+    if item["kind"]=="tools":
+        name=entry["name"].removeprefix(SERVICE+"__")
+        meta={"kind":"tool","name":name,"description":entry["description"]}
+        identifier="tool."+name
+    else:
+        path=entry["uri"].removeprefix("mono-mcp://"+SERVICE+"/")
+        meta={"kind":"resource","path":path,**{key:entry[key] for key in ("name","description","mimeType","params")}}
+        identifier="resource."+path
+    return {"extension":EXTENSION,"id":identifier,"method":method,"metadata":meta,**{key:item[key] for key in ("serviceId","provider","version","inputSchema","outputSchema")}}
+# Malformed or unrelated extension data must not leak into MCP; ambiguous
+# duplicate names are not allowed to select a different method.
+INVALID=[{**contribution(TOOL),"extension":"org.example.unrelated"},
+ {**contribution(TOOL),"id":"tool.invalid","metadata":{"kind":"tool","name":"invalid","description":"Bad schema"},"inputSchema":{"type":"string"}},
+ {**contribution(RESOURCE),"id":"resource.bad","metadata":{**contribution(RESOURCE)["metadata"],"path":"bad","params":{"unexpected":True}}},
+ {**contribution(TOOL),"id":"tool.duplicateA","metadata":{"kind":"tool","name":"ambiguous","description":"Duplicate"}},
+ {**contribution(SLOW),"id":"tool.duplicateB","metadata":{"kind":"tool","name":"ambiguous","description":"Duplicate"}}]
+CURSOR=EXTENSION+"!"+SERVICE+"!resource.tracks"
 def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1",0));return s.getsockname()[1]
@@ -24,8 +44,10 @@ class Host:
         params=input.get("params",{}) if "__monoHostOptions" in input else input
         if method=="config.get": return {"value":{"port":self.port,"requestTimeoutMs":self.timeout,"accessToken":self.token}}
         if method=="services.catalog":
-            assert params=={"after":None}
-            return {"items":[TOOL,RESOURCE,SLOW],"nextCursor":None}
+            assert params["extension"]==EXTENSION
+            if params["after"] is None:return {"items":[contribution(TOOL),contribution(RESOURCE)],"nextCursor":CURSOR}
+            assert params["after"]==CURSOR
+            return {"items":[contribution(SLOW),*INVALID],"nextCursor":None}
         if method=="services.call":
             assert params["serviceId"]==SERVICE and params["expectedProvider"]==PROVIDER and params["params"]=={}
             self.calls.append(params["method"])
@@ -58,7 +80,7 @@ class Client:
             return message["result"],res.headers.get("content-type","")
     def init(self,endpoint=None):
         result,content=self.rpc("initialize",{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mono-fixture","version":"1"}},endpoint)
-        assert result["serverInfo"]["version"]=="1.0.1";self.headers["MCP-Protocol-Version"]=result["protocolVersion"]
+        assert result["serverInfo"]["version"]=="1.0.3";self.headers["MCP-Protocol-Version"]=result["protocolVersion"]
         return content
 
 def run(binary,entry,token):
@@ -80,11 +102,11 @@ def run(binary,entry,token):
         content=client.init()
         check("event-stream" in content or "json" in content,"MCP SDK initialize")
         result,_=client.rpc("tools/list",{})
-        check(result["tools"][0]["name"]==TOOL["entry"]["name"],"tools/list uses Mono catalog")
+        check([item["name"] for item in result["tools"]]==[TOOL["entry"]["name"],SLOW["entry"]["name"]],"tools/list uses generic catalog, filters invalid and ambiguous metadata")
         result,_=client.rpc("tools/call",{"name":TOOL["entry"]["name"],"arguments":{}})
         check(result["structuredContent"]==TRACKS and host.calls==["list"],"tools/call uses correct provider through existing host call")
         result,_=client.rpc("resources/list",{})
-        check(result["resources"][0]["uri"]==RESOURCE["entry"]["uri"],"resources/list")
+        check([item["uri"] for item in result["resources"]]==[RESOURCE["entry"]["uri"]],"resources/list validates bound params")
         result,_=client.rpc("resources/read",{"uri":RESOURCE["entry"]["uri"]})
         check(json.loads(result["contents"][0]["text"])==TRACKS,"resources/read")
         if conn["lanEndpoints"]:

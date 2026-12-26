@@ -1,4 +1,4 @@
-import { artistLabel } from '../../../src/utils/artist.ts';
+import { artistLabel } from '../../../src/mono-web/src/utils/artist.ts';
 
 export const views = { home: '本地', albums: '专辑', artists: '艺人', playlists: '歌单', favorites: '我喜欢', all: '全部歌曲', latest: '最近添加', recent: '最近播放' };
 const lists = { all: 'list', latest: 'latest', recent: 'recent' };

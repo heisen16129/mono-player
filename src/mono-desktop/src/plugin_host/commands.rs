@@ -1,0 +1,8 @@
+use serde_json::{json,Value};use crate::ipc::invoke;use tauri::WebviewWindow;
+pub(crate) fn main_window(window:&WebviewWindow)->crate::wire_types::Result<()>{if window.label()=="main"{Ok(())}else{Err(crate::wire_types::HostError::new(crate::wire_types::ErrorCode::PermissionDenied,"Main window required"))}}
+#[tauri::command]pub(crate) async fn plugin_host_bootstrap(window:WebviewWindow,scope:Option<String>)->crate::wire_types::Result<Value>{invoke(window,"bootstrap",json!({"scope":scope})).await}
+#[tauri::command]pub(crate) async fn plugin_host_restore_builtins(window:WebviewWindow)->crate::wire_types::Result<Value>{invoke(window,"restore",json!({})).await}
+#[tauri::command]pub(crate) async fn plugin_host_request(window:WebviewWindow,plugin_id:String,instance_id:String,request:Value)->crate::wire_types::Result<Value>{invoke(window,"request",json!({"pluginId":plugin_id,"instanceId":instance_id,"request":request})).await}
+#[tauri::command]pub(crate) async fn plugin_host_cancel(window:WebviewWindow,plugin_id:String,instance_id:String,request_id:String)->crate::wire_types::Result<Value>{invoke(window,"cancel",json!({"pluginId":plugin_id,"instanceId":instance_id,"requestId":request_id})).await}
+macro_rules! transition{($name:ident,$op:literal)=>{#[tauri::command]pub(crate) async fn $name(window:WebviewWindow,plugin_id:String,instance_id:String)->crate::wire_types::Result<Value>{invoke(window,$op,json!({"pluginId":plugin_id,"instanceId":instance_id})).await}};}
+transition!(plugin_host_ready,"ready");transition!(plugin_host_waiting,"waiting");transition!(plugin_host_stop,"stop");transition!(plugin_host_stopped,"stopped");

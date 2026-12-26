@@ -1,13 +1,15 @@
 # Mono CLI 开发设计
 
-Mono CLI 是 Mono 的第三种启动方式。用户可以从终端启动独立后台宿主，查歌、管理歌单和播放队列，并播放指定歌曲。退出终端后，宿主继续运行，用户可以从另一个终端接着操作。
+> 本文保留当前实现与既有命令/连接参考。独立宿主、轻量 CLI 和三端统一启动退出的后续迁移，以 [独立宿主与多端客户端开发方案](mono-host-architecture-development.md) 为准。阶段 A（独立 CLI 与主程序无界面入口）已完成；独立宿主剩余状态和桌面跨进程装配仍在开发。
+
+Mono CLI 是 Mono 的轻量命令行客户端。用户可通过 `mono-cli start` 启动主程序的无界面宿主（`mono-player.exe --headless`），查歌、管理歌单和播放队列，并播放指定歌曲。退出终端后，宿主继续运行，用户可以从另一个终端接着操作。
 
 平台配置沿用 [Web 与桌面端插件配置开发方案](platform-plugin-profiles-development.md) 的独立目录设计。
 
 ## Windows 开发构建
 
 ```powershell
-cargo build --manifest-path src-tauri/Cargo.toml --bin mono-cli
+npm run cli:build -- --debug
 $mono = ".\src-tauri\target\debug\mono-cli.exe"
 & $mono --help
 & $mono start
@@ -16,7 +18,7 @@ $mono = ".\src-tauri\target\debug\mono-cli.exe"
 & $mono stop
 ```
 
-CLI 宿主以独占方式打开现有曲库。启动独立 CLI 前，先退出正在使用该曲库的桌面或 Web 宿主。桌面与独立 CLI 共用当前歌曲、播放进度、队列、播放模式和音量。从独立 CLI 切回桌面时，先运行 `mono-cli stop` 等后台退出，再打开桌面。`all` 装配在线音源服务，`offline` 只装配本地功能。
+独立无界面宿主以独占方式打开现有曲库。启动独立 CLI 前，先退出正在使用该曲库的桌面或 Web 宿主。桌面与独立 CLI 共用当前歌曲、播放进度、队列、播放模式和音量。从独立 CLI 切回桌面时，先运行 `mono-cli stop` 等后台退出，再打开桌面。`all` 装配在线音源服务，`offline` 只装配本地功能。
 
 桌面或 Web 宿主运行时，终端可连接当前宿主，查询歌曲、专辑、歌单、收藏、曲库目录和最近播放，也可以用 `mono-cli playlists show ID` 查看歌单内容，用 `mono-cli play --playlist ID` 播放歌单。
 
@@ -25,7 +27,7 @@ CLI 宿主以独占方式打开现有曲库。启动独立 CLI 前，先退出�
 | 模块 | 职责 |
 | --- | --- |
 | `mono-cli.exe` | 解析命令、启动和停止后台宿主、连接宿主、输出结果。宿主尚未运行时也能执行 `mono-cli --help` 和 `mono-cli start` |
-| CLI 后台宿主 | 锁定本次运行方案，装配原生服务与插件，维护音频设备、播放状态及本地连接 |
+| 主程序无界面宿主 | 锁定本次运行方案，装配原生服务与插件，维护音频设备、播放状态及本地连接 |
 | `mono.cli` | CLI 方案的必需插件。注册歌曲、歌单、队列等命令处理器，通过插件服务调用现有业务能力 |
 | 播放、曲库、歌单、收藏服务 | 执行现有业务逻辑和数据读写。已有接口缺少操作时，在所属服务中补齐 |
 
@@ -34,7 +36,7 @@ CLI 宿主以独占方式打开现有曲库。启动独立 CLI 前，先退出�
 ## 2. 独立配置
 
 ```text
-src/plugin-host/boot/profiles/
+src/mono-web/src/plugin-host/boot/profiles/
   cli/
     all.json
     offline.json
@@ -166,3 +168,8 @@ src/plugin-host/boot/profiles/
 | `mono-cli plugins uninstall PLUGIN_ID` | 确认后卸载插件包，保留用户数据。脚本可显式传入 `--yes` |
 
 安装不自动授予新权限。插件声明了权限时，直接运行 `enable` 会列出所需权限。内置插件通过启动方案管理，插件命令只修改第三方插件。CLI 插件后端使用 Host JS（QuickJS）或内置 Rust 服务，不支持 Node 运行时。`offline` 仍可管理支持的插件包。
+
+
+### 共享宿主中的 Web 服务
+
+`mono-cli web start --port 17332` 显式启动宿主 Web 服务（返回经过认证的一次性入口）；可加 `--open` 打开浏览器。`mono-cli web status` 读取开关与端口；`mono-cli web stop` 只关闭 Web 会话及端口，不停止播放或本地 IPC。CLI 自身不监听 HTTP。

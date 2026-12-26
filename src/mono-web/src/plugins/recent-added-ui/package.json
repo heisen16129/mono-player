@@ -1,0 +1,67 @@
+{
+  "name": "mono.recent-added-ui",
+  "private": true,
+  "type": "module",
+  "mono": {
+    "plugin": {
+      "schemaVersion": 1,
+      "apiVersion": 2,
+      "id": "mono.recent-added-ui",
+      "name": "最近添加页面",
+      "version": "1.0.0",
+      "minHostVersion": "0.1.0",
+      "dataVersion": 1,
+      "permissions": [
+        "services.call"
+      ],
+      "modules": [
+        {
+          "id": "page",
+          "runtime": "client",
+          "entry": "index.ts",
+          "required": true,
+          "provides": [
+            {
+              "serviceId": "mono.recent-added-ui.page",
+              "version": "1.0.0"
+            }
+          ]
+        }
+      ]
+    },
+    "client": {
+      "inject": [
+        {
+          "serviceId": "mono.remote-client",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.navigation",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.pages",
+          "version": "1.0.0"
+        },
+        {
+          "serviceId": "mono.slots",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.workspace-view",
+          "version": "^1.0.0"
+        }
+      ],
+      "hostRequires": [
+        {
+          "serviceId": "mono.plugin-actions-host-service",
+          "version": "^1.0.0"
+        },
+        {
+          "serviceId": "mono.playback",
+          "version": "^1.0.0"
+        }
+      ]
+    }
+  }
+}

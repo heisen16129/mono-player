@@ -2,12 +2,14 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { createServer } from 'vite';
+import {buildMonoHost} from './build-mono-host.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const env = { ...process.env, MONO_WEB_ENABLED: '1', MONO_WEB_OPEN: process.env.MONO_WEB_OPEN || '1' };
-const configFile = join(root, 'vite.config.ts');
+const frontend=join(root,'src','mono-web');
+const configFile = join(frontend, 'vite.config.ts');
 await import('./check-plugin-packages.mjs');
-const vite = await createServer({ root, configFile, server: { host: '127.0.0.1', port: 1420, strictPort: true } });
+const vite = await createServer({ root: frontend, configFile, server: { host: '127.0.0.1', port: 1420, strictPort: true } });
 let child;
 function interrupt() { child?.kill(); }
 process.once('SIGINT', interrupt);
@@ -18,7 +20,8 @@ try {
   const page = await fetch(url, { signal: AbortSignal.timeout(5000) });
   if (!page.ok || !(await page.text()).includes('/@vite/client')) throw Error('Mono Vite did not serve the development entry at ' + url);
   console.log('Mono Vite ready at ' + url);
-  child = spawn('cargo', ['run', '--offline', '--manifest-path', join(root, 'src-tauri/Cargo.toml'), '--example', 'web_host', '--', '--web'], {
+  const host=buildMonoHost({debug:true});
+  child = spawn(host, ['--headless','--profile','all','--foreground'], {
     cwd: root, env, stdio: 'inherit', windowsHide: true,
   });
   process.exitCode = await new Promise((resolve, reject) => {

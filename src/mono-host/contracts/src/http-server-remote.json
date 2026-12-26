@@ -1,0 +1,105 @@
+{
+  "serviceId": "mono.http-server",
+  "version": "1.0.0",
+  "methods": {
+    "reserveListener": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "enum": [
+              "127.0.0.1",
+              "0.0.0.0"
+            ]
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          }
+        },
+        "required": [
+          "host",
+          "port"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "listenerId": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "listenerId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "registerListener": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "listenerId": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          }
+        },
+        "required": [
+          "listenerId",
+          "port",
+          "pid"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "releaseListener": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "listenerId": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "listenerId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      }
+    },
+    "listeners": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array"
+      }
+    }
+  }
+}

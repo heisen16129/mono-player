@@ -5,7 +5,7 @@
 ## 1. 配置目录
 
 ```text
-src/plugin-host/boot/profiles/
+src/mono-web/src/plugin-host/boot/profiles/
   web/
     all.json
     minimal.json

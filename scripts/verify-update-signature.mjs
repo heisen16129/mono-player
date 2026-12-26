@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash, createPublicKey, verify } from 'node:crypto';
 const installer = process.argv[2];
 if (!installer) throw new Error('Usage: node scripts/verify-update-signature.mjs <installer>');
-const config = JSON.parse(await readFile('src-tauri/tauri.conf.json', 'utf8'));
+const config = JSON.parse(await readFile('src/mono-desktop/tauri.conf.json', 'utf8'));
 const decode = text => Buffer.from(text.trim(), 'base64').toString('utf8').trim().split('\n');
 const key = Buffer.from(decode(config.plugins.updater.pubkey)[1], 'base64');
 const lines = decode(await readFile(installer + '.sig', 'utf8'));

@@ -13,8 +13,8 @@ function* packages(directory) {
   }
 }
 let builtins = 0, external = 0;
-for (const dir of ['src/plugins', 'src-tauri/src', 'plugins']) {
-  const builtin = dir === 'src/plugins' || dir === 'src-tauri/src';
+for (const dir of ['src/mono-web/src/plugins', 'src/mono-desktop/src', 'src/mono-host/src', 'src/mono-cli', 'plugins']) {
+  const builtin = dir !== 'plugins';
   if (dir === 'plugins' && !fs.existsSync(path.join(root, dir))) continue;
   for (const file of packages(path.join(root, dir))) {
     const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));

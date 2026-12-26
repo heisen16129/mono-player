@@ -1,0 +1,21 @@
+use crate::models::plugin_host::{Request, Result};
+use serde_json::Value;
+pub mod playback;
+pub mod playback_current;
+pub mod playback_library;
+pub mod playback_session;
+pub mod playback_transport;
+
+pub fn dispatch(app:&crate::context::HostContext,request:&Request,context:&crate::plugin_host::remote::native::CallContext<'_>)->Result<Value>{
+    context.check()?;
+    let result=if request.method=="playback.behavior.read"{super::behavior::read(app)}
+        else if request.method=="playback.behavior.update"{super::behavior::update(app,&request.params)}
+        else if matches!(request.method.as_str(),"playback.current"|"playback.bar"){playback_current::dispatch(app,request,context)}
+        else if request.method=="playback.analysisAudio"{super::player::analysis_source::read(app,&request.params,context)}
+        else if request.method=="playback.currentPcm"{super::player::current_pcm::read(app,&request.params,context)}
+        else if request.method=="playback.trackById"{crate::plugin_host::playback_remote::operations::playback_library::dispatch(app,request,context)}
+        else if request.method=="playback.session"{crate::plugin_host::playback_remote::operations::playback_session::dispatch(app,request,context)}
+        else if matches!(request.method.as_str(),"playback.play"|"playback.next"|"playback.previous"|"playback.resume"|"playback.toggle"|"playback.quality"){crate::plugin_host::playback_remote::operations::playback_transport::dispatch(app,request,context)}
+        else {crate::plugin_host::playback_remote::operations::playback::dispatch(app,request,context)};
+    context.check()?;result
+}

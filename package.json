@@ -5,19 +5,21 @@
   "type": "module",
   "scripts": {
     "predev": "npm run plugins:deps:check",
-    "dev": "vite",
+    "dev": "npm --prefix src/mono-web run dev --",
     "prebuild": "npm run plugins:deps:check",
-    "build": "vue-tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "tauri": "tauri",
+    "build": "npm --prefix src/mono-web run build",
+    "preview": "npm --prefix src/mono-web run preview --",
+    "tauri": "node scripts/tauri-cli.mjs",
     "tauri:dev": "powershell -ExecutionPolicy Bypass -File scripts/dev-tauri.ps1",
     "web:dev": "powershell -ExecutionPolicy Bypass -File scripts/dev-web.ps1",
-    "tauri:build": "tauri build",
+    "tauri:build": "node scripts/build-tauri.mjs",
+    "cli:build": "node scripts/build-mono-cli.mjs",
     "plugins:deps:check": "node scripts/check-plugin-packages.mjs",
     "plugins:ui:build": "node scripts/build-trusted-ui.mjs",
     "plugins:rebuild:pack": "node scripts/pack-plugin.mjs",
     "plugins:rebuild:example": "node scripts/build-plugin-example.mjs",
-    "plugins:rebuild:gdstudio:build": "node scripts/build-gdstudio-provider.mjs"
+    "plugins:rebuild:gdstudio:build": "node scripts/build-gdstudio-provider.mjs",
+    "host:build": "node scripts/build-mono-host.mjs"
   },
   "dependencies": {
     "@deepseek-ai/cordis": "4.0.5",

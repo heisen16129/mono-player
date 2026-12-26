@@ -1,0 +1,23 @@
+use super::remote::registry::Registry;
+use std::{sync::{Arc,Mutex},thread,time::Duration};
+
+// Weak references let HostState release its processes without a background
+// task keeping the application state alive. No application handle is captured.
+pub fn start(registry:&Arc<Mutex<Registry>>,calls:&Arc<super::remote::calls::Calls>,media_cache:&Arc<super::remote::media_cache::Cache>){
+ let registry=Arc::downgrade(registry);let calls=Arc::downgrade(calls);let media_cache=Arc::downgrade(media_cache);
+ thread::spawn(move||loop{
+  let Some(registry)=registry.upgrade() else{break;};if let Ok(mut registry)=registry.lock(){registry.prune();}drop(registry);
+  let Some(calls)=calls.upgrade() else{break;};calls.prune();drop(calls);
+  let Some(media_cache)=media_cache.upgrade() else{break;};let _=media_cache.reap();drop(media_cache);
+  thread::sleep(Duration::from_millis(250));
+ });
+}
+
+#[cfg(any(windows,target_os="linux",target_os="macos"))]
+pub fn start_subprocess(service:&Arc<super::subprocess::service::Service>) {
+ let service=Arc::downgrade(service);
+ thread::spawn(move||loop {
+  let Some(service)=service.upgrade()else{break;};service.tick();drop(service);
+  thread::sleep(Duration::from_millis(250));
+ });
+}

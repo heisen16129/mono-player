@@ -1,0 +1,74 @@
+{
+  "serviceId": "mono.shortcut-desktop-service",
+  "version": "1.0.0",
+  "methods": {
+    "listActions": {
+      "input": {
+        "type": "object"
+      },
+      "output": {}
+    },
+    "listBindings": {
+      "input": {
+        "type": "object"
+      },
+      "output": {}
+    },
+    "syncGlobalBindings": {
+      "input": {
+        "type": "object"
+      },
+      "output": {}
+    },
+    "saveBinding": {
+      "input": {
+        "type": "object"
+      },
+      "output": {}
+    },
+    "updateBindings": {
+      "input": {
+        "type": "object"
+      },
+      "output": {}
+    },
+    "removeBinding": {
+      "input": {
+        "type": "object"
+      },
+      "output": {}
+    },
+    "invokeBinding": {
+      "input": {
+        "type": "object"
+      },
+      "output": {}
+    },
+    "getEnabled": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    },
+    "setEnabled": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    }
+  }
+}

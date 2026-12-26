@@ -2,7 +2,7 @@
 Usage: python scripts/test-host-js-http-worker.py <mono-player.exe> [bundle-entry.mjs]
 No existing Mono process or player profile is accessed.
 """
-import sys, subprocess, threading, queue, json, tempfile, urllib.request, urllib.error, urllib.parse, ipaddress, time, wave, os
+import sys, subprocess, threading, queue, json, tempfile, urllib.request, urllib.error, urllib.parse, ipaddress, time, wave, os, uuid
 from pathlib import Path
 
 def check(value, label):
@@ -13,6 +13,9 @@ def check(value, label):
 class Worker:
     def __init__(self, binary, source, methods, host, media_allowed=True):
         self.host = host
+        self.http_registrations = {}
+        self.http_lock = threading.Lock()
+        self.http_calls = []
         self.inbox = queue.Queue()
         self.lock = threading.Lock()
         self.serial = 0
@@ -47,7 +50,11 @@ class Worker:
         self.inbox.put({"error": "worker ended"})
     def reply_to_host(self,frame):
         try:
-            data = self.host(frame["method"], frame["input"])
+            method, payload = frame["method"], frame["input"]
+            if method == "services.call" and payload.get("serviceId") == "mono.http-server":
+                data = self.http_broker(payload["method"], payload["params"])
+            else:
+                data = self.host(method, payload)
             result = {"ok": True, "data": data}
         except Exception as exc:
             result = {"ok": False, "error": {"code": "unsupported", "message": str(exc)}}
@@ -55,6 +62,27 @@ class Worker:
             self.send({"kind": "reply", "id": frame["id"], "ok": True, "data": result})
         except (OSError,ValueError):
             pass
+    def http_broker(self, method, params):
+        with self.http_lock:
+            self.http_calls.append(method)
+            if method == "reserveListener":
+                assert params["host"] in ("127.0.0.1","0.0.0.0")
+                assert not self.http_registrations
+                key=uuid.uuid4().hex
+                self.http_registrations[key]=dict(params,requested=params["port"])
+                return {"listenerId":key}
+            if method == "registerListener":
+                item=self.http_registrations[params["listenerId"]]
+                assert item["requested"] in (0,params["port"])
+                assert params["port"] > 0 and params["pid"]==self.process.pid
+                item.update(port=params["port"],pid=params["pid"])
+                return None
+            if method == "releaseListener":
+                self.http_registrations.pop(params["listenerId"],None)
+                return None
+            if method == "listeners":
+                return list(self.http_registrations.values())
+            raise AssertionError("Unexpected HTTP registration: "+method)
     def send(self, frame):
         with self.lock:
             self.process.stdin.write(json.dumps(frame, ensure_ascii=False) + "\n")

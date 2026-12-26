@@ -33,9 +33,26 @@ export async function onStart() {
 
 运行时提供 Request、Response、Headers 和用于流式 HTTP 的 Web Stream 基础能力，无需安装 Node.js。独立进程内部可使用现有媒体拉流能力；小爱依然通过一个端口完成本机控制和已鉴权的 LAN 媒体请求。
 
+## HTTP 请求超时与取消
+
+普通 QuickJS `fetch` 及已有低层 `httpRequest` 默认 **6000ms**，从请求进入宿主开始，以 Rust 独立 I/O 调度的绝对截止时间约束连接、发送、接收及排队，超时真正释放底层请求资源。自动重定向共享同一总预算，不会每跳重新开始计时。选择更短或更长的有限预算时，fetch 使用既有 `X-Fetch-Timeout-Ms`（1–120000ms）；该控制头不会传给远端。低层 `httpRequest(url, optionsJson)` 的已有 `timeout_ms` 字段采用同样范围。
+
+```js
+const controller = new AbortController()
+const result = await fetch(url, {
+  headers: { 'X-Fetch-Timeout-Ms': '12000' },
+  signal: controller.signal
+})
+// controller.abort() 真正取消这个请求；不会取消同一进程的其他 HTTP 请求。
+```
+
+超时和取消分别使用公共 ErrorCode 的 `TIMEOUT` / `CANCELLED`（JS Error 名为 TimeoutError / AbortError）；无无限等待选项。手动处理重定向以收集 Cookie 的调用者应把剩余总预算传入下一跳；小爱已有的登录请求工具遵守此规则。
+
+`http.listen` 普通请求默认 6000ms，可通过原有 `requestTimeoutMs` 设定 1000–30000ms。已认证的本机媒体控制请求允许以同一 `X-Fetch-Timeout-Ms` 明确有限覆盖（1–30000ms），例如登录长轮询/转码预处理。流式响应在首帧后使用每次读取的空闲超时，不把整段音频或事件流限制为六秒。客户端断开时取消所属读取及 worker 等待；已接受的播放、写入类指令仍有独立有限执行期限，不因关闭页面而撤销声音输出。
+
 ## Mono 服务与生命周期
 
-已知服务直接调用原有 `services.call`，MCP 的动态列表沿用 `services.catalog`。调用时按原有服务权限和提供者身份校验，不访问 Mono 数据库。宿主请求可传入 `{requestId, timeoutMs}`：
+已知服务直接调用原有 `services.call`。MCP 插件从通用 `services.catalog` 请求 `{ extension: "org.mono.mcp", after: null }`，自行把授权的 Remote 贡献转换为 MCP 工具和资源；其他协议插件可用自己的扩展标识（参见 [Remote 扩展贡献](builtin-remote-services.md#通用-remote-扩展贡献)）。调用仍进行服务权限和提供方身份校验，不绕过 Mono 数据库。请求选项可传入 `{requestId, timeoutMs}`。
 
 ```js
 const result = await hostRequest('services.call', JSON.stringify({
@@ -49,7 +66,7 @@ const result = await hostRequest('services.call', JSON.stringify({
 
 ## 本地回归
 
-构建 `cargo build --manifest-path src-tauri/Cargo.toml --example host_js_http_worker` 后运行：
+构建 `cargo build --manifest-path src/mono-desktop/Cargo.toml --example host_js_http_worker` 后运行：
 
 - `python -B scripts/test-mcp-quickjs-http.py <测试程序> <MCP entry.mjs>`
 - `python -B scripts/test-host-js-http-worker.py <测试程序> <小爱 entry.mjs>`

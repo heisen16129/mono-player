@@ -1,0 +1,23 @@
+{
+  "methods": {
+    "openMainView": [
+      "services.call",
+      "desktop.window.open"
+    ],
+    "takeMainView": [
+      "services.call",
+      "system.tray.read"
+    ],
+    "action": [
+      "services.call",
+      "system.tray.control",
+      "system.exit"
+    ]
+  },
+  "events": {
+    "mainViewRequested": [
+      "services.subscribe",
+      "system.tray.read"
+    ]
+  }
+}

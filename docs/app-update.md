@@ -5,9 +5,9 @@ Rust 宿主使用 Tauri updater，更新地址和公钥固定在 tauri.conf.json
 
 ## 发布 Windows 更新
 
-1. 同步 package.json、package-lock.json、src-tauri/Cargo.toml 和 tauri.conf.json 的版本号。
+1. 同步 package.json、package-lock.json、src/mono-desktop/Cargo.toml 和 tauri.conf.json 的版本号。
 2. 设置 TAURI_SIGNING_PRIVATE_KEY 为已有签名私钥的路径；设置 TAURI_SIGNING_PRIVATE_KEY_PASSWORD（无密码私钥使用空字符串），避免交互式密码提示。
-3. 执行 `npm run tauri:build -- --config src-tauri/tauri.windows.conf.json --bundles nsis --ci`。
+3. 执行 `npm run tauri:build -- --config src/mono-desktop/tauri.windows.conf.json --bundles nsis --ci`。
 4. 执行 `node scripts/create-update-manifest.mjs`。
 5. 在对应 `v版本号` 的 GitHub Release 上传安装包、同名 `.sig` 和 `latest.json`，全部上传完成后发布为 Latest。
 

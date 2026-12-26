@@ -20,6 +20,7 @@ npm ci
 | 命令 | 用途 |
 | --- | --- |
 | `npm run tauri:dev` | 启动 Rust 宿主和 Tauri 桌面窗口。 |
+| `npm run cli:build -- --debug` | 独立编译轻量 CLI，并将 EXE 放到主程序的 debug 输出目录。 |
 | `npm run web:dev` | 启动 Vite 和 Rust Web 宿主，在浏览器中操作本机播放器。 |
 | `npm run dev` | 单独启动 Vite，用于前端界面开发。完整的播放、曲库和插件功能需要宿主连接。 |
 
@@ -29,11 +30,13 @@ Web 开发入口为 [http://127.0.0.1:1420/](http://127.0.0.1:1420/)。终端显
 
 | 路径 | 职责 |
 | --- | --- |
-| `src/bootstrap/`、`src/App.vue` | 前端入口装配和根界面。 |
-| `src/plugins/` | 内置界面和功能插件，包括曲库、播放、歌词、设置及界面插槽。 |
-| `src/plugin-host/`、`src/platform/` | 前端插件宿主，以及与桌面或 Web 环境交互的适配代码。 |
-| `src-tauri/src/plugin_host/` | Rust 宿主服务、插件生命周期、权限与 Web 连接。 |
-| `src-tauri/src/workers/`、`src-tauri/src/cli/` | 后端 worker 和命令行入口。 |
+| `src/mono-web/src/bootstrap/`、`src/App.vue` | 前端入口装配和根界面。 |
+| `src/mono-web/src/plugins/` | 内置界面和功能插件，包括曲库、播放、歌词、设置及界面插槽。 |
+| `src/mono-web/src/plugin-host/`、`src/mono-web/src/platform/` | 前端插件宿主，以及与桌面或 Web 环境交互的适配代码。 |
+| `src/mono-host/src/plugin_host/` | Rust 宿主服务、插件生命周期、权限与 Web 连接。 |
+| `src/mono-host/src/workers/`、`src/mono-host/src/command_gateway/` | 过渡阶段的宿主 worker、无界面入口及 CLI 服务端。 |
+| `src/mono-host/` | 已独立出的无 Tauri 宿主模型、路径、生命周期和契约校验。 |
+| `src/mono-cli/` | 独立 CLI 客户端和共用命名管道协议。 |
 | `packages/plugin-contracts/` | 插件与宿主共享的类型和接口契约。 |
 | `examples/client-ui/`、`scripts/` | Client 插件示例及开发、构建和打包工具。 |
 
@@ -45,12 +48,12 @@ Web 开发入口为 [http://127.0.0.1:1420/](http://127.0.0.1:1420/)。终端显
 
 - [插件 package.json 规范](docs/plugin-package-json.md)
 - [内置宿主 Remote 服务](docs/builtin-remote-services.md)
-- [Node.js 宿主插件开发](docs/node-runtime-plugin-development.md)
 - [Host JS 独立 HTTP 插件开发](docs/host-js-http-plugin-development.md)
 - [音频转码服务](docs/audio-transcode-service.md)
 - [插件界面插槽](docs/plugin-ui-slots.md)与[设置面板样式](docs/plugin-settings-panel-style.md)
 - [音源与歌词插件开发](docs/music-lyrics-plugin.md)及[配套 Skill](skill/mono-music-source-skill.md)
 - [Web 宿主开发](docs/web-host-development.md)与 [Mono CLI 开发](docs/mono-cli-development.md)
+- [独立宿主与多端客户端开发方案](docs/mono-host-architecture-development.md)（目标架构）
 
 ### Client 插件开发示例
 
@@ -74,13 +77,13 @@ npm run plugins:rebuild:pack -- <插件目录> <输出文件.mono-plugin>
 ```bash
 npm run plugins:deps:check
 npm run build
-cargo check --manifest-path src-tauri/Cargo.toml
+cargo check --manifest-path src/mono-desktop/Cargo.toml
 ```
 
 构建 Windows x64 NSIS 安装包：
 
 ```bash
-npm run tauri:build -- --config src-tauri/tauri.windows.conf.json --bundles nsis --ci
+npm run tauri:build -- --config src/mono-desktop/tauri.windows.conf.json --bundles nsis --ci
 ```
 
 面向自动更新的发布需要配置本地签名密钥。GitHub Release 的发布附件为主程序安装包、同名签名文件和 `latest.json`，第三方插件包独立分发。配置和发布步骤见[主程序更新](docs/app-update.md)。

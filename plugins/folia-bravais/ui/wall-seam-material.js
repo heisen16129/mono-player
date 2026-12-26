@@ -1,4 +1,4 @@
-import { libraryWallSeamStyleVars } from '../../../packages/plugin-contracts/src/paperSwatches.ts';
+import { libraryWallSeamStyleVars } from '../../../src/mono-web/contracts/src/paperSwatches.ts';
 
 const tokens = ['--bravais-seam-paper','--bravais-seam-surface','--bravais-seam-print-ink','--bravais-seam-print-ink-soft'];
 export function paintSeamMaterial(scene, { seamClear, seamStyle, backdropBlur }) {

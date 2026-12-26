@@ -1,0 +1,73 @@
+[package]
+name = "mono-host"
+version = "1.0.1"
+edition = "2021"
+description = "Tauri-independent Mono business host"
+
+[dependencies]
+mono-ipc-protocol = { path = "contracts/ipc", default-features = false, features = ["server"] }
+
+async-trait = "0.1"
+flate2 = "1"
+regex = "1"
+futures-executor = "0.3"
+lofty = "=0.22.2"
+walkdir = "2.5.0"
+serde_yaml = "=0.9.34"
+notify = "8"
+fast_image_resize = "=5.1.2"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4","serde"] }
+semver = "1"
+base64 = "0.22"
+sha2 = "0.10.9"
+percent-encoding = "=2.3.2"
+url = "=2.5.8"
+image = { version = "0.25.8", default-features = false, features = ["png", "jpeg", "bmp", "webp"] }
+
+rusqlite = { version = "=0.37.0", features = ["bundled", "hooks", "functions"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+
+zip = { version = "2.4.2", default-features = false, features = ["deflate"] }
+rodio = "0.21.1"
+rump3 = "=0.1.0"
+wsola = "=0.1.0"
+ebur128 = "=0.1.11"
+m3u8-rs = "=6.0.0"
+mpeg2ts-reader = "=0.18.2"
+rusty_aac = "=2.3.1"
+axum = { version = "=0.8.9", features = ["ws"] }
+http = "1"
+tower = { version = "0.5", features = ["util"] }
+bytes = "1"
+if-addrs = "0.13.4"
+tokio = { version = "=1.52.3", features = ["rt","rt-multi-thread","sync","time","net","macros","io-util","fs","process"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking","rustls-tls","gzip","deflate"] }
+rquickjs = { version = "=0.14.0", features = ["futures"] }
+futures-util = "0.3"
+aes = "0.8.4"
+cbc = "0.1.2"
+md-5 = "0.10.6"
+sha1 = "0.10.7"
+getrandom = "0.3.4"
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.186"
+
+[target.'cfg(windows)'.dependencies]
+dirs = "6"
+windows-sys = { version = "0.61.2", features = ["Win32_System_Pipes","Win32_System_Registry","Win32_UI_Shell","Win32_Storage_FileSystem","Win32_System_Threading","Win32_Security_Authorization","Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.61.3", features = ["Graphics_Capture", "Graphics_DirectX_Direct3D11", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Console", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.dev.package.rump3]
+opt-level = 3
+[profile.dev.package.wsola]
+opt-level = 3
+[profile.dev.package.ebur128]
+opt-level = 3
+
+[build-dependencies]
+serde_json = "1"
+semver = "1"

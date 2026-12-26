@@ -1,0 +1,6 @@
+import { spawnSync } from 'node:child_process';import path from 'node:path';import {fileURLToPath} from 'node:url';import {buildMonoCli} from './build-mono-cli.mjs';import {buildMonoHost} from './build-mono-host.mjs';
+const root=fileURLToPath(new URL('../',import.meta.url));const args=process.argv.slice(2);const desktop=path.join(root,'src','mono-desktop');
+const npm=spawnSync(process.execPath,[path.join(root,'node_modules','@tauri-apps','cli','tauri.js'),'--version'],{cwd:desktop,stdio:'inherit',windowsHide:true});if(npm.status!==0)process.exit(npm.status??1);
+const frontend=spawnSync('npm.cmd',['run','build'],{cwd:root,stdio:'inherit',windowsHide:true,shell:true});if(frontend.status!==0)process.exit(frontend.status??1);
+if(process.platform==='win32'){const targetArg=args.indexOf('--target');const target=targetArg>=0?args[targetArg+1]:args.find(arg=>arg.startsWith('--target='))?.split('=')[1];const options={debug:args.includes('--debug'),target,sidecar:true};buildMonoHost(options);buildMonoCli(options);}
+const result=spawnSync(process.execPath,[path.join(root,'node_modules','@tauri-apps','cli','tauri.js'),'build',...(process.platform==='win32'?['--config',path.join(desktop,'tauri.cli.bundle.conf.json')]:[]),...args],{cwd:desktop,stdio:'inherit',windowsHide:true});if(result.error)throw result.error;process.exit(result.status??1);

@@ -1,7 +1,7 @@
 import { readFile, writeFile, readdir } from 'node:fs/promises';
 import { resolve, basename } from 'node:path';
-const directory = resolve(process.argv[2] || 'src-tauri/target/release/bundle/nsis');
-const config = JSON.parse(await readFile('src-tauri/tauri.conf.json', 'utf8'));
+const directory = resolve(process.argv[2] || 'src/mono-desktop/target/release/bundle/nsis');
+const config = JSON.parse(await readFile('src/mono-desktop/tauri.conf.json', 'utf8'));
 const name = (await readdir(directory)).find(name => name.endsWith('_' + config.version + '_x64-setup.exe'));
 if (!name) throw new Error('Matching Windows installer not found');
 const signature = (await readFile(resolve(directory, name + '.sig'), 'utf8')).trim();

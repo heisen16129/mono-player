@@ -30,7 +30,7 @@
 
 歌词查询成功但没有歌词时返回上述空结果，页面显示「暂无歌词」。
 
-源码见 [Rust 响应定义](../src-tauri/src/api_response.rs)、[Rust 插件状态码](../src-tauri/src/models/plugin_host.rs) 和 [前端插件状态码](../packages/plugin-contracts/src/index.ts)。
+源码见 [Rust 响应定义](../src/mono-host/src/api_response.rs)、[Rust 插件状态码](../src/mono-host/contracts/ipc/src/error.rs) 和 [前端插件状态码](../src/mono-web/contracts/src/index.ts)。
 
 ## 目标
 
@@ -103,7 +103,7 @@ export type ApiResponse<T> = {
 完成记录：
 
 - 完成时间：2026-07-17
-- 实际改动文件：`src-tauri/src/api_response.rs`、`src/services/api.ts`、`src-tauri/src/lib.rs`
+- 实际改动文件：`src-tauri/src/api_response.rs`、`src/services/api.ts`、`src/mono-desktop/src/lib.rs`
 - 验证结果：已定义 Rust `ApiResponse<T>` 和前端 `ApiResponse<T>`，字段统一为 `code`、`message`、`data`
 - 备注：无
 
@@ -383,7 +383,7 @@ cargo test
 计划 1：已完成。
 
 - 完成内容：定义 Rust `ApiResponse<T>` 和前端 `ApiResponse<T>`。
-- 改动文件：`src-tauri/src/api_response.rs`、`src-tauri/src/lib.rs`、`src/services/api.ts`。
+- 改动文件：`src-tauri/src/api_response.rs`、`src/mono-desktop/src/lib.rs`、`src/services/api.ts`。
 - 验证结果：字段统一为 `code`、`message`、`data`。
 
 计划 2：已完成。
@@ -493,7 +493,7 @@ UI 层
 
 完成记录：
 - 完成时间：2026-07-17
-- 实际改动文件：`src-tauri/src/app_error.rs`、`src-tauri/src/api_response.rs`、`src-tauri/src/lib.rs`、`src-tauri/src/store.rs`
+- 实际改动文件：`src-tauri/src/app_error.rs`、`src-tauri/src/api_response.rs`、`src/mono-desktop/src/lib.rs`、`src-tauri/src/store.rs`
 - 验证结果：`cargo check` 通过
 - 备注：Rust 没有类继承，已按最小实现新增 `AppError` 和 `AppResult<T>`；后续新增异常通过统一错误类型和 `From` 转换接入，具体错误分类暂不提前固定。`store_get` 已作为第一处 `AppResult` 接入点，现有 `Result<T, String>` 路径保持兼容。
 
@@ -568,7 +568,7 @@ UI 层
 
 完成记录：
 - 完成时间：2026-07-17
-- 实际改动文件：`src/utils/error.ts`、`src/App.vue`、`src/plugins/lyrics-page/LyricsView.vue`、`src/plugins/settings/SettingsView.vue`、`src/plugins/playback-bar/PlayerDock.vue`、`src/stores/player.ts`、`src/composables/useScanFolders.ts`、`src/composables/usePlaylistActions.ts`、`src/components/ThemeView.vue`、`src/components/PluginManagerView.vue`
+- 实际改动文件：`src/utils/error.ts`、`src/App.vue`、`src/mono-web/src/plugins/lyrics-page/LyricsView.vue`、`src/mono-web/src/plugins/settings/SettingsView.vue`、`src/mono-web/src/plugins/playback-bar/PlayerDock.vue`、`src/stores/player.ts`、`src/composables/useScanFolders.ts`、`src/composables/usePlaylistActions.ts`、`src/components/ThemeView.vue`、`src/components/PluginManagerView.vue`
 - 验证结果：已复用 `src/App.vue` 的 `showOnlineToast(...)` 和现有 `online-toast` UI；新增 `getErrorMessage(error, fallback)` 统一错误文本提取；`npm run build` 通过
 - 备注：现有入口位于 `src/App.vue` 的 `showOnlineToast(...)`；本步骤没有新建 toast 入口。
 
@@ -592,7 +592,7 @@ UI 层
 
 完成记录：
 - 完成时间：2026-07-17
-- 实际改动文件：`src/utils/error.ts`、`src/App.vue`、`src/plugins/lyrics-page/LyricsView.vue`、`src/plugins/settings/SettingsView.vue`、`src/plugins/playback-bar/PlayerDock.vue`、`src/stores/player.ts`、`src/composables/useScanFolders.ts`、`src/composables/usePlaylistActions.ts`、`src/components/ThemeView.vue`、`src/components/PluginManagerView.vue`
+- 实际改动文件：`src/utils/error.ts`、`src/App.vue`、`src/mono-web/src/plugins/lyrics-page/LyricsView.vue`、`src/mono-web/src/plugins/settings/SettingsView.vue`、`src/mono-web/src/plugins/playback-bar/PlayerDock.vue`、`src/stores/player.ts`、`src/composables/useScanFolders.ts`、`src/composables/usePlaylistActions.ts`、`src/components/ThemeView.vue`、`src/components/PluginManagerView.vue`
 - 验证结果：已将分散的 `error instanceof Error ? error.message : String(...)` 迁移到 `getErrorMessage(...)`；复扫后旧写法仅存在于 `src/utils/error.ts` 工具内部；`npm run build` 通过
 - 备注：保留局部错误状态和现有 toast 行为，仅收敛错误文本提取方式。
 
@@ -632,3 +632,11 @@ cargo test
 - 总体状态：统一异常处理计划已完成自动化验证。
 - 下一步：手动打开应用验证扫描失败、元数据保存失败、封面/歌词下载失败、插件搜索失败、取消扫描、`exit_app` 等关键 UI 场景。
 - 回写规则：每完成一个异常计划项，就把状态、完成时间、实际改动文件、验证结果写回本文档。
+
+### 播放请求取消
+
+旧播放准备被新的播放 generation、播放队列 revision、collection request 或音频准备 token 替换时，返回现有 `CANCELLED`（ApiResponse code=2），而不是 `SERVICE_UNAVAILABLE`。details 中的 reason=`playback-replaced`、cause 对应发生变化的身份或计数器；只有存在计数器时才返回 expected/current。取消仅撤销旧 token，不执行失败跳曲、停止新音频或覆盖新监听器。Client 使用 Remote 抛出的结构化错误 code 判断，用户触发的播放按钮忽略取消，真实错误继续提示，不按错误文案匹配。
+
+## 公共错误码与原生双向 IPC
+
+`mono-ipc-protocol` 是 Host、Desktop、CLI 公共错误码的唯一 Rust 定义：`ErrorCode`、`RemoteError { code, message, details }` 均在 `src/mono-host/contracts/ipc/src/error.rs`。Named Pipe 两个方向直接传输相同的结构化错误，不再转换字符串或保留旧大小写错误码。Vue/Cordis 从同一 crate 内的 `error-codes.json` 读取名称及数值；Rust 测试校验它逐项匹配枚举。Web 与 Desktop 的 Remote 业务响应继续使用 `ApiResponse`，成功为 1、失败为 2–10，不改现有业务接口。

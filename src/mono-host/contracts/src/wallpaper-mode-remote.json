@@ -1,0 +1,134 @@
+{
+  "serviceId": "mono.wallpaper-host-service",
+  "version": "1.0.0",
+  "methods": {
+    "wallpaper": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "enableWallpaperMode": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "disableWallpaperMode": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "toggleWallpaperMode": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object"
+      }
+    },
+    "readWallpaperMode": {
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      }
+    },
+    "changeWallpaperMode": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "open",
+              "close",
+              "list"
+            ]
+          },
+          "monitor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {}
+    },
+    "getWallpaperModeState": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string",
+        "enum": [
+          "available",
+          "active",
+          "busy",
+          "unavailable"
+        ]
+      }
+    }
+  },
+  "events": {
+    "wallpaperChanged": {
+      "type": "boolean"
+    }
+  },
+  "contributions": [
+    {
+      "extension": "mono.shortcuts",
+      "id": "enable-wallpaper-mode",
+      "method": "enableWallpaperMode",
+      "metadata": {
+        "label": "开启壁纸模式"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "disable-wallpaper-mode",
+      "method": "disableWallpaperMode",
+      "metadata": {
+        "label": "关闭壁纸模式"
+      }
+    },
+    {
+      "extension": "mono.shortcuts",
+      "id": "toggle-wallpaper-mode",
+      "method": "toggleWallpaperMode",
+      "metadata": {
+        "label": "切换壁纸模式"
+      }
+    },
+    {
+      "extension": "mono.tray-menu.visibility",
+      "id": "wallpaper-state",
+      "method": "getWallpaperModeState",
+      "metadata": {}
+    }
+  ]
+}
